@@ -2,6 +2,8 @@ services:
   tapehub:
     build:
       context: .
+      args:
+        GOPROXY: "${GOPROXY:-https://proxy.golang.org,direct}"
     image: tapehub:dev
     ports:
       - "${TAPEHUB_BIND_HOST:-127.0.0.1}:${TAPEHUB_PORT:-8000}:8000"
@@ -30,12 +32,72 @@ services:
       TAPEHUB_STREAM_HEARTBEAT_SECONDS: "${TAPEHUB_STREAM_HEARTBEAT_SECONDS:-15}"
       TAPEHUB_STREAM_IDLE_TIMEOUT_SECONDS: "${TAPEHUB_STREAM_IDLE_TIMEOUT_SECONDS:-300}"
       TAPEHUB_UPSTREAM_TIMEOUT_SECONDS: "${TAPEHUB_UPSTREAM_TIMEOUT_SECONDS:-30}"
+      TAPEHUB_AKSHARE_ADAPTER_URL: "${TAPEHUB_AKSHARE_ADAPTER_URL:-}"
+      TAPEHUB_BAOSTOCK_ADAPTER_URL: "${TAPEHUB_BAOSTOCK_ADAPTER_URL:-}"
+      TAPEHUB_TQSDK_ADAPTER_URL: "${TAPEHUB_TQSDK_ADAPTER_URL:-}"
     volumes:
       - ./secrets:/run/secrets:ro
     restart: unless-stopped
     stop_grace_period: 15s
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  tapehub-akshare-adapter:
+    build:
+      context: ../tapehub-adapter
+      dockerfile: akshare/Dockerfile
+    image: tapehub-akshare-adapter:dev
+    profiles: [akshare]
+    environment:
+      TAPEHUB_AKSHARE_MAX_INFLIGHT: "${TAPEHUB_AKSHARE_MAX_INFLIGHT:-4}"
+    restart: unless-stopped
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  tapehub-baostock-adapter:
+    build:
+      context: ../tapehub-adapter
+      dockerfile: baostock/Dockerfile
+    image: tapehub-baostock-adapter:dev
+    profiles: [baostock]
+    environment:
+      TAPEHUB_BAOSTOCK_MAX_INFLIGHT: "${TAPEHUB_BAOSTOCK_MAX_INFLIGHT:-4}"
+    restart: unless-stopped
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  tapehub-tqsdk-adapter:
+    build:
+      context: ../tapehub-adapter
+      dockerfile: tqsdk/Dockerfile
+    image: tapehub-tqsdk-adapter:dev
+    profiles: [tqsdk]
+    environment:
+      TAPEHUB_TQSDK_AUTH_USER: "${TAPEHUB_TQSDK_AUTH_USER:-}"
+      TAPEHUB_TQSDK_AUTH_PASSWORD: "${TAPEHUB_TQSDK_AUTH_PASSWORD:-}"
+      TAPEHUB_TQSDK_CONN_MODE: "${TAPEHUB_TQSDK_CONN_MODE:-shared}"
+      TAPEHUB_TQSDK_MAX_INFLIGHT_FETCH: "${TAPEHUB_TQSDK_MAX_INFLIGHT_FETCH:-16}"
+      TAPEHUB_TQSDK_FIRST_SNAPSHOT_TIMEOUT: "${TAPEHUB_TQSDK_FIRST_SNAPSHOT_TIMEOUT:-5}"
+      TAPEHUB_TQSDK_SUBSCRIPTION_LIMIT: "${TAPEHUB_TQSDK_SUBSCRIPTION_LIMIT:-64}"
+      TAPEHUB_TQSDK_CONSTRUCT_TIMEOUT: "${TAPEHUB_TQSDK_CONSTRUCT_TIMEOUT:-30}"
+    restart: unless-stopped
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()"]
       interval: 30s
       timeout: 3s
       retries: 3

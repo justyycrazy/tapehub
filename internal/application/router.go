@@ -40,7 +40,7 @@ func (r *ProviderRouter) selectProvider(requested string, dataType domain.DataTy
 		}
 		resolvedVariant := variant
 		if resolvedVariant == "" {
-			resolvedVariant = record.Manifest.DefaultVariant
+			resolvedVariant = record.Manifest.DefaultVariantFor(asset)
 		}
 		if _, ok := providers.ResolveOperation(record.Manifest, dataType, instrument.Market, asset, interval, adjust, resolvedVariant); !ok {
 			return Selection{}, domain.NewError(domain.CodeUnsupportedCapability, "Requested capability is not supported by the provider.", 422, map[string]any{"provider": requested})
@@ -54,7 +54,7 @@ func (r *ProviderRouter) selectProvider(requested string, dataType domain.DataTy
 		}
 		resolvedVariant := variant
 		if resolvedVariant == "" {
-			resolvedVariant = record.Manifest.DefaultVariant
+			resolvedVariant = record.Manifest.DefaultVariantFor(asset)
 		}
 		if _, ok := providers.ResolveOperation(record.Manifest, dataType, instrument.Market, asset, interval, adjust, resolvedVariant); ok {
 			return Selection{Record: record, Variant: resolvedVariant}, nil

@@ -18,6 +18,7 @@ import (
 	"github.com/YYCrazy/tapehub/internal/providers"
 	"github.com/YYCrazy/tapehub/internal/providers/alphafeed"
 	"github.com/YYCrazy/tapehub/internal/providers/futunn"
+	"github.com/YYCrazy/tapehub/internal/providers/remote"
 	"github.com/YYCrazy/tapehub/internal/providers/ths"
 	"github.com/YYCrazy/tapehub/internal/providers/tickflow"
 	"github.com/YYCrazy/tapehub/internal/providers/tiingo"
@@ -62,7 +63,7 @@ func main() {
 }
 
 func buildRegistry(settings config.Settings) (*providers.Registry, error) {
-	names := []string{"ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata"}
+	names := []string{"ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata", "akshare", "baostock", "tqsdk"}
 	manifests := make([]providers.Manifest, 0, len(names))
 	for _, name := range names {
 		manifest, err := providers.LoadManifest(configs.FS, "providers/"+name+".yaml")
@@ -85,6 +86,9 @@ func buildRegistry(settings config.Settings) (*providers.Registry, error) {
 		"ths": ths.New(manifests[0], settings), "futunn": futunn.New(manifests[1], settings), "tiingo": tiingo.New(manifests[2], settings),
 		"alphafeed": alphafeed.New(manifests[3], settings), "tickflow": tickflow.New(manifests[4], settings),
 		"tushare": tushare.New(manifests[5], settings), "twelvedata": twelvedata.New(manifests[6], settings),
+		"akshare":  remote.New("akshare", manifests[7], settings.AkshareAdapterURL, settings.UpstreamTimeout),
+		"baostock": remote.New("baostock", manifests[8], settings.BaostockAdapterURL, settings.UpstreamTimeout),
+		"tqsdk":    remote.New("tqsdk", manifests[9], settings.TqsdkAdapterURL, settings.UpstreamTimeout),
 	}
 	return providers.NewRegistry(settings, manifests, adapters, routing)
 }

@@ -28,6 +28,9 @@ type Settings struct {
 	TickflowAPIKey             string
 	TushareToken               string
 	TwelvedataAPIKey           string
+	AkshareAdapterURL          string
+	BaostockAdapterURL         string
+	TqsdkAdapterURL            string
 	TiingoSubscriptionLimit    int
 	TiingoFirstSnapshotTimeout time.Duration
 	StreamMaxClients           int
@@ -59,6 +62,8 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 		&settings.FutunnAppKey: get("FUTUNN_APP_KEY"), &settings.FutunnPrivateKeyPath: get("FUTUNN_PRIVATE_KEY_PATH"),
 		&settings.AlphafeedAPIKey: get("ALPHAFEED_API_KEY"), &settings.TickflowAPIKey: get("TICKFLOW_API_KEY"),
 		&settings.TushareToken: get("TUSHARE_TOKEN"), &settings.TwelvedataAPIKey: get("TWELVEDATA_API_KEY"),
+		&settings.AkshareAdapterURL: get("AKSHARE_ADAPTER_URL"), &settings.BaostockAdapterURL: get("BAOSTOCK_ADAPTER_URL"),
+		&settings.TqsdkAdapterURL: get("TQSDK_ADAPTER_URL"),
 	} {
 		if value != "" {
 			*target = value
@@ -138,6 +143,9 @@ var requiredCredentials = map[string][]string{
 	"tickflow":   {"TAPEHUB_TICKFLOW_API_KEY"},
 	"tushare":    {"TAPEHUB_TUSHARE_TOKEN"},
 	"twelvedata": {"TAPEHUB_TWELVEDATA_API_KEY"},
+	"akshare":    {"TAPEHUB_AKSHARE_ADAPTER_URL"},
+	"baostock":   {"TAPEHUB_BAOSTOCK_ADAPTER_URL"},
+	"tqsdk":      {"TAPEHUB_TQSDK_ADAPTER_URL"},
 }
 
 func (s Settings) MissingCredentials(provider string) []string {
@@ -174,6 +182,18 @@ func (s Settings) MissingCredentials(provider string) []string {
 			}
 		case "TAPEHUB_TWELVEDATA_API_KEY":
 			if s.TwelvedataAPIKey == "" {
+				missing = append(missing, name)
+			}
+		case "TAPEHUB_AKSHARE_ADAPTER_URL":
+			if s.AkshareAdapterURL == "" {
+				missing = append(missing, name)
+			}
+		case "TAPEHUB_BAOSTOCK_ADAPTER_URL":
+			if s.BaostockAdapterURL == "" {
+				missing = append(missing, name)
+			}
+		case "TAPEHUB_TQSDK_ADAPTER_URL":
+			if s.TqsdkAdapterURL == "" {
 				missing = append(missing, name)
 			}
 		}

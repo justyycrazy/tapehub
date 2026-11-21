@@ -33,7 +33,7 @@ GET /v1/capabilities?asset_type=stock&interval=P1D
 GET /v1/providers/ths/capabilities
 ```
 
-只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。缺凭据时 `enabled=false`；无长连接健康概念的 Provider 不伪造 runtime 状态。
+只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。直连 Provider 缺凭据时 `enabled=false`；AkShare/Baostock/TqSdk 仅以各自 adapter URL 是否非空决定启用。无长连接健康概念的 Provider 不伪造 runtime 状态。
 
 ## 历史 K 线
 
@@ -76,7 +76,7 @@ GET /v1/market/bars?provider=ths&asset_type=stock&instrument=CN-SSE-600000&inter
 GET /v1/market/quotes?provider=futunn&asset_type=stock&instrument=US-NASDAQ-AAPL
 ```
 
-参数只有 `provider`、`asset_type`、`instrument`、`variant`。快照无 interval、adjust、时间范围或分页。THS/Futu/AlphaFeed/TickFlow/Twelve Data 是无状态 REST 单次调用；Tushare 未声明快照能力；Tiingo 使用 WS 订阅缓存，冷订阅首包超时返回 408 `QUOTE_NOT_READY`。
+参数只有 `provider`、`asset_type`、`instrument`、`variant`。快照无 interval、adjust、时间范围或分页。THS/Futu/AlphaFeed/TickFlow/Twelve Data 是无状态 REST 单次调用；Tushare/AkShare/Baostock 未声明快照能力；Tiingo 使用 WS 订阅缓存，TqSdk 由 Python adapter 使用共享订阅 Runtime，冷订阅首包超时均返回 408 `QUOTE_NOT_READY`。
 
 响应 `data` 包含 instrument、asset_type、quote；`meta` 包含 request_id、实际 provider/variant 和 received_at。五档盘口无数据时为 null，不编造。
 
@@ -132,7 +132,7 @@ market/exchange 必须属于规范词汇：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/G
 
 ### variant
 
-七家 Provider 均为单数据源体系，variant 与 Provider 同名：`ths`、`futunn`、`tiingo`、`alphafeed`、`tickflow`、`tushare`、`twelvedata`。缺省时使用 manifest 的 `default_variant`，响应 meta 回显；显式 variant 严格匹配，不静默降级。
+除 AkShare 外均为单数据源体系，variant 与 Provider 同名：`ths`、`futunn`、`tiingo`、`alphafeed`、`tickflow`、`tushare`、`twelvedata`、`baostock`、`tqsdk`。AkShare 支持 `eastmoney`、`sina`、`tencent`，证券/ETF 默认 eastmoney，期货合约与主连默认 sina。缺省时使用 manifest 的按资产默认 variant，响应 meta 回显；显式 variant 严格匹配，不静默降级。
 
 ### adjust
 
@@ -152,7 +152,7 @@ market/exchange 必须属于规范词汇：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/G
 
 ## 数值与扩展字段
 
-价格原值按各 Provider 文档透出；股票 volume 单位为股，amount 为对应市场原币成交额，不做汇率换算。缺失、NaN、Inf 统一为 JSON `null`，不用 0 冒充。Provider 特有字段只经 `extensions` 白名单：THS/AlphaFeed/TickFlow/Tushare 的 bars 与快照均带白名单扩展字段（前收盘、涨跌幅、结算价等），Tiingo/Twelve Data bars 无扩展字段；逐家白名单见 [providers/](providers/) 文档。
+价格原值按各 Provider 文档透出；股票 volume 单位为股，amount 为对应市场原币成交额，不做汇率换算。缺失、NaN、Inf 统一为 JSON `null`，不用 0 冒充。Provider 特有字段只经 `extensions` 白名单：THS/AlphaFeed/TickFlow/Tushare/AkShare/Baostock/TqSdk 按能力带出前收盘、涨跌幅、持仓量等白名单字段，Tiingo/Twelve Data bars 无扩展字段；逐家白名单见 [providers/](providers/) 文档。Python adapter 不透传原始 DataFrame 或未白名单字段。
 
 ## 错误处理
 
@@ -179,7 +179,8 @@ market/exchange 必须属于规范词汇：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/G
 | UPSTREAM_TIMEOUT | 504 | 上游整体超时 |
 | UPSTREAM_RATE_LIMITED | 429 | 上游限频 |
 | UPSTREAM_ERROR | 502 | 上游其他错误或契约违背 |
-| QUOTE_NOT_READY | 408 | Tiingo 冷订阅首包未就绪 |
+| QUOTE_NOT_READY | 408 | Tiingo/TqSdk 冷订阅首包未就绪 |
+| CONCURRENCY_LIMIT | 429 | Python adapter 或 TqSdk Runtime 在飞请求达到上限 |
 | STREAM_LIMIT_REACHED | 429 | SSE 客户端达到上限 |
 | CLIENT_RATE_LIMITED | 429 | 入站固定窗口限流 |
 | UPSTREAM_SUBSCRIPTION_LIMIT | 429 | Tiingo 并发订阅 symbol 达到软上限 |

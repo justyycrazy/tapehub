@@ -31,7 +31,7 @@ go build -o tapehub ./cmd/tapehub
 
 ## 凭据驱动注册
 
-七家 Provider 的凭据全部非空（去除首尾空白）才启用：
+七家直连 Provider 的凭据全部非空（去除首尾空白）才启用：
 
 | Provider | 必需变量 |
 | --- | --- |
@@ -45,7 +45,21 @@ go build -o tapehub ./cmd/tapehub
 
 凭据缺失不阻止启动：能力目录保留 `enabled=false`，auto 路由跳过，显式请求返回 `PROVIDER_DISABLED` 并列出缺失变量。
 
-`TAPEHUB_PROVIDER_ENABLED_OVERRIDES` 是 JSON 对象，显式覆盖优先于凭据推断，例如 `{"ths":false,"tiingo":true}`。`true` 不会伪造凭据，实际请求仍可能返回 `PROVIDER_NOT_IMPLEMENTED`。
+`TAPEHUB_PROVIDER_ENABLED_OVERRIDES` 是 JSON 对象，显式覆盖优先于配置推断，例如 `{"ths":false,"tiingo":true}`。`true` 不会伪造凭据或 adapter，实际请求仍可能返回 `PROVIDER_NOT_IMPLEMENTED`。
+
+### Python 远程 Provider
+
+AkShare、Baostock、TqSdk 分别由 `tapehub-akshare-adapter`、`tapehub-baostock-adapter`、`tapehub-tqsdk-adapter` 提供。TapeHub 只读取以下三个 URL；**URL 非空即启用对应 Provider**，留空则目录 disabled 且 auto 跳过：
+
+| Provider | 变量 | Compose 内地址 |
+| --- | --- | --- |
+| akshare | `TAPEHUB_AKSHARE_ADAPTER_URL` | `http://tapehub-akshare-adapter:8000` |
+| baostock | `TAPEHUB_BAOSTOCK_ADAPTER_URL` | `http://tapehub-baostock-adapter:8000` |
+| tqsdk | `TAPEHUB_TQSDK_ADAPTER_URL` | `http://tapehub-tqsdk-adapter:8000` |
+
+容器还需启用同名 profile，例如 `COMPOSE_PROFILES=akshare,baostock,tqsdk`。主 Compose 从 sibling 目录 `../tapehub-adapter` 构建镜像；adapter 不发布宿主机端口，TapeHub 不对可选 adapter 设置硬启动依赖。
+
+`TAPEHUB_TQSDK_AUTH_USER`、`TAPEHUB_TQSDK_AUTH_PASSWORD` 及 TqSdk Runtime 参数只注入 `tapehub-tqsdk-adapter`，由该项目配置模板说明；TapeHub 不读取或保存这些凭据。URL 已配置但 adapter 缺凭据时，tqsdk 仍显示 enabled，数据请求由 adapter 返回 409 `PROVIDER_DISABLED`，执行失败不触发换源。adapter 间不增加内部 API Key 鉴权，边界为 Compose 网络和 TapeHub 现有公共入站鉴权。
 
 Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、PKCS#1/PKCS#8 RSA。Docker 将宿主机 `secrets/futunn_private_key.pem` 映射为容器内 `/run/secrets/futunn_private_key.pem`，Compose 自动使用后者。禁止把私钥提交到仓库、写入镜像或日志。
 
@@ -63,7 +77,10 @@ Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、P
 | `TAPEHUB_CLIENT_RATE_LIMIT_PER_MINUTE` | `0` | 每身份固定 60 秒窗口上限，0 关闭 |
 | `TAPEHUB_PROVIDER_ENABLED_OVERRIDES` | `{}` | Provider 启用覆盖 JSON 对象 |
 | `TAPEHUB_ROUTING_CONFIG_PATH` | 空 | 外部路由 YAML 路径，整体替换内置路由 |
-| `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` | `30` | bars/quotes 应用层总超时 |
+| `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` | `30` | bars/quotes 应用层及远程 HTTP 客户端总超时；Baostock 宽分钟窗口可调到 120 |
+| `TAPEHUB_AKSHARE_ADAPTER_URL` | 空 | 非空启用 AkShare 远程 Provider |
+| `TAPEHUB_BAOSTOCK_ADAPTER_URL` | 空 | 非空启用 Baostock 远程 Provider |
+| `TAPEHUB_TQSDK_ADAPTER_URL` | 空 | 非空启用 TqSdk 远程 Provider；凭据由 adapter 自管 |
 | `TAPEHUB_TIINGO_SUBSCRIPTION_LIMIT` | `8` | forex/crypto 各自并发 symbol 软上限 |
 | `TAPEHUB_TIINGO_FIRST_SNAPSHOT_TIMEOUT` | `5` | Tiingo 冷订阅首包秒数 |
 | `TAPEHUB_STREAM_MAX_CLIENTS` | `8` | SSE 并发客户端上限 |
@@ -71,7 +88,7 @@ Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、P
 | `TAPEHUB_STREAM_HEARTBEAT_SECONDS` | `15` | SSE 心跳间隔 |
 | `TAPEHUB_STREAM_IDLE_TIMEOUT_SECONDS` | `300` | 无行情事件后的本地退订时间 |
 
-Compose 另识别 `TAPEHUB_BIND_HOST` 和 `TAPEHUB_PORT`，它们只控制宿主机发布地址。
+Compose 另识别 `TAPEHUB_BIND_HOST` 和 `TAPEHUB_PORT`，它们只控制宿主机发布地址。Go 镜像构建参数 `GOPROXY` 默认 `https://proxy.golang.org,direct`，网络环境需要时可覆盖，例如 `GOPROXY=https://goproxy.cn,direct docker compose build tapehub`。
 
 ## 自定义路由
 
@@ -85,7 +102,8 @@ Compose 另识别 `TAPEHUB_BIND_HOST` 和 `TAPEHUB_PORT`，它们只控制宿主
 - 日志不记录 API Key、AppKey、签名、私钥、完整行情响应或 WS 订阅帧。
 - 上游异常不穿透 API；错误 details 只保留状态码、业务码和截断消息。
 - 默认无入站鉴权是可信网络/回环部署的边界，不应直接暴露公网。
-- `/health` 无鉴权且不调用上游；其他端点在配置 API Keys 后全部鉴权。
+- `/health` 无鉴权且不调用上游；其他端点在配置 API Keys 后全部鉴权。三个 adapter 的 `/health` 同样不登录 SDK、不访问上游。
+- 三个 adapter 不配置宿主机 `ports`，不实现内部 API Key；TqSdk 账户仅存在于 tqsdk 容器环境，绝不进入内部 RPC。
 - 限流计数是单进程内存状态，不跨实例共享。
 
 ## 测试

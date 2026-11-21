@@ -24,6 +24,7 @@ import (
 	"github.com/YYCrazy/tapehub/internal/providers"
 	"github.com/YYCrazy/tapehub/internal/providers/alphafeed"
 	"github.com/YYCrazy/tapehub/internal/providers/futunn"
+	"github.com/YYCrazy/tapehub/internal/providers/remote"
 	"github.com/YYCrazy/tapehub/internal/providers/ths"
 	"github.com/YYCrazy/tapehub/internal/providers/tickflow"
 	"github.com/YYCrazy/tapehub/internal/providers/tiingo"
@@ -134,6 +135,37 @@ func newTestEnvironmentWithOptions(t *testing.T, overrides map[string]bool, miss
 		}
 	}))
 	t.Cleanup(twelvedataUpstream.Close)
+	akshareUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		var payload map[string]any
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || payload["operation"] != "stock_zh_a_hist" || payload["variant"] != "eastmoney" {
+			writer.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(writer).Encode(map[string]any{"bars": []any{map[string]any{"timestamp": "2026-01-05T00:00:00+08:00", "open": 10.0, "high": 10.3, "low": 9.9, "close": 10.2, "volume": 1234500.0, "amount": 12345678.0, "extensions": map[string]any{"pct_change": 2.0}}}, "source_time": nil, "partial": false})
+	}))
+	t.Cleanup(akshareUpstream.Close)
+	baostockUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		var payload map[string]any
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || payload["operation"] != "history_k_data_plus" || (payload["interval"] != "PT5M" && payload["interval"] != "P1D") {
+			writer.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		timestamp := "2026-01-05T09:35:00+08:00"
+		if payload["interval"] == "P1D" {
+			timestamp = "2026-01-05T00:00:00+08:00"
+		}
+		_ = json.NewEncoder(writer).Encode(map[string]any{"bars": []any{map[string]any{"timestamp": timestamp, "open": 12.64, "high": 12.7, "low": 12.5, "close": 12.56, "volume": 38778949.0, "amount": 486264672.0, "extensions": nil}}, "source_time": nil, "partial": false})
+	}))
+	t.Cleanup(baostockUpstream.Close)
+	tqsdkUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		var payload map[string]any
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || payload["operation"] != "get_quote" {
+			writer.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(writer).Encode(map[string]any{"quote": map[string]any{"timestamp": "2026-11-04T10:14:46.5+08:00", "last_price": 848.24, "bid_price1": 848.26, "bid_volume1": 2.0, "ask_price1": 848.3, "ask_volume1": 2.0, "volume": 200250.0, "amount": 169906871060.0, "extensions": map[string]any{"open_interest": 160306.0}}})
+	}))
+	t.Cleanup(tqsdkUpstream.Close)
 	wsUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		conn, err := websocketAccept(writer, request)
 		if err != nil {
@@ -164,7 +196,7 @@ func newTestEnvironmentWithOptions(t *testing.T, overrides map[string]bool, miss
 	}
 	settings := config.Settings{Version: "test", APIVersion: "v1", CatalogVersion: "1", DeploymentMode: "single", MaxLimit: 5000,
 		APIKeys: []string{"client-key"}, ProviderEnabledOverrides: overrides, THSAPIKey: "ths-key", FutunnAppKey: "futunn-app", FutunnPrivateKeyPath: keyPath, TiingoAPIKey: "tiingo-key",
-		AlphafeedAPIKey: "alphafeed-key", TickflowAPIKey: "tickflow-key", TushareToken: "tushare-token", TwelvedataAPIKey: "twelvedata-key",
+		AlphafeedAPIKey: "alphafeed-key", TickflowAPIKey: "tickflow-key", TushareToken: "tushare-token", TwelvedataAPIKey: "twelvedata-key", AkshareAdapterURL: akshareUpstream.URL, BaostockAdapterURL: baostockUpstream.URL, TqsdkAdapterURL: tqsdkUpstream.URL,
 		UpstreamTimeout: 2 * time.Second, TiingoSubscriptionLimit: 8, TiingoFirstSnapshotTimeout: 2 * time.Second, StreamMaxClients: 8, StreamQueueSize: 64, StreamHeartbeat: 50 * time.Millisecond, StreamIdleTimeout: 5 * time.Second}
 	for _, name := range missingCreds {
 		switch name {
@@ -182,7 +214,7 @@ func newTestEnvironmentWithOptions(t *testing.T, overrides map[string]bool, miss
 			settings.TwelvedataAPIKey = ""
 		}
 	}
-	names := []string{"ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata"}
+	names := []string{"ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata", "akshare", "baostock", "tqsdk"}
 	manifests := make([]providers.Manifest, 0, len(names))
 	for _, name := range names {
 		manifest, err := providers.LoadManifest(configs.FS, "providers/"+name+".yaml")
@@ -205,6 +237,9 @@ func newTestEnvironmentWithOptions(t *testing.T, overrides map[string]bool, miss
 		"tickflow":   tickflow.NewWithClient(manifests[4], settings, tickflowUpstream.URL, tickflowUpstream.Client()),
 		"tushare":    tushare.NewWithClient(manifests[5], settings, tushareUpstream.URL, tushareUpstream.Client()),
 		"twelvedata": twelvedata.NewWithClient(manifests[6], settings, twelvedataUpstream.URL, twelvedataUpstream.Client()),
+		"akshare":    remote.NewWithClient("akshare", manifests[7], akshareUpstream.URL, akshareUpstream.Client()),
+		"baostock":   remote.NewWithClient("baostock", manifests[8], baostockUpstream.URL, baostockUpstream.Client()),
+		"tqsdk":      remote.NewWithClient("tqsdk", manifests[9], tqsdkUpstream.URL, tqsdkUpstream.Client()),
 	}
 	registry, err := providers.NewRegistry(settings, manifests, adapters, routing)
 	if err != nil {
@@ -260,10 +295,31 @@ func TestHTTPEndToEnd(t *testing.T) {
 		}
 	})
 	t.Run("ths bars", func(t *testing.T) {
-		params := url.Values{"provider": {"auto"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600000"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}}
+		params := url.Values{"provider": {"ths"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600000"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}}
 		status, content, _ := environment.request(t, "/v1/market/bars", params)
 		if status != 200 || !strings.Contains(string(content), `"provider":"ths"`) || !strings.Contains(string(content), `"close":10.5`) {
 			t.Fatalf("unexpected bars %d %s", status, content)
+		}
+	})
+	t.Run("baostock daily bars via auto routing", func(t *testing.T) {
+		params := url.Values{"provider": {"auto"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600000"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-06T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"baostock"`) || !strings.Contains(string(content), `"close":12.56`) {
+			t.Fatalf("unexpected default bars %d %s", status, content)
+		}
+	})
+	t.Run("akshare bars through remote adapter", func(t *testing.T) {
+		params := url.Values{"provider": {"akshare"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600000"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-31T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"akshare"`) || !strings.Contains(string(content), `"variant":"eastmoney"`) || !strings.Contains(string(content), `"pct_change":2`) {
+			t.Fatalf("unexpected remote bars %d %s", status, content)
+		}
+	})
+	t.Run("baostock minute bars through remote adapter", func(t *testing.T) {
+		params := url.Values{"provider": {"baostock"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600000"}, "interval": {"PT5M"}, "start": {"2026-01-05T00:00:00+08:00"}, "end": {"2026-01-05T23:59:59+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"baostock"`) || !strings.Contains(string(content), `"timestamp":"2026-01-05T09:35:00+08:00"`) {
+			t.Fatalf("unexpected remote minute bars %d %s", status, content)
 		}
 	})
 	t.Run("futunn quote", func(t *testing.T) {
@@ -271,6 +327,13 @@ func TestHTTPEndToEnd(t *testing.T) {
 		status, content, _ := environment.request(t, "/v1/market/quotes", params)
 		if status != 200 || !strings.Contains(string(content), `"provider":"futunn"`) || !strings.Contains(string(content), `"last_price":200.5`) {
 			t.Fatalf("unexpected quote %d %s", status, content)
+		}
+	})
+	t.Run("tqsdk quote through remote adapter", func(t *testing.T) {
+		params := url.Values{"provider": {"tqsdk"}, "asset_type": {"contract"}, "instrument": {"CN-SHFE-AU2612"}}
+		status, content, _ := environment.request(t, "/v1/market/quotes", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"tqsdk"`) || !strings.Contains(string(content), `"last_price":848.24`) || !strings.Contains(string(content), `"open_interest":160306`) {
+			t.Fatalf("unexpected remote quote %d %s", status, content)
 		}
 	})
 	t.Run("tiingo bars", func(t *testing.T) {
@@ -295,9 +358,8 @@ func TestHTTPEndToEnd(t *testing.T) {
 			t.Fatalf("unexpected bars %d %s", status, content)
 		}
 	})
-	t.Run("alphafeed quote via auto routing", func(t *testing.T) {
-		// HK stock quotes 缺省链 [alphafeed, tickflow, futunn]：alphafeed 缺省
-		params := url.Values{"asset_type": {"stock"}, "instrument": {"HK-HKEX-00700"}}
+	t.Run("alphafeed quote via explicit provider", func(t *testing.T) {
+		params := url.Values{"provider": {"alphafeed"}, "asset_type": {"stock"}, "instrument": {"HK-HKEX-00700"}}
 		status, content, _ := environment.request(t, "/v1/market/quotes", params)
 		if status != 200 || !strings.Contains(string(content), `"provider":"alphafeed"`) || !strings.Contains(string(content), `"last_price":20.25`) {
 			t.Fatalf("unexpected quote %d %s", status, content)
@@ -326,12 +388,11 @@ func TestHTTPEndToEnd(t *testing.T) {
 			t.Fatalf("expected 422 UNSUPPORTED_CAPABILITY, got %d %s", status, content)
 		}
 	})
-	t.Run("minute bars auto route to twelvedata via capability filter", func(t *testing.T) {
-		// US stock PT1M 缺省链 [twelvedata, alphafeed, tickflow, futunn]：
-		// alphafeed/tickflow 不声明分钟族，能力过滤后落到 twelvedata
+	t.Run("minute bars auto route to futunn", func(t *testing.T) {
+		// US stock PT1M 缺省链首位为 futunn，不再等待能力过滤落到 twelvedata
 		params := url.Values{"asset_type": {"stock"}, "instrument": {"US-NASDAQ-AAPL"}, "interval": {"PT1M"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}}
 		status, content, _ := environment.request(t, "/v1/market/bars", params)
-		if status != 200 || !strings.Contains(string(content), `"provider":"twelvedata"`) {
+		if status != 200 || !strings.Contains(string(content), `"provider":"futunn"`) {
 			t.Fatalf("unexpected bars %d %s", status, content)
 		}
 	})
@@ -360,12 +421,12 @@ func TestHTTPEndToEnd(t *testing.T) {
 func TestDisabledProviderExplicitRequest(t *testing.T) {
 	// 凭据缺失时目录仍可见 enabled=false；auto 路由跳过；显式请求返回
 	// PROVIDER_DISABLED 并列出缺失变量
-	environment := newTestEnvironmentWithOptions(t, map[string]bool{"alphafeed": false}, nil)
+	environment := newTestEnvironmentWithOptions(t, map[string]bool{"alphafeed": false, "futunn": false}, nil)
 	status, content, _ := environment.request(t, "/v1/market/bars", url.Values{"provider": {"alphafeed"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600519"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}})
 	if status != 409 || !strings.Contains(string(content), domain.CodeProviderDisabled) {
 		t.Fatalf("expected 409 PROVIDER_DISABLED, got %d %s", status, content)
 	}
-	// auto 路由跳过 alphafeed，落到 tickflow
+	// auto 路由跳过 disabled 的 futunn/alphafeed，落到 tickflow
 	status, content, _ = environment.request(t, "/v1/market/bars", url.Values{"asset_type": {"stock"}, "instrument": {"HK-HKEX-00700"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}})
 	if status != 200 || !strings.Contains(string(content), `"provider":"tickflow"`) {
 		t.Fatalf("auto should skip disabled alphafeed, got %d %s", status, content)

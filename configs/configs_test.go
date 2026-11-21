@@ -10,7 +10,7 @@ import (
 )
 
 func TestEmbeddedConfiguration(t *testing.T) {
-	for _, name := range []string{"ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata"} {
+	for _, name := range []string{"ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata", "akshare", "baostock", "tqsdk"} {
 		manifest, err := providers.LoadManifest(configs.FS, "providers/"+name+".yaml")
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -33,7 +33,23 @@ func TestComposeYAML(t *testing.T) {
 	if err := yaml.Unmarshal(content, &document); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := document["services"].(map[string]any)["tapehub"]; !ok {
+	services := document["services"].(map[string]any)
+	if _, ok := services["tapehub"]; !ok {
 		t.Fatal("compose tapehub service is missing")
+	}
+	tapehubEnvironment := services["tapehub"].(map[string]any)["environment"].(map[string]any)
+	for _, forbidden := range []string{"TAPEHUB_TQSDK_AUTH_USER", "TAPEHUB_TQSDK_AUTH_PASSWORD", "TAPEHUB_ADAPTER_API_KEY"} {
+		if _, exists := tapehubEnvironment[forbidden]; exists {
+			t.Fatalf("tapehub must not receive %s", forbidden)
+		}
+	}
+	for _, name := range []string{"tapehub-akshare-adapter", "tapehub-baostock-adapter", "tapehub-tqsdk-adapter"} {
+		service, ok := services[name].(map[string]any)
+		if !ok {
+			t.Fatalf("compose %s service is missing", name)
+		}
+		if _, published := service["ports"]; published {
+			t.Fatalf("%s must not publish host ports", name)
+		}
 	}
 }

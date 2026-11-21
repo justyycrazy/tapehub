@@ -2,7 +2,7 @@
 
 ## 项目定位
 
-Go 编写的统一行情数据网关，目标运行环境为 Docker。当前实现 `ths`、`futunn`、`tiingo`、`alphafeed`、`tickflow`、`tushare`、`twelvedata` 七家 Provider，业务为历史 K 线、实时快照和 Tiingo SSE 快照流；不做数据库、行情落盘、定时任务、多进程分布式部署或前端。
+Go 编写的统一行情数据网关，目标运行环境为 Docker。当前实现 `ths`、`futunn`、`tiingo`、`alphafeed`、`tickflow`、`tushare`、`twelvedata` 七家直连 Provider，并通过 sibling 项目 `tapehub-adapter` 接入 `akshare`、`baostock`、`tqsdk` 三家 Python Provider，业务为历史 K 线、实时快照和 Tiingo SSE 快照流；不做数据库、行情落盘、定时任务、多进程分布式部署或前端。
 
 对外契约见 `docs/api.md`；运行与配置见 `docs/operations.md`；上游事实见 `docs/providers/<name>.md`。修改敏感行为前先读对应文档，并同步更新文档。
 
@@ -33,8 +33,9 @@ cmd → httpapi → application → domain
 - `internal/domain/`：统一模型、标准代码、周期和错误；禁止依赖 HTTP、配置或 Provider。
 - `internal/application/`：路由、查询、流生命周期、标的解析；源码不得出现具体 Provider 名称，不允许 Provider 特判。
 - `internal/httpapi/`：参数解析、鉴权、限流、JSON/SSE；生产代码不得 import 具体适配器。
-- `internal/providers/`：Port、manifest、注册表和共享组件；`<name>/` 内封装该上游所有特殊行为。
-- `cmd/tapehub/`：唯一依赖组装入口，负责 embed 配置、构造七家适配器和优雅停机。
+- `internal/providers/`：Port、manifest、注册表和共享组件；`<name>/` 内封装该上游所有特殊行为；`remote/` 是三家 Python Provider 共用的内部 REST 客户端。
+- `cmd/tapehub/`：唯一依赖组装入口，负责 embed 配置、构造十家适配器和优雅停机。
+- `tapehub-adapter/`（sibling 仓库）：`common/` 定义内部 DTO，`akshare/`、`baostock/`、`tqsdk/` 各自封装 SDK 调用、字段/单位/时间映射和运行态；Python 侧不再维护公共路由、分页或第二份 manifest。
 
 ## 能力与路由
 
@@ -42,7 +43,7 @@ cmd → httpapi → application → domain
 - capability 用于目录和公共路由；operation match 必须显式包含 data_type/market/asset_type/interval/adjust/variant，无意义维度用 null。
 - `configs/routing.yaml` 按三维声明完整回退链；auto 仅在选源阶段回退，执行失败不换源。
 - 注册时校验缺失、重复、未知引用和无路由能力，错误必须启动失败。
-- 缺凭据时目录仍可见但 disabled；显式 override 优先于凭据推断。
+- 直连 Provider 缺凭据时目录仍可见但 disabled；远程三家仅由各自 `TAPEHUB_<NAME>_ADAPTER_URL` 非空启用；显式 override 优先。TqSdk 凭据只注入 tqsdk adapter，adapter 缺凭据时数据请求返回 `PROVIDER_DISABLED`，执行阶段不换源。
 
 ## Provider 改动规则
 

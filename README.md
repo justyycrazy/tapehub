@@ -1,24 +1,24 @@
 # tapehub
 
-TapeHub 是使用 Go 编写的统一行情数据网关：对外提供 REST/SSE API，通过适配器接入行情数据源，当前内置 **THS（同花顺）、Futu（富途，Provider 名 `futunn`）、Tiingo、AlphaFeed、TickFlow、Tushare 和 Twelve Data** 七家。
+TapeHub 是使用 Go 编写的统一行情数据网关：对外提供 REST/SSE API，通过适配器接入行情数据源。当前内置 **THS（同花顺）、Futu（富途，Provider 名 `futunn`）、Tiingo、AlphaFeed、TickFlow、Tushare 和 Twelve Data** 七家直连 Provider，并通过 sibling 项目 `tapehub-adapter` 接入 **AkShare、Baostock、TqSdk** 三家 Python Provider。
 
 当前版本实现历史 K 线、实时快照、Tiingo 实时快照流、能力目录与本地标的解析；不建设数据库、行情落盘、定时任务或多进程分布式系统。
 
 ```text
 统一请求 → 参数校验 → 能力与 auto 路由 → Provider 请求映射
-→ 上游 REST / WebSocket → 统一模型 → 排序分页 / SSE → 响应
+→ 直连上游 REST / WebSocket 或 Python adapter → 统一模型 → 排序分页 / SSE → 响应
 ```
 
 ## 文档
 
 - [docs/api.md](docs/api.md)：端点、参数、时间/分页约定、SSE 与错误码。
 - [docs/operations.md](docs/operations.md)：Go/Docker 运行、环境变量和安全边界。
-- [docs/providers/](docs/providers/)：七家上游的能力、代码映射和行为定案（ths/futunn/tiingo/alphafeed/tickflow/tushare/twelvedata）。
+- [docs/providers/](docs/providers/)：十家上游的能力、代码映射和行为定案（含 akshare/baostock/tqsdk）。
 - [AGENTS.md](AGENTS.md)：开发边界与测试命令。
 
 ## Docker 快速开始
 
-要求 Docker 与 Docker Compose。复制配置模板，按需填写凭据；七家凭据都可以留空，服务仍会启动，对应 Provider 在能力目录中显示 `enabled=false`。
+要求 Docker 与 Docker Compose。复制配置模板，按需填写凭据；七家直连 Provider 的凭据都可以留空，服务仍会启动，对应 Provider 在能力目录中显示 `enabled=false`。三家 Python Provider 由各自的 adapter URL 和同名 Compose profile 启用。
 
 ```bash
 cp .env.example .env
@@ -28,7 +28,13 @@ cp .env.example .env
 docker compose up --build -d
 docker compose ps
 curl http://127.0.0.1:8000/health
+
+# 可选：启用 AkShare（.env 中同时设置）
+# COMPOSE_PROFILES=akshare
+# TAPEHUB_AKSHARE_ADAPTER_URL=http://tapehub-akshare-adapter:8000
 ```
+
+完整部署时 Compose 从 sibling 目录 `../tapehub-adapter` 构建三个适配器镜像。adapter 不发布宿主机端口；TqSdk 账户只注入 `tapehub-tqsdk-adapter`，配置项见该项目的 `.env.example`。
 
 Compose 默认只发布到 `127.0.0.1:8000`，容器内服务监听 `:8000`。`./secrets` 以只读方式挂载到 `/run/secrets`，私钥不会进入镜像。停止服务：
 
@@ -116,7 +122,8 @@ curl --get 'http://127.0.0.1:8000/v1/market/bars' \
 
 - `configs/providers/*.yaml` 同时驱动能力目录和内部 operation 路由；缺失、重复或不完整配置启动即失败。
 - `configs/routing.yaml` 显式声明每个 `(data_type, market, asset_type)` 的回退链；auto 只在路由选择阶段回退，上游执行失败不换源。
-- 凭据缺失时能力仍可见、auto 跳过；显式请求返回 `PROVIDER_DISABLED`。显式 enabled override 优先于凭据推断。
+- 直连 Provider 凭据缺失时能力仍可见、auto 跳过；远程三家仅以 adapter URL 非空启用。显式 enabled override 优先于配置推断。
+- AkShare/Baostock/TqSdk 各运行一个独立 Python 容器；Python 负责 SDK 方言转换，Go 保留公共路由、闭区间复核、排序分页和响应。TqSdk 本期只提供 bars/quotes，不提供 SSE。
 - 全市场行情时间统一输出北京时间（`+08:00`）；缺失数值为 `null`，不以 0 冒充。
 - Tiingo 快照和 SSE 共用每资产类型一个 WS Runtime，支持引用计数、首包超时、延迟退订、断连重订和慢客户端 quote 丢旧保新。
 - AlphaFeed/TickFlow/Tushare/Twelve Data 均为直连 REST 适配器，全部按官方 REST 文档核实（不依赖任何上游 SDK）；逐家行为定案记录在 `docs/providers/<name>.md`。

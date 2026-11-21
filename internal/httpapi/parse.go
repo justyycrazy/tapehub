@@ -126,7 +126,7 @@ func parseVariant(value string) (string, error) {
 		return "", nil
 	}
 	switch strings.ToLower(value) {
-	case "ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata":
+	case "ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata", "akshare", "baostock", "tqsdk", "eastmoney", "sina", "tencent":
 		return strings.ToLower(value), nil
 	default:
 		return "", domain.InvalidRequest("variant", "unknown variant "+strconv.Quote(value))

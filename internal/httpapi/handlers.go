@@ -65,7 +65,7 @@ func capabilityView(record *providers.Record) map[string]any {
 	for _, capability := range record.Manifest.Capabilities {
 		for _, asset := range capability.AssetTypes {
 			if _, ok := defaults[string(asset)]; !ok {
-				defaults[string(asset)] = record.Manifest.DefaultVariant
+				defaults[string(asset)] = record.Manifest.DefaultVariantFor(asset)
 			}
 		}
 	}

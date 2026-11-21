@@ -46,10 +46,11 @@ type Operation struct {
 }
 
 type Manifest struct {
-	Provider       string       `yaml:"provider" json:"provider"`
-	DefaultVariant string       `yaml:"default_variant" json:"-"`
-	Capabilities   []Capability `yaml:"capabilities" json:"capabilities"`
-	Operations     []Operation  `yaml:"operations" json:"-"`
+	Provider              string            `yaml:"provider" json:"provider"`
+	DefaultVariant        string            `yaml:"default_variant" json:"-"`
+	DefaultVariantByAsset map[string]string `yaml:"default_variant_by_asset" json:"-"`
+	Capabilities          []Capability      `yaml:"capabilities" json:"capabilities"`
+	Operations            []Operation       `yaml:"operations" json:"-"`
 }
 
 func LoadManifest(files fs.FS, path string) (Manifest, error) {
@@ -63,6 +64,30 @@ func LoadManifest(files fs.FS, path string) (Manifest, error) {
 	}
 	if manifest.Provider == "" || manifest.DefaultVariant == "" || len(manifest.Capabilities) == 0 {
 		return Manifest{}, fmt.Errorf("manifest %s is incomplete", path)
+	}
+	validAssets := map[string]bool{}
+	variantsByAsset := map[string]map[string]bool{}
+	for _, capability := range manifest.Capabilities {
+		for _, asset := range capability.AssetTypes {
+			validAssets[string(asset)] = true
+			if variantsByAsset[string(asset)] == nil {
+				variantsByAsset[string(asset)] = map[string]bool{}
+			}
+			for _, variant := range capability.Variants {
+				variantsByAsset[string(asset)][variant] = true
+			}
+		}
+	}
+	for asset := range validAssets {
+		variant := manifest.DefaultVariantFor(domain.AssetType(asset))
+		if !variantsByAsset[asset][variant] {
+			return Manifest{}, fmt.Errorf("manifest %s has invalid default variant for asset %s", path, asset)
+		}
+	}
+	for asset, variant := range manifest.DefaultVariantByAsset {
+		if !validAssets[asset] || !variantsByAsset[asset][variant] {
+			return Manifest{}, fmt.Errorf("manifest %s has unknown default variant override %s=%s", path, asset, variant)
+		}
 	}
 	seen := map[string]bool{}
 	for _, operation := range manifest.Operations {
@@ -97,6 +122,13 @@ func ResolveOperation(manifest Manifest, dataType domain.DataType, market string
 		return operation.Operation, true
 	}
 	return "", false
+}
+
+func (m Manifest) DefaultVariantFor(asset domain.AssetType) string {
+	if variant := m.DefaultVariantByAsset[string(asset)]; variant != "" {
+		return variant
+	}
+	return m.DefaultVariant
 }
 
 func (m Manifest) SupportsCombination(dataType domain.DataType, market string, asset domain.AssetType) bool {
