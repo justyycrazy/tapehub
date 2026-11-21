@@ -1,0 +1,126 @@
+package providers
+
+import (
+	"fmt"
+	"io/fs"
+	"time"
+
+	"github.com/YYCrazy/tapehub/internal/domain"
+	"gopkg.in/yaml.v3"
+)
+
+type History struct {
+	Start         *time.Time `yaml:"start" json:"start"`
+	End           *time.Time `yaml:"end" json:"end"`
+	RetentionDays *int       `yaml:"retention_days" json:"retention_days"`
+}
+
+type IntervalEntry struct {
+	Code    string  `yaml:"code" json:"code"`
+	History History `yaml:"history" json:"history"`
+}
+
+type Capability struct {
+	DataType    domain.DataType    `yaml:"data_type" json:"data_type"`
+	Markets     []string           `yaml:"markets" json:"markets"`
+	AssetTypes  []domain.AssetType `yaml:"asset_types" json:"asset_types"`
+	Delivery    []string           `yaml:"delivery" json:"delivery"`
+	Variants    []string           `yaml:"variants" json:"variants"`
+	Intervals   []IntervalEntry    `yaml:"intervals" json:"intervals"`
+	Adjustments []domain.Adjust    `yaml:"adjustments" json:"adjustments"`
+	Fields      []string           `yaml:"fields" json:"fields"`
+}
+
+type OperationMatch struct {
+	DataType  domain.DataType  `yaml:"data_type"`
+	Market    string           `yaml:"market"`
+	AssetType domain.AssetType `yaml:"asset_type"`
+	Interval  *string          `yaml:"interval"`
+	Adjust    *domain.Adjust   `yaml:"adjust"`
+	Variant   string           `yaml:"variant"`
+}
+
+type Operation struct {
+	Match     OperationMatch `yaml:"match"`
+	Operation string         `yaml:"operation"`
+}
+
+type Manifest struct {
+	Provider       string       `yaml:"provider" json:"provider"`
+	DefaultVariant string       `yaml:"default_variant" json:"-"`
+	Capabilities   []Capability `yaml:"capabilities" json:"capabilities"`
+	Operations     []Operation  `yaml:"operations" json:"-"`
+}
+
+func LoadManifest(files fs.FS, path string) (Manifest, error) {
+	content, err := fs.ReadFile(files, path)
+	if err != nil {
+		return Manifest{}, err
+	}
+	var manifest Manifest
+	if err := yaml.Unmarshal(content, &manifest); err != nil {
+		return Manifest{}, fmt.Errorf("parse %s: %w", path, err)
+	}
+	if manifest.Provider == "" || manifest.DefaultVariant == "" || len(manifest.Capabilities) == 0 {
+		return Manifest{}, fmt.Errorf("manifest %s is incomplete", path)
+	}
+	seen := map[string]bool{}
+	for _, operation := range manifest.Operations {
+		interval, adjust := "<nil>", "<nil>"
+		if operation.Match.Interval != nil {
+			interval = *operation.Match.Interval
+		}
+		if operation.Match.Adjust != nil {
+			adjust = string(*operation.Match.Adjust)
+		}
+		key := fmt.Sprintf("%s/%s/%s/%s/%s/%s", operation.Match.DataType, operation.Match.Market, operation.Match.AssetType, interval, adjust, operation.Match.Variant)
+		if seen[key] {
+			return Manifest{}, fmt.Errorf("manifest %s has duplicate operation %s", path, key)
+		}
+		seen[key] = true
+	}
+	return manifest, nil
+}
+
+func ResolveOperation(manifest Manifest, dataType domain.DataType, market string, asset domain.AssetType, interval *string, adjust *domain.Adjust, variant string) (string, bool) {
+	for _, operation := range manifest.Operations {
+		match := operation.Match
+		if match.DataType != dataType || match.Market != market || match.AssetType != asset || match.Variant != variant {
+			continue
+		}
+		if (match.Interval == nil) != (interval == nil) || (match.Interval != nil && *match.Interval != *interval) {
+			continue
+		}
+		if (match.Adjust == nil) != (adjust == nil) || (match.Adjust != nil && *match.Adjust != *adjust) {
+			continue
+		}
+		return operation.Operation, true
+	}
+	return "", false
+}
+
+func (m Manifest) SupportsCombination(dataType domain.DataType, market string, asset domain.AssetType) bool {
+	for _, capability := range m.Capabilities {
+		if capability.DataType == dataType && contains(capability.Markets, market) && containsAsset(capability.AssetTypes, asset) {
+			return true
+		}
+	}
+	return false
+}
+
+func contains(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
+}
+func containsAsset(values []domain.AssetType, target domain.AssetType) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
+}

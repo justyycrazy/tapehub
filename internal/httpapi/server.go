@@ -1,0 +1,160 @@
+package httpapi
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/YYCrazy/tapehub/internal/application"
+	"github.com/YYCrazy/tapehub/internal/config"
+	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/YYCrazy/tapehub/internal/providers"
+)
+
+type contextKey string
+
+const requestIDKey contextKey = "request_id"
+
+type Server struct {
+	settings config.Settings
+	registry *providers.Registry
+	market   *application.MarketService
+	streams  *application.StreamService
+	mux      *http.ServeMux
+	logger   *slog.Logger
+	limiter  *fixedWindowLimiter
+}
+
+func NewServer(settings config.Settings, registry *providers.Registry, logger *slog.Logger) *Server {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	router := application.NewProviderRouter(registry)
+	server := &Server{settings: settings, registry: registry, market: application.NewMarketService(router, settings.UpstreamTimeout), streams: application.NewStreamService(router, settings.StreamMaxClients, settings.StreamHeartbeat, settings.StreamIdleTimeout), mux: http.NewServeMux(), logger: logger, limiter: newFixedWindowLimiter()}
+	server.routes()
+	return server
+}
+
+func (s *Server) routes() {
+	s.mux.HandleFunc("GET /health", s.health)
+	s.mux.HandleFunc("GET /v1/capabilities", s.capabilities)
+	s.mux.HandleFunc("GET /v1/providers/{provider}/capabilities", s.providerCapabilities)
+	s.mux.HandleFunc("GET /v1/market/bars", s.bars)
+	s.mux.HandleFunc("GET /v1/market/quotes", s.quotes)
+	s.mux.HandleFunc("GET /v1/market/quotes/stream", s.quoteStream)
+	s.mux.HandleFunc("GET /v1/instruments/resolve", s.resolveInstruments)
+}
+
+func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	started := time.Now()
+	requestID := newRequestID()
+	request = request.WithContext(context.WithValue(request.Context(), requestIDKey, requestID))
+	writer.Header().Set("X-Request-ID", requestID)
+	tracked := &statusWriter{ResponseWriter: writer, status: http.StatusOK}
+	if request.URL.Path != "/health" {
+		identity, ok := s.authenticate(request)
+		if !ok {
+			writeError(tracked, request, domain.NewError(domain.CodeUnauthorized, "API key is missing or invalid.", 401, nil))
+			return
+		}
+		if s.settings.ClientRateLimitPerMinute > 0 {
+			retry, limited := s.limiter.hit(identity, s.settings.ClientRateLimitPerMinute, time.Now())
+			if limited {
+				tracked.Header().Set("Retry-After", retry)
+				writeError(tracked, request, domain.NewError(domain.CodeClientRateLimited, "Client rate limit exceeded.", 429, map[string]any{"retry_after": retry}))
+				return
+			}
+		}
+	}
+	s.mux.ServeHTTP(tracked, request)
+	s.logger.Info("http request", "request_id", requestID, "method", request.Method, "path", request.URL.Path, "status", tracked.status, "duration_ms", time.Since(started).Milliseconds())
+}
+
+func (s *Server) authenticate(request *http.Request) (string, bool) {
+	if len(s.settings.APIKeys) == 0 {
+		return "anonymous", true
+	}
+	provided := request.Header.Get("X-Api-Key")
+	for _, key := range s.settings.APIKeys {
+		if subtle.ConstantTimeCompare([]byte(provided), []byte(key)) == 1 {
+			return key, true
+		}
+	}
+	return "anonymous", false
+}
+
+func newRequestID() string {
+	content := make([]byte, 12)
+	if _, err := rand.Read(content); err != nil {
+		return "req_" + hex.EncodeToString([]byte(time.Now().String()))[:24]
+	}
+	return "req_" + hex.EncodeToString(content)
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(status int) {
+	w.status = status
+	w.ResponseWriter.WriteHeader(status)
+}
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func requestID(request *http.Request) string {
+	value, _ := request.Context().Value(requestIDKey).(string)
+	return value
+}
+
+func writeJSON(writer http.ResponseWriter, status int, payload any) {
+	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
+	writer.WriteHeader(status)
+	_ = json.NewEncoder(writer).Encode(payload)
+}
+
+func writeError(writer http.ResponseWriter, request *http.Request, err error) {
+	var domainErr *domain.Error
+	if !errors.As(err, &domainErr) {
+		domainErr = domain.NewError(domain.CodeUpstreamError, "Upstream request failed.", 502, nil)
+	}
+	writeJSON(writer, domainErr.HTTPStatus, map[string]any{"error": map[string]any{"code": domainErr.Code, "message": domainErr.Message, "request_id": requestID(request), "details": domainErr.Details}})
+}
+
+func (s *Server) CloseStreams() { s.streams.Close() }
+
+type window struct {
+	started time.Time
+	count   int
+}
+type fixedWindowLimiter struct {
+	mu      sync.Mutex
+	windows map[string]window
+}
+
+func newFixedWindowLimiter() *fixedWindowLimiter {
+	return &fixedWindowLimiter{windows: map[string]window{}}
+}
+func (l *fixedWindowLimiter) hit(identity string, limit int, now time.Time) (string, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	current := l.windows[identity]
+	if current.started.IsZero() || now.Sub(current.started) >= time.Minute {
+		current = window{started: now}
+	}
+	current.count++
+	l.windows[identity] = current
+	if current.count <= limit {
+		return "", false
+	}
+	retry := max(1, int((time.Minute-now.Sub(current.started)).Seconds()+0.5))
+	return strconv.Itoa(retry), true
+}

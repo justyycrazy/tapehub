@@ -1,0 +1,86 @@
+# Twelve Data（twelvedata）
+
+全球行情数据商 Twelve Data 的适配器：GLOBAL 外汇/加密货币与美股（个股/ETF）历史 K 线（REST）与 GLOBAL 外汇/加密货币实时快照（REST）。
+
+## 概要
+
+- 接入方式：官方 REST API（`GET https://api.twelvedata.com/time_series`、`GET /quote`），官方文档 <https://twelvedata.com/docs/>（按官方文档逐参数核实）；
+- Go 实现：直连 REST，经共享 `http.Client` 与 `context.Context`；认证经 `Authorization: apikey <key>` 请求头（官方文档推荐的两种形态之一，Key 不进入 URL 与日志）；
+- 凭据变量：`TAPEHUB_TWELVEDATA_API_KEY`（历史与实时共用；只经内存使用，绝不写日志）；未配置不启用——能力目录仍可见（`enabled=false`），auto 路由跳过，显式请求返回 `PROVIDER_DISABLED`；
+- 变体体系：单接口 Provider，`variants` 与 `default_variant` 均为 `twelvedata`——缺省请求即可路由，也可显式传 `variant=twelvedata`；
+- 本文只记录本 Provider 专属行为：跨 Provider 通用 API 约定见 `../api.md`，环境变量全表见 `../operations.md`，缺省回退链顺序以 `configs/routing.yaml` 为准。
+
+## 能力与上游映射
+
+以 `configs/providers/twelvedata.yaml` 的 capabilities/operations 为准；全部 bars 组合调用同一上游接口 `GET /time_series`（美股额外显式传 `exchange` 与 `adjust`），全部 quotes 组合的上游接口为 `GET /quote`。
+
+| data_type | 资产类型（市场，变体 twelvedata） | 周期 | adjust | history.start（北京时间零点，实测估计） | 标准字段 |
+| --- | --- | --- | --- | --- | --- |
+| bars | forex（GLOBAL） | 全 12 周期（见下） | none | 1m 2020-04-01；5m 2020-03-01；15m/30m/45m/1h/2h/4h/8h 2020-01-01；P1D 2003-12-01；P1W/P1M 2000-01-01 | open/high/low/close（无 volume/amount） |
+| bars | crypto（GLOBAL） | 全 12 周期 | none | 1m 2020-04-01；5m 2020-03-01；15m 2020-02-01；30m/45m/1h/2h/4h/8h 2020-01-01；P1D/P1W/P1M 2020-01-01 | open/high/low/close（无 amount） |
+| bars | stock（US） | 全 12 周期 | none/qfq | 1m 2020-04-01；5m 2020-02-01；15m/30m/45m 2019-11-01；1h 2019-02-01；2h/4h/8h 2019-07-01；P1D/P1W/P1M 2000-01-01 | OHLCV（amount 恒 null） |
+| bars | etf（US） | 全 12 周期 | none/qfq | 1m 2020-04-01；5m/15m/30m/45m/1h/2h/4h/8h 2020-02-01；P1D/P1W/P1M 2000-01-01 | OHLCV（amount 恒 null） |
+| quotes | forex/crypto（GLOBAL） | 无周期维度（声明为空） | 无复权维度（声明为空） | 不适用 | timestamp、last_price |
+
+- 「全 12 周期」＝ `PT1M/PT5M/PT15M/PT30M/PT45M/PT1H/PT2H/PT4H/PT8H/P1D/P1W/P1M`（对应上游完整枚举 1min/5min/15min/30min/45min/1h/2h/4h/8h/1day/1week/1month，官方文档核实）；
+- 上游 values 元素字段（datetime/open/high/low/close/volume）均为**字符串**，标准化为数值；缺失/NaN → `null`；
+- history.start 统一口径（实测估计）：实测早于 **2000-01-01** 的 forex/US 深库统一按 2000-01-01 声明（深库不精确锚定、保守上界）；实测早于 **2020-01-01** 的 crypto 统一按 2020-01-01 声明；其余取实测估计月份的 1 日零点（月首对齐）；
+- crypto 的 volume 上游可能缺失 → `null`（能力 fields 不含 volume）。
+
+## 标的代码映射
+
+- 外汇：`GLOBAL-OTC-EUR/USD → symbol "EUR/USD"`（ISO 4217 货币对，斜杠分隔；exchange 段限定 `OTC`——场外聚合报价）；
+- 加密货币：`GLOBAL-CRYPTO-BTC/USD → symbol "BTC/USD"`（聚合对；exchange 段限定 `CRYPTO`；交易所专属对与 `exchange` 筛选参数暂不支持）；
+- 美股：`US-NASDAQ-AAPL → symbol=AAPL + exchange=NASDAQ`（交易所原生 ticker 原样透传 + 显式传 `exchange` 消歧同名 ticker）；
+  - exchange 段白名单 **NYSE/NASDAQ/CBOE**；OTC 粉单（数据质量差）与 IEX（目录仅 65 个标的）不接入；
+- 拒绝范围：仅支持上表资产类型与命名空间，其余抛 `UNSUPPORTED_CAPABILITY`；**CN/HK 不声明**——上游免费档（Basic）可用标的各仅 1 个（其余为 Pro/Venture 门槛 404），且官方交易所页标注 XSHG/XSHE 为 EOD-only；升档后再实测回填。
+
+## 周期 / 复权 / 单位映射
+
+- 周期映射（12 个全量声明；周期代码之间不做换算，`PT1M` ≠ `P1M`）：`PT1M→1min`、`PT5M→5min`、`PT15M→15min`、`PT30M→30min`、`PT45M→45min`、`PT1H→1h`、`PT2H→2h`、`PT4H→4h`、`PT8H→8h`、`P1D→1day`、`P1W→1week`、`P1M→1month`；
+- 复权映射（仅美股资产类型传参；外汇/加密货币无复权概念不传）：
+  - `none→"none"`（原始价）、`qfq→"all"`（上游拆股+分红前复权，除息日前历史回溯调整——与国内「前复权含分红」口径一致）；
+  - `hfq` 上游无等价物，能力不声明；
+- **参数名陷阱**：上游 REST 只认 `adjust`，传 `adj` 会被静默忽略落回上游默认（=splits 仅拆股）；不传时上游默认 splits——因此美股始终显式传参（官方文档 adjust「Supports: all, splits, dividends, none，Default: splits」核实）；
+  - etf 复权同 stock 生效（实测除息窗口实证）；需要原始价请显式传 `adjust=none`；
+- 单位换算：外汇/加密货币无成交量——标准 `volume` 为 `null`（能力 fields 不含 volume）；美股 `volume` 有值；`amount` 上游无字段恒 `null`；上游数值均为字符串，标准化后**原值透出**，不做二次换算。
+
+## 上游行为定案
+
+- 单次上限：`outputsize` 范围 1~5000，适配器显式传最大值 5000（上游默认仅 30）；上游按日期范围过滤，适配器标准化后按闭区间 `[start, end]` 复核；返回数量达上限且最早一根仍晚于请求 `start` 时更早数据取不到——`meta.partial=true` 且 `warnings` 提示；
+- 排序：显式传 `order=asc`；本地仍统一升序排序后分页（统一契约兜底）；
+- bar 时间墙钟口径按资产类型区分（实测 + 官方交易所页）：
+  - 外汇按 **Australia/Sydney**（AEDT/AEST 随夏令时切换）；加密货币按 **UTC**；美股按 **America/New_York**（EST/EDT 随夏令时切换）；
+  - 日线/周线/月线上游强制返回交易所本地 date-only 时间（零点），归一化北京时间后落在当日 12:00/13:00（随夏令时漂移）；Go 侧内嵌 IANA 时区库（`time/tzdata`），不依赖运行环境 tzdata；
+  - `start_date`/`end_date` 为上游口径墙钟 `YYYY-MM-DDTHH:MM:SS`（无时区后缀），由适配器从北京时间转换后显式传递；
+- 已知数据源缺陷（实证）：外汇 `1h` 与 `1day` 数据源不一致——任何日切窗口的 1h 聚合都无法精确还原 `1day` 的 OHLC，需要日线请直接请求 `P1D`；加密货币 `1h` 聚合可完美还原 `1day`（UTC 0 点日切）；
+- 区间无数据行为：上游返回 400（指纹 "No data is available on the specified dates"）而非空列表——适配器按指纹归一化为**空结果**，不作为错误；
+- 错误指纹（官方 Errors 页核实）：
+  - 错误响应 JSON `{code, message, status:"error"}`；429「API request limit reached for your key」→ `UPSTREAM_RATE_LIMITED`；
+  - 401「Invalid or incorrect API key」、403（升级计划）、404（Requested data could not be found）→ `UPSTREAM_ERROR`；
+  - 无效标的 → 404（实测指纹 "symbol or figi parameter is missing or invalid"）；其余统一 `UPSTREAM_ERROR`；
+- 免费档配额（官方 Introduction 页）：REST credits 每分钟计数，Basic 计划另有每日 800 credits 上限（UTC 零点重置）；
+- 显式传参原则：`interval`/`outputsize`/`order`/`start_date`/`end_date`（及美股 `exchange`/`adjust`）全部显式传递，不依赖上游默认值。
+
+## 实时快照（REST /quote）
+
+- 快照（`GET /quote?symbol=…`）：无状态 REST 单次调用语义，无订阅/缓存，无首包超时/`QUOTE_NOT_READY`（调用失败统一 `UPSTREAM_ERROR`）；
+- 字段口径：
+  - `timestamp` 取 **`last_quote_at`**（Unix 秒，「Unix timestamp of last minute candle」——最后一根分钟 K 线时刻，快照新鲜度口径）；
+  - `last_price` 取 **`close`**（指定 interval 最后一根 bar 收盘价；interval 不传时上游默认 1day，该默认不影响所消费字段）；
+  - 五档盘口、`volume`、`amount` 上游无源字段，**恒 null**（文档贵金属示例的 bid/ask 不可推广到货币对）；
+  - 缺 `last_quote_at`/缺可解析 `close` 属上游契约违背，返回 `UPSTREAM_ERROR`（不伪造时间或价格）；
+- 流式：不支持，`/v1/market/quotes/stream` 返回 `UNSUPPORTED_CAPABILITY`（SSE 仅 Tiingo）。
+
+## 缺省路由参与
+
+- bars：GLOBAL `forex`/`crypto` 承担缺省（tiingo 回退）；US `stock`/`etf` 承担缺省（优先位，alphafeed/tickflow 依次回退——本源独有分钟级）；
+- quotes：GLOBAL `forex`/`crypto` 承担缺省（tiingo 回退）；
+- 位次依据（一句话）：GLOBAL 外汇/加密货币与美股是该 Provider 的原生能力面（12 周期全量矩阵 + 分钟级），CN/HK 不声明不参与；
+- 当前回退链顺序与组合覆盖以 `configs/routing.yaml` 为准；凭据未配置时本 Provider 自动跳过，由回退链下一位生效。
+
+## extensions 白名单
+
+- quotes（REST /quote）：`exchange`（报价来源交易所/聚合名，外汇实测为 "Forex"、加密货币为聚合源交易所名如 "Binance"）、`currency`（计价货币，股票类可得、外汇实测缺失时不透出）、`mic_code`（ISO 10383 MIC，股票类可得）——均字符串字段，缺失不透出；
+  - `fifty_two_week`、`rolling_*`、`previous_close`/`change`/`percent_change` 等数值字段不透出；
+- bars：无 extensions。

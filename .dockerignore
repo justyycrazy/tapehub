@@ -1,0 +1,17 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+.zcode
+.venv
+probes
+secrets/*
+**/*.pem
+**/*_test.go
+coverage.out
+*.log
+tapehub
+tapehub.exe
+.pytest_cache
+.ruff_cache

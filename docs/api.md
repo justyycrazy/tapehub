@@ -1,0 +1,187 @@
+# API 与数据约定
+
+本文是当前 Go 版 TapeHub 对外 API 与跨 Provider 数据约定的唯一出处。运行配置见 [operations.md](operations.md)，各上游映射见 [providers/](providers/)。
+
+## 健康检查
+
+```http
+GET /health
+```
+
+返回 HTTP 200，不鉴权、不访问上游：
+
+```json
+{
+  "status": "ok",
+  "service": "tapehub",
+  "version": "0.2.0",
+  "api_version": "v1",
+  "timestamp": "2026-01-01T00:00:00+08:00"
+}
+```
+
+## 认证与限流
+
+`TAPEHUB_API_KEYS` 留空时无入站鉴权；配置 JSON 数组后，除 `/health` 外的端点都要求 `X-Api-Key` 命中白名单，失败返回 401 `UNAUTHORIZED`。
+
+`TAPEHUB_CLIENT_RATE_LIMIT_PER_MINUTE` 大于 0 时启用每身份 60 秒固定窗口限流。身份为命中的 API Key，未配置白名单时为 anonymous；超限返回 429 `CLIENT_RATE_LIMITED` 和 `Retry-After`。`/health` 豁免。
+
+## 能力目录
+
+```http
+GET /v1/capabilities?asset_type=stock&interval=P1D
+GET /v1/providers/ths/capabilities
+```
+
+只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。缺凭据时 `enabled=false`；无长连接健康概念的 Provider 不伪造 runtime 状态。
+
+## 历史 K 线
+
+```http
+GET /v1/market/bars?provider=ths&asset_type=stock&instrument=CN-SSE-600000&interval=P1D&start=2026-01-01T00:00:00+08:00&end=2026-01-31T00:00:00+08:00&offset=0&limit=100
+```
+
+参数：`provider`（默认 auto）、`asset_type`/`instrument`/`interval`/`start`/`end` 必填，`adjust`/`variant` 可选，`offset` 默认 0，`limit` 默认 500。
+
+```json
+{
+  "data": {
+    "instrument": "CN-SSE-600000",
+    "asset_type": "stock",
+    "interval": "P1D",
+    "bars": [{
+      "timestamp": "2026-01-05T00:00:00+08:00",
+      "open": 10.0, "high": 10.1, "low": 9.9, "close": 10.05,
+      "volume": 1000000.0, "amount": 10050000.0,
+      "extensions": null
+    }]
+  },
+  "meta": {
+    "request_id": "req_...",
+    "provider": "ths",
+    "variant": "ths",
+    "source_time": null,
+    "received_at": "2026-01-01T00:00:00+08:00",
+    "offset": 0, "limit": 100, "count": 20, "partial": false
+  },
+  "warnings": []
+}
+```
+
+结果按 timestamp 升序后切片；`partial=true` 表示已识别的上游截断，同时返回 warning。不返回 total。
+
+## 实时快照
+
+```http
+GET /v1/market/quotes?provider=futunn&asset_type=stock&instrument=US-NASDAQ-AAPL
+```
+
+参数只有 `provider`、`asset_type`、`instrument`、`variant`。快照无 interval、adjust、时间范围或分页。THS/Futu/AlphaFeed/TickFlow/Twelve Data 是无状态 REST 单次调用；Tushare 未声明快照能力；Tiingo 使用 WS 订阅缓存，冷订阅首包超时返回 408 `QUOTE_NOT_READY`。
+
+响应 `data` 包含 instrument、asset_type、quote；`meta` 包含 request_id、实际 provider/variant 和 received_at。五档盘口无数据时为 null，不编造。
+
+## 实时快照流（SSE）
+
+```http
+GET /v1/market/quotes/stream?provider=tiingo&asset_type=forex&instrument=GLOBAL-OTC-EUR/USD
+Accept: text/event-stream
+```
+
+仅 Tiingo 支持；其余 Provider 返回 422 `UNSUPPORTED_CAPABILITY`。参数与快照一致。每帧为 `event:` + `data:` JSON + 空行：
+
+| event | data | 语义 |
+| --- | --- | --- |
+| status | `{status,instrument,asset_type,provider}` | `subscribed`（首个业务事件）、`upstream_disconnected`、`idle_unsubscribed` |
+| quote | `{instrument,asset_type,quote,provider,variant,received_at}` | 与快照同构 |
+| heartbeat | `{type,request_id,ts}` | 空闲保活，含冷订阅等待期 |
+
+通用语义：默认 15 秒心跳、300 秒无行情后本地退订、最多 8 客户端；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
+
+## 标的解析
+
+```http
+GET /v1/instruments/resolve?q=000001&asset_type=index
+GET /v1/instruments/resolve?q=AAPL&exchange=NASDAQ
+```
+
+`q` 必填，`asset_type`/`exchange` 可选。响应恒为 200（含空候选），多候选时 `ambiguous=true`。规则：
+
+- 标准代码：大写归一回显。
+- 六位 A 股代码：按 6/5/0/3/399/4/8/92 等代码段生成候选；`000xxx` 为上证指数/深证个股双候选。
+- 1~5 位数字：港股补零至五位。
+- 字母或点记法 ticker：生成 NYSE/NASDAQ/CBOE 候选，可用 exchange 收窄。
+- 六字母货币对：`USDJPY` → `GLOBAL-OTC-USD/JPY`。
+- 以 USD/USDT/USDC 结尾的 6~9 字母：生成加密货币候选。
+- 支持 `600000.SH`、`sh600000` 等常见前后缀。
+
+解析只做格式推导，不验证标的存在，不推断查询时的 asset_type；期货/期权无本地事实源，除标准代码回显外不生成候选。
+
+## 请求规范
+
+### instrument
+
+格式 `{market}-{exchange}-{symbol}`，大小写不敏感，响应统一大写，如 `CN-SSE-600000`、`US-NASDAQ-AAPL`、`GLOBAL-OTC-EUR/USD`。不接受裸代码或点分三段。
+
+market/exchange 必须属于规范词汇：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/GFEX/CFFEX/CSI）、HK（HKEX）、US（NYSE/NASDAQ/CBOE/AMEX/OTC/IEX）、GLOBAL（OTC/CRYPTO）。Provider 接入范围是更窄子集，由其能力/映射白名单拒绝。
+
+`commodity-option` 仅 SHFE/INE/DCE/CZCE/GFEX，`index-option` 仅 CFFEX，`etf-option` 仅 SSE/SZSE。结构期权 symbol 为 `{品种}{YYMM}{C/P}{行权价}`，如 `CU2701C102000`；旧连字符和 CZCE 三位月码不合法。`contract` × CZCE 必须四位年月，如 `CN-CZCE-MA2701`，由 THS 适配器还原上游三位月码。
+
+### asset_type
+
+必填，不根据代码推断。合法值：`stock`、`index`、`etf`、`contract`、`continuous`、`weighted-index`、`commodity-option`、`index-option`、`etf-option`、`forex`、`crypto`。合法标准类型不等于任一 Provider 都支持。
+
+### variant
+
+七家 Provider 均为单数据源体系，variant 与 Provider 同名：`ths`、`futunn`、`tiingo`、`alphafeed`、`tickflow`、`tushare`、`twelvedata`。缺省时使用 manifest 的 `default_variant`，响应 meta 回显；显式 variant 严格匹配，不静默降级。
+
+### adjust
+
+合法值为 `none`、`qfq`、`hfq`。缺省时 stock/ETF 为 `qfq`，其他资产为 `none`。实际支持子集以能力目录为准，例如 THS ETF 只有 qfq，Tiingo 只有 none。
+
+### interval
+
+使用单分量 ISO 8601 Duration，如 `PT1S`、`PT1M`、`PT1H`、`P1D`、`P1W`、`P1M`。`PT1M` 与 `P1M` 不同，`PT1H` 与 `PT60M` 是不同代码；不支持组合周期、P1Y 或超过月线的声明。各 Provider 只接受自身 manifest 声明的子集。
+
+### 时间、时区与分页
+
+- start/end 是闭区间 `[start,end]`，start 必须早于 end。
+- 必须是携带时区偏移的 ISO datetime；纯日期和裸时间拒绝。
+- 服务和全市场行情时间统一北京时间 `+08:00`，适配器负责上游时区转换。
+- 上游只按日期过滤时，标准化后再次做闭区间复核。
+- offset ≥ 0，limit ≥ 1 且不超过 `TAPEHUB_MAX_LIMIT`；统一在内存分页，不落盘。
+
+## 数值与扩展字段
+
+价格原值按各 Provider 文档透出；股票 volume 单位为股，amount 为对应市场原币成交额，不做汇率换算。缺失、NaN、Inf 统一为 JSON `null`，不用 0 冒充。Provider 特有字段只经 `extensions` 白名单：THS/AlphaFeed/TickFlow/Tushare 的 bars 与快照均带白名单扩展字段（前收盘、涨跌幅、结算价等），Tiingo/Twelve Data bars 无扩展字段；逐家白名单见 [providers/](providers/) 文档。
+
+## 错误处理
+
+```json
+{
+  "error": {
+    "code": "UNSUPPORTED_CAPABILITY",
+    "message": "Requested capability is not supported by the provider.",
+    "request_id": "req_...",
+    "details": {}
+  }
+}
+```
+
+| 错误码 | HTTP | 含义 |
+| --- | --- | --- |
+| INVALID_REQUEST | 422 | 参数或标准代码校验失败 |
+| UNAUTHORIZED | 401 | 入站 API Key 缺失/错误 |
+| PROVIDER_NOT_FOUND | 404 | Provider 不存在 |
+| PROVIDER_DISABLED | 409 | Provider 被禁用或凭据不完整 |
+| PROVIDER_NOT_IMPLEMENTED | 501 | 显式启用后运行前提仍缺失，如私钥不可读 |
+| UNSUPPORTED_CAPABILITY | 422 | 能力/operation/流不支持 |
+| NO_PROVIDER_AVAILABLE | 409 | auto 无可用候选 |
+| UPSTREAM_TIMEOUT | 504 | 上游整体超时 |
+| UPSTREAM_RATE_LIMITED | 429 | 上游限频 |
+| UPSTREAM_ERROR | 502 | 上游其他错误或契约违背 |
+| QUOTE_NOT_READY | 408 | Tiingo 冷订阅首包未就绪 |
+| STREAM_LIMIT_REACHED | 429 | SSE 客户端达到上限 |
+| CLIENT_RATE_LIMITED | 429 | 入站固定窗口限流 |
+| UPSTREAM_SUBSCRIPTION_LIMIT | 429 | Tiingo 并发订阅 symbol 达到软上限 |
+
+SDK/上游原始异常和凭据不穿透 API。

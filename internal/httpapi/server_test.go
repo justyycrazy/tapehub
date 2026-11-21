@@ -1,0 +1,443 @@
+package httpapi
+
+import (
+	"bufio"
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/YYCrazy/tapehub/configs"
+	"github.com/YYCrazy/tapehub/internal/config"
+	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/YYCrazy/tapehub/internal/providers/alphafeed"
+	"github.com/YYCrazy/tapehub/internal/providers/futunn"
+	"github.com/YYCrazy/tapehub/internal/providers/ths"
+	"github.com/YYCrazy/tapehub/internal/providers/tickflow"
+	"github.com/YYCrazy/tapehub/internal/providers/tiingo"
+	"github.com/YYCrazy/tapehub/internal/providers/tushare"
+	"github.com/YYCrazy/tapehub/internal/providers/twelvedata"
+)
+
+type testEnvironment struct {
+	server   *httptest.Server
+	api      *Server
+	registry *providers.Registry
+}
+
+func newTestEnvironment(t *testing.T) *testEnvironment {
+	return newTestEnvironmentWithOptions(t, nil, nil)
+}
+
+// alphafeedKlines 紧凑列式响应（官方文档形态）。
+func alphafeedKlines() map[string]any {
+	ms := time.Date(2026, 1, 5, 0, 0, 0, 0, domain.Beijing).UnixMilli()
+	return map[string]any{"data": map[string]any{
+		"timestamp": []any{ms}, "open": []any{20.0}, "high": []any{20.3}, "low": []any{19.9},
+		"close": []any{20.2}, "volume": []any{200}, "amount": []any{4040.0}, "prev_close": []any{20.1},
+	}}
+}
+
+// newTestEnvironmentWithOptions 构造端到端环境；missingCreds 中的 Provider
+// 凭据被置空，模拟「凭据缺失 → enabled=false」路径。
+func newTestEnvironmentWithOptions(t *testing.T, overrides map[string]bool, missingCreds []string) *testEnvironment {
+	t.Helper()
+	thsUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		_ = json.NewEncoder(writer).Encode(map[string]any{"code": 0, "data": map[string]any{"item": []any{map[string]any{"date_ms": 1767225600000, "open_price": 10, "high_price": 11, "low_price": 9, "close_price": 10.5, "volume": 100, "turnover": 1050}}}})
+	}))
+	t.Cleanup(thsUpstream.Close)
+	futunnUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		_ = json.NewEncoder(writer).Encode(map[string]any{"ret_code": 0, "data": map[string]any{"quote_list": []any{map[string]any{"code": "US.AAPL", "data_time": 1767225600000, "last_price": 200.5, "volume": 20, "turnover": 4010}}}})
+	}))
+	t.Cleanup(futunnUpstream.Close)
+	tiingoUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		_, _ = writer.Write([]byte(`[{"date":"2026-01-01T00:00:00Z","open":1.1,"high":1.2,"low":1.0,"close":1.15}]`))
+	}))
+	t.Cleanup(tiingoUpstream.Close)
+	alphafeedUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/v1/klines":
+			_ = json.NewEncoder(writer).Encode(alphafeedKlines())
+		case "/v1/quotes":
+			_ = json.NewEncoder(writer).Encode(map[string]any{"data": []any{map[string]any{"symbol": "600519.SH", "region": "CN", "last_price": 20.25, "prev_close": 20.1, "open": 20.0, "high": 20.3, "low": 19.9, "volume": 200, "amount": 4040.0, "timestamp": time.Date(2026, 1, 5, 0, 0, 0, 0, domain.Beijing).UnixMilli(), "ext": map[string]any{"name": "贵州茅台", "change_pct": 0.00746, "type": "cn_equity"}}}})
+		default:
+			writer.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(alphafeedUpstream.Close)
+	tickflowUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/v1/klines":
+			_ = json.NewEncoder(writer).Encode(alphafeedKlines())
+		case "/v1/quotes":
+			_ = json.NewEncoder(writer).Encode(map[string]any{"data": []any{map[string]any{"symbol": "600519.SH", "region": "CN", "session": "regular", "last_price": 20.25, "prev_close": 20.1, "open": 20.0, "high": 20.3, "low": 19.9, "volume": 200, "amount": 4040.0, "timestamp": time.Date(2026, 1, 5, 0, 0, 0, 0, domain.Beijing).UnixMilli(), "ext": map[string]any{"name": "贵州茅台", "change_pct": 0.00746, "type": "cn_equity"}}}})
+		default:
+			writer.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(tickflowUpstream.Close)
+	tushareUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		body, _ := io.ReadAll(request.Body)
+		var frame struct {
+			APIName string `json:"api_name"`
+		}
+		if json.Unmarshal(body, &frame) != nil {
+			writer.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		rows := []map[string]any{}
+		switch frame.APIName {
+		case "daily", "weekly", "monthly":
+			rows = []map[string]any{{"ts_code": "600000.SH", "trade_date": "20260105", "open": 10.0, "high": 10.3, "low": 9.9, "close": 10.2, "pre_close": 10.1, "change": 0.1, "pct_chg": 1.0, "vol": 12345.0, "amount": 12345.0}}
+		case "adj_factor":
+			rows = []map[string]any{{"trade_date": "20260105", "adj_factor": 1.0}}
+		case "fund_daily":
+			rows = []map[string]any{{"ts_code": "510050.SH", "trade_date": "20260105", "open": 2.80, "high": 2.81, "low": 2.78, "close": 2.795, "pre_close": 2.79, "change": 0.005, "pct_chg": 0.179, "vol": 7351361.18, "amount": 2068149.774}}
+		}
+		fields := []any{}
+		if len(rows) > 0 {
+			for name := range rows[0] {
+				fields = append(fields, name)
+			}
+		}
+		items := []any{}
+		for _, row := range rows {
+			values := []any{}
+			for _, name := range fields {
+				values = append(values, row[name.(string)])
+			}
+			items = append(items, values)
+		}
+		_ = json.NewEncoder(writer).Encode(map[string]any{"code": 0, "msg": nil, "data": map[string]any{"fields": fields, "items": items}})
+	}))
+	t.Cleanup(tushareUpstream.Close)
+	twelvedataUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/time_series":
+			_ = json.NewEncoder(writer).Encode(map[string]any{"meta": map[string]any{}, "values": []any{map[string]any{"datetime": "2026-01-05", "open": "1.0850", "high": "1.0860", "low": "1.0840", "close": "1.0855"}}})
+		case "/quote":
+			_ = json.NewEncoder(writer).Encode(map[string]any{"symbol": "EUR/USD", "exchange": "Forex", "datetime": "2026-01-05", "timestamp": 1767571200, "last_quote_at": 1767616440, "open": "1.0850", "high": "1.0860", "low": "1.0840", "close": "1.0855", "is_market_open": true, "fifty_two_week": map[string]any{"low": "1.11068"}})
+		default:
+			writer.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(twelvedataUpstream.Close)
+	wsUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		conn, err := websocketAccept(writer, request)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		for {
+			_, content, err := conn.Read(request.Context())
+			if err != nil {
+				return
+			}
+			var frame map[string]any
+			if json.Unmarshal(content, &frame) != nil || frame["eventName"] != "subscribe" {
+				continue
+			}
+			_ = conn.WriteJSON(request.Context(), map[string]any{"messageType": "A", "data": []any{"Q", "eurusd", "2026-01-01T00:00:00Z", 2, 1.1, 1.105, 3, 1.11}})
+		}
+	}))
+	t.Cleanup(wsUpstream.Close)
+	_, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, _ := x509.MarshalPKCS8PrivateKey(private)
+	keyPath := filepath.Join(t.TempDir(), "futunn.pem")
+	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	settings := config.Settings{Version: "test", APIVersion: "v1", CatalogVersion: "1", DeploymentMode: "single", MaxLimit: 5000,
+		APIKeys: []string{"client-key"}, ProviderEnabledOverrides: overrides, THSAPIKey: "ths-key", FutunnAppKey: "futunn-app", FutunnPrivateKeyPath: keyPath, TiingoAPIKey: "tiingo-key",
+		AlphafeedAPIKey: "alphafeed-key", TickflowAPIKey: "tickflow-key", TushareToken: "tushare-token", TwelvedataAPIKey: "twelvedata-key",
+		UpstreamTimeout: 2 * time.Second, TiingoSubscriptionLimit: 8, TiingoFirstSnapshotTimeout: 2 * time.Second, StreamMaxClients: 8, StreamQueueSize: 64, StreamHeartbeat: 50 * time.Millisecond, StreamIdleTimeout: 5 * time.Second}
+	for _, name := range missingCreds {
+		switch name {
+		case "ths":
+			settings.THSAPIKey = ""
+		case "tiingo":
+			settings.TiingoAPIKey = ""
+		case "alphafeed":
+			settings.AlphafeedAPIKey = ""
+		case "tickflow":
+			settings.TickflowAPIKey = ""
+		case "tushare":
+			settings.TushareToken = ""
+		case "twelvedata":
+			settings.TwelvedataAPIKey = ""
+		}
+	}
+	names := []string{"ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata"}
+	manifests := make([]providers.Manifest, 0, len(names))
+	for _, name := range names {
+		manifest, err := providers.LoadManifest(configs.FS, "providers/"+name+".yaml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		manifests = append(manifests, manifest)
+	}
+	routing, err := providers.LoadRouting(configs.FS, "routing.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tiingoAdapter := tiingo.NewWithClient(manifests[2], settings, tiingoUpstream.URL, tiingoUpstream.Client())
+	tiingoAdapter.SetWSEndpoint(domain.AssetForex, "ws"+strings.TrimPrefix(wsUpstream.URL, "http"))
+	adapters := map[string]providers.Adapter{
+		"ths":        ths.NewWithClient(manifests[0], settings, thsUpstream.URL, thsUpstream.Client()),
+		"futunn":     futunn.NewWithClient(manifests[1], settings, futunnUpstream.URL, futunnUpstream.Client()),
+		"tiingo":     tiingoAdapter,
+		"alphafeed":  alphafeed.NewWithClient(manifests[3], settings, alphafeedUpstream.URL, alphafeedUpstream.Client()),
+		"tickflow":   tickflow.NewWithClient(manifests[4], settings, tickflowUpstream.URL, tickflowUpstream.Client()),
+		"tushare":    tushare.NewWithClient(manifests[5], settings, tushareUpstream.URL, tushareUpstream.Client()),
+		"twelvedata": twelvedata.NewWithClient(manifests[6], settings, twelvedataUpstream.URL, twelvedataUpstream.Client()),
+	}
+	registry, err := providers.NewRegistry(settings, manifests, adapters, routing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := NewServer(settings, registry, nil)
+	server := httptest.NewServer(api)
+	environment := &testEnvironment{server: server, api: api, registry: registry}
+	t.Cleanup(func() { server.Close(); api.CloseStreams(); registry.Close() })
+	return environment
+}
+
+func (e *testEnvironment) request(t *testing.T, path string, params url.Values) (int, []byte, http.Header) {
+	t.Helper()
+	request, _ := http.NewRequest(http.MethodGet, e.server.URL+path+"?"+params.Encode(), nil)
+	request.Header.Set("X-Api-Key", "client-key")
+	response, err := e.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	content, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return response.StatusCode, content, response.Header
+}
+
+func TestHTTPEndToEnd(t *testing.T) {
+	environment := newTestEnvironment(t)
+	t.Run("health bypasses authentication", func(t *testing.T) {
+		response, err := http.Get(environment.server.URL + "/health")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if response.StatusCode != 200 {
+			t.Fatalf("status %d", response.StatusCode)
+		}
+	})
+	t.Run("business endpoints require authentication", func(t *testing.T) {
+		response, err := http.Get(environment.server.URL + "/v1/capabilities")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if response.StatusCode != 401 {
+			t.Fatalf("status %d", response.StatusCode)
+		}
+		status, content, _ := environment.request(t, "/v1/capabilities", nil)
+		if status != 200 || !strings.Contains(string(content), `"provider":"ths"`) || !strings.Contains(string(content), `"provider":"futunn"`) || !strings.Contains(string(content), `"provider":"tiingo"`) {
+			t.Fatalf("unexpected capabilities %d %s", status, content)
+		}
+	})
+	t.Run("ths bars", func(t *testing.T) {
+		params := url.Values{"provider": {"auto"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600000"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"ths"`) || !strings.Contains(string(content), `"close":10.5`) {
+			t.Fatalf("unexpected bars %d %s", status, content)
+		}
+	})
+	t.Run("futunn quote", func(t *testing.T) {
+		params := url.Values{"provider": {"futunn"}, "asset_type": {"stock"}, "instrument": {"US-NASDAQ-AAPL"}}
+		status, content, _ := environment.request(t, "/v1/market/quotes", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"futunn"`) || !strings.Contains(string(content), `"last_price":200.5`) {
+			t.Fatalf("unexpected quote %d %s", status, content)
+		}
+	})
+	t.Run("tiingo bars", func(t *testing.T) {
+		params := url.Values{"provider": {"tiingo"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EUR/USD"}, "interval": {"P1D"}, "start": {"2025-12-31T00:00:00Z"}, "end": {"2026-01-02T00:00:00Z"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"tiingo"`) || !strings.Contains(string(content), `"close":1.15`) {
+			t.Fatalf("unexpected bars %d %s", status, content)
+		}
+	})
+	t.Run("twelvedata forex bars via auto routing", func(t *testing.T) {
+		// GLOBAL forex bars 缺省链 [twelvedata, tiingo]：twelvedata 已启用即缺省
+		params := url.Values{"asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EUR/USD"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-06T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"twelvedata"`) || !strings.Contains(string(content), `"close":1.0855`) {
+			t.Fatalf("unexpected bars %d %s", status, content)
+		}
+	})
+	t.Run("alphafeed bars via explicit provider", func(t *testing.T) {
+		params := url.Values{"provider": {"alphafeed"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600519"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-31T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"alphafeed"`) || !strings.Contains(string(content), `"close":20.2`) || !strings.Contains(string(content), `"prev_close":20.1`) {
+			t.Fatalf("unexpected bars %d %s", status, content)
+		}
+	})
+	t.Run("alphafeed quote via auto routing", func(t *testing.T) {
+		// HK stock quotes 缺省链 [alphafeed, tickflow, futunn]：alphafeed 缺省
+		params := url.Values{"asset_type": {"stock"}, "instrument": {"HK-HKEX-00700"}}
+		status, content, _ := environment.request(t, "/v1/market/quotes", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"alphafeed"`) || !strings.Contains(string(content), `"last_price":20.25`) {
+			t.Fatalf("unexpected quote %d %s", status, content)
+		}
+	})
+	t.Run("tickflow bars via explicit provider", func(t *testing.T) {
+		params := url.Values{"provider": {"tickflow"}, "asset_type": {"stock"}, "instrument": {"US-NYSE-IBM"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-31T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"tickflow"`) || !strings.Contains(string(content), `"close":20.2`) {
+			t.Fatalf("unexpected bars %d %s", status, content)
+		}
+	})
+	t.Run("tushare ETF bars require explicit adjust none", func(t *testing.T) {
+		// tushare ETF 仅声明 none；网关 ETF 缺省复权为 qfq，能力过滤后 auto
+		// 落到 ths——显式 provider=tushare + adjust=none 才可达
+		params := url.Values{"provider": {"tushare"}, "asset_type": {"etf"}, "instrument": {"CN-SSE-510050"}, "interval": {"P1D"}, "adjust": {"none"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-31T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"tushare"`) || !strings.Contains(string(content), `"close":2.795`) || !strings.Contains(string(content), `"open":2.8`) || strings.Contains(string(content), `"open":null`) {
+			t.Fatalf("unexpected bars %d %s", status, content)
+		}
+	})
+	t.Run("tushare ETF with default adjust rejected", func(t *testing.T) {
+		params := url.Values{"provider": {"tushare"}, "asset_type": {"etf"}, "instrument": {"CN-SSE-510050"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-31T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 422 || !strings.Contains(string(content), domain.CodeUnsupportedCapability) {
+			t.Fatalf("expected 422 UNSUPPORTED_CAPABILITY, got %d %s", status, content)
+		}
+	})
+	t.Run("minute bars auto route to twelvedata via capability filter", func(t *testing.T) {
+		// US stock PT1M 缺省链 [twelvedata, alphafeed, tickflow, futunn]：
+		// alphafeed/tickflow 不声明分钟族，能力过滤后落到 twelvedata
+		params := url.Values{"asset_type": {"stock"}, "instrument": {"US-NASDAQ-AAPL"}, "interval": {"PT1M"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"twelvedata"`) {
+			t.Fatalf("unexpected bars %d %s", status, content)
+		}
+	})
+	t.Run("tushare quotes unsupported", func(t *testing.T) {
+		params := url.Values{"provider": {"tushare"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600000"}}
+		status, content, _ := environment.request(t, "/v1/market/quotes", params)
+		if status != 422 || !strings.Contains(string(content), domain.CodeUnsupportedCapability) {
+			t.Fatalf("expected 422, got %d %s", status, content)
+		}
+	})
+	t.Run("unknown variant rejected", func(t *testing.T) {
+		params := url.Values{"provider": {"alphafeed"}, "variant": {"unknown"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600000"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 422 || !strings.Contains(string(content), domain.CodeInvalidRequest) {
+			t.Fatalf("expected 422 INVALID_REQUEST, got %d %s", status, content)
+		}
+	})
+	t.Run("instrument resolution", func(t *testing.T) {
+		status, content, _ := environment.request(t, "/v1/instruments/resolve", url.Values{"q": {"000001"}})
+		if status != 200 || !strings.Contains(string(content), `"ambiguous":true`) || !strings.Contains(string(content), "CN-SSE-000001") {
+			t.Fatalf("unexpected resolution %d %s", status, content)
+		}
+	})
+}
+
+func TestDisabledProviderExplicitRequest(t *testing.T) {
+	// 凭据缺失时目录仍可见 enabled=false；auto 路由跳过；显式请求返回
+	// PROVIDER_DISABLED 并列出缺失变量
+	environment := newTestEnvironmentWithOptions(t, map[string]bool{"alphafeed": false}, nil)
+	status, content, _ := environment.request(t, "/v1/market/bars", url.Values{"provider": {"alphafeed"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600519"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}})
+	if status != 409 || !strings.Contains(string(content), domain.CodeProviderDisabled) {
+		t.Fatalf("expected 409 PROVIDER_DISABLED, got %d %s", status, content)
+	}
+	// auto 路由跳过 alphafeed，落到 tickflow
+	status, content, _ = environment.request(t, "/v1/market/bars", url.Values{"asset_type": {"stock"}, "instrument": {"HK-HKEX-00700"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}})
+	if status != 200 || !strings.Contains(string(content), `"provider":"tickflow"`) {
+		t.Fatalf("auto should skip disabled alphafeed, got %d %s", status, content)
+	}
+	// 能力目录保留 enabled=false
+	status, content, _ = environment.request(t, "/v1/providers/alphafeed/capabilities", nil)
+	if status != 200 || !strings.Contains(string(content), `"enabled":false`) {
+		t.Fatalf("capabilities must show disabled, got %d %s", status, content)
+	}
+}
+
+func TestMissingCredentialsDisabled(t *testing.T) {
+	// 凭据缺失路径：twelvedata 目录仍可见 enabled=false，显式请求返回
+	// PROVIDER_DISABLED 并列出缺失变量
+	environment := newTestEnvironmentWithOptions(t, nil, []string{"twelvedata"})
+	status, content, _ := environment.request(t, "/v1/market/quotes", url.Values{"provider": {"twelvedata"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EUR/USD"}})
+	if status != 409 || !strings.Contains(string(content), domain.CodeProviderDisabled) || !strings.Contains(string(content), "TAPEHUB_TWELVEDATA_API_KEY") {
+		t.Fatalf("expected 409 PROVIDER_DISABLED with missing var, got %d %s", status, content)
+	}
+	status, content, _ = environment.request(t, "/v1/capabilities", url.Values{"provider": {"twelvedata"}})
+	if status != 200 || !strings.Contains(string(content), `"enabled":false`) {
+		t.Fatalf("capabilities must show disabled, got %d %s", status, content)
+	}
+}
+
+func TestSSEEndToEnd(t *testing.T) {
+	environment := newTestEnvironment(t)
+	params := url.Values{"provider": {"tiingo"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EUR/USD"}}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
+	request.Header.Set("X-Api-Key", "client-key")
+	response, err := environment.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != 200 || response.Header.Get("Content-Type") != "text/event-stream" {
+		t.Fatalf("unexpected response %d %s", response.StatusCode, response.Header.Get("Content-Type"))
+	}
+	reader := bufio.NewReader(response.Body)
+	first := readSSEFrame(t, reader)
+	second := readSSEFrame(t, reader)
+	if !strings.Contains(first, "event: status") || !strings.Contains(first, `"status":"subscribed"`) || !strings.Contains(second, "event: quote") || !strings.Contains(second, `"last_price":1.105`) {
+		t.Fatalf("unexpected frames:\n%s\n%s", first, second)
+	}
+}
+
+func readSSEFrame(t *testing.T, reader *bufio.Reader) string {
+	t.Helper()
+	var frame strings.Builder
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		frame.WriteString(line)
+		if line == "\n" {
+			return frame.String()
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("SSE frame timed out")
+		}
+	}
+}
+
+func TestStreamRejectedForRESTProvider(t *testing.T) {
+	environment := newTestEnvironment(t)
+	params := url.Values{"provider": {"futunn"}, "asset_type": {"stock"}, "instrument": {"US-NASDAQ-AAPL"}}
+	status, content, _ := environment.request(t, "/v1/market/quotes/stream", params)
+	if status != 422 || !strings.Contains(string(content), domain.CodeUnsupportedCapability) {
+		t.Fatalf("unexpected response %d %s", status, content)
+	}
+}

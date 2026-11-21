@@ -1,0 +1,255 @@
+package tiingo
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/YYCrazy/tapehub/internal/config"
+	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/YYCrazy/tapehub/internal/providers"
+)
+
+const cryptoMaxRows = 5001
+
+type Adapter struct {
+	manifest  providers.Manifest
+	settings  config.Settings
+	client    *http.Client
+	baseURL   string
+	mu        sync.Mutex
+	runtimes  map[domain.AssetType]*Runtime
+	endpoints map[domain.AssetType]string
+}
+
+func New(manifest providers.Manifest, settings config.Settings) *Adapter {
+	return NewWithClient(manifest, settings, DefaultRESTBase, &http.Client{Timeout: 20 * time.Second})
+}
+func NewWithClient(manifest providers.Manifest, settings config.Settings, baseURL string, client *http.Client) *Adapter {
+	cryptoEndpoint, _, _ := WSRoute(domain.AssetCrypto)
+	fxEndpoint, _, _ := WSRoute(domain.AssetForex)
+	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client, runtimes: map[domain.AssetType]*Runtime{}, endpoints: map[domain.AssetType]string{domain.AssetCrypto: cryptoEndpoint, domain.AssetForex: fxEndpoint}}
+}
+func (a *Adapter) SetWSEndpoint(asset domain.AssetType, endpoint string) {
+	a.mu.Lock()
+	a.endpoints[asset] = endpoint
+	a.mu.Unlock()
+}
+
+func (a *Adapter) ready() error {
+	if a.settings.TiingoAPIKey == "" {
+		return domain.NewError(domain.CodeProviderNotImplemented, "Tiingo API key is not configured.", 501, map[string]any{"provider": "tiingo", "setting": "TAPEHUB_TIINGO_API_KEY"})
+	}
+	return nil
+}
+func (a *Adapter) resolveBars(query domain.BarQuery) (string, error) {
+	variant := query.Variant
+	if variant == "" {
+		variant = a.manifest.DefaultVariant
+	}
+	operation, ok := providers.ResolveOperation(a.manifest, domain.DataBars, query.Instrument.Market, query.AssetType, &query.Interval, &query.Adjust, variant)
+	if !ok {
+		return "", domain.Unsupported("tiingo", "Requested capability is not supported by Tiingo.")
+	}
+	return operation, nil
+}
+func (a *Adapter) resolveQuote(query domain.QuoteQuery) error {
+	variant := query.Variant
+	if variant == "" {
+		variant = a.manifest.DefaultVariant
+	}
+	_, ok := providers.ResolveOperation(a.manifest, domain.DataQuotes, query.Instrument.Market, query.AssetType, nil, nil, variant)
+	if !ok {
+		return domain.Unsupported("tiingo", "Requested capability is not supported by Tiingo.")
+	}
+	return nil
+}
+
+func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.BarBatch, error) {
+	if err := a.ready(); err != nil {
+		return domain.BarBatch{}, err
+	}
+	operation, err := a.resolveBars(query)
+	if err != nil {
+		return domain.BarBatch{}, err
+	}
+	requestURL, err := BuildRequest(a.baseURL, operation, query)
+	if err != nil {
+		return domain.BarBatch{}, err
+	}
+	if operation == "fx_prices" && boundary(query.End) < FXArchiveFloor {
+		return domain.BarBatch{Instrument: query.Instrument, Interval: query.Interval, Bars: []domain.Bar{}, Provider: "tiingo", ReceivedAt: time.Now().In(domain.Beijing), Offset: query.Offset, Limit: query.Limit}, nil
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
+	if err != nil {
+		return domain.BarBatch{}, err
+	}
+	request.Header.Set("Authorization", "Token "+a.settings.TiingoAPIKey)
+	response, err := a.client.Do(request)
+	if err != nil {
+		return domain.BarBatch{}, domain.WrapError(err, domain.CodeUpstreamError, "Tiingo upstream request failed.", 502, map[string]any{"provider": "tiingo"})
+	}
+	defer response.Body.Close()
+	content, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
+	if err != nil {
+		return domain.BarBatch{}, domain.Upstream("tiingo", "failed to read Tiingo response.", nil)
+	}
+	if response.StatusCode == 429 {
+		return domain.BarBatch{}, domain.NewError(domain.CodeUpstreamRateLimited, "Tiingo upstream rate limit exceeded.", 429, map[string]any{"provider": "tiingo", "status_code": 429})
+	}
+	if response.StatusCode == 400 && strings.Contains(string(content), UpstreamNoDataFingerprint) {
+		content = []byte("[]")
+	} else if response.StatusCode >= 400 {
+		return domain.BarBatch{}, domain.Upstream("tiingo", "Tiingo upstream returned an error response.", map[string]any{"status_code": response.StatusCode})
+	}
+	var payload []any
+	if err := providers.DecodeJSON(content, &payload); err != nil {
+		return domain.BarBatch{}, domain.Upstream("tiingo", "Tiingo response is not a JSON array.", map[string]any{"status_code": response.StatusCode})
+	}
+	rows := make([]map[string]any, 0, len(payload))
+	for _, item := range payload {
+		if row, ok := item.(map[string]any); ok {
+			rows = append(rows, row)
+		}
+	}
+	barList, err := standardBars(rows)
+	if err != nil {
+		return domain.BarBatch{}, err
+	}
+	partial := query.AssetType == domain.AssetCrypto && len(barList) >= cryptoMaxRows
+	if query.AssetType == domain.AssetForex && query.Interval == "PT1M" && len(barList) > 0 {
+		latest := barList[0].Timestamp
+		for _, bar := range barList {
+			if bar.Timestamp.After(latest) {
+				latest = bar.Timestamp
+			}
+		}
+		partial = query.End.Sub(latest) > 7*24*time.Hour
+	}
+	barList = providers.FilterWindow(barList, query)
+	return domain.BarBatch{Instrument: query.Instrument, Interval: query.Interval, Bars: providers.PaginateBars(barList, query.Offset, query.Limit), Provider: "tiingo", ReceivedAt: time.Now().In(domain.Beijing), Offset: query.Offset, Limit: query.Limit, Partial: partial}, nil
+}
+
+func (a *Adapter) runtimeFor(asset domain.AssetType) (*Runtime, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if runtime := a.runtimes[asset]; runtime != nil {
+		runtime.Start()
+		return runtime, nil
+	}
+	_, threshold, err := WSRoute(asset)
+	if err != nil {
+		return nil, err
+	}
+	endpoint := a.endpoints[asset]
+	runtime := NewRuntime(a.settings.TiingoAPIKey, asset, endpoint, threshold, a.settings.TiingoSubscriptionLimit)
+	a.runtimes[asset] = runtime
+	runtime.Start()
+	return runtime, nil
+}
+
+func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (domain.Quote, error) {
+	if err := a.ready(); err != nil {
+		return domain.Quote{}, err
+	}
+	if err := a.resolveQuote(query); err != nil {
+		return domain.Quote{}, err
+	}
+	symbol, err := Symbol(query.AssetType, query.Instrument)
+	if err != nil {
+		return domain.Quote{}, err
+	}
+	runtime, err := a.runtimeFor(query.AssetType)
+	if err != nil {
+		return domain.Quote{}, err
+	}
+	if err := runtime.Subscribe(symbol); err != nil {
+		return domain.Quote{}, err
+	}
+	defer runtime.Unsubscribe(symbol)
+	snapshot, err := runtime.WaitSnapshot(ctx, symbol, a.settings.TiingoFirstSnapshotTimeout)
+	if err != nil {
+		if ctx.Err() != nil {
+			return domain.Quote{}, ctx.Err()
+		}
+		return domain.Quote{}, domain.NewError(domain.CodeQuoteNotReady, "Quote snapshot not ready within the first-packet timeout.", 408, map[string]any{"provider": "tiingo", "symbol": symbol, "timeout_s": a.settings.TiingoFirstSnapshotTimeout.Seconds()})
+	}
+	result, err := wsPriceToQuote(snapshot)
+	if err != nil {
+		return domain.Quote{}, err
+	}
+	result.Provider = "tiingo"
+	result.ReceivedAt = time.Now().In(domain.Beijing)
+	return result, nil
+}
+
+func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-chan domain.StreamEvent, error) {
+	if err := a.ready(); err != nil {
+		return nil, err
+	}
+	if err := a.resolveQuote(query); err != nil {
+		return nil, err
+	}
+	symbol, err := Symbol(query.AssetType, query.Instrument)
+	if err != nil {
+		return nil, err
+	}
+	runtime, err := a.runtimeFor(query.AssetType)
+	if err != nil {
+		return nil, err
+	}
+	if err := runtime.Subscribe(symbol); err != nil {
+		return nil, err
+	}
+	buffer := providers.NewStreamBuffer(a.settings.StreamQueueSize)
+	remove := runtime.AddListener(symbol, func(kind domain.StreamStatus, snapshot map[string]any) {
+		buffer.Put(domain.StreamEvent{Kind: kind})
+		if snapshot != nil {
+			quote, err := wsPriceToQuote(snapshot)
+			if err != nil {
+				buffer.Put(domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected})
+				return
+			}
+			quote.Provider = "tiingo"
+			quote.ReceivedAt = time.Now().In(domain.Beijing)
+			buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &quote})
+		}
+	})
+	output := make(chan domain.StreamEvent)
+	go func() {
+		defer close(output)
+		defer runtime.Unsubscribe(symbol)
+		defer remove()
+		defer buffer.Close()
+		for {
+			event, err := buffer.Get(ctx)
+			if err != nil {
+				return
+			}
+			select {
+			case output <- event:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return output, nil
+}
+
+func (a *Adapter) Close() error {
+	a.client.CloseIdleConnections()
+	a.mu.Lock()
+	runtimes := make([]*Runtime, 0, len(a.runtimes))
+	for _, runtime := range a.runtimes {
+		runtimes = append(runtimes, runtime)
+	}
+	a.runtimes = map[domain.AssetType]*Runtime{}
+	a.mu.Unlock()
+	for _, runtime := range runtimes {
+		_ = runtime.Close()
+	}
+	return nil
+}

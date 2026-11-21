@@ -1,0 +1,163 @@
+# Tushare（tushare）能力声明与内部操作映射。
+# 映射细则、上游行为定案与历史覆盖依据：docs/providers/tushare.md（唯一出处，本文不复述）。
+# 官方文档：https://tushare.pro/document/2
+# REST 契约（官方文档核实）：POST https://api.tushare.pro 提交
+# JSON {api_name, token, params}（doc_id=130「通过HTTP调取数据」）。
+# 官方明确 pro_bar 为 SDK 集成接口、「暂时没法用 http 的方式调取」（doc_id=109）；
+# 本 manifest 的 pro_bar/fut_daily/fund_daily/opt_daily 是网关内部 operation 名，
+# 适配器据此直连对应 REST 数据接口（daily/weekly/monthly/index_*/adj_factor 等）。
+provider: tushare
+default_variant: tushare
+
+capabilities:
+  # 股票：日/周/月线，三种复权（复权经 adj_factor 接口在网关侧换算，见文档）
+  - data_type: bars
+    markets: [CN]
+    asset_types: [stock]
+    delivery: [rest]
+    variants: [tushare]
+    intervals:
+      - {code: P1D, history: {start: 1990-12-19T00:00:00+08:00, end: null}}
+      - {code: P1W, history: {start: 1990-12-19T00:00:00+08:00, end: null}}
+      - {code: P1M, history: {start: 1990-12-19T00:00:00+08:00, end: null}}
+    adjustments: [none, qfq, hfq]
+    fields: [open, high, low, close, volume, amount]
+
+  # 指数：官方枚举 I=沪深指数（doc_id=109），日/周/月三周期，无复权
+  # （官方 adj「只针对股票」）
+  - data_type: bars
+    markets: [CN]
+    asset_types: [index]
+    delivery: [rest]
+    variants: [tushare]
+    intervals:
+      # 三周期 history 均为实证下界声明（实测：P1D
+      # 1991 全年 255 行 raw 直测；P1W/P1M 实测回溯至 1991 触底
+      # ——真实最早 bar ≈1991-01-18，history_depth 常态复验）
+      - {code: P1D, history: {start: 1991-01-01T00:00:00+08:00, end: null}}
+      - {code: P1W, history: {start: 1991-01-01T00:00:00+08:00, end: null}}
+      - {code: P1M, history: {start: 1991-01-01T00:00:00+08:00, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume, amount]
+
+  # ETF：fund_daily（doc_id=127「ETF 日线」，亦含 LOF），仅日线
+  # （上游无周/月线基金接口）、无复权（复权需 fund_adj 因子自算不在范围）
+  - data_type: bars
+    markets: [CN]
+    asset_types: [etf]
+    delivery: [rest]
+    variants: [tushare]
+    intervals:
+      # P1D：2005-02-23 为实证下界声明（510050.SH 上市日，2005 全年 213 行；
+      # 官方口径 fund_daily 起始 2000-01-03——LOF/封闭式基金更早，未实证）
+      - {code: P1D, history: {start: 2005-02-23T00:00:00+08:00, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume, amount]
+
+  # 期权单一合约（asset_type 三分：commodity-option / index-option /
+  # etf-option，八所归属见 docs/api.md
+  # 「asset_type 资产类型体系」，三子类能力同构故声明同构拆块）：
+  # opt_daily（doc_id=159），仅日线、无复权；八所后缀（SSE/SZSE/
+  # CFFEX/DCE/SHFE/CZCE + INE/GFEX——文档枚举未列 INE/GFEX 属文档滞后）；
+  # 库级历史起点未核实（合约级数据随上市起、随摘牌止）
+  - data_type: bars
+    markets: [CN]
+    asset_types: [commodity-option]
+    delivery: [rest]
+    variants: [tushare]
+    intervals:
+      - {code: P1D, history: {start: null, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume, amount]
+  - data_type: bars
+    markets: [CN]
+    asset_types: [index-option]
+    delivery: [rest]
+    variants: [tushare]
+    intervals:
+      - {code: P1D, history: {start: null, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume, amount]
+  - data_type: bars
+    markets: [CN]
+    asset_types: [etf-option]
+    delivery: [rest]
+    variants: [tushare]
+    intervals:
+      - {code: P1D, history: {start: null, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume, amount]
+
+  # 期货单一合约：fut_daily，仅日线、无复权。合约级数据随挂牌起、随
+  # 摘牌止，无资产类级固定起点——history.start 保持 null（决议：
+  # 合约类不统计历史深度，原 CU2401 锚定值 2023-01-17 随「已摘牌稳定锚」
+  # 机制废止；与期权三子类 null 口径对齐）
+  - data_type: bars
+    markets: [CN]
+    asset_types: [contract]
+    delivery: [rest]
+    variants: [tushare]
+    intervals:
+      - {code: P1D, history: {start: null, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume, amount]
+
+  # 期货主力连续：品种+L 主连（CN-SHFE-CU → CUL.SHF / CN-CZCE-SR → SRL.ZCE 等），CFFEX 直拼主力（CN-CFFEX-IF → IF.CFX）；仅日线、无复权
+  - data_type: bars
+    markets: [CN]
+    asset_types: [continuous]
+    delivery: [rest]
+    variants: [tushare]
+    intervals:
+      - {code: P1D, history: {start: 1991-01-01T00:00:00+08:00, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume, amount]
+
+operations:
+  # 股票：REST daily/weekly/monthly（+ 复权时 adj_factor，见 request_mapper）
+  - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: none, variant: tushare}
+    operation: pro_bar
+  - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: qfq, variant: tushare}
+    operation: pro_bar
+  - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: hfq, variant: tushare}
+    operation: pro_bar
+  - match: {data_type: bars, market: CN, asset_type: stock, interval: P1W, adjust: none, variant: tushare}
+    operation: pro_bar
+  - match: {data_type: bars, market: CN, asset_type: stock, interval: P1W, adjust: qfq, variant: tushare}
+    operation: pro_bar
+  - match: {data_type: bars, market: CN, asset_type: stock, interval: P1W, adjust: hfq, variant: tushare}
+    operation: pro_bar
+  - match: {data_type: bars, market: CN, asset_type: stock, interval: P1M, adjust: none, variant: tushare}
+    operation: pro_bar
+  - match: {data_type: bars, market: CN, asset_type: stock, interval: P1M, adjust: qfq, variant: tushare}
+    operation: pro_bar
+  - match: {data_type: bars, market: CN, asset_type: stock, interval: P1M, adjust: hfq, variant: tushare}
+    operation: pro_bar
+
+  # 期货单一合约：REST fut_daily
+  - match: {data_type: bars, market: CN, asset_type: contract, interval: P1D, adjust: none, variant: tushare}
+    operation: fut_daily
+
+  # 期货主力连续：REST fut_daily（品种+L 主连 / CFFEX 主力直拼）
+  - match: {data_type: bars, market: CN, asset_type: continuous, interval: P1D, adjust: none, variant: tushare}
+    operation: fut_daily
+
+  # 指数：REST index_daily/index_weekly/index_monthly（三周期 × 仅 none）
+  - match: {data_type: bars, market: CN, asset_type: index, interval: P1D, adjust: none, variant: tushare}
+    operation: pro_bar
+  - match: {data_type: bars, market: CN, asset_type: index, interval: P1W, adjust: none, variant: tushare}
+    operation: pro_bar
+  - match: {data_type: bars, market: CN, asset_type: index, interval: P1M, adjust: none, variant: tushare}
+    operation: pro_bar
+
+  # ETF：REST fund_daily（仅日线 × 仅 none）
+  - match: {data_type: bars, market: CN, asset_type: etf, interval: P1D, adjust: none, variant: tushare}
+    operation: fund_daily
+
+  # 期权单一合约（asset_type 三分后按子类显式枚举）：REST opt_daily（仅日线 × 仅 none）
+  - match: {data_type: bars, market: CN, asset_type: commodity-option, interval: P1D, adjust: none, variant: tushare}
+    operation: opt_daily
+  - match: {data_type: bars, market: CN, asset_type: index-option, interval: P1D, adjust: none, variant: tushare}
+    operation: opt_daily
+  - match: {data_type: bars, market: CN, asset_type: etf-option, interval: P1D, adjust: none, variant: tushare}
+    operation: opt_daily
