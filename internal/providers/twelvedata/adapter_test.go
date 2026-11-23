@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/YYCrazy/tapehub/internal/config"
 	"github.com/YYCrazy/tapehub/internal/domain"
 	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/coder/websocket"
 )
 
 func testManifest(t *testing.T) providers.Manifest {
@@ -51,18 +53,109 @@ func valuesRows(datetimes []string) []any {
 	return rows
 }
 
-func forexQuotePayload() map[string]any {
-	// 外汇 /quote 响应形（官方文档字段表 + 实测镜像）：数值字符串、
-	// timestamp 为 interval bar 开盘 Unix 秒、last_quote_at 为最后一根
-	// 分钟 K 线 Unix 秒（快照新鲜度口径）；嵌套 fifty_two_week 不透出
-	return map[string]any{
-		"symbol": "EUR/USD", "name": "Euro / US Dollar", "exchange": "Forex",
-		"datetime": "2026-01-05", "timestamp": 1767571200, "last_quote_at": 1767616440,
-		"open": "1.0850", "high": "1.0860", "low": "1.0840", "close": "1.0855",
-		"previous_close": "1.0860", "change": "-0.0005", "percent_change": "-0.046",
-		"is_market_open": true,
-		"fifty_two_week": map[string]any{"low": "1.11068", "high": "1.20656", "range": "1.110680 - 1.206560"},
+// wsPriceEvent WS price 事件样本（timestamp 为分钟桶 Unix 秒）。
+func wsPriceEvent(symbol, price string, extra map[string]any) map[string]any {
+	event := map[string]any{"event": "price", "symbol": symbol, "timestamp": 1793887260, "price": price}
+	for key, value := range extra {
+		event[key] = value
 	}
+	return event
+}
+
+// fakeTDWS 模拟上游 WS：subscribe 回 subscribe-status + 预置 price 事件，
+// heartbeat 回应答；可注入拒订与一次性断连。
+type fakeTDWS struct {
+	mu              sync.Mutex
+	rejects         map[string]bool
+	dropOnSubscribe bool
+	frames          []map[string]any
+	unsubscribes    []string
+	pushQueue       []map[string]any
+}
+
+func (f *fakeTDWS) handler() http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		conn, err := websocket.Accept(writer, request, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close(websocket.StatusNormalClosure, "")
+		for {
+			_, content, err := conn.Read(request.Context())
+			if err != nil {
+				return
+			}
+			var frame map[string]any
+			if json.Unmarshal(content, &frame) != nil {
+				return
+			}
+			action, _ := frame["action"].(string)
+			var symbol string
+			if params, ok := frame["params"].(map[string]any); ok {
+				symbol, _ = params["symbols"].(string)
+			}
+			f.mu.Lock()
+			f.frames = append(f.frames, frame)
+			var outgoing []map[string]any
+			drop := false
+			switch {
+			case action == "subscribe" && symbol != "":
+				if f.rejects[symbol] {
+					outgoing = append(outgoing, map[string]any{"event": "subscribe-status", "status": "OK", "subscribes": []any{}, "fails": []any{map[string]any{"symbol": symbol, "code": 456, "message": "subscription limit"}}})
+				} else {
+					outgoing = append(outgoing, map[string]any{"event": "subscribe-status", "status": "OK", "subscribes": []any{map[string]any{"symbol": symbol}}, "fails": []any{}})
+					for _, event := range f.pushQueue {
+						item := clone(event)
+						item["symbol"] = symbol
+						outgoing = append(outgoing, item)
+					}
+					if f.dropOnSubscribe {
+						f.dropOnSubscribe = false
+						drop = true
+					}
+				}
+			case action == "unsubscribe" && symbol != "":
+				f.unsubscribes = append(f.unsubscribes, symbol)
+			case action == "heartbeat":
+				outgoing = append(outgoing, map[string]any{"event": "heartbeat", "ts": 1793887260})
+			}
+			f.mu.Unlock()
+			for _, event := range outgoing {
+				encoded, _ := json.Marshal(event)
+				if err := conn.Write(request.Context(), websocket.MessageText, encoded); err != nil {
+					return
+				}
+			}
+			if drop {
+				conn.Close(websocket.StatusInternalError, "dropped")
+				return
+			}
+		}
+	}
+}
+
+func (f *fakeTDWS) countActions(action string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	count := 0
+	for _, frame := range f.frames {
+		if frame["action"] == action {
+			count++
+		}
+	}
+	return count
+}
+
+func (f *fakeTDWS) countUnsubscribes(symbol string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	count := 0
+	for _, name := range f.unsubscribes {
+		if name == symbol {
+			count++
+		}
+	}
+	return count
 }
 
 func newUpstream(t *testing.T, responses map[string]any, seen *[]*http.Request) *httptest.Server {
@@ -323,48 +416,69 @@ func TestPartialWhenWindowNotCovered(t *testing.T) {
 	}
 }
 
-func TestQuoteMapping(t *testing.T) {
-	var seen []*http.Request
-	server := newUpstream(t, map[string]any{"/quote": forexQuotePayload()}, &seen)
-	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
-	result, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetForex, Instrument: mustInstrument("GLOBAL-OTC-EUR/USD"), Variant: "twelvedata"})
+func TestQuoteAndStreamOverWebSocket(t *testing.T) {
+	upstream := &fakeTDWS{pushQueue: []map[string]any{wsPriceEvent("EUR/USD", "1.12183", map[string]any{"currency_base": "Euro", "currency_quote": "US Dollar", "type": "Physical Currency"})}}
+	server := httptest.NewServer(upstream.handler())
+	defer server.Close()
+	settings := config.Settings{TwelvedataAPIKey: "test-key", TwelvedataSubscriptionLimit: 8, TwelvedataFirstSnapshotTimeout: 2 * time.Second, StreamQueueSize: 64}
+	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
+	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
+	defer adapter.Close()
+	query := domain.QuoteQuery{AssetType: domain.AssetForex, Instrument: mustInstrument("GLOBAL-OTC-EUR/USD"), Variant: "twelvedata"}
+
+	// 冷订阅快照：等待首包 price 事件
+	quote, err := adapter.FetchQuote(context.Background(), query)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(seen) != 1 || seen[0].URL.Path != "/quote" || seen[0].URL.Query().Get("symbol") != "EUR/USD" {
-		t.Fatalf("unexpected quote request %+v", seen)
+	if *quote.LastPrice != 1.12183 {
+		t.Fatalf("unexpected last_price %+v", quote)
 	}
-	if len(seen[0].URL.Query()) != 1 {
-		t.Fatalf("quote must carry only symbol, got %v", seen[0].URL.Query())
+	if !quote.Timestamp.Equal(time.Unix(1793887260, 0).UTC().In(domain.Beijing)) {
+		t.Fatalf("unexpected quote timestamp %+v", quote.Timestamp)
 	}
-	if *result.LastPrice != 1.0855 {
-		t.Fatalf("unexpected last_price %+v", result)
+	// extensions 白名单：外汇 price 事件无 exchange；runtime 注入 snapshot_age_ms
+	if quote.Extensions == nil || quote.Extensions["currency_base"] != "Euro" || quote.Extensions["currency_quote"] != "US Dollar" || quote.Extensions["type"] != "Physical Currency" {
+		t.Fatalf("unexpected extensions %+v", quote.Extensions)
 	}
-	// timestamp 取 last_quote_at（最后一根分钟 K 线 2026-01-05T12:34:00Z）
-	if !result.Timestamp.Equal(beijing("2026-01-05T20:34:00+08:00")) {
-		t.Fatalf("unexpected quote timestamp %+v", result.Timestamp)
+	if _, ok := quote.Extensions["exchange"]; ok {
+		t.Fatal("forex price event must not carry exchange")
 	}
-	// extensions 白名单：exchange 可得；currency/mic_code 外汇实测缺失不透出；
-	// fifty_two_week/previous_close/change 等字段不透出
-	if result.Extensions == nil || result.Extensions["exchange"] != "Forex" || len(result.Extensions) != 1 {
-		t.Fatalf("unexpected extensions %+v", result.Extensions)
+	if _, ok := quote.Extensions["snapshot_age_ms"]; !ok {
+		t.Fatal("snapshot_age_ms must be injected")
 	}
-	if result.Volume != nil || result.Amount != nil || result.BidPrice1 != nil {
+	if quote.Volume != nil || quote.Amount != nil || quote.BidPrice1 != nil {
 		t.Fatal("quote source-less fields must stay null")
+	}
+
+	// 流：linger 窗口缓存命中 → 立即 subscribed（不重发订阅）→ 首帧 quote
+	events, err := adapter.StreamQuote(context.Background(), query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	first := receiveEvent(t, ctx, events)
+	second := receiveEvent(t, ctx, events)
+	if first.Kind != domain.StatusSubscribed || second.Quote == nil || *second.Quote.LastPrice != 1.12183 {
+		t.Fatalf("unexpected events %+v %+v", first, second)
+	}
+	if count := upstream.countActions("subscribe"); count != 1 {
+		t.Fatalf("cache hit must not resubscribe, subscribe frames = %d", count)
+	}
+	if count := upstream.countActions("unsubscribe"); count != 0 {
+		t.Fatalf("refs>0 while streaming must not unsubscribe, got %d", count)
 	}
 }
 
-func TestQuoteCryptoExtensions(t *testing.T) {
-	// 加密货币实测 exchange 为聚合源交易所名（Binance）
-	payload := map[string]any{
-		"symbol": "BTC/USD", "name": "Bitcoin US Dollar", "exchange": "Binance",
-		"datetime": "2026-01-05", "timestamp": 1767571200, "last_quote_at": 1767616440,
-		"open": "42000.5", "high": "43500", "low": "41800.2", "close": "43120.75",
-		"volume": "12345.6", "previous_close": "42800.1", "change": "320.65", "percent_change": "0.749",
-		"is_market_open": true, "rolling_1d_change": "1.25", "rolling_7d_change": "-3.4",
-	}
-	server := newUpstream(t, map[string]any{"/quote": payload}, nil)
-	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
+func TestCryptoPriceEventMapping(t *testing.T) {
+	// 加密货币 price 事件实测 exchange 为聚合源交易所名
+	upstream := &fakeTDWS{pushQueue: []map[string]any{wsPriceEvent("BTC/USD", "43120.75", map[string]any{"exchange": "Binance", "currency_base": "Bitcoin", "currency_quote": "US Dollar", "type": "Digital Currency"})}}
+	server := httptest.NewServer(upstream.handler())
+	defer server.Close()
+	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8, TwelvedataFirstSnapshotTimeout: 2 * time.Second}, "http://unused", server.Client())
+	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
+	defer adapter.Close()
 	result, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetCrypto, Instrument: mustInstrument("GLOBAL-CRYPTO-BTC/USD"), Variant: "twelvedata"})
 	if err != nil {
 		t.Fatal(err)
@@ -372,8 +486,8 @@ func TestQuoteCryptoExtensions(t *testing.T) {
 	if *result.LastPrice != 43120.75 {
 		t.Fatalf("unexpected last_price %+v", result)
 	}
-	// rolling_* 与防御性 volume 字符串不在白名单、不透出
-	if result.Extensions == nil || result.Extensions["exchange"] != "Binance" || len(result.Extensions) != 1 {
+	// exchange/crypto 全量白名单字段透出
+	if result.Extensions == nil || result.Extensions["exchange"] != "Binance" || result.Extensions["currency_base"] != "Bitcoin" || result.Extensions["type"] != "Digital Currency" {
 		t.Fatalf("unexpected extensions %+v", result.Extensions)
 	}
 }
@@ -386,32 +500,195 @@ func TestQuoteContractViolationsAndRouting(t *testing.T) {
 			t.Fatalf("expected %s, got %v", code, err)
 		}
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		_, _ = writer.Write([]byte(`{"symbol":"EUR/USD","close":"1.0855"}`))
-	}))
-	defer server.Close()
-	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
-	// last_quote_at 缺失属上游契约违背：抛 UPSTREAM_ERROR，不伪造时间
-	_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetForex, Instrument: mustInstrument("GLOBAL-OTC-EUR/USD"), Variant: "twelvedata"})
+	// timestamp 缺失属上游契约违背：抛 UPSTREAM_ERROR，不伪造时间
+	_, err := wsPriceToQuote(map[string]any{"price": "1.12183"})
 	assertCode(t, err, domain.CodeUpstreamError)
-	// close 缺失属上游契约违背：抛 UPSTREAM_ERROR，不伪造价格
-	server2 := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		_, _ = writer.Write([]byte(`{"symbol":"EUR/USD","last_quote_at":1767616440}`))
-	}))
-	defer server2.Close()
-	adapter2 := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server2.URL, server2.Client())
-	_, err = adapter2.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetForex, Instrument: mustInstrument("GLOBAL-OTC-EUR/USD"), Variant: "twelvedata"})
+	// price 缺失同理：不伪造价格
+	_, err = wsPriceToQuote(map[string]any{"timestamp": 1793887260})
 	assertCode(t, err, domain.CodeUpstreamError)
+	// 负纪元秒（1970 前）如实换算
+	quote, err := wsPriceToQuote(map[string]any{"timestamp": -1, "price": "1.0"})
+	if err != nil || !quote.Timestamp.Equal(time.Unix(-1, 0).UTC().In(domain.Beijing)) {
+		t.Fatalf("negative epoch must map honestly: %+v %v", quote, err)
+	}
 	// quotes 能力仅声明 forex/crypto：股票快照请求在二级路由拒绝
-	adapter3 := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, "http://unused", http.DefaultClient)
-	_, err = adapter3.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetStock, Instrument: mustInstrument("CN-SSE-600000"), Variant: "twelvedata"})
+	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, "http://unused", http.DefaultClient)
+	_, err = adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetStock, Instrument: mustInstrument("CN-SSE-600000"), Variant: "twelvedata"})
 	if err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("stock quote not rejected: %v", err)
 	}
 	// 外汇必须使用 OTC 命名空间：exchange 段不符时映射层明确拒绝
-	_, err = adapter3.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-CRYPTO-EUR/USD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	_, err = adapter.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-CRYPTO-EUR/USD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("wrong namespace not rejected: %v", err)
+	}
+}
+
+func TestQuoteNotReadyTimeout(t *testing.T) {
+	// 订阅确认但不推 price：冷订阅首包超时 → 408 QUOTE_NOT_READY
+	upstream := &fakeTDWS{}
+	server := httptest.NewServer(upstream.handler())
+	defer server.Close()
+	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8, TwelvedataFirstSnapshotTimeout: 200 * time.Millisecond}, "http://unused", server.Client())
+	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
+	defer adapter.Close()
+	_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetForex, Instrument: mustInstrument("GLOBAL-OTC-EUR/USD"), Variant: "twelvedata"})
+	var domainErr *domain.Error
+	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeQuoteNotReady || domainErr.HTTPStatus != 408 {
+		t.Fatalf("expected 408 QUOTE_NOT_READY, got %v", err)
+	}
+}
+
+func TestSubscriptionLimit(t *testing.T) {
+	// 活跃 symbol 达软上限：新订阅返回 429 UPSTREAM_SUBSCRIPTION_LIMIT
+	runtime := NewRuntime("k", "ws://unused", 1)
+	defer runtime.Close()
+	if err := runtime.Subscribe("EUR/USD"); err != nil {
+		t.Fatal(err)
+	}
+	err := runtime.Subscribe("BTC/USD")
+	var domainErr *domain.Error
+	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamSubscriptionLimit || domainErr.HTTPStatus != 429 {
+		t.Fatalf("expected 429 subscription limit, got %v", err)
+	}
+}
+
+func TestLingerUnsubscribe(t *testing.T) {
+	upstream := &fakeTDWS{}
+	server := httptest.NewServer(upstream.handler())
+	defer server.Close()
+	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8}, "http://unused", server.Client())
+	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
+	defer adapter.Close()
+	runtime, err := adapter.runtimeFor()
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.lingerTimeout = 50 * time.Millisecond
+	// 双重订阅一次释放：refs 2→1 不产生退订帧
+	if err := runtime.Subscribe("EUR/USD"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runtime.Subscribe("EUR/USD"); err != nil {
+		t.Fatal(err)
+	}
+	runtime.Unsubscribe("EUR/USD")
+	time.Sleep(120 * time.Millisecond)
+	if count := upstream.countUnsubscribes("EUR/USD"); count != 0 {
+		t.Fatalf("refs>0 must not unsubscribe, got %d", count)
+	}
+	// 引用归零后 linger 到期：恰一次上游退订
+	runtime.Unsubscribe("EUR/USD")
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && upstream.countUnsubscribes("EUR/USD") == 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if count := upstream.countUnsubscribes("EUR/USD"); count != 1 {
+		t.Fatalf("expected exactly one unsubscribe after linger, got %d", count)
+	}
+}
+
+func TestSubscribeRejectedNotifiesDisconnected(t *testing.T) {
+	upstream := &fakeTDWS{rejects: map[string]bool{"BTC/USD": true}}
+	server := httptest.NewServer(upstream.handler())
+	defer server.Close()
+	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8}, "http://unused", server.Client())
+	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
+	defer adapter.Close()
+	runtime, err := adapter.runtimeFor()
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.backoff = 20 * time.Millisecond
+	notifications := make(chan domain.StreamStatus, 4)
+	remove := runtime.AddListener("BTC/USD", func(kind domain.StreamStatus, _ map[string]any) { notifications <- kind })
+	defer remove()
+	if err := runtime.Subscribe("BTC/USD"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case kind := <-notifications:
+		if kind != domain.StatusUpstreamDisconnected {
+			t.Fatalf("expected upstream_disconnected, got %v", kind)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no disconnect notification for rejected subscription")
+	}
+	runtime.Unsubscribe("BTC/USD")
+}
+
+func TestDisconnectTriggersReconnectAndResubscribe(t *testing.T) {
+	upstream := &fakeTDWS{dropOnSubscribe: true, pushQueue: []map[string]any{wsPriceEvent("EUR/USD", "1.12183", nil)}}
+	server := httptest.NewServer(upstream.handler())
+	defer server.Close()
+	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8}, "http://unused", server.Client())
+	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
+	defer adapter.Close()
+	runtime, err := adapter.runtimeFor()
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.backoff = 30 * time.Millisecond
+	notifications := make(chan domain.StreamStatus, 8)
+	remove := runtime.AddListener("EUR/USD", func(kind domain.StreamStatus, _ map[string]any) { notifications <- kind })
+	defer remove()
+	if err := runtime.Subscribe("EUR/USD"); err != nil {
+		t.Fatal(err)
+	}
+	// 首包 subscribed → 断连 upstream_disconnected → 重连重订 subscribed
+	expected := []domain.StreamStatus{domain.StatusSubscribed, domain.StatusUpstreamDisconnected, domain.StatusSubscribed}
+	observed := make([]domain.StreamStatus, 0, len(expected))
+	deadline := time.After(3 * time.Second)
+	for len(observed) < len(expected) {
+		select {
+		case kind := <-notifications:
+			observed = append(observed, kind)
+		case <-deadline:
+			t.Fatalf("timeout, observed %v", observed)
+		}
+	}
+	for index, kind := range observed {
+		if kind != expected[index] {
+			t.Fatalf("unexpected sequence at %d: %v", index, observed)
+		}
+	}
+	if count := upstream.countActions("subscribe"); count < 2 {
+		t.Fatalf("expected resubscribe after reconnect, got %d", count)
+	}
+}
+
+func TestHeartbeatSent(t *testing.T) {
+	upstream := &fakeTDWS{pushQueue: []map[string]any{wsPriceEvent("EUR/USD", "1.12183", nil)}}
+	server := httptest.NewServer(upstream.handler())
+	defer server.Close()
+	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8}, "http://unused", server.Client())
+	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
+	defer adapter.Close()
+	runtime, err := adapter.runtimeFor()
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.heartbeatInterval = 30 * time.Millisecond
+	if err := runtime.Subscribe("EUR/USD"); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && upstream.countActions("heartbeat") == 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if upstream.countActions("heartbeat") == 0 {
+		t.Fatal("expected periodic heartbeat frames")
+	}
+}
+
+func receiveEvent(t *testing.T, ctx context.Context, events <-chan domain.StreamEvent) domain.StreamEvent {
+	t.Helper()
+	select {
+	case event := <-events:
+		return event
+	case <-ctx.Done():
+		t.Fatal("timed out waiting for stream event")
+		return domain.StreamEvent{}
 	}
 }
 

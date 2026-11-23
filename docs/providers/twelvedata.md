@@ -1,18 +1,18 @@
 # Twelve Data（twelvedata）
 
-全球行情数据商 Twelve Data 的适配器：GLOBAL 外汇/加密货币与美股（个股/ETF）历史 K 线（REST）与 GLOBAL 外汇/加密货币实时快照（REST）。
+全球行情数据商 Twelve Data 的适配器：GLOBAL 外汇/加密货币与美股（个股/ETF）历史 K 线（REST），GLOBAL 外汇/加密货币实时快照与 SSE 流（WS 订阅缓存，快照与流同源）。
 
 ## 概要
 
-- 接入方式：官方 REST API（`GET https://api.twelvedata.com/time_series`、`GET /quote`），官方文档 <https://twelvedata.com/docs/>（按官方文档逐参数核实）；
-- Go 实现：直连 REST，经共享 `http.Client` 与 `context.Context`；认证经 `Authorization: apikey <key>` 请求头（官方文档推荐的两种形态之一，Key 不进入 URL 与日志）；
+- 接入方式：历史 K 线走官方 REST API（`GET https://api.twelvedata.com/time_series`），快照与实时流走官方 WebSocket API（`wss://ws.twelvedata.com/v1/quotes/price`），官方文档 <https://twelvedata.com/docs/>（按官方文档逐参数核实）；
+- Go 实现：直连 REST + WebSocket，经共享 `http.Client` 与 `context.Context`；REST 认证经 `Authorization: apikey <key>` 请求头（官方文档推荐的两种形态之一，Key 不进入 URL 与日志），WS 认证经连接 URI 查询参数 `apikey`（上游 WS 约定，错误日志脱敏）；
 - 凭据变量：`TAPEHUB_TWELVEDATA_API_KEY`（历史与实时共用；只经内存使用，绝不写日志）；未配置不启用——能力目录仍可见（`enabled=false`），auto 路由跳过，显式请求返回 `PROVIDER_DISABLED`；
 - 变体体系：单接口 Provider，`variants` 与 `default_variant` 均为 `twelvedata`——缺省请求即可路由，也可显式传 `variant=twelvedata`；
 - 本文只记录本 Provider 专属行为：跨 Provider 通用 API 约定见 `../api.md`，环境变量全表见 `../operations.md`，缺省回退链顺序以 `configs/routing.yaml` 为准。
 
 ## 能力与上游映射
 
-以 `configs/providers/twelvedata.yaml` 的 capabilities/operations 为准；全部 bars 组合调用同一上游接口 `GET /time_series`（美股额外显式传 `exchange` 与 `adjust`），全部 quotes 组合的上游接口为 `GET /quote`。
+以 `configs/providers/twelvedata.yaml` 的 capabilities/operations 为准；全部 bars 组合调用同一上游接口 `GET /time_series`（美股额外显式传 `exchange` 与 `adjust`），全部 quotes 组合的上游接口为 WS `subscribe` 动作的 `price` 事件推送（快照读订阅缓存，流式直读事件）。
 
 | data_type | 资产类型（市场，变体 twelvedata） | 周期 | adjust | history.start（北京时间零点，实测估计） | 标准字段 |
 | --- | --- | --- | --- | --- | --- |
@@ -62,15 +62,19 @@
 - 免费档配额（官方 Introduction 页）：REST credits 每分钟计数，Basic 计划另有每日 800 credits 上限（UTC 零点重置）；
 - 显式传参原则：`interval`/`outputsize`/`order`/`start_date`/`end_date`（及美股 `exchange`/`adjust`）全部显式传递，不依赖上游默认值。
 
-## 实时快照（REST /quote）
+## 实时快照与 SSE 流（WS 订阅缓存）
 
-- 快照（`GET /quote?symbol=…`）：无状态 REST 单次调用语义，无订阅/缓存，无首包超时/`QUOTE_NOT_READY`（调用失败统一 `UPSTREAM_ERROR`）；
-- 字段口径：
-  - `timestamp` 取 **`last_quote_at`**（Unix 秒，「Unix timestamp of last minute candle」——最后一根分钟 K 线时刻，快照新鲜度口径）；
-  - `last_price` 取 **`close`**（指定 interval 最后一根 bar 收盘价；interval 不传时上游默认 1day，该默认不影响所消费字段）；
-  - 五档盘口、`volume`、`amount` 上游无源字段，**恒 null**（文档贵金属示例的 bid/ask 不可推广到货币对）；
-  - 缺 `last_quote_at`/缺可解析 `close` 属上游契约违背，返回 `UPSTREAM_ERROR`（不伪造时间或价格）；
-- 流式：不支持，`/v1/market/quotes/stream` 返回 `UNSUPPORTED_CAPABILITY`（SSE 仅 Tiingo）。
+- 官方 REST `/quote` 按需快照路径已退役，快照与流统一走 WS 订阅（官方 SDK `td.websocket` 弃用——固定 symbols + 阻塞 keep_alive，不采用）；
+- 共享 Runtime：单一 WS 连接服务 forex+crypto（免费档限单连接，多连接互踢会陷入重连死循环）；快照（`GET /v1/market/quotes`）与流（`GET /v1/market/quotes/stream`）同源读缓存；
+- 协议：`{"action": "subscribe|unsubscribe", "params": {"symbols": …}}` 单 symbol 逐条发送；订阅确认 `subscribe-status`（`fails` 非空为拒订）；
+- 保活与治理：客户端每 **10s** 发 `{"action": "heartbeat"}`（上游约 10s 无应答即断开）；任何报文刷新静默窗口，**45s** 静默看门狗判定僵死重连；断连对全部 symbol 广播 `upstream_disconnected` 后按 2s 固定退避重连重订，绝不静默断流；
+- 冷订阅首包超时（默认 5s）→ 408 `QUOTE_NOT_READY`；活跃订阅读缓存即时返回；引用归零后 **60s linger** 延迟真退订，窗口内重订免上游 churn；
+- WS credit = 活跃订阅 symbol 数（免费档 8，`TAPEHUB_TWELVEDATA_SUBSCRIPTION_LIMIT`）；退订/断连即时释放、重订免费；达上限返回 429 `UPSTREAM_SUBSCRIPTION_LIMIT`，越界由上游 `subscribe-status.fails` 兜底显式断流；
+- 字段口径（`price` 事件）：
+  - `timestamp` 为分钟桶 Unix 秒，按 UTC 解释 → 北京时间；`last_price` 取 `price`；
+  - 五档盘口、`volume`、`amount` 上游无源字段，**恒 null**（不得用 0 冒充）；
+  - 缺 `timestamp`/缺可解析 `price` 属上游契约违背，返回 `UPSTREAM_ERROR`（不伪造时间或价格）；
+  - 实测事件频率约 1 条/秒。
 
 ## 缺省路由参与
 
@@ -81,6 +85,6 @@
 
 ## extensions 白名单
 
-- quotes（REST /quote）：`exchange`（报价来源交易所/聚合名，外汇实测为 "Forex"、加密货币为聚合源交易所名如 "Binance"）、`currency`（计价货币，股票类可得、外汇实测缺失时不透出）、`mic_code`（ISO 10383 MIC，股票类可得）——均字符串字段，缺失不透出；
-  - `fifty_two_week`、`rolling_*`、`previous_close`/`change`/`percent_change` 等数值字段不透出；
+- quotes（WS `price` 事件）：`currency_base`/`currency_quote`（基础/计价货币名称）、`exchange`（报价来源交易所/聚合名，外汇实测缺失不透出、加密货币为聚合源交易所名如 "Binance"）、`type`（资产类别如 "Physical Currency"）——均字符串字段，缺失不透出；网关额外注入 `snapshot_age_ms`（快照年龄毫秒，linger 窗口内缓存命中时如实反映）；
+  - 其余数值与嵌套字段不透出；
 - bars：无 extensions。

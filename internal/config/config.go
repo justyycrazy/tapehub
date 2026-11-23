@@ -10,35 +10,39 @@ import (
 )
 
 type Settings struct {
-	Version                    string
-	APIVersion                 string
-	CatalogVersion             string
-	DeploymentMode             string
-	ListenAddress              string
-	MaxLimit                   int
-	APIKeys                    []string
-	ClientRateLimitPerMinute   int
-	ProviderEnabledOverrides   map[string]bool
-	RoutingConfigPath          string
-	THSAPIKey                  string
-	TiingoAPIKey               string
-	FutunnAppKey               string
-	FutunnPrivateKeyPath       string
-	AlphafeedAPIKey            string
-	TickflowAPIKey             string
-	TushareToken               string
-	TwelvedataAPIKey           string
-	AkshareAdapterURL          string
-	BaostockAdapterURL         string
-	TqsdkAdapterURL            string
-	TiingoSubscriptionLimit    int
-	TiingoFirstSnapshotTimeout time.Duration
-	StreamMaxClients           int
-	StreamQueueSize            int
-	StreamHeartbeat            time.Duration
-	StreamIdleTimeout          time.Duration
-	UpstreamTimeout            time.Duration
-	ShutdownTimeout            time.Duration
+	Version                        string
+	APIVersion                     string
+	CatalogVersion                 string
+	DeploymentMode                 string
+	ListenAddress                  string
+	MaxLimit                       int
+	APIKeys                        []string
+	ClientRateLimitPerMinute       int
+	ProviderEnabledOverrides       map[string]bool
+	UpstreamConcurrencyLimit       int
+	ProviderConcurrencyLimits      map[string]int
+	RoutingConfigPath              string
+	THSAPIKey                      string
+	TiingoAPIKey                   string
+	FutunnAppKey                   string
+	FutunnPrivateKeyPath           string
+	AlphafeedAPIKey                string
+	TickflowAPIKey                 string
+	TushareToken                   string
+	TwelvedataAPIKey               string
+	AkshareAdapterURL              string
+	BaostockAdapterURL             string
+	TqsdkAdapterURL                string
+	TiingoSubscriptionLimit        int
+	TiingoFirstSnapshotTimeout     time.Duration
+	TwelvedataSubscriptionLimit    int
+	TwelvedataFirstSnapshotTimeout time.Duration
+	StreamMaxClients               int
+	StreamQueueSize                int
+	StreamHeartbeat                time.Duration
+	StreamIdleTimeout              time.Duration
+	UpstreamTimeout                time.Duration
+	ShutdownTimeout                time.Duration
 }
 
 func Load() (Settings, error) { return LoadFromLookup(os.LookupEnv) }
@@ -48,7 +52,9 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 		Version: "0.2.0", APIVersion: "v1", CatalogVersion: "1", DeploymentMode: "single",
 		ListenAddress: "127.0.0.1:8000", MaxLimit: 5000,
 		ProviderEnabledOverrides: map[string]bool{}, TiingoSubscriptionLimit: 8,
-		TiingoFirstSnapshotTimeout: 5 * time.Second, StreamMaxClients: 8,
+		TwelvedataSubscriptionLimit: 8,
+		UpstreamConcurrencyLimit:    40, ProviderConcurrencyLimits: map[string]int{},
+		TiingoFirstSnapshotTimeout: 5 * time.Second, TwelvedataFirstSnapshotTimeout: 5 * time.Second, StreamMaxClients: 8,
 		StreamQueueSize: 64, StreamHeartbeat: 15 * time.Second,
 		StreamIdleTimeout: 300 * time.Second, UpstreamTimeout: 30 * time.Second,
 		ShutdownTimeout: 10 * time.Second,
@@ -79,7 +85,13 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 	if settings.ClientRateLimitPerMinute, err = envInt(get("CLIENT_RATE_LIMIT_PER_MINUTE"), 0, 0); err != nil {
 		return Settings{}, err
 	}
+	if settings.UpstreamConcurrencyLimit, err = envInt(get("UPSTREAM_CONCURRENCY_LIMIT"), settings.UpstreamConcurrencyLimit, 1); err != nil {
+		return Settings{}, err
+	}
 	if settings.TiingoSubscriptionLimit, err = envInt(get("TIINGO_SUBSCRIPTION_LIMIT"), settings.TiingoSubscriptionLimit, 1); err != nil {
+		return Settings{}, err
+	}
+	if settings.TwelvedataSubscriptionLimit, err = envInt(get("TWELVEDATA_SUBSCRIPTION_LIMIT"), settings.TwelvedataSubscriptionLimit, 1); err != nil {
 		return Settings{}, err
 	}
 	if settings.StreamMaxClients, err = envInt(get("STREAM_MAX_CLIENTS"), settings.StreamMaxClients, 1); err != nil {
@@ -89,6 +101,9 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 		return Settings{}, err
 	}
 	if settings.TiingoFirstSnapshotTimeout, err = envSeconds(get("TIINGO_FIRST_SNAPSHOT_TIMEOUT"), settings.TiingoFirstSnapshotTimeout); err != nil {
+		return Settings{}, err
+	}
+	if settings.TwelvedataFirstSnapshotTimeout, err = envSeconds(get("TWELVEDATA_FIRST_SNAPSHOT_TIMEOUT"), settings.TwelvedataFirstSnapshotTimeout); err != nil {
 		return Settings{}, err
 	}
 	if settings.StreamHeartbeat, err = envSeconds(get("STREAM_HEARTBEAT_SECONDS"), settings.StreamHeartbeat); err != nil {
@@ -108,6 +123,16 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 	if value := get("PROVIDER_ENABLED_OVERRIDES"); value != "" {
 		if err := json.Unmarshal([]byte(value), &settings.ProviderEnabledOverrides); err != nil {
 			return Settings{}, fmt.Errorf("TAPEHUB_PROVIDER_ENABLED_OVERRIDES must be a JSON object: %w", err)
+		}
+	}
+	if value := get("PROVIDER_CONCURRENCY_LIMITS"); value != "" {
+		if err := json.Unmarshal([]byte(value), &settings.ProviderConcurrencyLimits); err != nil {
+			return Settings{}, fmt.Errorf("TAPEHUB_PROVIDER_CONCURRENCY_LIMITS must be a JSON object: %w", err)
+		}
+		for name, limit := range settings.ProviderConcurrencyLimits {
+			if limit < 1 {
+				return Settings{}, fmt.Errorf("TAPEHUB_PROVIDER_CONCURRENCY_LIMITS[%s] must be >= 1", name)
+			}
 		}
 	}
 	return settings, nil

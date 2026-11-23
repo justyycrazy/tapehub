@@ -11,10 +11,11 @@ import (
 type MarketService struct {
 	router  *ProviderRouter
 	timeout time.Duration
+	gate    *upstreamGate
 }
 
-func NewMarketService(router *ProviderRouter, timeout time.Duration) *MarketService {
-	return &MarketService{router: router, timeout: timeout}
+func NewMarketService(router *ProviderRouter, timeout time.Duration, upstreamLimit int, providerLimits map[string]int) *MarketService {
+	return &MarketService{router: router, timeout: timeout, gate: newUpstreamGate(upstreamLimit, providerLimits)}
 }
 
 func (s *MarketService) FetchBars(ctx context.Context, query domain.BarQuery) (domain.BarBatch, domain.BarQuery, error) {
@@ -23,6 +24,11 @@ func (s *MarketService) FetchBars(ctx context.Context, query domain.BarQuery) (d
 		return domain.BarBatch{}, query, err
 	}
 	query.Variant = selection.Variant
+	release, gateErr := s.gate.tryAcquire(selection.Record.Name)
+	if gateErr != nil {
+		return domain.BarBatch{}, query, gateErr
+	}
+	defer release()
 	callCtx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 	batch, err := selection.Record.Adapter.FetchBars(callCtx, query)
@@ -38,6 +44,11 @@ func (s *MarketService) FetchQuote(ctx context.Context, query domain.QuoteQuery)
 		return domain.Quote{}, query, err
 	}
 	query.Variant = selection.Variant
+	release, gateErr := s.gate.tryAcquire(selection.Record.Name)
+	if gateErr != nil {
+		return domain.Quote{}, query, gateErr
+	}
+	defer release()
 	callCtx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 	quote, err := selection.Record.Adapter.FetchQuote(callCtx, query)

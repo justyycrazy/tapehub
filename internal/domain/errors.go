@@ -18,6 +18,9 @@ const (
 	CodeStreamLimitReached        = "STREAM_LIMIT_REACHED"
 	CodeClientRateLimited         = "CLIENT_RATE_LIMITED"
 	CodeUpstreamSubscriptionLimit = "UPSTREAM_SUBSCRIPTION_LIMIT"
+	// 框架层补充错误码（非业务链路产生）：未知路径与方法不匹配的统一包络。
+	CodeNotFound         = "NOT_FOUND"
+	CodeMethodNotAllowed = "METHOD_NOT_ALLOWED"
 )
 
 type Error struct {
@@ -66,4 +69,16 @@ func Upstream(provider, message string, details map[string]any) *Error {
 	}
 	details["provider"] = provider
 	return NewError(CodeUpstreamError, message, 502, details)
+}
+
+func NotFound() *Error {
+	return NewError(CodeNotFound, "Resource not found.", 404, nil)
+}
+
+func MethodNotAllowed() *Error {
+	return NewError(CodeMethodNotAllowed, "Method not allowed.", 405, nil)
+}
+
+func ConcurrencyLimit(provider string, limit int) *Error {
+	return NewError(CodeConcurrencyLimit, "Provider concurrency limit reached, retry later.", 429, map[string]any{"provider": provider, "limit": limit})
 }

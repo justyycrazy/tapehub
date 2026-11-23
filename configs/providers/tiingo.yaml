@@ -40,7 +40,7 @@ capabilities:
   - data_type: quotes
     markets: [GLOBAL]
     asset_types: [forex, crypto]
-    delivery: [rest]
+    delivery: [rest, sse]
     variants: [tiingo]
     intervals: []
     adjustments: []

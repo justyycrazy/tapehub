@@ -61,6 +61,8 @@ AkShare、Baostock、TqSdk 分别由 `tapehub-akshare-adapter`、`tapehub-baosto
 
 `TAPEHUB_TQSDK_AUTH_USER`、`TAPEHUB_TQSDK_AUTH_PASSWORD` 及 TqSdk Runtime 参数只注入 `tapehub-tqsdk-adapter`，由该项目配置模板说明；TapeHub 不读取或保存这些凭据。URL 已配置但 adapter 缺凭据时，tqsdk 仍显示 enabled，数据请求由 adapter 返回 409 `PROVIDER_DISABLED`，执行失败不触发换源。adapter 间不增加内部 API Key 鉴权，边界为 Compose 网络和 TapeHub 现有公共入站鉴权。
 
+TqSdk shared 模式额外提供 `POST /internal/v1/quotes/stream` 内部 SSE。内部协议、linger、队列和保活参数以 sibling 项目的 `docs/protocol.md`、`docs/providers/tqsdk.md` 与 `.env.example` 为准；部署时先升级 adapter 再升级 gateway。内部 SSE 不使用 REST 客户端总超时，首次建连/响应头仍受上游超时边界约束，运行期由 45 秒读看门狗和 2 秒退避重连保护。内部 heartbeat 只维持连接，不透传到公共流，也不重置公共空闲计时。
+
 Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、PKCS#1/PKCS#8 RSA。Docker 将宿主机 `secrets/futunn_private_key.pem` 映射为容器内 `/run/secrets/futunn_private_key.pem`，Compose 自动使用后者。禁止把私钥提交到仓库、写入镜像或日志。
 
 ## 环境变量
@@ -76,13 +78,17 @@ Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、P
 | `TAPEHUB_API_KEYS` | `[]` | JSON 字符串数组；非空启用 `X-Api-Key` |
 | `TAPEHUB_CLIENT_RATE_LIMIT_PER_MINUTE` | `0` | 每身份固定 60 秒窗口上限，0 关闭 |
 | `TAPEHUB_PROVIDER_ENABLED_OVERRIDES` | `{}` | Provider 启用覆盖 JSON 对象 |
+| `TAPEHUB_UPSTREAM_CONCURRENCY_LIMIT` | `40` | 网关侧在飞上游调用全局上限，满时快速返回 429 `CONCURRENCY_LIMIT` 不排队 |
+| `TAPEHUB_PROVIDER_CONCURRENCY_LIMITS` | `{}` | 按 Provider 分组上限 JSON 对象；非空时全局上限失效，未列出的 Provider 默认 4 |
 | `TAPEHUB_ROUTING_CONFIG_PATH` | 空 | 外部路由 YAML 路径，整体替换内置路由 |
-| `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` | `30` | bars/quotes 应用层及远程 HTTP 客户端总超时；Baostock 宽分钟窗口可调到 120 |
+| `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` | `30` | bars/quotes 应用层及远程 REST 总超时、内部 SSE 首次建连/响应头上限；Baostock 宽分钟窗口可调到 120 |
 | `TAPEHUB_AKSHARE_ADAPTER_URL` | 空 | 非空启用 AkShare 远程 Provider |
 | `TAPEHUB_BAOSTOCK_ADAPTER_URL` | 空 | 非空启用 Baostock 远程 Provider |
 | `TAPEHUB_TQSDK_ADAPTER_URL` | 空 | 非空启用 TqSdk 远程 Provider；凭据由 adapter 自管 |
 | `TAPEHUB_TIINGO_SUBSCRIPTION_LIMIT` | `8` | forex/crypto 各自并发 symbol 软上限 |
 | `TAPEHUB_TIINGO_FIRST_SNAPSHOT_TIMEOUT` | `5` | Tiingo 冷订阅首包秒数 |
+| `TAPEHUB_TWELVEDATA_SUBSCRIPTION_LIMIT` | `8` | forex/crypto WS 活跃订阅 symbol 软上限 |
+| `TAPEHUB_TWELVEDATA_FIRST_SNAPSHOT_TIMEOUT` | `5` | Twelve Data 冷订阅首包秒数 |
 | `TAPEHUB_STREAM_MAX_CLIENTS` | `8` | SSE 并发客户端上限 |
 | `TAPEHUB_STREAM_QUEUE_SIZE` | `64` | 每客户端 quote 缓冲长度 |
 | `TAPEHUB_STREAM_HEARTBEAT_SECONDS` | `15` | SSE 心跳间隔 |

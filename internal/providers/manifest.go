@@ -131,6 +131,15 @@ func (m Manifest) DefaultVariantFor(asset domain.AssetType) string {
 	return m.DefaultVariant
 }
 
+func (m Manifest) SupportsDelivery(dataType domain.DataType, market string, asset domain.AssetType, delivery string) bool {
+	for _, capability := range m.Capabilities {
+		if capability.DataType == dataType && contains(capability.Markets, market) && containsAsset(capability.AssetTypes, asset) && contains(capability.Delivery, delivery) {
+			return true
+		}
+	}
+	return false
+}
+
 func (m Manifest) SupportsCombination(dataType domain.DataType, market string, asset domain.AssetType) bool {
 	for _, capability := range m.Capabilities {
 		if capability.DataType == dataType && contains(capability.Markets, market) && containsAsset(capability.AssetTypes, asset) {

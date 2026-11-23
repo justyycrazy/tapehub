@@ -1,9 +1,9 @@
 # Twelve Data（twelvedata）能力声明与内部操作映射。
 # 映射细则、上游行为定案与历史覆盖依据：docs/providers/twelvedata.md（唯一出处，本文不复述）。
 # 官方文档：https://twelvedata.com/docs/
-# REST 契约（官方文档核实）：GET /time_series、GET /quote；
+# bars 走 REST 契约（官方文档核实）：GET /time_series；
 # 认证经 Authorization: apikey <key> 请求头（官方推荐形态之一，不落 URL 日志）。
-# 快照经 REST /quote 单次调用实现；SSE 仅由 Tiingo 提供。
+# 快照与 SSE 流走 WS 订阅（wss://ws.twelvedata.com/v1/quotes/price），快照与流同源缓存。
 provider: twelvedata
 default_variant: twelvedata
 
@@ -107,12 +107,12 @@ capabilities:
     adjustments: [none, qfq]
     fields: [open, high, low, close, volume]
 
-  # 实时快照（REST /quote 单次调用语义）：无周期/复权维度，fields 仅 timestamp + last_price；
-  # 快照由 REST /quote 单次调用实现
+  # 实时快照与 SSE 流（WS 订阅缓存，快照与流同源）：无周期/复权维度，
+  # fields 仅 timestamp + last_price；上游 price 事件推送，单连接共享
   - data_type: quotes
     markets: [GLOBAL]
     asset_types: [forex, crypto]
-    delivery: [rest]
+    delivery: [rest, sse]
     variants: [twelvedata]
     intervals: []
     adjustments: []

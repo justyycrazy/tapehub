@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -38,10 +40,6 @@ type testEnvironment struct {
 	registry *providers.Registry
 }
 
-func newTestEnvironment(t *testing.T) *testEnvironment {
-	return newTestEnvironmentWithOptions(t, nil, nil)
-}
-
 // alphafeedKlines 紧凑列式响应（官方文档形态）。
 func alphafeedKlines() map[string]any {
 	ms := time.Date(2026, 1, 5, 0, 0, 0, 0, domain.Beijing).UnixMilli()
@@ -51,9 +49,18 @@ func alphafeedKlines() map[string]any {
 	}}
 }
 
-// newTestEnvironmentWithOptions 构造端到端环境；missingCreds 中的 Provider
-// 凭据被置空，模拟「凭据缺失 → enabled=false」路径。
+func newTestEnvironment(t *testing.T) *testEnvironment {
+	return newTestEnvironmentWithOptions(t, nil, nil)
+}
+
 func newTestEnvironmentWithOptions(t *testing.T, overrides map[string]bool, missingCreds []string) *testEnvironment {
+	return newTestEnvironmentTuned(t, overrides, missingCreds, nil)
+}
+
+// newTestEnvironmentTuned 构造端到端环境；missingCreds 中的 Provider 凭据被置空，
+// 模拟「凭据缺失 → enabled=false」路径；tune 允许用例在注册表构建前调整 Settings
+// 或替换 adapter（如注入阻塞/慢速假 adapter 以验证并发与超时行为）。
+func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCreds []string, tune func(*config.Settings, map[string]providers.Adapter)) *testEnvironment {
 	t.Helper()
 	thsUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		_ = json.NewEncoder(writer).Encode(map[string]any{"code": 0, "data": map[string]any{"item": []any{map[string]any{"date_ms": 1767225600000, "open_price": 10, "high_price": 11, "low_price": 9, "close_price": 10.5, "volume": 100, "turnover": 1050}}}})
@@ -128,8 +135,6 @@ func newTestEnvironmentWithOptions(t *testing.T, overrides map[string]bool, miss
 		switch request.URL.Path {
 		case "/time_series":
 			_ = json.NewEncoder(writer).Encode(map[string]any{"meta": map[string]any{}, "values": []any{map[string]any{"datetime": "2026-01-05", "open": "1.0850", "high": "1.0860", "low": "1.0840", "close": "1.0855"}}})
-		case "/quote":
-			_ = json.NewEncoder(writer).Encode(map[string]any{"symbol": "EUR/USD", "exchange": "Forex", "datetime": "2026-01-05", "timestamp": 1767571200, "last_quote_at": 1767616440, "open": "1.0850", "high": "1.0860", "low": "1.0840", "close": "1.0855", "is_market_open": true, "fifty_two_week": map[string]any{"low": "1.11068"}})
 		default:
 			writer.WriteHeader(http.StatusNotFound)
 		}
@@ -163,7 +168,30 @@ func newTestEnvironmentWithOptions(t *testing.T, overrides map[string]bool, miss
 			writer.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		_ = json.NewEncoder(writer).Encode(map[string]any{"quote": map[string]any{"timestamp": "2026-11-04T10:14:46.5+08:00", "last_price": 848.24, "bid_price1": 848.26, "bid_volume1": 2.0, "ask_price1": 848.3, "ask_volume1": 2.0, "volume": 200250.0, "amount": 169906871060.0, "extensions": map[string]any{"open_interest": 160306.0}}})
+		quote := map[string]any{"timestamp": "2026-11-04T10:14:46.5+08:00", "last_price": 848.24, "bid_price1": 848.26, "bid_volume1": 2.0, "ask_price1": 848.3, "ask_volume1": 2.0, "volume": 200250.0, "amount": 169906871060.0, "extensions": map[string]any{"open_interest": 160306.0}}
+		if request.URL.Path == "/internal/v1/quotes/stream" {
+			writer.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(writer, "event: status\ndata: {\"status\":\"subscribed\"}\n\n")
+			content, _ := json.Marshal(map[string]any{"quote": quote})
+			_, _ = fmt.Fprintf(writer, "event: quote\ndata: %s\n\n", content)
+			if payload["instrument"] == "CN-SHFE-AU2612" {
+				_, _ = io.WriteString(writer, "event: status\ndata: {\"status\":\"recycling\"}\n\nevent: status\ndata: {\"status\":\"subscribed\"}\n\n")
+				_, _ = fmt.Fprintf(writer, "event: quote\ndata: %s\n\n", content)
+			}
+			writer.(http.Flusher).Flush()
+			ticker := time.NewTicker(10 * time.Millisecond)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-request.Context().Done():
+					return
+				case now := <-ticker.C:
+					_, _ = fmt.Fprintf(writer, "event: heartbeat\ndata: {\"type\":\"heartbeat\",\"ts\":%q}\n\n", now.In(domain.Beijing).Format(time.RFC3339))
+					writer.(http.Flusher).Flush()
+				}
+			}
+		}
+		_ = json.NewEncoder(writer).Encode(map[string]any{"quote": quote})
 	}))
 	t.Cleanup(tqsdkUpstream.Close)
 	wsUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -185,6 +213,37 @@ func newTestEnvironmentWithOptions(t *testing.T, overrides map[string]bool, miss
 		}
 	}))
 	t.Cleanup(wsUpstream.Close)
+	// 假 TwelveData WS 上游：subscribe → subscribe-status + price 事件
+	tdWSUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		conn, err := websocketAccept(writer, request)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		for {
+			_, content, err := conn.Read(request.Context())
+			if err != nil {
+				return
+			}
+			var frame map[string]any
+			if json.Unmarshal(content, &frame) != nil || frame["action"] != "subscribe" {
+				continue
+			}
+			params, _ := frame["params"].(map[string]any)
+			symbol, _ := params["symbols"].(string)
+			price := "1.12183"
+			if symbol == "BTC/USD" {
+				price = "43120.75"
+			}
+			if err := conn.WriteJSON(request.Context(), map[string]any{"event": "subscribe-status", "status": "OK", "subscribes": []any{map[string]any{"symbol": symbol}}, "fails": []any{}}); err != nil {
+				return
+			}
+			if err := conn.WriteJSON(request.Context(), map[string]any{"event": "price", "symbol": symbol, "timestamp": 1793887260, "price": price, "currency_base": "Euro", "currency_quote": "US Dollar", "type": "Physical Currency"}); err != nil {
+				return
+			}
+		}
+	}))
+	t.Cleanup(tdWSUpstream.Close)
 	_, private, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -197,7 +256,7 @@ func newTestEnvironmentWithOptions(t *testing.T, overrides map[string]bool, miss
 	settings := config.Settings{Version: "test", APIVersion: "v1", CatalogVersion: "1", DeploymentMode: "single", MaxLimit: 5000,
 		APIKeys: []string{"client-key"}, ProviderEnabledOverrides: overrides, THSAPIKey: "ths-key", FutunnAppKey: "futunn-app", FutunnPrivateKeyPath: keyPath, TiingoAPIKey: "tiingo-key",
 		AlphafeedAPIKey: "alphafeed-key", TickflowAPIKey: "tickflow-key", TushareToken: "tushare-token", TwelvedataAPIKey: "twelvedata-key", AkshareAdapterURL: akshareUpstream.URL, BaostockAdapterURL: baostockUpstream.URL, TqsdkAdapterURL: tqsdkUpstream.URL,
-		UpstreamTimeout: 2 * time.Second, TiingoSubscriptionLimit: 8, TiingoFirstSnapshotTimeout: 2 * time.Second, StreamMaxClients: 8, StreamQueueSize: 64, StreamHeartbeat: 50 * time.Millisecond, StreamIdleTimeout: 5 * time.Second}
+		UpstreamTimeout: 2 * time.Second, TiingoSubscriptionLimit: 8, TiingoFirstSnapshotTimeout: 2 * time.Second, TwelvedataSubscriptionLimit: 8, TwelvedataFirstSnapshotTimeout: 2 * time.Second, StreamMaxClients: 8, StreamQueueSize: 64, StreamHeartbeat: 50 * time.Millisecond, StreamIdleTimeout: 5 * time.Second}
 	for _, name := range missingCreds {
 		switch name {
 		case "ths":
@@ -229,6 +288,8 @@ func newTestEnvironmentWithOptions(t *testing.T, overrides map[string]bool, miss
 	}
 	tiingoAdapter := tiingo.NewWithClient(manifests[2], settings, tiingoUpstream.URL, tiingoUpstream.Client())
 	tiingoAdapter.SetWSEndpoint(domain.AssetForex, "ws"+strings.TrimPrefix(wsUpstream.URL, "http"))
+	twelvedataAdapter := twelvedata.NewWithClient(manifests[6], settings, twelvedataUpstream.URL, twelvedataUpstream.Client())
+	twelvedataAdapter.SetWSEndpoint("ws" + strings.TrimPrefix(tdWSUpstream.URL, "http"))
 	adapters := map[string]providers.Adapter{
 		"ths":        ths.NewWithClient(manifests[0], settings, thsUpstream.URL, thsUpstream.Client()),
 		"futunn":     futunn.NewWithClient(manifests[1], settings, futunnUpstream.URL, futunnUpstream.Client()),
@@ -236,10 +297,13 @@ func newTestEnvironmentWithOptions(t *testing.T, overrides map[string]bool, miss
 		"alphafeed":  alphafeed.NewWithClient(manifests[3], settings, alphafeedUpstream.URL, alphafeedUpstream.Client()),
 		"tickflow":   tickflow.NewWithClient(manifests[4], settings, tickflowUpstream.URL, tickflowUpstream.Client()),
 		"tushare":    tushare.NewWithClient(manifests[5], settings, tushareUpstream.URL, tushareUpstream.Client()),
-		"twelvedata": twelvedata.NewWithClient(manifests[6], settings, twelvedataUpstream.URL, twelvedataUpstream.Client()),
+		"twelvedata": twelvedataAdapter,
 		"akshare":    remote.NewWithClient("akshare", manifests[7], akshareUpstream.URL, akshareUpstream.Client()),
 		"baostock":   remote.NewWithClient("baostock", manifests[8], baostockUpstream.URL, baostockUpstream.Client()),
 		"tqsdk":      remote.NewWithClient("tqsdk", manifests[9], tqsdkUpstream.URL, tqsdkUpstream.Client()),
+	}
+	if tune != nil {
+		tune(&settings, adapters)
 	}
 	registry, err := providers.NewRegistry(settings, manifests, adapters, routing)
 	if err != nil {
@@ -475,6 +539,110 @@ func TestSSEEndToEnd(t *testing.T) {
 	}
 }
 
+func TestTwelvedataSSEEndToEnd(t *testing.T) {
+	environment := newTestEnvironment(t)
+	// auto 路由 GLOBAL forex quotes 链 twelvedata 居首：流自动命中 twelvedata
+	params := url.Values{"provider": {"auto"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EUR/USD"}}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
+	request.Header.Set("X-Api-Key", "client-key")
+	response, err := environment.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != 200 || response.Header.Get("Content-Type") != "text/event-stream" {
+		t.Fatalf("unexpected response %d %s", response.StatusCode, response.Header.Get("Content-Type"))
+	}
+	reader := bufio.NewReader(response.Body)
+	first := readSSEFrame(t, reader)
+	second := readSSEFrame(t, reader)
+	if !strings.Contains(first, "event: status") || !strings.Contains(first, `"status":"subscribed"`) {
+		t.Fatalf("unexpected first frame:\n%s", first)
+	}
+	if !strings.Contains(second, "event: quote") || !strings.Contains(second, `"provider":"twelvedata"`) || !strings.Contains(second, `"last_price":1.12183`) {
+		t.Fatalf("unexpected quote frame:\n%s", second)
+	}
+	// WS price 事件 timestamp（Unix 秒）统一换算北京时间
+	if !strings.Contains(second, `"timestamp":"2026-11-04T10:01:00+08:00"`) && !strings.Contains(second, "+08:00") {
+		t.Fatalf("quote timestamp must be Beijing time:\n%s", second)
+	}
+}
+
+func TestTqsdkSSEEndToEnd(t *testing.T) {
+	for _, provider := range []string{"tqsdk", "auto"} {
+		t.Run(provider, func(t *testing.T) {
+			environment := newTestEnvironment(t)
+			params := url.Values{"provider": {provider}, "asset_type": {"contract"}, "instrument": {"CN-SHFE-CU2701"}}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
+			request.Header.Set("X-Api-Key", "client-key")
+			response, err := environment.server.Client().Do(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer response.Body.Close()
+			if response.StatusCode != 200 || response.Header.Get("Content-Type") != "text/event-stream" {
+				t.Fatalf("unexpected response %d %s", response.StatusCode, response.Header.Get("Content-Type"))
+			}
+			reader := bufio.NewReader(response.Body)
+			first := readSSEFrame(t, reader)
+			second := readSSEFrame(t, reader)
+			if !strings.Contains(first, `"status":"subscribed"`) || !strings.Contains(second, `"provider":"tqsdk"`) || !strings.Contains(second, `"last_price":848.24`) {
+				t.Fatalf("unexpected TqSdk frames:\n%s\n%s", first, second)
+			}
+		})
+	}
+}
+
+func TestTqsdkSSERecyclingEndToEnd(t *testing.T) {
+	environment := newTestEnvironment(t)
+	params := url.Values{"provider": {"tqsdk"}, "asset_type": {"contract"}, "instrument": {"CN-SHFE-AU2612"}}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
+	request.Header.Set("X-Api-Key", "client-key")
+	response, err := environment.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	reader := bufio.NewReader(response.Body)
+	frames := make([]string, 5)
+	for index := range frames {
+		frames[index] = readSSEFrame(t, reader)
+	}
+	if !strings.Contains(frames[0], `"status":"subscribed"`) || !strings.Contains(frames[1], "event: quote") || !strings.Contains(frames[2], `"status":"recycling"`) || !strings.Contains(frames[3], `"status":"subscribed"`) || !strings.Contains(frames[4], "event: quote") {
+		t.Fatalf("unexpected recycling sequence:\n%s", strings.Join(frames, "\n"))
+	}
+}
+
+func TestInternalHeartbeatDoesNotDelayPublicIdleUnsubscribe(t *testing.T) {
+	environment := newTestEnvironmentTuned(t, nil, nil, func(settings *config.Settings, _ map[string]providers.Adapter) {
+		settings.StreamHeartbeat = 10 * time.Millisecond
+		settings.StreamIdleTimeout = 60 * time.Millisecond
+	})
+	params := url.Values{"provider": {"tqsdk"}, "asset_type": {"contract"}, "instrument": {"CN-SHFE-CU2701"}}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
+	request.Header.Set("X-Api-Key", "client-key")
+	response, err := environment.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	reader := bufio.NewReader(response.Body)
+	for {
+		frame := readSSEFrame(t, reader)
+		if strings.Contains(frame, `"status":"idle_unsubscribed"`) {
+			return
+		}
+	}
+}
+
 func readSSEFrame(t *testing.T, reader *bufio.Reader) string {
 	t.Helper()
 	var frame strings.Builder
@@ -500,5 +668,195 @@ func TestStreamRejectedForRESTProvider(t *testing.T) {
 	status, content, _ := environment.request(t, "/v1/market/quotes/stream", params)
 	if status != 422 || !strings.Contains(string(content), domain.CodeUnsupportedCapability) {
 		t.Fatalf("unexpected response %d %s", status, content)
+	}
+}
+
+// routeErrorPayload 用于断言统一错误包络的结构。
+type routeErrorPayload struct {
+	Error struct {
+		Code      string         `json:"code"`
+		Message   string         `json:"message"`
+		RequestID string         `json:"request_id"`
+		Details   map[string]any `json:"details"`
+	} `json:"error"`
+}
+
+func TestRouteErrorsUnified(t *testing.T) {
+	environment := newTestEnvironment(t)
+	decode := func(t *testing.T, content []byte) routeErrorPayload {
+		t.Helper()
+		var payload routeErrorPayload
+		if err := json.Unmarshal(content, &payload); err != nil {
+			t.Fatalf("invalid error envelope %s", content)
+		}
+		return payload
+	}
+
+	t.Run("unknown path returns structured 404", func(t *testing.T) {
+		status, content, headers := environment.request(t, "/definitely/not/here", nil)
+		if status != 404 {
+			t.Fatalf("status %d", status)
+		}
+		payload := decode(t, content)
+		if payload.Error.Code != domain.CodeNotFound || payload.Error.Message != "Resource not found." {
+			t.Fatalf("unexpected error %s", content)
+		}
+		if payload.Error.RequestID == "" || headers.Get("X-Request-ID") != payload.Error.RequestID {
+			t.Fatalf("request id mismatch header=%q body=%q", headers.Get("X-Request-ID"), payload.Error.RequestID)
+		}
+	})
+	t.Run("unknown path without api key stays 401", func(t *testing.T) {
+		// 鉴权先于路由判定：未知路径在鉴权开启时不会泄露 404 细节。
+		response, err := http.Get(environment.server.URL + "/definitely/not/here")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		content, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response.StatusCode != 401 || !strings.Contains(string(content), domain.CodeUnauthorized) {
+			t.Fatalf("expected 401 before route check, got %d %s", response.StatusCode, content)
+		}
+	})
+	t.Run("health method not allowed carries allow header", func(t *testing.T) {
+		// /health 免鉴权限流，方法不匹配仍走结构化 405。
+		request, _ := http.NewRequest(http.MethodPost, environment.server.URL+"/health", nil)
+		response, err := environment.server.Client().Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		content, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response.StatusCode != 405 || response.Header.Get("Allow") != http.MethodGet {
+			t.Fatalf("unexpected response %d allow=%q", response.StatusCode, response.Header.Get("Allow"))
+		}
+		payload := decode(t, content)
+		if payload.Error.Code != domain.CodeMethodNotAllowed || payload.Error.Message != "Method not allowed." {
+			t.Fatalf("unexpected error %s", content)
+		}
+	})
+	t.Run("business endpoint method not allowed", func(t *testing.T) {
+		request, _ := http.NewRequest(http.MethodPost, environment.server.URL+"/v1/capabilities", nil)
+		request.Header.Set("X-Api-Key", "client-key")
+		response, err := environment.server.Client().Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		content, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response.StatusCode != 405 || response.Header.Get("Allow") != http.MethodGet || !strings.Contains(string(content), domain.CodeMethodNotAllowed) {
+			t.Fatalf("unexpected response %d %s", response.StatusCode, content)
+		}
+	})
+	t.Run("wildcard provider path method not allowed", func(t *testing.T) {
+		request, _ := http.NewRequest(http.MethodPost, environment.server.URL+"/v1/providers/ths/capabilities", nil)
+		request.Header.Set("X-Api-Key", "client-key")
+		response, err := environment.server.Client().Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if response.StatusCode != 405 {
+			t.Fatalf("status %d", response.StatusCode)
+		}
+	})
+	t.Run("trailing slash falls through to 404", func(t *testing.T) {
+		// Go 1.22+ mux 保留尾斜杠：已知路径带多余尾斜杠历来 404，现在为结构化包络。
+		status, content, _ := environment.request(t, "/v1/market/bars/", nil)
+		if status != 404 || !strings.Contains(string(content), domain.CodeNotFound) {
+			t.Fatalf("expected structured 404, got %d %s", status, content)
+		}
+	})
+	t.Run("non-canonical path still redirects", func(t *testing.T) {
+		// 双斜杠等非规范路径由 mux 清洗重定向，发生在树匹配之前，不受兜底 404 影响。
+		request, _ := http.NewRequest(http.MethodGet, environment.server.URL+"/v1//market/bars", nil)
+		request.Header.Set("X-Api-Key", "client-key")
+		noRedirect := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		response, err := noRedirect.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if response.StatusCode < 300 || response.StatusCode >= 400 {
+			t.Fatalf("expected redirect for non-canonical path, got %d", response.StatusCode)
+		}
+	})
+}
+
+// blockingAdapter 阻塞直到测试放行，用于验证并发闸门。
+type blockingAdapter struct {
+	once    sync.Once
+	started chan struct{}
+	release chan struct{}
+}
+
+func (a *blockingAdapter) FetchBars(context.Context, domain.BarQuery) (domain.BarBatch, error) {
+	a.arrive()
+	<-a.release
+	return domain.BarBatch{}, nil
+}
+
+func (a *blockingAdapter) FetchQuote(context.Context, domain.QuoteQuery) (domain.Quote, error) {
+	a.arrive()
+	<-a.release
+	return domain.Quote{}, nil
+}
+
+func (a *blockingAdapter) Close() error { return nil }
+
+func (a *blockingAdapter) arrive() {
+	a.once.Do(func() { close(a.started) })
+}
+
+func TestUpstreamConcurrencyGate(t *testing.T) {
+	blocking := &blockingAdapter{started: make(chan struct{}), release: make(chan struct{})}
+	environment := newTestEnvironmentTuned(t, nil, nil, func(settings *config.Settings, adapters map[string]providers.Adapter) {
+		settings.ProviderConcurrencyLimits = map[string]int{"ths": 1}
+		adapters["ths"] = blocking
+	})
+	barsParams := url.Values{"provider": {"ths"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600000"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}}
+
+	// 第一个请求占住 ths 名额（假 adapter 阻塞）。
+	firstDone := make(chan int, 1)
+	go func() {
+		request, _ := http.NewRequest(http.MethodGet, environment.server.URL+"/v1/market/bars?"+barsParams.Encode(), nil)
+		request.Header.Set("X-Api-Key", "client-key")
+		response, err := environment.server.Client().Do(request)
+		if err != nil {
+			firstDone <- -1
+			return
+		}
+		defer response.Body.Close()
+		firstDone <- response.StatusCode
+	}()
+	select {
+	case <-blocking.started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first request never reached adapter")
+	}
+
+	// 第二个请求被闸门快速拒绝。
+	status, content, _ := environment.request(t, "/v1/market/bars", barsParams)
+	if status != 429 || !strings.Contains(string(content), domain.CodeConcurrencyLimit) || !strings.Contains(string(content), `"provider":"ths"`) || !strings.Contains(string(content), `"limit":1`) {
+		t.Fatalf("expected 429 gate rejection, got %d %s", status, content)
+	}
+
+	// 分组隔离：ths 名额被占满时其他 provider 不受影响。
+	status, content, _ = environment.request(t, "/v1/market/quotes", url.Values{"provider": {"futunn"}, "asset_type": {"stock"}, "instrument": {"US-NASDAQ-AAPL"}})
+	if status != 200 || !strings.Contains(string(content), `"provider":"futunn"`) {
+		t.Fatalf("other provider must be unaffected, got %d %s", status, content)
+	}
+
+	close(blocking.release)
+	if status := <-firstDone; status != 200 {
+		t.Fatalf("first request should complete after release, got %d", status)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -38,7 +39,7 @@ func NewServer(settings config.Settings, registry *providers.Registry, logger *s
 		logger = slog.Default()
 	}
 	router := application.NewProviderRouter(registry)
-	server := &Server{settings: settings, registry: registry, market: application.NewMarketService(router, settings.UpstreamTimeout), streams: application.NewStreamService(router, settings.StreamMaxClients, settings.StreamHeartbeat, settings.StreamIdleTimeout), mux: http.NewServeMux(), logger: logger, limiter: newFixedWindowLimiter()}
+	server := &Server{settings: settings, registry: registry, market: application.NewMarketService(router, settings.UpstreamTimeout, settings.UpstreamConcurrencyLimit, settings.ProviderConcurrencyLimits), streams: application.NewStreamService(router, settings.StreamMaxClients, settings.StreamHeartbeat, settings.StreamIdleTimeout), mux: http.NewServeMux(), logger: logger, limiter: newFixedWindowLimiter()}
 	server.routes()
 	return server
 }
@@ -51,6 +52,33 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/market/quotes", s.quotes)
 	s.mux.HandleFunc("GET /v1/market/quotes/stream", s.quoteStream)
 	s.mux.HandleFunc("GET /v1/instruments/resolve", s.resolveInstruments)
+	// 兜底 404：mux 的路径清洗/尾斜杠重定向发生在树匹配之前，不受影响。
+	s.mux.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {
+		writeError(writer, request, domain.NotFound())
+	})
+}
+
+// knownRoutes 是已注册的业务路径；已知路径但方法不匹配时返回结构化 405，
+// 未知路径交给 mux 兜底 404。
+var knownRoutes = map[string]struct{}{
+	"/health":                  {},
+	"/v1/capabilities":         {},
+	"/v1/market/bars":          {},
+	"/v1/market/quotes":        {},
+	"/v1/market/quotes/stream": {},
+	"/v1/instruments/resolve":  {},
+}
+
+func knownRoute(path string) bool {
+	if _, ok := knownRoutes[path]; ok {
+		return true
+	}
+	rest, ok := strings.CutPrefix(path, "/v1/providers/")
+	if !ok {
+		return false
+	}
+	provider, ok := strings.CutSuffix(rest, "/capabilities")
+	return ok && provider != "" && !strings.Contains(provider, "/")
 }
 
 func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
@@ -59,6 +87,9 @@ func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	request = request.WithContext(context.WithValue(request.Context(), requestIDKey, requestID))
 	writer.Header().Set("X-Request-ID", requestID)
 	tracked := &statusWriter{ResponseWriter: writer, status: http.StatusOK}
+	defer func() {
+		s.logger.Info("http request", "request_id", requestID, "method", request.Method, "path", request.URL.Path, "status", tracked.status, "duration_ms", time.Since(started).Milliseconds())
+	}()
 	if request.URL.Path != "/health" {
 		identity, ok := s.authenticate(request)
 		if !ok {
@@ -74,8 +105,12 @@ func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 			}
 		}
 	}
+	if knownRoute(request.URL.Path) && request.Method != http.MethodGet {
+		tracked.Header().Set("Allow", http.MethodGet)
+		writeError(tracked, request, domain.MethodNotAllowed())
+		return
+	}
 	s.mux.ServeHTTP(tracked, request)
-	s.logger.Info("http request", "request_id", requestID, "method", request.Method, "path", request.URL.Path, "status", tracked.status, "duration_ms", time.Since(started).Milliseconds())
 }
 
 func (s *Server) authenticate(request *http.Request) (string, bool) {

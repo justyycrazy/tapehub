@@ -1,6 +1,6 @@
 # TqSdk（tqsdk）
 
-TqSdk 官方 Python SDK 由 `tapehub-tqsdk-adapter` 单进程容器承载，提供 CN 历史 K 线与实时快照。本期不开放 TqSdk SSE；公共 `/v1/market/quotes/stream` 仍仅 Tiingo 支持。
+TqSdk 官方 Python SDK 由 `tapehub-tqsdk-adapter` 单进程容器承载，提供 CN 历史 K 线、实时快照和 shared 模式实时 SSE 流。adapter 与网关之间使用版本化内部 SSE 协议，契约见 sibling 仓库 `tapehub-adapter/docs/protocol.md`。
 
 ## 启用、凭据与权限
 
@@ -17,7 +17,7 @@ TqSdk 官方 Python SDK 由 `tapehub-tqsdk-adapter` 单进程容器承载，提�
 - stock/etf：PT1M/PT5M/PT15M 仅 none，PT30M/PT1H/P1D 支持 none/qfq/hfq；
 - index：六周期，none；
 - 三类期权：P1D，none；
-- 上述九类资产均支持 quotes，含五档买卖价量、volume/amount。
+- 上述九类资产均支持 quotes，含五档买卖价量、volume/amount；shared 模式同时支持 SSE 快照流，manifest 以 `delivery: [rest,sse]` 声明。
 
 bars 调用 `get_kline_serial`，quotes 调用 `get_quote`。上游 bars 无成交额，amount 恒为 null；快照 amount 为元，证券 volume 为股，期货 volume 保持手。
 
@@ -35,10 +35,10 @@ K 线固定取最新 5000 根，再按请求闭区间过滤。达到 5000 且最
 
 默认 `TAPEHUB_TQSDK_CONN_MODE=shared`，每容器一个懒启动 Runtime 和专属驱动线程：
 
-- 历史请求经有界在飞闸门（默认 16）进入 SDK 私有事件循环；快照按请求订阅、等待首包并在成功/超时/取消后释放引用。
-- 每个 tick 复位 `_pending_peek` 门闩；连续三次 `wait_update` 异常触发新一代重建，构造暂时性失败指数退避，在飞请求显式失败。
-- 上游协议不支持取消订阅：本地退订后转为休眠，默认累计 64 个触发代际回收；活跃订阅自动重订。北京时间 04:00 也执行跨交易日回收。
-- 冷订阅默认 5 秒未收到首包返回 408 `QUOTE_NOT_READY`。停机显式失败在飞请求并关闭 Runtime。
-- `per_request` 仅作回滚模式，每请求创建并关闭独立 `TqApi`；不提供流式能力。
+- 历史请求经有界在飞闸门（默认 16）进入 SDK 私有事件循环；快照按请求订阅、等待首包并在成功/超时/取消后释放引用。流与快照复用同一缓存和 response mapper。
+- 每个 tick 复位 `_pending_peek` 门闩；连续三次 `wait_update` 异常触发新一代重建，构造暂时性失败指数退避，在飞请求显式失败。单次 wait 异常向流发 `upstream_disconnected`，代际重建发 `recycling`，重订首包后恢复 `subscribed → quote`。
+- 上游协议不支持取消订阅：最后一个引用释放后默认 linger 60 秒，随后转为休眠；linger 内重订复用活跃缓存。休眠默认累计 64 个触发代际回收，活跃订阅自动重订；北京时间 04:00 也执行跨交易日回收。linger 只在 adapter 侧管理。
+- 冷 REST 快照默认 5 秒未收到首包返回 408 `QUOTE_NOT_READY`；流等待首包时发内部 heartbeat，不使用该 408。停机显式失败在飞请求、通知流并关闭 Runtime。
+- `per_request` 仅作回滚模式，每请求创建并关闭独立 `TqApi`；流请求在响应头前返回 422 `UNSUPPORTED_CAPABILITY`。
 
 bars extensions：`open_oi/close_oi`。quotes extensions：`open/highest/lowest/average/pre_settlement/pre_close/open_interest/pre_open_interest/upper_limit/lower_limit/snapshot_age_ms`。缺失/NaN/Inf 不透出，真实 0 保留。

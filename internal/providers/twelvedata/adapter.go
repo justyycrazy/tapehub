@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/YYCrazy/tapehub/internal/config"
@@ -18,13 +20,23 @@ type Adapter struct {
 	settings config.Settings
 	client   *http.Client
 	baseURL  string
+	mu       sync.Mutex
+	runtime  *Runtime
+	endpoint string
 }
 
 func New(manifest providers.Manifest, settings config.Settings) *Adapter {
 	return NewWithClient(manifest, settings, DefaultRESTBase, &http.Client{Timeout: 20 * time.Second})
 }
 func NewWithClient(manifest providers.Manifest, settings config.Settings, baseURL string, client *http.Client) *Adapter {
-	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client}
+	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client, endpoint: WSPriceEndpoint}
+}
+
+// SetWSEndpoint 供测试注入假上游；须在首次 quote/流调用前设置。
+func (a *Adapter) SetWSEndpoint(endpoint string) {
+	a.mu.Lock()
+	a.endpoint = endpoint
+	a.mu.Unlock()
 }
 
 func (a *Adapter) ready() error {
@@ -93,6 +105,8 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	return domain.BarBatch{Instrument: query.Instrument, Interval: query.Interval, Bars: providers.PaginateBars(barList, query.Offset, query.Limit), Provider: "twelvedata", ReceivedAt: time.Now().In(domain.Beijing), Offset: query.Offset, Limit: query.Limit, Partial: partial}, nil
 }
 
+// FetchQuote 快照与流同源：经共享 Runtime 订阅读 WS 缓存（linger 窗口内
+// 命中免重订）；冷订阅在首包超时内等待，超时返回 408 QUOTE_NOT_READY。
 func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (domain.Quote, error) {
 	if err := a.ready(); err != nil {
 		return domain.Quote{}, err
@@ -100,25 +114,104 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 	if err := a.resolveQuote(query); err != nil {
 		return domain.Quote{}, err
 	}
-	requestURL, err := BuildQuoteRequest(a.baseURL, query)
+	symbol, err := tdSymbol(query)
 	if err != nil {
 		return domain.Quote{}, err
 	}
-	payload, err := a.call(ctx, requestURL)
+	runtime, err := a.runtimeFor()
 	if err != nil {
 		return domain.Quote{}, err
 	}
-	object, ok := payload.(map[string]any)
-	if !ok {
-		return domain.Quote{}, domain.Upstream("twelvedata", "twelvedata quote payload is not a JSON object.", nil)
+	if err := runtime.Subscribe(symbol); err != nil {
+		return domain.Quote{}, err
 	}
-	result, err := standardQuote(object)
+	defer runtime.Unsubscribe(symbol)
+	snapshot, err := runtime.WaitSnapshot(ctx, symbol, a.settings.TwelvedataFirstSnapshotTimeout)
+	if err != nil {
+		if ctx.Err() != nil {
+			return domain.Quote{}, ctx.Err()
+		}
+		return domain.Quote{}, domain.NewError(domain.CodeQuoteNotReady, "Quote snapshot not ready within the first-packet timeout.", 408, map[string]any{"provider": "twelvedata", "symbol": symbol, "timeout_s": a.settings.TwelvedataFirstSnapshotTimeout.Seconds()})
+	}
+	result, err := wsPriceToQuote(snapshot)
 	if err != nil {
 		return domain.Quote{}, err
 	}
 	result.Provider = "twelvedata"
 	result.ReceivedAt = time.Now().In(domain.Beijing)
 	return result, nil
+}
+
+// StreamQuote 实现 providers.QuoteStreamer：受理校验急切（错误在响应头前
+// 抛出），订阅与缓冲在受理后建立；上游事件经映射进入丢旧保新缓冲。
+func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-chan domain.StreamEvent, error) {
+	if err := a.ready(); err != nil {
+		return nil, err
+	}
+	if err := a.resolveQuote(query); err != nil {
+		return nil, err
+	}
+	symbol, err := tdSymbol(query)
+	if err != nil {
+		return nil, err
+	}
+	runtime, err := a.runtimeFor()
+	if err != nil {
+		return nil, err
+	}
+	if err := runtime.Subscribe(symbol); err != nil {
+		return nil, err
+	}
+	buffer := providers.NewStreamBuffer(a.settings.StreamQueueSize)
+	remove := runtime.AddListener(symbol, func(kind domain.StreamStatus, snapshot map[string]any) {
+		buffer.Put(domain.StreamEvent{Kind: kind})
+		if snapshot != nil {
+			quote, err := wsPriceToQuote(snapshot)
+			if err != nil {
+				buffer.Put(domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected})
+				return
+			}
+			quote.Provider = "twelvedata"
+			quote.ReceivedAt = time.Now().In(domain.Beijing)
+			buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &quote})
+		}
+	})
+	output := make(chan domain.StreamEvent)
+	go func() {
+		defer close(output)
+		defer runtime.Unsubscribe(symbol)
+		defer remove()
+		defer buffer.Close()
+		for {
+			event, err := buffer.Get(ctx)
+			if err != nil {
+				return
+			}
+			select {
+			case output <- event:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return output, nil
+}
+
+// runtimeFor 懒建共享 Runtime：单一连接服务 forex+crypto（上游免费档限单连接）。
+func (a *Adapter) runtimeFor() (*Runtime, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.runtime != nil {
+		a.runtime.Start()
+		return a.runtime, nil
+	}
+	// 认证经连接 URI 查询参数（上游 WS 约定），日志中的错误文本由
+	// Runtime 以 Scrub 脱敏
+	dial := a.endpoint + "?apikey=" + url.QueryEscape(a.settings.TwelvedataAPIKey)
+	runtime := NewRuntime(a.settings.TwelvedataAPIKey, dial, a.settings.TwelvedataSubscriptionLimit)
+	a.runtime = runtime
+	runtime.Start()
+	return runtime, nil
 }
 
 // call 执行上游 GET；认证经 Authorization: apikey <key> 请求头（官方推荐
@@ -156,5 +249,15 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 	return payload, nil
 }
 
-func (a *Adapter) Close() error   { a.client.CloseIdleConnections(); return nil }
+func (a *Adapter) Close() error {
+	a.client.CloseIdleConnections()
+	a.mu.Lock()
+	runtime := a.runtime
+	a.runtime = nil
+	a.mu.Unlock()
+	if runtime != nil {
+		_ = runtime.Close()
+	}
+	return nil
+}
 func (a *Adapter) String() string { return fmt.Sprintf("twelvedata(%s)", a.manifest.Provider) }

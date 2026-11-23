@@ -26,6 +26,8 @@ GET /health
 
 `TAPEHUB_CLIENT_RATE_LIMIT_PER_MINUTE` 大于 0 时启用每身份 60 秒固定窗口限流。身份为命中的 API Key，未配置白名单时为 anonymous；超限返回 429 `CLIENT_RATE_LIMITED` 和 `Retry-After`。`/health` 豁免。
 
+未知路径与方法不匹配同样返回统一错误包络：鉴权开启时未知路径先做鉴权（无有效 key 返回 401），通过后返回 404 `NOT_FOUND`；已知路径但方法不匹配返回 405 `METHOD_NOT_ALLOWED` 并携带 `Allow: GET`。已知路径带多余尾斜杠同样 404；双斜杠等非规范路径仍由 mux 重定向清洗。
+
 ## 能力目录
 
 ```http
@@ -33,7 +35,7 @@ GET /v1/capabilities?asset_type=stock&interval=P1D
 GET /v1/providers/ths/capabilities
 ```
 
-只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。直连 Provider 缺凭据时 `enabled=false`；AkShare/Baostock/TqSdk 仅以各自 adapter URL 是否非空决定启用。无长连接健康概念的 Provider 不伪造 runtime 状态。
+只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。直连 Provider 缺凭据时 `enabled=false`；AkShare/Baostock/TqSdk 仅以各自 adapter URL 是否非空决定启用。无长连接健康概念的 Provider 不伪造 runtime 状态。quotes capability 的 `delivery` 同时声明公共交付形式：支持快照流的 Provider 包含 `rest` 与 `sse`。
 
 ## 历史 K 线
 
@@ -76,7 +78,7 @@ GET /v1/market/bars?provider=ths&asset_type=stock&instrument=CN-SSE-600000&inter
 GET /v1/market/quotes?provider=futunn&asset_type=stock&instrument=US-NASDAQ-AAPL
 ```
 
-参数只有 `provider`、`asset_type`、`instrument`、`variant`。快照无 interval、adjust、时间范围或分页。THS/Futu/AlphaFeed/TickFlow/Twelve Data 是无状态 REST 单次调用；Tushare/AkShare/Baostock 未声明快照能力；Tiingo 使用 WS 订阅缓存，TqSdk 由 Python adapter 使用共享订阅 Runtime，冷订阅首包超时均返回 408 `QUOTE_NOT_READY`。
+参数只有 `provider`、`asset_type`、`instrument`、`variant`。快照无 interval、adjust、时间范围或分页。THS/Futu/AlphaFeed/TickFlow 是无状态 REST 单次调用；Tushare/AkShare/Baostock 未声明快照能力；Tiingo 与 Twelve Data 使用 WS 订阅缓存，TqSdk shared 模式由 Python adapter 使用共享订阅 Runtime，三者的快照均与 SSE 流同源。冷订阅首包超时均返回 408 `QUOTE_NOT_READY`；TqSdk `per_request` 回滚模式不支持流。
 
 响应 `data` 包含 instrument、asset_type、quote；`meta` 包含 request_id、实际 provider/variant 和 received_at。五档盘口无数据时为 null，不编造。
 
@@ -87,15 +89,17 @@ GET /v1/market/quotes/stream?provider=tiingo&asset_type=forex&instrument=GLOBAL-
 Accept: text/event-stream
 ```
 
-仅 Tiingo 支持；其余 Provider 返回 422 `UNSUPPORTED_CAPABILITY`。参数与快照一致。每帧为 `event:` + `data:` JSON + 空行：
+Tiingo 与 Twelve Data 支持 GLOBAL forex/crypto；TqSdk shared 模式支持 CN contract/continuous/weighted-index/stock/index/etf 及三类期权。其余 Provider 返回 422 `UNSUPPORTED_CAPABILITY`。`provider=auto` 时 GLOBAL forex/crypto 按回退链命中 Twelve Data，Tiingo 需显式指定；TqSdk 居首的 CN 期货、主连、加权指数和三类期权可直接命中 TqSdk。CN stock/index/etf 可显式指定 TqSdk，auto 路由不因流能力重排。参数与快照一致。每帧为 `event:` + `data:` JSON + 空行：
 
 | event | data | 语义 |
 | --- | --- | --- |
-| status | `{status,instrument,asset_type,provider}` | `subscribed`（首个业务事件）、`upstream_disconnected`、`idle_unsubscribed` |
+| status | `{status,instrument,asset_type,provider}` | `subscribed`（首个业务事件及恢复确认）、`upstream_disconnected`、`recycling`（TqSdk 代际重建）、`idle_unsubscribed` |
 | quote | `{instrument,asset_type,quote,provider,variant,received_at}` | 与快照同构 |
 | heartbeat | `{type,request_id,ts}` | 空闲保活，含冷订阅等待期 |
 
 通用语义：默认 15 秒心跳、300 秒无行情后本地退订、最多 8 客户端；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
+
+TqSdk 还有 adapter ↔ gateway 内部 SSE 跳：TqApi 代际重建通过 `recycling → subscribed` 恢复，gateway 与 adapter 连接断开则发 `upstream_disconnected`，退避重连后重新收到 `subscribed`。adapter 内部 heartbeat 只作连接保活，不透传也不重置公共空闲计时；60 秒订阅 linger 仅由 adapter 管理。
 
 ## 标的解析
 
@@ -179,10 +183,12 @@ market/exchange 必须属于规范词汇：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/G
 | UPSTREAM_TIMEOUT | 504 | 上游整体超时 |
 | UPSTREAM_RATE_LIMITED | 429 | 上游限频 |
 | UPSTREAM_ERROR | 502 | 上游其他错误或契约违背 |
-| QUOTE_NOT_READY | 408 | Tiingo/TqSdk 冷订阅首包未就绪 |
-| CONCURRENCY_LIMIT | 429 | Python adapter 或 TqSdk Runtime 在飞请求达到上限 |
+| QUOTE_NOT_READY | 408 | Tiingo/Twelve Data/TqSdk 冷订阅首包未就绪 |
+| CONCURRENCY_LIMIT | 429 | 网关侧在飞上游调用达到上限（可按 Provider 分组），或 Python adapter/TqSdk Runtime 侧在飞请求达到上限 |
 | STREAM_LIMIT_REACHED | 429 | SSE 客户端达到上限 |
 | CLIENT_RATE_LIMITED | 429 | 入站固定窗口限流 |
-| UPSTREAM_SUBSCRIPTION_LIMIT | 429 | Tiingo 并发订阅 symbol 达到软上限 |
+| UPSTREAM_SUBSCRIPTION_LIMIT | 429 | Tiingo/Twelve Data 并发订阅 symbol 达到软上限 |
+| NOT_FOUND | 404 | 未知路径 |
+| METHOD_NOT_ALLOWED | 405 | 已知路径但方法不匹配，响应携带 `Allow: GET` |
 
 SDK/上游原始异常和凭据不穿透 API。

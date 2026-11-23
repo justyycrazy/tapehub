@@ -15,10 +15,9 @@ import (
 var sydneyZone, sydneyErr = time.LoadLocation("Australia/Sydney")
 var newYorkZone, newYorkErr = time.LoadLocation("America/New_York")
 
-// quote 扩展字段白名单：REST /quote 响应中的稳定字符串元数据
-// （exchange 实测可得；currency/mic_code 股票类可得、外汇
-// 实测缺失时不透出）；fifty_two_week/rolling_* 等嵌套与数值字段不透出。
-var quoteExtensionFields = []string{"exchange", "currency", "mic_code"}
+// WS price 事件扩展字段白名单：稳定字符串元数据（外汇 EUR/USD 无
+// exchange、加密货币实测有聚合源交易所名）；数值与嵌套字段不透出。
+var wsExtensionFields = []string{"currency_base", "currency_quote", "exchange", "type"}
 
 // DisplayZone 上游 datetime 墙钟的显示时区：外汇 Sydney、加密货币 UTC、
 // 美股 New York。
@@ -86,29 +85,34 @@ func standardBars(payload map[string]any, asset domain.AssetType) ([]domain.Bar,
 	return result, nil
 }
 
-// standardQuote REST /quote → 标准 Quote。
+// wsPriceToQuote WS price 事件快照 → 标准 Quote。
 //
-//   - timestamp 取 last_quote_at（Unix 秒，最后一根分钟 K 线时刻——快照
-//     新鲜度口径），缺失/非法属上游契约违背，抛 UPSTREAM_ERROR（不伪造时间）；
-//   - last_price 取 close（指定 interval 最后一根 bar 的收盘价）；
-//   - 五档盘口/volume/amount 上游无源字段，恒 null（不得用 0 冒充）。
-func standardQuote(payload map[string]any) (domain.Quote, error) {
-	seconds, ok := providers.Int64(payload["last_quote_at"])
+//   - timestamp 为分钟桶 Unix 秒，按 UTC 解释 → 北京时间；缺失/非法属
+//     上游契约违背，抛 UPSTREAM_ERROR（不伪造时间）；
+//   - last_price 取 price；缺失/非法同理 loud 失败；
+//   - 五档盘口/volume/amount 上游无源字段，恒 null（不得用 0 冒充）；
+//   - extensions 走白名单，runtime 注入的 _arrival 换算为 snapshot_age_ms
+//     （linger 窗口内缓存命中时如实反映快照年龄）。
+func wsPriceToQuote(payload map[string]any) (domain.Quote, error) {
+	seconds, ok := providers.Int64(payload["timestamp"])
 	if !ok {
-		return domain.Quote{}, domain.Upstream("twelvedata", "twelvedata quote has no valid last_quote_at.", map[string]any{"field": "last_quote_at"})
+		return domain.Quote{}, domain.Upstream("twelvedata", "twelvedata price event has no valid timestamp.", map[string]any{"field": "timestamp"})
 	}
-	last := providers.Float(payload["close"])
-	if last == nil {
-		return domain.Quote{}, domain.Upstream("twelvedata", "twelvedata quote has no valid close.", map[string]any{"field": "close"})
+	price := providers.Float(payload["price"])
+	if price == nil {
+		return domain.Quote{}, domain.Upstream("twelvedata", "twelvedata price event has no valid price.", map[string]any{"field": "price"})
 	}
 	extensions := map[string]any{}
-	for _, field := range quoteExtensionFields {
+	for _, field := range wsExtensionFields {
 		if raw, ok := payload[field].(string); ok && raw != "" {
 			extensions[field] = raw
 		}
 	}
+	if arrival, ok := payload["_arrival"].(time.Time); ok {
+		extensions["snapshot_age_ms"] = time.Since(arrival).Milliseconds()
+	}
 	if len(extensions) == 0 {
 		extensions = nil
 	}
-	return domain.Quote{Timestamp: time.Unix(seconds, 0).UTC().In(domain.Beijing), LastPrice: last, Extensions: extensions}, nil
+	return domain.Quote{Timestamp: time.Unix(seconds, 0).UTC().In(domain.Beijing), LastPrice: price, Extensions: extensions}, nil
 }

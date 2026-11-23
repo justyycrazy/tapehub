@@ -1,6 +1,52 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+func TestConcurrencyLimitSettings(t *testing.T) {
+	settings, err := LoadFromLookup(func(name string) (string, bool) {
+		values := map[string]string{
+			"TAPEHUB_UPSTREAM_CONCURRENCY_LIMIT":  "8",
+			"TAPEHUB_PROVIDER_CONCURRENCY_LIMITS": `{"ths":2,"akshare":6}`,
+		}
+		value, ok := values[name]
+		return value, ok
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.UpstreamConcurrencyLimit != 8 {
+		t.Fatalf("limit = %d", settings.UpstreamConcurrencyLimit)
+	}
+	if settings.ProviderConcurrencyLimits["ths"] != 2 || settings.ProviderConcurrencyLimits["akshare"] != 6 {
+		t.Fatalf("provider limits = %+v", settings.ProviderConcurrencyLimits)
+	}
+}
+
+func TestConcurrencyLimitSettingsRejectInvalid(t *testing.T) {
+	// 分组值必须 >= 1。
+	_, err := LoadFromLookup(func(name string) (string, bool) {
+		if name == "TAPEHUB_PROVIDER_CONCURRENCY_LIMITS" {
+			return `{"ths":0}`, true
+		}
+		return "", false
+	})
+	if err == nil || !strings.Contains(err.Error(), "must be >= 1") {
+		t.Fatalf("expected validation error, got %v", err)
+	}
+	// JSON 格式错误必须报错。
+	_, err = LoadFromLookup(func(name string) (string, bool) {
+		if name == "TAPEHUB_PROVIDER_CONCURRENCY_LIMITS" {
+			return `{`, true
+		}
+		return "", false
+	})
+	if err == nil || !strings.Contains(err.Error(), "JSON object") {
+		t.Fatalf("expected JSON error, got %v", err)
+	}
+}
 
 func TestRemoteProvidersEnabledByURL(t *testing.T) {
 	settings, err := LoadFromLookup(func(name string) (string, bool) {

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/YYCrazy/tapehub/configs"
+	"github.com/YYCrazy/tapehub/internal/domain"
 	"github.com/YYCrazy/tapehub/internal/providers"
 	"gopkg.in/yaml.v3"
 )
@@ -18,6 +19,13 @@ func TestEmbeddedConfiguration(t *testing.T) {
 		if manifest.Provider != name || len(manifest.Operations) == 0 {
 			t.Fatalf("incomplete manifest %s", name)
 		}
+	}
+	manifest, err := providers.LoadManifest(configs.FS, "providers/tqsdk.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !manifest.SupportsDelivery(domain.DataQuotes, "CN", domain.AssetContract, "sse") {
+		t.Fatal("tqsdk CN contract quotes must declare SSE delivery")
 	}
 	if _, err := providers.LoadRouting(configs.FS, "routing.yaml"); err != nil {
 		t.Fatal(err)

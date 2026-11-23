@@ -18,10 +18,17 @@ import (
 const maxResponseBytes int64 = 64 << 20
 
 type Adapter struct {
-	provider string
-	manifest providers.Manifest
-	baseURL  string
-	client   *http.Client
+	provider               string
+	manifest               providers.Manifest
+	baseURL                string
+	client                 *http.Client
+	streamClient           *http.Client
+	streamQueueSize        int
+	streamOpenTimeout      time.Duration
+	streamReconnectBackoff time.Duration
+	streamReadTimeout      time.Duration
+	ctx                    context.Context
+	cancel                 context.CancelFunc
 }
 
 type barRequest struct {
@@ -61,18 +68,37 @@ type errorEnvelope struct {
 	} `json:"error"`
 }
 
-func New(provider string, manifest providers.Manifest, baseURL string, timeout time.Duration) *Adapter {
+func New(provider string, manifest providers.Manifest, baseURL string, timeout time.Duration, streamQueueSize ...int) *Adapter {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	return NewWithClient(provider, manifest, baseURL, &http.Client{Timeout: timeout})
+	return NewWithClient(provider, manifest, baseURL, &http.Client{Timeout: timeout}, streamQueueSize...)
 }
 
-func NewWithClient(provider string, manifest providers.Manifest, baseURL string, client *http.Client) *Adapter {
-	return &Adapter{provider: provider, manifest: manifest, baseURL: strings.TrimRight(baseURL, "/"), client: client}
+func NewWithClient(provider string, manifest providers.Manifest, baseURL string, client *http.Client, streamQueueSize ...int) *Adapter {
+	queueSize := defaultStreamQueueSize
+	if len(streamQueueSize) > 0 && streamQueueSize[0] > 0 {
+		queueSize = streamQueueSize[0]
+	}
+	openTimeout := client.Timeout
+	if openTimeout <= 0 {
+		openTimeout = 30 * time.Second
+	}
+	streamClient := *client
+	streamClient.Timeout = 0
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Adapter{
+		provider: provider, manifest: manifest, baseURL: strings.TrimRight(baseURL, "/"), client: client,
+		streamClient: &streamClient, streamQueueSize: queueSize, streamOpenTimeout: openTimeout,
+		streamReconnectBackoff: defaultStreamReconnectBackoff, streamReadTimeout: defaultStreamReadTimeout,
+		ctx: ctx, cancel: cancel,
+	}
 }
 
 func (a *Adapter) ready() error {
+	if a.ctx.Err() != nil {
+		return domain.NewError(domain.CodeUpstreamError, "Remote adapter is closed.", 502, map[string]any{"provider": a.provider})
+	}
 	if a.baseURL == "" {
 		setting := "TAPEHUB_" + strings.ToUpper(a.provider) + "_ADAPTER_URL"
 		return domain.NewError(domain.CodeProviderNotImplemented, "Remote adapter URL is not configured.", 501, map[string]any{"provider": a.provider, "setting": setting})
@@ -249,5 +275,10 @@ func sanitizeDetails(provider string, input map[string]any) map[string]any {
 	return result
 }
 
-func (a *Adapter) Close() error   { a.client.CloseIdleConnections(); return nil }
+func (a *Adapter) Close() error {
+	a.cancel()
+	a.client.CloseIdleConnections()
+	a.streamClient.CloseIdleConnections()
+	return nil
+}
 func (a *Adapter) String() string { return fmt.Sprintf("remote(%s)", a.provider) }

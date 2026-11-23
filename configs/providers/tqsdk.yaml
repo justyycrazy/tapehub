@@ -133,7 +133,7 @@ capabilities:
   - data_type: quotes
     markets: [CN]
     asset_types: [contract, continuous, weighted-index, stock, index, etf, commodity-option, index-option, etf-option]
-    delivery: [rest]
+    delivery: [rest, sse]
     variants: [tqsdk]
     intervals: []
     adjustments: []

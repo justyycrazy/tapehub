@@ -110,14 +110,3 @@ func BuildRequest(baseURL string, query domain.BarQuery) (string, error) {
 	}
 	return baseURL + "/time_series?" + params.Encode(), nil
 }
-
-// BuildQuoteRequest 构造 GET /quote 请求；快照新鲜度来自 last_quote_at
-// （最后一根分钟 K 线时刻），symbol 之外的参数不影响该语义，不依赖
-// interval 默认值的消费字段不存在（差异与依据见 docs/providers/twelvedata.md）。
-func BuildQuoteRequest(baseURL string, query domain.QuoteQuery) (string, error) {
-	symbol, err := tdSymbol(query)
-	if err != nil {
-		return "", err
-	}
-	return baseURL + "/quote?" + url.Values{"symbol": {symbol}}.Encode(), nil
-}

@@ -191,6 +191,7 @@ type StreamStatus string
 const (
 	StatusSubscribed           StreamStatus = "subscribed"
 	StatusUpstreamDisconnected StreamStatus = "upstream_disconnected"
+	StatusRecycling            StreamStatus = "recycling"
 	StatusIdleUnsubscribed     StreamStatus = "idle_unsubscribed"
 )
 

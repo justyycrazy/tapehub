@@ -2,7 +2,7 @@
 
 TapeHub 是使用 Go 编写的统一行情数据网关：对外提供 REST/SSE API，通过适配器接入行情数据源。当前内置 **THS（同花顺）、Futu（富途，Provider 名 `futunn`）、Tiingo、AlphaFeed、TickFlow、Tushare 和 Twelve Data** 七家直连 Provider，并通过 sibling 项目 `tapehub-adapter` 接入 **AkShare、Baostock、TqSdk** 三家 Python Provider。
 
-当前版本实现历史 K 线、实时快照、Tiingo 实时快照流、能力目录与本地标的解析；不建设数据库、行情落盘、定时任务或多进程分布式系统。
+当前版本实现历史 K 线、实时快照、Tiingo/Twelve Data/TqSdk 实时快照流、能力目录与本地标的解析；不建设数据库、行情落盘、定时任务或多进程分布式系统。
 
 ```text
 统一请求 → 参数校验 → 能力与 auto 路由 → Provider 请求映射
@@ -93,11 +93,23 @@ curl --get 'http://127.0.0.1:8000/v1/market/quotes' \
   --data-urlencode 'asset_type=stock' \
   --data-urlencode 'instrument=US-NASDAQ-AAPL'
 
-# Tiingo 外汇实时流
+# Twelve Data 外汇实时流（GLOBAL forex/crypto auto 路由默认命中 Twelve Data）
+curl -N --get 'http://127.0.0.1:8000/v1/market/quotes/stream' \
+  --data-urlencode 'provider=twelvedata' \
+  --data-urlencode 'asset_type=forex' \
+  --data-urlencode 'instrument=GLOBAL-OTC-EUR/USD'
+
+# Tiingo 外汇实时流（显式指定）
 curl -N --get 'http://127.0.0.1:8000/v1/market/quotes/stream' \
   --data-urlencode 'provider=tiingo' \
   --data-urlencode 'asset_type=forex' \
   --data-urlencode 'instrument=GLOBAL-OTC-EUR/USD'
+
+# TqSdk CN 期货实时流（auto 路由同样默认命中 TqSdk）
+curl -N --get 'http://127.0.0.1:8000/v1/market/quotes/stream' \
+  --data-urlencode 'provider=tqsdk' \
+  --data-urlencode 'asset_type=contract' \
+  --data-urlencode 'instrument=CN-SHFE-CU2701'
 
 # AlphaFeed 港股快照（缺省路由即 alphafeed）
 curl --get 'http://127.0.0.1:8000/v1/market/quotes' \
@@ -123,7 +135,7 @@ curl --get 'http://127.0.0.1:8000/v1/market/bars' \
 - `configs/providers/*.yaml` 同时驱动能力目录和内部 operation 路由；缺失、重复或不完整配置启动即失败。
 - `configs/routing.yaml` 显式声明每个 `(data_type, market, asset_type)` 的回退链；auto 只在路由选择阶段回退，上游执行失败不换源。
 - 直连 Provider 凭据缺失时能力仍可见、auto 跳过；远程三家仅以 adapter URL 非空启用。显式 enabled override 优先于配置推断。
-- AkShare/Baostock/TqSdk 各运行一个独立 Python 容器；Python 负责 SDK 方言转换，Go 保留公共路由、闭区间复核、排序分页和响应。TqSdk 本期只提供 bars/quotes，不提供 SSE。
+- AkShare/Baostock/TqSdk 各运行一个独立 Python 容器；Python 负责 SDK 方言转换，Go 保留公共路由、闭区间复核、排序分页和响应。TqSdk shared 模式通过内部 SSE 提供 CN 九类资产的公共实时流。
 - 全市场行情时间统一输出北京时间（`+08:00`）；缺失数值为 `null`，不以 0 冒充。
-- Tiingo 快照和 SSE 共用每资产类型一个 WS Runtime，支持引用计数、首包超时、延迟退订、断连重订和慢客户端 quote 丢旧保新。
-- AlphaFeed/TickFlow/Tushare/Twelve Data 均为直连 REST 适配器，全部按官方 REST 文档核实（不依赖任何上游 SDK）；逐家行为定案记录在 `docs/providers/<name>.md`。
+- Tiingo 快照和 SSE 共用每资产类型一个 WS Runtime，Twelve Data 快照和 SSE 共用单一 WS Runtime；TqSdk 快照与流共用 adapter 内 Runtime，经内部 SSE 接入公共流。三者均支持引用计数、首包处理、延迟退订/休眠、断连重订和慢客户端 quote 丢旧保新；TqSdk 代际回收额外输出 `recycling` 状态。
+- AlphaFeed/TickFlow/Tushare 均为直连 REST 适配器；Twelve Data bars 走 REST、快照与流走 WS，全部按官方文档核实（不依赖任何上游 SDK）；逐家行为定案记录在 `docs/providers/<name>.md`。
