@@ -181,7 +181,7 @@ func TestSymbolSuffixes(t *testing.T) {
 		}
 	}
 	// 市场级后缀与 exchange 段无关；GLOBAL 不在接入范围
-	if _, err := adapter.FetchBars(context.Background(), query("GLOBAL-OTC-EUR/USD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
+	if _, err := adapter.FetchBars(context.Background(), query("GLOBAL-OTC-EURUSD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("GLOBAL not rejected: %v", err)
 	}
 }

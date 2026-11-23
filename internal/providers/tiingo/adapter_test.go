@@ -26,7 +26,7 @@ func testManifest(t *testing.T) providers.Manifest {
 }
 
 func TestRequestAndResponseMapping(t *testing.T) {
-	instrument, _ := domain.ParseInstrument("GLOBAL-OTC-EUR/USD")
+	instrument, _ := domain.ParseInstrument("GLOBAL-OTC-EURUSD")
 	query := domain.BarQuery{AssetType: domain.AssetForex, Instrument: instrument, Interval: "PT1H", Start: time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2020, 1, 2, 0, 0, 0, 0, time.UTC)}
 	requestURL, err := BuildRequest(DefaultRESTBase, "fx_prices", query)
 	if err != nil {
@@ -56,7 +56,7 @@ func TestFetchCryptoBars(t *testing.T) {
 	}))
 	defer server.Close()
 	adapter := NewWithClient(testManifest(t), config.Settings{TiingoAPIKey: "test-token"}, server.URL, server.Client())
-	instrument, _ := domain.ParseInstrument("GLOBAL-CRYPTO-BTC/USD")
+	instrument, _ := domain.ParseInstrument("GLOBAL-CRYPTO-BTCUSD")
 	start := time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
 	end := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
 	batch, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.AssetCrypto, Instrument: instrument, Interval: "P1D", Start: start, End: end, Adjust: domain.AdjustNone, Variant: "tiingo", Limit: 500})
@@ -99,7 +99,7 @@ func TestQuoteAndStreamOverWebSocket(t *testing.T) {
 	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
 	adapter.SetWSEndpoint(domain.AssetForex, "ws"+strings.TrimPrefix(server.URL, "http"))
 	defer adapter.Close()
-	instrument, _ := domain.ParseInstrument("GLOBAL-OTC-EUR/USD")
+	instrument, _ := domain.ParseInstrument("GLOBAL-OTC-EURUSD")
 	query := domain.QuoteQuery{AssetType: domain.AssetForex, Instrument: instrument, Variant: "tiingo"}
 	quote, err := adapter.FetchQuote(context.Background(), query)
 	if err != nil {

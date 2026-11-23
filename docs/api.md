@@ -85,7 +85,7 @@ GET /v1/market/quotes?provider=futunn&asset_type=stock&instrument=US-NASDAQ-AAPL
 ## 实时快照流（SSE）
 
 ```http
-GET /v1/market/quotes/stream?provider=tiingo&asset_type=forex&instrument=GLOBAL-OTC-EUR/USD
+GET /v1/market/quotes/stream?provider=tiingo&asset_type=forex&instrument=GLOBAL-OTC-EURUSD
 Accept: text/event-stream
 ```
 
@@ -110,21 +110,25 @@ GET /v1/instruments/resolve?q=AAPL&exchange=NASDAQ
 
 `q` 必填，`asset_type`/`exchange` 可选。响应恒为 200（含空候选），多候选时 `ambiguous=true`。规则：
 
-- 标准代码：大写归一回显。
-- 六位 A 股代码：按 6/5/0/3/399/4/8/92 等代码段生成候选；`000xxx` 为上证指数/深证个股双候选。
-- 1~5 位数字：港股补零至五位。
-- 字母或点记法 ticker：生成 NYSE/NASDAQ/CBOE 候选，可用 exchange 收窄。
-- 六字母货币对：`USDJPY` → `GLOBAL-OTC-USD/JPY`。
-- 以 USD/USDT/USDC 结尾的 6~9 字母：生成加密货币候选。
+- 标准代码：大写归一回显并标记可确定的 asset_type；US/HK 为 `stock`，CN 六位证券代码按代码段标记、CN-CSI 为 `index`，GLOBAL 按下方 Forex/Crypto 规则校验并标记。其他无法唯一推断的标准代码可用 asset_type 参数指定候选类型；未提供时为 `null`。
+- 六位 CN 证券代码：按 6/5/159/0/3/399/4/899/8/92 等代码段生成候选；`000xxx` 为上证指数/深证个股双候选，`159xxx` 为深交所 ETF，`899xxx` 为北交所指数。
+- CN 衍生品标准代码：1~2 位字母为 `continuous`（可显式传 `weighted-index` 区分），1~2 位字母加四位数字为 `contract`；再加 C/P 和多位数字为期权，其中单字母 `I` 品种为 `commodity-option`，I 开头双字母品种及 CFFEX 期权为 `index-option`，其余品种为 `commodity-option`。SSE 1 开头、SZSE 9 开头的八位数字为 `etf-option`。期权同时按既有交易所白名单校验。
+- 1~5 位数字：港股补零至五位，asset_type 为 `stock`。
+- 字母或点记法 ticker：生成 NYSE/NASDAQ/CBOE 候选，asset_type 为 `stock`，可用 exchange 收窄。
+- 六字母外汇货币对：base/quote 均须在货币白名单内且不同，如 `USDJPY` → `GLOBAL-OTC-USDJPY`。
+- 非空字母或数字 base 加 `USD`：生成加密货币候选，如 `BTCUSD` → `GLOBAL-CRYPTO-BTCUSD`、`1000SHIBUSD` → `GLOBAL-CRYPTO-1000SHIBUSD`。
+- 同一裸代码同时符合多类规则时生成多候选，可用 asset_type/exchange 收窄；例如 `AUDUSD` 同时符合 Forex 与 Crypto 的结构规则。
 - 支持 `600000.SH`、`sh600000` 等常见前后缀。
 
-解析只做格式推导，不验证标的存在，不推断查询时的 asset_type；期货/期权无本地事实源，除标准代码回显外不生成候选。
+解析只做格式推导和候选类型标注，不验证标的存在，也不会为后续行情请求省略 asset_type；期货/期权无本地事实源，除标准代码回显外不生成候选。
 
 ## 请求规范
 
 ### instrument
 
-格式 `{market}-{exchange}-{symbol}`，大小写不敏感，响应统一大写，如 `CN-SSE-600000`、`US-NASDAQ-AAPL`、`GLOBAL-OTC-EUR/USD`。不接受裸代码或点分三段。
+格式 `{market}-{exchange}-{symbol}`，大小写不敏感，响应统一大写，如 `CN-SSE-600000`、`US-NASDAQ-AAPL`、`GLOBAL-OTC-EURUSD`。不接受裸代码或点分三段。
+
+Forex symbol 为无 `/` 的六字母组合，前 3 位为 base、后 3 位为 quote；二者必须不同，且均属于 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF`，如 `GLOBAL-OTC-AUDUSD`。Crypto symbol 为非空字母或数字 base 加 `USD`，按末尾 `USD` 还原 `*/USD`，如 `GLOBAL-CRYPTO-BTCUSD`、`GLOBAL-CRYPTO-1000SHIBUSD`。Forex/Crypto 不接受带 `/` 的旧写法，也不接受 `USDT`、`USDC` 或其他 Crypto quote；品种段总长仍不得超过 32 字符。
 
 market/exchange 必须属于规范词汇：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/GFEX/CFFEX/CSI）、HK（HKEX）、US（NYSE/NASDAQ/CBOE/AMEX/OTC/IEX）、GLOBAL（OTC/CRYPTO）。Provider 接入范围是更窄子集，由其能力/映射白名单拒绝。
 

@@ -97,13 +97,13 @@ curl --get 'http://127.0.0.1:8000/v1/market/quotes' \
 curl -N --get 'http://127.0.0.1:8000/v1/market/quotes/stream' \
   --data-urlencode 'provider=twelvedata' \
   --data-urlencode 'asset_type=forex' \
-  --data-urlencode 'instrument=GLOBAL-OTC-EUR/USD'
+  --data-urlencode 'instrument=GLOBAL-OTC-EURUSD'
 
 # Tiingo 外汇实时流（显式指定）
 curl -N --get 'http://127.0.0.1:8000/v1/market/quotes/stream' \
   --data-urlencode 'provider=tiingo' \
   --data-urlencode 'asset_type=forex' \
-  --data-urlencode 'instrument=GLOBAL-OTC-EUR/USD'
+  --data-urlencode 'instrument=GLOBAL-OTC-EURUSD'
 
 # TqSdk CN 期货实时流（auto 路由同样默认命中 TqSdk）
 curl -N --get 'http://127.0.0.1:8000/v1/market/quotes/stream' \

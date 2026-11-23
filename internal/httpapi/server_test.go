@@ -209,7 +209,16 @@ func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCre
 			if json.Unmarshal(content, &frame) != nil || frame["eventName"] != "subscribe" {
 				continue
 			}
-			_ = conn.WriteJSON(request.Context(), map[string]any{"messageType": "A", "data": []any{"Q", "eurusd", "2026-01-01T00:00:00Z", 2, 1.1, 1.105, 3, 1.11}})
+			ticker := ""
+			eventData, _ := frame["eventData"].(map[string]any)
+			tickers, _ := eventData["tickers"].([]any)
+			if len(tickers) > 0 {
+				ticker, _ = tickers[0].(string)
+			}
+			if ticker == "" {
+				continue
+			}
+			_ = conn.WriteJSON(request.Context(), map[string]any{"messageType": "A", "data": []any{"Q", ticker, "2026-01-01T00:00:00Z", 2, 1.1, 1.105, 3, 1.11}})
 		}
 	}))
 	t.Cleanup(wsUpstream.Close)
@@ -288,6 +297,7 @@ func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCre
 	}
 	tiingoAdapter := tiingo.NewWithClient(manifests[2], settings, tiingoUpstream.URL, tiingoUpstream.Client())
 	tiingoAdapter.SetWSEndpoint(domain.AssetForex, "ws"+strings.TrimPrefix(wsUpstream.URL, "http"))
+	tiingoAdapter.SetWSEndpoint(domain.AssetCrypto, "ws"+strings.TrimPrefix(wsUpstream.URL, "http"))
 	twelvedataAdapter := twelvedata.NewWithClient(manifests[6], settings, twelvedataUpstream.URL, twelvedataUpstream.Client())
 	twelvedataAdapter.SetWSEndpoint("ws" + strings.TrimPrefix(tdWSUpstream.URL, "http"))
 	adapters := map[string]providers.Adapter{
@@ -401,17 +411,17 @@ func TestHTTPEndToEnd(t *testing.T) {
 		}
 	})
 	t.Run("tiingo bars", func(t *testing.T) {
-		params := url.Values{"provider": {"tiingo"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EUR/USD"}, "interval": {"P1D"}, "start": {"2025-12-31T00:00:00Z"}, "end": {"2026-01-02T00:00:00Z"}}
+		params := url.Values{"provider": {"tiingo"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EURUSD"}, "interval": {"P1D"}, "start": {"2025-12-31T00:00:00Z"}, "end": {"2026-01-02T00:00:00Z"}}
 		status, content, _ := environment.request(t, "/v1/market/bars", params)
-		if status != 200 || !strings.Contains(string(content), `"provider":"tiingo"`) || !strings.Contains(string(content), `"close":1.15`) {
+		if status != 200 || !strings.Contains(string(content), `"provider":"tiingo"`) || !strings.Contains(string(content), `"instrument":"GLOBAL-OTC-EURUSD"`) || !strings.Contains(string(content), `"close":1.15`) {
 			t.Fatalf("unexpected bars %d %s", status, content)
 		}
 	})
 	t.Run("twelvedata forex bars via auto routing", func(t *testing.T) {
 		// GLOBAL forex bars 缺省链 [twelvedata, tiingo]：twelvedata 已启用即缺省
-		params := url.Values{"asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EUR/USD"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-06T00:00:00+08:00"}}
+		params := url.Values{"asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EURUSD"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-06T00:00:00+08:00"}}
 		status, content, _ := environment.request(t, "/v1/market/bars", params)
-		if status != 200 || !strings.Contains(string(content), `"provider":"twelvedata"`) || !strings.Contains(string(content), `"close":1.0855`) {
+		if status != 200 || !strings.Contains(string(content), `"provider":"twelvedata"`) || !strings.Contains(string(content), `"instrument":"GLOBAL-OTC-EURUSD"`) || !strings.Contains(string(content), `"close":1.0855`) {
 			t.Fatalf("unexpected bars %d %s", status, content)
 		}
 	})
@@ -479,7 +489,71 @@ func TestHTTPEndToEnd(t *testing.T) {
 		if status != 200 || !strings.Contains(string(content), `"ambiguous":true`) || !strings.Contains(string(content), "CN-SSE-000001") {
 			t.Fatalf("unexpected resolution %d %s", status, content)
 		}
+		status, content, _ = environment.request(t, "/v1/instruments/resolve", url.Values{"q": {"BTCUSD"}, "asset_type": {"crypto"}})
+		if status != 200 || !strings.Contains(string(content), `"instrument":"GLOBAL-CRYPTO-BTCUSD"`) || !strings.Contains(string(content), `"asset_type":"crypto"`) {
+			t.Fatalf("unexpected crypto resolution %d %s", status, content)
+		}
+		status, content, _ = environment.request(t, "/v1/instruments/resolve", url.Values{"q": {"AUDUSD"}})
+		if status != 200 || !strings.Contains(string(content), `"ambiguous":true`) || !strings.Contains(string(content), "GLOBAL-OTC-AUDUSD") || !strings.Contains(string(content), "GLOBAL-CRYPTO-AUDUSD") {
+			t.Fatalf("unexpected pair resolution %d %s", status, content)
+		}
+		status, content, _ = environment.request(t, "/v1/instruments/resolve", url.Values{"q": {"CN-SSE-600000"}})
+		if status != 200 || !strings.Contains(string(content), `"instrument":"CN-SSE-600000"`) || !strings.Contains(string(content), `"asset_type":"stock"`) {
+			t.Fatalf("unexpected standard resolution %d %s", status, content)
+		}
+		status, content, _ = environment.request(t, "/v1/instruments/resolve", url.Values{"q": {"AAPL"}, "asset_type": {"stock"}, "exchange": {"NASDAQ"}})
+		if status != 200 || !strings.Contains(string(content), `"instrument":"US-NASDAQ-AAPL"`) || !strings.Contains(string(content), `"asset_type":"stock"`) {
+			t.Fatalf("unexpected US resolution %d %s", status, content)
+		}
+		status, content, _ = environment.request(t, "/v1/instruments/resolve", url.Values{"q": {"CN-SHFE-CU2701"}})
+		if status != 200 || !strings.Contains(string(content), `"instrument":"CN-SHFE-CU2701"`) || !strings.Contains(string(content), `"asset_type":"contract"`) {
+			t.Fatalf("unexpected contract resolution %d %s", status, content)
+		}
 	})
+}
+
+func TestCurrencyPairRequestValidation(t *testing.T) {
+	environment := newTestEnvironment(t)
+	for _, test := range []struct {
+		name       string
+		asset      string
+		instrument string
+	}{
+		{"legacy forex separator", "forex", "GLOBAL-OTC-EUR/USD"},
+		{"forex currency whitelist", "forex", "GLOBAL-OTC-SGDUSD"},
+		{"identical forex currencies", "forex", "GLOBAL-OTC-USDUSD"},
+		{"legacy crypto separator", "crypto", "GLOBAL-CRYPTO-BTC/USD"},
+		{"crypto quote must be USD", "crypto", "GLOBAL-CRYPTO-BTCUSDT"},
+		{"crypto base is required", "crypto", "GLOBAL-CRYPTO-USD"},
+		{"crypto is alphanumeric", "crypto", "GLOBAL-CRYPTO-BTC.USD"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			params := url.Values{"provider": {"tiingo"}, "asset_type": {test.asset}, "instrument": {test.instrument}}
+			status, content, _ := environment.request(t, "/v1/market/quotes", params)
+			if status != 422 || !strings.Contains(string(content), domain.CodeInvalidRequest) {
+				t.Fatalf("expected 422 INVALID_REQUEST, got %d %s", status, content)
+			}
+		})
+	}
+}
+
+func TestCryptoQuoteEndToEnd(t *testing.T) {
+	environment := newTestEnvironment(t)
+	for _, test := range []struct {
+		provider string
+		price    string
+	}{
+		{"tiingo", "1.105"},
+		{"twelvedata", "43120.75"},
+	} {
+		t.Run(test.provider, func(t *testing.T) {
+			params := url.Values{"provider": {test.provider}, "asset_type": {"crypto"}, "instrument": {"GLOBAL-CRYPTO-BTCUSD"}}
+			status, content, _ := environment.request(t, "/v1/market/quotes", params)
+			if status != 200 || !strings.Contains(string(content), `"instrument":"GLOBAL-CRYPTO-BTCUSD"`) || !strings.Contains(string(content), `"last_price":`+test.price) {
+				t.Fatalf("unexpected crypto quote %d %s", status, content)
+			}
+		})
+	}
 }
 
 func TestDisabledProviderExplicitRequest(t *testing.T) {
@@ -506,7 +580,7 @@ func TestMissingCredentialsDisabled(t *testing.T) {
 	// 凭据缺失路径：twelvedata 目录仍可见 enabled=false，显式请求返回
 	// PROVIDER_DISABLED 并列出缺失变量
 	environment := newTestEnvironmentWithOptions(t, nil, []string{"twelvedata"})
-	status, content, _ := environment.request(t, "/v1/market/quotes", url.Values{"provider": {"twelvedata"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EUR/USD"}})
+	status, content, _ := environment.request(t, "/v1/market/quotes", url.Values{"provider": {"twelvedata"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EURUSD"}})
 	if status != 409 || !strings.Contains(string(content), domain.CodeProviderDisabled) || !strings.Contains(string(content), "TAPEHUB_TWELVEDATA_API_KEY") {
 		t.Fatalf("expected 409 PROVIDER_DISABLED with missing var, got %d %s", status, content)
 	}
@@ -518,7 +592,7 @@ func TestMissingCredentialsDisabled(t *testing.T) {
 
 func TestSSEEndToEnd(t *testing.T) {
 	environment := newTestEnvironment(t)
-	params := url.Values{"provider": {"tiingo"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EUR/USD"}}
+	params := url.Values{"provider": {"tiingo"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EURUSD"}}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
@@ -534,7 +608,7 @@ func TestSSEEndToEnd(t *testing.T) {
 	reader := bufio.NewReader(response.Body)
 	first := readSSEFrame(t, reader)
 	second := readSSEFrame(t, reader)
-	if !strings.Contains(first, "event: status") || !strings.Contains(first, `"status":"subscribed"`) || !strings.Contains(second, "event: quote") || !strings.Contains(second, `"last_price":1.105`) {
+	if !strings.Contains(first, "event: status") || !strings.Contains(first, `"status":"subscribed"`) || !strings.Contains(second, "event: quote") || !strings.Contains(second, `"instrument":"GLOBAL-OTC-EURUSD"`) || !strings.Contains(second, `"last_price":1.105`) {
 		t.Fatalf("unexpected frames:\n%s\n%s", first, second)
 	}
 }
@@ -542,7 +616,7 @@ func TestSSEEndToEnd(t *testing.T) {
 func TestTwelvedataSSEEndToEnd(t *testing.T) {
 	environment := newTestEnvironment(t)
 	// auto 路由 GLOBAL forex quotes 链 twelvedata 居首：流自动命中 twelvedata
-	params := url.Values{"provider": {"auto"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EUR/USD"}}
+	params := url.Values{"provider": {"auto"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EURUSD"}}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
@@ -561,7 +635,7 @@ func TestTwelvedataSSEEndToEnd(t *testing.T) {
 	if !strings.Contains(first, "event: status") || !strings.Contains(first, `"status":"subscribed"`) {
 		t.Fatalf("unexpected first frame:\n%s", first)
 	}
-	if !strings.Contains(second, "event: quote") || !strings.Contains(second, `"provider":"twelvedata"`) || !strings.Contains(second, `"last_price":1.12183`) {
+	if !strings.Contains(second, "event: quote") || !strings.Contains(second, `"provider":"twelvedata"`) || !strings.Contains(second, `"instrument":"GLOBAL-OTC-EURUSD"`) || !strings.Contains(second, `"last_price":1.12183`) {
 		t.Fatalf("unexpected quote frame:\n%s", second)
 	}
 	// WS price 事件 timestamp（Unix 秒）统一换算北京时间

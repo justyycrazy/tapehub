@@ -23,7 +23,10 @@ func Symbol(asset domain.AssetType, instrument domain.Instrument) (string, error
 	if instrument.Market != "GLOBAL" || (asset == domain.AssetForex && instrument.Exchange != "OTC") || (asset == domain.AssetCrypto && instrument.Exchange != "CRYPTO") || (asset != domain.AssetForex && asset != domain.AssetCrypto) {
 		return "", domain.Unsupported("tiingo", fmt.Sprintf("Tiingo does not support %s %s.", asset, instrument.Code()))
 	}
-	return strings.ToLower(strings.ReplaceAll(instrument.Symbol, "/", "")), nil
+	if _, _, err := domain.SplitPair(asset, instrument.Symbol); err != nil {
+		return "", domain.InvalidRequest("instrument", err.Error())
+	}
+	return strings.ToLower(instrument.Symbol), nil
 }
 
 func BuildRequest(baseURL, operation string, query domain.BarQuery) (string, error) {

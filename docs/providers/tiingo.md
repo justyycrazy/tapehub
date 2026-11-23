@@ -9,7 +9,7 @@ Go 实现 GLOBAL 外汇/加密货币历史 K 线（REST）与实时快照/SSE（
 | forex | `GET /tiingo/fx/<ticker>/prices` | PT1H/PT4H/P1D | OHLC |
 | crypto | `GET /tiingo/crypto/prices` | PT1H/PT4H/P1D | OHLC/volume |
 
-`GLOBAL-OTC-EUR/USD` → `eurusd`，`GLOBAL-CRYPTO-BTC/USD` → `btcusd`；market/exchange/asset 白名单外拒绝。resampleFreq 映射 `1hour/4hour/1day`，startDate/endDate/resampleFreq 全部显式传，UTC 墙钟格式无时区后缀。
+`GLOBAL-OTC-EURUSD` → `eurusd`，`GLOBAL-CRYPTO-BTCUSD` → `btcusd`；标准品种段统一为大写无 `/` 形式，Tiingo 适配器转小写，market/exchange/asset 白名单外拒绝。Forex 的 base/quote 仅允许 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF` 且二者不同；Crypto 仅接受非空字母或数字 base 加 `USD`，由标准代码末尾确定 `*/USD` 组合。resampleFreq 映射 `1hour/4hour/1day`，startDate/endDate/resampleFreq 全部显式传，UTC 墙钟格式无时区后缀。
 
 上游 date 按 ISO 8601 解析，裸时间按 UTC，输出统一北京时间并做闭区间复核。forex 扁平行与 crypto `priceData` 嵌套行统一拍平；crypto volume 为 base 币计，amount 恒 null，forex volume/amount 恒 null。
 
