@@ -4,7 +4,7 @@ AkShare 是 Python 公开数据聚合库，由 sibling 项目的 `tapehub-akshar
 
 ## 启用与交付
 
-- `TAPEHUB_AKSHARE_ADAPTER_URL` 非空即启用；Compose 同时启用 `akshare` profile。
+- adapter 向 TapeHub 注册且心跳租约有效时启用；Compose 同时启用 `akshare` profile 和配置共享注册令牌，不再需要 TapeHub 配置 adapter URL。
 - 无上游凭据，服务只有一个 Uvicorn worker，`TAPEHUB_AKSHARE_MAX_INFLIGHT` 默认 4。
 - 只声明 bars，不支持 quotes/SSE。variant 为 `eastmoney`、`sina`、`tencent`；stock/index/etf 默认 eastmoney，contract/continuous 默认 sina。
 - 能力与全部六维 operation match 以 `configs/providers/akshare.yaml` 为准；上游事实继承旧 Python 分支已验证映射，SDK 升级后需离线契约回归，必要时另行真实探针复验。

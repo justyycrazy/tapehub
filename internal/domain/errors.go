@@ -21,6 +21,10 @@ const (
 	// 框架层补充错误码（非业务链路产生）：未知路径与方法不匹配的统一包络。
 	CodeNotFound         = "NOT_FOUND"
 	CodeMethodNotAllowed = "METHOD_NOT_ALLOWED"
+	// 内部 adapter 注册协议错误，不由公共行情链路产生。
+	CodeAdapterRegistrationDisabled = "ADAPTER_REGISTRATION_DISABLED"
+	CodeAdapterNotRegistered        = "ADAPTER_NOT_REGISTERED"
+	CodeAdapterInstanceConflict     = "ADAPTER_INSTANCE_CONFLICT"
 )
 
 type Error struct {

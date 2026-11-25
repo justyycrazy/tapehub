@@ -22,6 +22,9 @@ type Settings struct {
 	UpstreamConcurrencyLimit       int
 	ProviderConcurrencyLimits      map[string]int
 	RoutingConfigPath              string
+	AdapterRegistrationToken       string
+	AdapterHeartbeatInterval       time.Duration
+	AdapterLease                   time.Duration
 	THSAPIKey                      string
 	TiingoAPIKey                   string
 	FutunnAppKey                   string
@@ -30,9 +33,6 @@ type Settings struct {
 	TickflowAPIKey                 string
 	TushareToken                   string
 	TwelvedataAPIKey               string
-	AkshareAdapterURL              string
-	BaostockAdapterURL             string
-	TqsdkAdapterURL                string
 	TiingoSubscriptionLimit        int
 	TiingoFirstSnapshotTimeout     time.Duration
 	TwelvedataSubscriptionLimit    int
@@ -57,6 +57,7 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 		TiingoFirstSnapshotTimeout: 5 * time.Second, TwelvedataFirstSnapshotTimeout: 5 * time.Second, StreamMaxClients: 8,
 		StreamQueueSize: 64, StreamHeartbeat: 15 * time.Second,
 		StreamIdleTimeout: 300 * time.Second, UpstreamTimeout: 30 * time.Second,
+		AdapterHeartbeatInterval: 5 * time.Second, AdapterLease: 15 * time.Second,
 		ShutdownTimeout: 10 * time.Second,
 	}
 	get := func(name string) string { value, _ := lookup("TAPEHUB_" + name); return strings.TrimSpace(value) }
@@ -64,12 +65,11 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 		&settings.Version: get("VERSION"), &settings.APIVersion: get("API_VERSION"),
 		&settings.CatalogVersion: get("CATALOG_VERSION"), &settings.DeploymentMode: get("DEPLOYMENT_MODE"),
 		&settings.ListenAddress: get("HTTP_ADDR"), &settings.RoutingConfigPath: get("ROUTING_CONFIG_PATH"),
-		&settings.THSAPIKey: get("THS_API_KEY"), &settings.TiingoAPIKey: get("TIINGO_API_KEY"),
+		&settings.AdapterRegistrationToken: get("ADAPTER_REGISTRATION_TOKEN"),
+		&settings.THSAPIKey:                get("THS_API_KEY"), &settings.TiingoAPIKey: get("TIINGO_API_KEY"),
 		&settings.FutunnAppKey: get("FUTUNN_APP_KEY"), &settings.FutunnPrivateKeyPath: get("FUTUNN_PRIVATE_KEY_PATH"),
 		&settings.AlphafeedAPIKey: get("ALPHAFEED_API_KEY"), &settings.TickflowAPIKey: get("TICKFLOW_API_KEY"),
 		&settings.TushareToken: get("TUSHARE_TOKEN"), &settings.TwelvedataAPIKey: get("TWELVEDATA_API_KEY"),
-		&settings.AkshareAdapterURL: get("AKSHARE_ADAPTER_URL"), &settings.BaostockAdapterURL: get("BAOSTOCK_ADAPTER_URL"),
-		&settings.TqsdkAdapterURL: get("TQSDK_ADAPTER_URL"),
 	} {
 		if value != "" {
 			*target = value
@@ -114,6 +114,15 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 	}
 	if settings.UpstreamTimeout, err = envSeconds(get("UPSTREAM_TIMEOUT_SECONDS"), settings.UpstreamTimeout); err != nil {
 		return Settings{}, err
+	}
+	if settings.AdapterHeartbeatInterval, err = envSeconds(get("ADAPTER_HEARTBEAT_INTERVAL_SECONDS"), settings.AdapterHeartbeatInterval); err != nil {
+		return Settings{}, err
+	}
+	if settings.AdapterLease, err = envSeconds(get("ADAPTER_LEASE_SECONDS"), settings.AdapterLease); err != nil {
+		return Settings{}, err
+	}
+	if settings.AdapterLease <= settings.AdapterHeartbeatInterval {
+		return Settings{}, fmt.Errorf("TAPEHUB_ADAPTER_LEASE_SECONDS must be greater than TAPEHUB_ADAPTER_HEARTBEAT_INTERVAL_SECONDS")
 	}
 	if value := get("API_KEYS"); value != "" {
 		if err := json.Unmarshal([]byte(value), &settings.APIKeys); err != nil {
@@ -168,9 +177,6 @@ var requiredCredentials = map[string][]string{
 	"tickflow":   {"TAPEHUB_TICKFLOW_API_KEY"},
 	"tushare":    {"TAPEHUB_TUSHARE_TOKEN"},
 	"twelvedata": {"TAPEHUB_TWELVEDATA_API_KEY"},
-	"akshare":    {"TAPEHUB_AKSHARE_ADAPTER_URL"},
-	"baostock":   {"TAPEHUB_BAOSTOCK_ADAPTER_URL"},
-	"tqsdk":      {"TAPEHUB_TQSDK_ADAPTER_URL"},
 }
 
 func (s Settings) MissingCredentials(provider string) []string {
@@ -209,18 +215,6 @@ func (s Settings) MissingCredentials(provider string) []string {
 			if s.TwelvedataAPIKey == "" {
 				missing = append(missing, name)
 			}
-		case "TAPEHUB_AKSHARE_ADAPTER_URL":
-			if s.AkshareAdapterURL == "" {
-				missing = append(missing, name)
-			}
-		case "TAPEHUB_BAOSTOCK_ADAPTER_URL":
-			if s.BaostockAdapterURL == "" {
-				missing = append(missing, name)
-			}
-		case "TAPEHUB_TQSDK_ADAPTER_URL":
-			if s.TqsdkAdapterURL == "" {
-				missing = append(missing, name)
-			}
 		}
 	}
 	return missing
@@ -234,7 +228,7 @@ func (s Settings) ProviderEnabled(provider string) bool {
 }
 
 func (s Settings) CredentialValues() []string {
-	values := []string{s.THSAPIKey, s.TiingoAPIKey, s.FutunnAppKey, s.AlphafeedAPIKey, s.TickflowAPIKey, s.TushareToken, s.TwelvedataAPIKey}
+	values := []string{s.AdapterRegistrationToken, s.THSAPIKey, s.TiingoAPIKey, s.FutunnAppKey, s.AlphafeedAPIKey, s.TickflowAPIKey, s.TushareToken, s.TwelvedataAPIKey}
 	result := make([]string, 0, len(values))
 	for _, value := range values {
 		if value != "" {

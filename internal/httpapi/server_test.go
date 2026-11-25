@@ -35,9 +35,18 @@ import (
 )
 
 type testEnvironment struct {
-	server   *httptest.Server
-	api      *Server
-	registry *providers.Registry
+	server          *httptest.Server
+	api             *Server
+	registry        *providers.Registry
+	adapterURLs     map[string]string
+	adapterSessions map[string]string
+}
+
+func writeAdapterHealth(writer http.ResponseWriter, provider string) {
+	_ = json.NewEncoder(writer).Encode(map[string]any{
+		"status": "ok", "service": "tapehub-" + provider + "-adapter", "version": "test",
+		"api_version": "adapter_v1", "timestamp": time.Now().In(domain.Beijing),
+	})
 }
 
 // alphafeedKlines 紧凑列式响应（官方文档形态）。
@@ -141,6 +150,10 @@ func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCre
 	}))
 	t.Cleanup(twelvedataUpstream.Close)
 	akshareUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/health" {
+			writeAdapterHealth(writer, "akshare")
+			return
+		}
 		var payload map[string]any
 		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || payload["operation"] != "stock_zh_a_hist" || payload["variant"] != "eastmoney" {
 			writer.WriteHeader(http.StatusBadRequest)
@@ -150,6 +163,10 @@ func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCre
 	}))
 	t.Cleanup(akshareUpstream.Close)
 	baostockUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/health" {
+			writeAdapterHealth(writer, "baostock")
+			return
+		}
 		var payload map[string]any
 		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || payload["operation"] != "history_k_data_plus" || (payload["interval"] != "PT5M" && payload["interval"] != "P1D") {
 			writer.WriteHeader(http.StatusBadRequest)
@@ -163,6 +180,10 @@ func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCre
 	}))
 	t.Cleanup(baostockUpstream.Close)
 	tqsdkUpstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/health" {
+			writeAdapterHealth(writer, "tqsdk")
+			return
+		}
 		var payload map[string]any
 		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || payload["operation"] != "get_quote" {
 			writer.WriteHeader(http.StatusBadRequest)
@@ -263,8 +284,10 @@ func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCre
 		t.Fatal(err)
 	}
 	settings := config.Settings{Version: "test", APIVersion: "v1", CatalogVersion: "1", DeploymentMode: "single", MaxLimit: 5000,
-		APIKeys: []string{"client-key"}, ProviderEnabledOverrides: overrides, THSAPIKey: "ths-key", FutunnAppKey: "futunn-app", FutunnPrivateKeyPath: keyPath, TiingoAPIKey: "tiingo-key",
-		AlphafeedAPIKey: "alphafeed-key", TickflowAPIKey: "tickflow-key", TushareToken: "tushare-token", TwelvedataAPIKey: "twelvedata-key", AkshareAdapterURL: akshareUpstream.URL, BaostockAdapterURL: baostockUpstream.URL, TqsdkAdapterURL: tqsdkUpstream.URL,
+		APIKeys: []string{"client-key"}, ProviderEnabledOverrides: overrides, AdapterRegistrationToken: "adapter-test-token",
+		AdapterHeartbeatInterval: 50 * time.Millisecond, AdapterLease: time.Hour,
+		THSAPIKey: "ths-key", FutunnAppKey: "futunn-app", FutunnPrivateKeyPath: keyPath, TiingoAPIKey: "tiingo-key",
+		AlphafeedAPIKey: "alphafeed-key", TickflowAPIKey: "tickflow-key", TushareToken: "tushare-token", TwelvedataAPIKey: "twelvedata-key",
 		UpstreamTimeout: 2 * time.Second, TiingoSubscriptionLimit: 8, TiingoFirstSnapshotTimeout: 2 * time.Second, TwelvedataSubscriptionLimit: 8, TwelvedataFirstSnapshotTimeout: 2 * time.Second, StreamMaxClients: 8, StreamQueueSize: 64, StreamHeartbeat: 50 * time.Millisecond, StreamIdleTimeout: 5 * time.Second}
 	for _, name := range missingCreds {
 		switch name {
@@ -308,9 +331,9 @@ func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCre
 		"tickflow":   tickflow.NewWithClient(manifests[4], settings, tickflowUpstream.URL, tickflowUpstream.Client()),
 		"tushare":    tushare.NewWithClient(manifests[5], settings, tushareUpstream.URL, tushareUpstream.Client()),
 		"twelvedata": twelvedataAdapter,
-		"akshare":    remote.NewWithClient("akshare", manifests[7], akshareUpstream.URL, akshareUpstream.Client()),
-		"baostock":   remote.NewWithClient("baostock", manifests[8], baostockUpstream.URL, baostockUpstream.Client()),
-		"tqsdk":      remote.NewWithClient("tqsdk", manifests[9], tqsdkUpstream.URL, tqsdkUpstream.Client()),
+		"akshare":    remote.NewWithClient("akshare", manifests[7], akshareUpstream.Client()),
+		"baostock":   remote.NewWithClient("baostock", manifests[8], baostockUpstream.Client()),
+		"tqsdk":      remote.NewWithClient("tqsdk", manifests[9], tqsdkUpstream.Client()),
 	}
 	if tune != nil {
 		tune(&settings, adapters)
@@ -321,9 +344,44 @@ func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCre
 	}
 	api := NewServer(settings, registry, nil)
 	server := httptest.NewServer(api)
-	environment := &testEnvironment{server: server, api: api, registry: registry}
+	environment := &testEnvironment{
+		server: server, api: api, registry: registry,
+		adapterURLs:     map[string]string{"akshare": akshareUpstream.URL, "baostock": baostockUpstream.URL, "tqsdk": tqsdkUpstream.URL},
+		adapterSessions: map[string]string{},
+	}
 	t.Cleanup(func() { server.Close(); api.CloseStreams(); registry.Close() })
+	if settings.AdapterRegistrationToken != "" {
+		for _, provider := range []string{"akshare", "baostock", "tqsdk"} {
+			environment.registerAdapter(t, provider, "instance-"+provider)
+		}
+	}
 	return environment
+}
+
+func (e *testEnvironment) registerAdapter(t *testing.T, provider, instanceID string) string {
+	t.Helper()
+	content, _ := json.Marshal(map[string]any{
+		"provider": provider, "instance_id": instanceID, "base_url": e.adapterURLs[provider], "protocol_version": "adapter_v1",
+	})
+	request, _ := http.NewRequest(http.MethodPost, e.server.URL+"/internal/v1/adapters/register", strings.NewReader(string(content)))
+	request.Header.Set("X-Adapter-Token", "adapter-test-token")
+	response, err := e.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(response.Body)
+		t.Fatalf("register %s: status=%d body=%s", provider, response.StatusCode, body)
+	}
+	var payload struct {
+		RegistrationID string `json:"registration_id"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil || payload.RegistrationID == "" {
+		t.Fatalf("register %s: invalid response %+v, %v", provider, payload, err)
+	}
+	e.adapterSessions[provider] = payload.RegistrationID
+	return payload.RegistrationID
 }
 
 func (e *testEnvironment) request(t *testing.T, path string, params url.Values) (int, []byte, http.Header) {

@@ -29,7 +29,7 @@ go build -o tapehub ./cmd/tapehub
 
 程序只读取环境变量，不自动加载 `.env`。Git Bash 可执行 `set -a; source .env; set +a` 后启动。默认监听 `127.0.0.1:8000`，容器镜像默认 `:8000`。
 
-## 凭据驱动注册
+## Provider 启用与动态注册
 
 七家直连 Provider 的凭据全部非空（去除首尾空白）才启用：
 
@@ -45,23 +45,27 @@ go build -o tapehub ./cmd/tapehub
 
 凭据缺失不阻止启动：能力目录保留 `enabled=false`，auto 路由跳过，显式请求返回 `PROVIDER_DISABLED` 并列出缺失变量。
 
-`TAPEHUB_PROVIDER_ENABLED_OVERRIDES` 是 JSON 对象，显式覆盖优先于配置推断，例如 `{"ths":false,"tiingo":true}`。`true` 不会伪造凭据或 adapter，实际请求仍可能返回 `PROVIDER_NOT_IMPLEMENTED`。
+`TAPEHUB_PROVIDER_ENABLED_OVERRIDES` 是 JSON 对象，例如 `{"ths":false,"tiingo":true}`。`false` 始终禁用；直连 Provider 的 `true` 不会伪造凭据，远程 Provider 的 `true` 也不能绕过注册租约。实际请求仍可能返回 `PROVIDER_NOT_IMPLEMENTED`。
 
 ### Python 远程 Provider
 
-AkShare、Baostock、TqSdk 分别由 `tapehub-akshare-adapter`、`tapehub-baostock-adapter`、`tapehub-tqsdk-adapter` 提供。TapeHub 只读取以下三个 URL；**URL 非空即启用对应 Provider**，留空则目录 disabled 且 auto 跳过：
+AkShare、Baostock、TqSdk 分别由独立的 `tapehub-akshare-adapter`、`tapehub-baostock-adapter`、`tapehub-tqsdk-adapter` 提供。TapeHub 不再配置或保存静态 adapter URL；三个 Provider 启动时均在目录中显示 `enabled=false`、`runtime_status=unregistered`。
 
-| Provider | 变量 | Compose 内地址 |
-| --- | --- | --- |
-| akshare | `TAPEHUB_AKSHARE_ADAPTER_URL` | `http://tapehub-akshare-adapter:8000` |
-| baostock | `TAPEHUB_BAOSTOCK_ADAPTER_URL` | `http://tapehub-baostock-adapter:8000` |
-| tqsdk | `TAPEHUB_TQSDK_ADAPTER_URL` | `http://tapehub-tqsdk-adapter:8000` |
+adapter 配置 `TAPEHUB_GATEWAY_URL` 后，会在后台向 TapeHub 注册并上报自己的 `TAPEHUB_ADVERTISE_URL`、随机实例 ID 和 `adapter_v1` 协议版本。注册及每次心跳续租前，TapeHub 都以短超时反向请求该地址的 `/health`，校验服务身份后才建立或延长租约。默认每 5 秒心跳、15 秒租约；`ready` 表示租约有效，超过租约未续期则变为 `expired`。
 
-容器还需启用同名 profile，例如 `COMPOSE_PROFILES=akshare,baostock,tqsdk`。主 Compose 从 sibling 目录 `../tapehub-adapter` 构建镜像；adapter 不发布宿主机端口，TapeHub 不对可选 adapter 设置硬启动依赖。
+- 注册和心跳使用 `TAPEHUB_ADAPTER_REGISTRATION_TOKEN` 对应的 `X-Adapter-Token`，与公共 `X-Api-Key` 完全独立。令牌为空时注册端点返回 503，adapter 保持运行并退避重试。
+- adapter 可在 TapeHub 之前或之后启动，也可随时停止、重启或更换地址，无需修改 TapeHub 配置或重启。停机注销是 best-effort；进程消失时由租约到期保证下线。
+- auto 只跳过未注册或租约过期的 Provider；显式请求返回 `PROVIDER_DISABLED`，reason 为 `adapter_not_registered` 或 `adapter_heartbeat_expired`。执行阶段失败仍不换源。
+- 每个 Provider 同时只允许一个有效实例；不同实例在旧租约有效时收到 409，旧实例注销或过期后可接管。TapeHub 重启会清空内存注册，adapter 心跳收到未知会话后立即重注册。
+- `/health` 只验证 HTTP 进程活性，不登录 SDK、不访问上游，不能证明同步 SDK 线程或行情上游正常；REST/SSE 超时、有界并发及 Runtime 恢复机制仍保留。
 
-`TAPEHUB_TQSDK_AUTH_USER`、`TAPEHUB_TQSDK_AUTH_PASSWORD` 及 TqSdk Runtime 参数只注入 `tapehub-tqsdk-adapter`，由该项目配置模板说明；TapeHub 不读取或保存这些凭据。URL 已配置但 adapter 缺凭据时，tqsdk 仍显示 enabled，数据请求由 adapter 返回 409 `PROVIDER_DISABLED`，执行失败不触发换源。adapter 间不增加内部 API Key 鉴权，边界为 Compose 网络和 TapeHub 现有公共入站鉴权。
+主 Compose 从 sibling 目录 `../tapehub-adapter` 构建镜像，自动设置 gateway 为 `http://tapehub:8000`，各 adapter 的 advertise 地址为 `http://tapehub-<name>-adapter:8000`。使用 adapter 时需在 `.env` 启用同名 profile，例如 `COMPOSE_PROFILES=akshare,baostock,tqsdk`，并为 TapeHub 和 adapter 配置同一个注册令牌。adapter 不发布宿主机端口，TapeHub 不对可选 adapter 设置硬启动依赖。
 
-TqSdk shared 模式额外提供 `POST /internal/v1/quotes/stream` 内部 SSE。内部协议、linger、队列和保活参数以 sibling 项目的 `docs/protocol.md`、`docs/providers/tqsdk.md` 与 `.env.example` 为准；部署时先升级 adapter 再升级 gateway。内部 SSE 不使用 REST 客户端总超时，首次建连/响应头仍受上游超时边界约束，运行期由 45 秒读看门狗和 2 秒退避重连保护。内部 heartbeat 只维持连接，不透传到公共流，也不重置公共空闲计时。
+独立运行 sibling Compose 时 gateway 默认留空，不发起注册；跨网络接入 TapeHub 时需设置 gateway、令牌及 TapeHub 可访问的 advertise 地址。详细配置和协议见 sibling 项目的 `.env.example` 与 `docs/protocol.md`。
+
+`TAPEHUB_TQSDK_AUTH_USER`、`TAPEHUB_TQSDK_AUTH_PASSWORD` 及 TqSdk Runtime 参数只注入 `tapehub-tqsdk-adapter`，TapeHub 不读取或保存这些凭据。已注册 adapter 缺 TqSdk 凭据时仍显示 ready，数据请求由 adapter 返回 409 `PROVIDER_DISABLED`，执行失败不触发换源。
+
+TqSdk shared 模式额外提供 `POST /internal/v1/quotes/stream` 内部 SSE。内部协议、linger、队列和保活参数以 sibling 项目的 `docs/protocol.md`、`docs/providers/tqsdk.md` 与 `.env.example` 为准；部署时先升级 adapter 再升级 gateway。内部 SSE 不使用 REST 客户端总超时，首次建连/响应头仍受上游超时边界约束，运行期由 45 秒读看门狗和 2 秒退避重连保护。内部 SSE heartbeat 与注册心跳是两套独立机制：前者只维持数据流，不透传到公共流，也不重置公共空闲计时。
 
 Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、PKCS#1/PKCS#8 RSA。Docker 将宿主机 `secrets/futunn_private_key.pem` 映射为容器内 `/run/secrets/futunn_private_key.pem`，Compose 自动使用后者。禁止把私钥提交到仓库、写入镜像或日志。
 
@@ -82,9 +86,9 @@ Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、P
 | `TAPEHUB_PROVIDER_CONCURRENCY_LIMITS` | `{}` | 按 Provider 分组上限 JSON 对象；非空时全局上限失效，未列出的 Provider 默认 4 |
 | `TAPEHUB_ROUTING_CONFIG_PATH` | 空 | 外部路由 YAML 路径，整体替换内置路由 |
 | `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` | `30` | bars/quotes 应用层及远程 REST 总超时、内部 SSE 首次建连/响应头上限；Baostock 宽分钟窗口可调到 120 |
-| `TAPEHUB_AKSHARE_ADAPTER_URL` | 空 | 非空启用 AkShare 远程 Provider |
-| `TAPEHUB_BAOSTOCK_ADAPTER_URL` | 空 | 非空启用 Baostock 远程 Provider |
-| `TAPEHUB_TQSDK_ADAPTER_URL` | 空 | 非空启用 TqSdk 远程 Provider；凭据由 adapter 自管 |
+| `TAPEHUB_ADAPTER_REGISTRATION_TOKEN` | 空 | adapter 注册共享令牌；空时禁止注册 |
+| `TAPEHUB_ADAPTER_HEARTBEAT_INTERVAL_SECONDS` | `5` | 注册响应下发的心跳间隔 |
+| `TAPEHUB_ADAPTER_LEASE_SECONDS` | `15` | 心跳租约时长，必须大于心跳间隔 |
 | `TAPEHUB_TIINGO_SUBSCRIPTION_LIMIT` | `8` | forex/crypto 各自并发 symbol 软上限 |
 | `TAPEHUB_TIINGO_FIRST_SNAPSHOT_TIMEOUT` | `5` | Tiingo 冷订阅首包秒数 |
 | `TAPEHUB_TWELVEDATA_SUBSCRIPTION_LIMIT` | `8` | forex/crypto WS 活跃订阅 symbol 软上限 |
@@ -108,8 +112,8 @@ Compose 另识别 `TAPEHUB_BIND_HOST` 和 `TAPEHUB_PORT`，它们只控制宿主
 - 日志不记录 API Key、AppKey、签名、私钥、完整行情响应或 WS 订阅帧。
 - 上游异常不穿透 API；错误 details 只保留状态码、业务码和截断消息。
 - 默认无入站鉴权是可信网络/回环部署的边界，不应直接暴露公网。
-- `/health` 无鉴权且不调用上游；其他端点在配置 API Keys 后全部鉴权。三个 adapter 的 `/health` 同样不登录 SDK、不访问上游。
-- 三个 adapter 不配置宿主机 `ports`，不实现内部 API Key；TqSdk 账户仅存在于 tqsdk 容器环境，绝不进入内部 RPC。
+- `/health` 无鉴权且不调用上游；公共业务端点使用 API Keys，TapeHub 的 adapter 注册端点使用独立注册令牌。三个 adapter 的 `/health` 同样不登录 SDK、不访问上游。
+- 三个 adapter 不配置宿主机 `ports`，数据端点不实现内部 API Key；只有 adapter → TapeHub 的注册、心跳和注销要求 `X-Adapter-Token`。TqSdk 账户仅存在于 tqsdk 容器环境，绝不进入内部 RPC。
 - 限流计数是单进程内存状态，不跨实例共享。
 
 ## 测试

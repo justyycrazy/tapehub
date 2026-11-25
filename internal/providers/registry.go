@@ -28,8 +28,34 @@ type Record struct {
 	settings config.Settings
 }
 
-func (r *Record) Enabled() bool                { return r.settings.ProviderEnabled(r.Name) }
+func (r *Record) Enabled() bool {
+	available := true
+	if remote, ok := r.Adapter.(RemoteAdapter); ok {
+		available = remote.Availability().Enabled
+	}
+	return r.settings.ProviderEnabled(r.Name) && available
+}
+
 func (r *Record) MissingCredentials() []string { return r.settings.MissingCredentials(r.Name) }
+
+func (r *Record) DisabledReason() string {
+	if remote, ok := r.Adapter.(RemoteAdapter); ok {
+		return remote.Availability().Reason
+	}
+	return ""
+}
+
+func (r *Record) RuntimeStatus() string {
+	if remote, ok := r.Adapter.(RemoteAdapter); ok {
+		return remote.Availability().RuntimeStatus
+	}
+	return "unknown"
+}
+
+func (r *Record) Remote() (RemoteAdapter, bool) {
+	remote, ok := r.Adapter.(RemoteAdapter)
+	return remote, ok
+}
 
 type RoutingEntry struct {
 	Match struct {

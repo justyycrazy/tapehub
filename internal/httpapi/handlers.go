@@ -69,7 +69,7 @@ func capabilityView(record *providers.Record) map[string]any {
 			}
 		}
 	}
-	return map[string]any{"provider": record.Name, "enabled": record.Enabled(), "runtime_status": "unknown", "default_variant": defaults, "capabilities": record.Manifest.Capabilities}
+	return map[string]any{"provider": record.Name, "enabled": record.Enabled(), "runtime_status": record.RuntimeStatus(), "default_variant": defaults, "capabilities": record.Manifest.Capabilities}
 }
 func (s *Server) catalogMeta(request *http.Request) map[string]any {
 	return map[string]any{"request_id": requestID(request), "generated_at": time.Now().In(domain.Beijing), "catalog_version": s.settings.CatalogVersion}

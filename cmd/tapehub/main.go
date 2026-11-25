@@ -86,9 +86,9 @@ func buildRegistry(settings config.Settings) (*providers.Registry, error) {
 		"ths": ths.New(manifests[0], settings), "futunn": futunn.New(manifests[1], settings), "tiingo": tiingo.New(manifests[2], settings),
 		"alphafeed": alphafeed.New(manifests[3], settings), "tickflow": tickflow.New(manifests[4], settings),
 		"tushare": tushare.New(manifests[5], settings), "twelvedata": twelvedata.New(manifests[6], settings),
-		"akshare":  remote.New("akshare", manifests[7], settings.AkshareAdapterURL, settings.UpstreamTimeout, settings.StreamQueueSize),
-		"baostock": remote.New("baostock", manifests[8], settings.BaostockAdapterURL, settings.UpstreamTimeout, settings.StreamQueueSize),
-		"tqsdk":    remote.New("tqsdk", manifests[9], settings.TqsdkAdapterURL, settings.UpstreamTimeout, settings.StreamQueueSize),
+		"akshare":  remote.New("akshare", manifests[7], settings.UpstreamTimeout, settings.StreamQueueSize),
+		"baostock": remote.New("baostock", manifests[8], settings.UpstreamTimeout, settings.StreamQueueSize),
+		"tqsdk":    remote.New("tqsdk", manifests[9], settings.UpstreamTimeout, settings.StreamQueueSize),
 	}
 	return providers.NewRegistry(settings, manifests, adapters, routing)
 }

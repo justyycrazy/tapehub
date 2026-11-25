@@ -36,7 +36,14 @@ func (r *ProviderRouter) selectProvider(requested string, dataType domain.DataTy
 			return Selection{}, domain.NewError(domain.CodeProviderNotFound, "Provider not found.", 404, map[string]any{"provider": requested})
 		}
 		if !record.Enabled() {
-			return Selection{}, domain.NewError(domain.CodeProviderDisabled, "Provider is disabled.", 409, map[string]any{"provider": requested, "missing_credentials": record.MissingCredentials()})
+			details := map[string]any{"provider": requested}
+			if missing := record.MissingCredentials(); len(missing) > 0 {
+				details["missing_credentials"] = missing
+			}
+			if reason := record.DisabledReason(); reason != "" {
+				details["reason"] = reason
+			}
+			return Selection{}, domain.NewError(domain.CodeProviderDisabled, "Provider is disabled.", 409, details)
 		}
 		resolvedVariant := variant
 		if resolvedVariant == "" {

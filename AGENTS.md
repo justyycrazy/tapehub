@@ -35,7 +35,7 @@ cmd → httpapi → application → domain
 - `internal/httpapi/`：参数解析、鉴权、限流、JSON/SSE；生产代码不得 import 具体适配器。
 - `internal/providers/`：Port、manifest、注册表和共享组件；`<name>/` 内封装该上游所有特殊行为；`remote/` 是三家 Python Provider 共用的内部 REST/SSE 客户端。
 - `cmd/tapehub/`：唯一依赖组装入口，负责 embed 配置、构造十家适配器和优雅停机。
-- `tapehub-adapter/`（sibling 仓库）：`common/` 定义内部 DTO，`akshare/`、`baostock/`、`tqsdk/` 各自封装 SDK 调用、字段/单位/时间映射和运行态；Python 侧不再维护公共路由、分页或第二份 manifest。
+- `tapehub-adapter/`（sibling 仓库）：`common/` 定义内部 DTO 和注册生命周期，`akshare/`、`baostock/`、`tqsdk/` 各自封装 SDK 调用、字段/单位/时间映射和运行态；Python 侧不再维护公共路由、分页或第二份 manifest。
 
 ## 能力与路由
 
@@ -43,7 +43,7 @@ cmd → httpapi → application → domain
 - capability 用于目录和公共路由；operation match 必须显式包含 data_type/market/asset_type/interval/adjust/variant，无意义维度用 null。
 - `configs/routing.yaml` 按三维声明完整回退链；auto 仅在选源阶段回退，执行失败不换源。
 - 注册时校验缺失、重复、未知引用和无路由能力，错误必须启动失败。
-- 直连 Provider 缺凭据时目录仍可见但 disabled；远程三家仅由各自 `TAPEHUB_<NAME>_ADAPTER_URL` 非空启用；显式 override 优先。TqSdk 凭据只注入 tqsdk adapter，adapter 缺凭据时数据请求返回 `PROVIDER_DISABLED`，执行阶段不换源。
+- 直连 Provider 缺凭据时目录仍可见但 disabled；远程三家由 adapter 主动注册及心跳租约动态启用，TapeHub 不配置静态 adapter URL。override=false 始终禁用，override=true 不能绕过远程租约。TqSdk 凭据只注入 tqsdk adapter，adapter 缺凭据时数据请求返回 `PROVIDER_DISABLED`，执行阶段不换源。
 
 ## Provider 改动规则
 
@@ -59,7 +59,7 @@ cmd → httpapi → application → domain
 - 所有上游调用接受 `context.Context`；HTTP 客户端设置自身超时，Application 保留整体超时；长 SSE 不得套用 REST 总超时，改用建连上限与读看门狗。
 - Tiingo forex/crypto 各只创建一个共享 Runtime；订阅、快照、等待者、监听器和配额必须同步保护。
 - 断连、停机必须显式通知；客户端断开释放引用；直连 Runtime 引用归零后 linger 退订，TqSdk linger 只在 adapter 侧管理。
-- SSE quote 缓冲丢旧保新，status 不丢；响应头发出前的错误使用统一 JSON。远程内部 heartbeat 只刷新读看门狗，不透传到 Application，公共心跳和空闲退订仍由 StreamService 负责。
+- SSE quote 缓冲丢旧保新，status 不丢；响应头发出前的错误使用统一 JSON。远程内部 SSE heartbeat 只刷新读看门狗，不透传到 Application，公共心跳和空闲退订仍由 StreamService 负责；adapter 注册心跳只管理远程 Provider 租约，与 SSE 保活无关。
 
 ## Docker 与文档
 

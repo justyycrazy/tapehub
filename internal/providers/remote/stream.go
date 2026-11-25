@@ -80,7 +80,12 @@ func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-c
 
 func (a *Adapter) openQuoteStream(ctx context.Context, payload []byte) (*http.Response, context.CancelFunc, error) {
 	requestCtx, cancel := context.WithCancel(ctx)
-	request, err := http.NewRequestWithContext(requestCtx, http.MethodPost, a.baseURL+"/internal/v1/quotes/stream", bytes.NewReader(payload))
+	baseURL, err := a.endpoint()
+	if err != nil {
+		cancel()
+		return nil, nil, err
+	}
+	request, err := http.NewRequestWithContext(requestCtx, http.MethodPost, baseURL+"/internal/v1/quotes/stream", bytes.NewReader(payload))
 	if err != nil {
 		cancel()
 		return nil, nil, domain.Upstream(a.provider, "Failed to construct remote adapter stream request.", nil)
@@ -179,6 +184,10 @@ func (a *Adapter) driveQuoteStream(
 				response = next
 				responseCancel = nextCancel
 				break
+			}
+			var domainErr *domain.Error
+			if errors.As(err, &domainErr) && domainErr.Code == domain.CodeProviderDisabled {
+				return
 			}
 			if ctx.Err() != nil || !sleepStream(ctx, a.streamReconnectBackoff) {
 				return

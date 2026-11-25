@@ -32,9 +32,9 @@ services:
       TAPEHUB_STREAM_HEARTBEAT_SECONDS: "${TAPEHUB_STREAM_HEARTBEAT_SECONDS:-15}"
       TAPEHUB_STREAM_IDLE_TIMEOUT_SECONDS: "${TAPEHUB_STREAM_IDLE_TIMEOUT_SECONDS:-300}"
       TAPEHUB_UPSTREAM_TIMEOUT_SECONDS: "${TAPEHUB_UPSTREAM_TIMEOUT_SECONDS:-30}"
-      TAPEHUB_AKSHARE_ADAPTER_URL: "${TAPEHUB_AKSHARE_ADAPTER_URL:-}"
-      TAPEHUB_BAOSTOCK_ADAPTER_URL: "${TAPEHUB_BAOSTOCK_ADAPTER_URL:-}"
-      TAPEHUB_TQSDK_ADAPTER_URL: "${TAPEHUB_TQSDK_ADAPTER_URL:-}"
+      TAPEHUB_ADAPTER_REGISTRATION_TOKEN: "${TAPEHUB_ADAPTER_REGISTRATION_TOKEN:-}"
+      TAPEHUB_ADAPTER_HEARTBEAT_INTERVAL_SECONDS: "${TAPEHUB_ADAPTER_HEARTBEAT_INTERVAL_SECONDS:-5}"
+      TAPEHUB_ADAPTER_LEASE_SECONDS: "${TAPEHUB_ADAPTER_LEASE_SECONDS:-15}"
     volumes:
       - ./secrets:/run/secrets:ro
     restart: unless-stopped
@@ -53,6 +53,9 @@ services:
     image: tapehub-akshare-adapter:dev
     profiles: [akshare]
     environment:
+      TAPEHUB_GATEWAY_URL: "http://tapehub:8000"
+      TAPEHUB_ADVERTISE_URL: "http://tapehub-akshare-adapter:8000"
+      TAPEHUB_ADAPTER_REGISTRATION_TOKEN: "${TAPEHUB_ADAPTER_REGISTRATION_TOKEN:-}"
       TAPEHUB_AKSHARE_MAX_INFLIGHT: "${TAPEHUB_AKSHARE_MAX_INFLIGHT:-4}"
     restart: unless-stopped
     stop_grace_period: 15s
@@ -70,6 +73,9 @@ services:
     image: tapehub-baostock-adapter:dev
     profiles: [baostock]
     environment:
+      TAPEHUB_GATEWAY_URL: "http://tapehub:8000"
+      TAPEHUB_ADVERTISE_URL: "http://tapehub-baostock-adapter:8000"
+      TAPEHUB_ADAPTER_REGISTRATION_TOKEN: "${TAPEHUB_ADAPTER_REGISTRATION_TOKEN:-}"
       TAPEHUB_BAOSTOCK_MAX_INFLIGHT: "${TAPEHUB_BAOSTOCK_MAX_INFLIGHT:-4}"
     restart: unless-stopped
     stop_grace_period: 15s
@@ -87,6 +93,9 @@ services:
     image: tapehub-tqsdk-adapter:dev
     profiles: [tqsdk]
     environment:
+      TAPEHUB_GATEWAY_URL: "http://tapehub:8000"
+      TAPEHUB_ADVERTISE_URL: "http://tapehub-tqsdk-adapter:8000"
+      TAPEHUB_ADAPTER_REGISTRATION_TOKEN: "${TAPEHUB_ADAPTER_REGISTRATION_TOKEN:-}"
       TAPEHUB_TQSDK_AUTH_USER: "${TAPEHUB_TQSDK_AUTH_USER:-}"
       TAPEHUB_TQSDK_AUTH_PASSWORD: "${TAPEHUB_TQSDK_AUTH_PASSWORD:-}"
       TAPEHUB_TQSDK_CONN_MODE: "${TAPEHUB_TQSDK_CONN_MODE:-shared}"

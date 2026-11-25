@@ -52,33 +52,43 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/market/quotes", s.quotes)
 	s.mux.HandleFunc("GET /v1/market/quotes/stream", s.quoteStream)
 	s.mux.HandleFunc("GET /v1/instruments/resolve", s.resolveInstruments)
+	s.mux.HandleFunc("POST /internal/v1/adapters/register", s.registerAdapter)
+	s.mux.HandleFunc("POST /internal/v1/adapters/heartbeat", s.heartbeatAdapter)
+	s.mux.HandleFunc("POST /internal/v1/adapters/unregister", s.unregisterAdapter)
 	// 兜底 404：mux 的路径清洗/尾斜杠重定向发生在树匹配之前，不受影响。
 	s.mux.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {
 		writeError(writer, request, domain.NotFound())
 	})
 }
 
-// knownRoutes 是已注册的业务路径；已知路径但方法不匹配时返回结构化 405，
-// 未知路径交给 mux 兜底 404。
-var knownRoutes = map[string]struct{}{
-	"/health":                  {},
-	"/v1/capabilities":         {},
-	"/v1/market/bars":          {},
-	"/v1/market/quotes":        {},
-	"/v1/market/quotes/stream": {},
-	"/v1/instruments/resolve":  {},
+// 已知路径但方法不匹配时返回结构化 405，未知路径交给 mux 兜底 404。
+var knownRoutes = map[string]string{
+	"/health":                          http.MethodGet,
+	"/v1/capabilities":                 http.MethodGet,
+	"/v1/market/bars":                  http.MethodGet,
+	"/v1/market/quotes":                http.MethodGet,
+	"/v1/market/quotes/stream":         http.MethodGet,
+	"/v1/instruments/resolve":          http.MethodGet,
+	"/internal/v1/adapters/register":   http.MethodPost,
+	"/internal/v1/adapters/heartbeat":  http.MethodPost,
+	"/internal/v1/adapters/unregister": http.MethodPost,
 }
 
-func knownRoute(path string) bool {
-	if _, ok := knownRoutes[path]; ok {
-		return true
+func knownRoute(path string) (string, bool) {
+	if method, ok := knownRoutes[path]; ok {
+		return method, true
 	}
 	rest, ok := strings.CutPrefix(path, "/v1/providers/")
 	if !ok {
-		return false
+		return "", false
 	}
 	provider, ok := strings.CutSuffix(rest, "/capabilities")
-	return ok && provider != "" && !strings.Contains(provider, "/")
+	return http.MethodGet, ok && provider != "" && !strings.Contains(provider, "/")
+}
+
+func adapterInternalRoute(path string) bool {
+	method, ok := knownRoutes[path]
+	return ok && method == http.MethodPost
 }
 
 func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
@@ -90,7 +100,16 @@ func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	defer func() {
 		s.logger.Info("http request", "request_id", requestID, "method", request.Method, "path", request.URL.Path, "status", tracked.status, "duration_ms", time.Since(started).Milliseconds())
 	}()
-	if request.URL.Path != "/health" {
+	if adapterInternalRoute(request.URL.Path) {
+		if s.settings.AdapterRegistrationToken == "" {
+			writeError(tracked, request, domain.NewError(domain.CodeAdapterRegistrationDisabled, "Adapter registration is disabled.", 503, nil))
+			return
+		}
+		if !s.authenticateAdapter(request) {
+			writeError(tracked, request, domain.NewError(domain.CodeUnauthorized, "Adapter token is missing or invalid.", 401, nil))
+			return
+		}
+	} else if request.URL.Path != "/health" {
 		identity, ok := s.authenticate(request)
 		if !ok {
 			writeError(tracked, request, domain.NewError(domain.CodeUnauthorized, "API key is missing or invalid.", 401, nil))
@@ -105,8 +124,8 @@ func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 			}
 		}
 	}
-	if knownRoute(request.URL.Path) && request.Method != http.MethodGet {
-		tracked.Header().Set("Allow", http.MethodGet)
+	if method, ok := knownRoute(request.URL.Path); ok && request.Method != method {
+		tracked.Header().Set("Allow", method)
 		writeError(tracked, request, domain.MethodNotAllowed())
 		return
 	}
@@ -124,6 +143,11 @@ func (s *Server) authenticate(request *http.Request) (string, bool) {
 		}
 	}
 	return "anonymous", false
+}
+
+func (s *Server) authenticateAdapter(request *http.Request) bool {
+	provided := request.Header.Get("X-Adapter-Token")
+	return subtle.ConstantTimeCompare([]byte(provided), []byte(s.settings.AdapterRegistrationToken)) == 1
 }
 
 func newRequestID() string {

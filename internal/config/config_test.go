@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestConcurrencyLimitSettings(t *testing.T) {
@@ -48,12 +49,12 @@ func TestConcurrencyLimitSettingsRejectInvalid(t *testing.T) {
 	}
 }
 
-func TestRemoteProvidersEnabledByURL(t *testing.T) {
+func TestRemoteProvidersDoNotRequireStaticURLs(t *testing.T) {
 	settings, err := LoadFromLookup(func(name string) (string, bool) {
 		values := map[string]string{
-			"TAPEHUB_AKSHARE_ADAPTER_URL":  "http://tapehub-akshare-adapter:8000",
-			"TAPEHUB_BAOSTOCK_ADAPTER_URL": "http://tapehub-baostock-adapter:8000",
-			"TAPEHUB_TQSDK_ADAPTER_URL":    "http://tapehub-tqsdk-adapter:8000",
+			"TAPEHUB_AKSHARE_ADAPTER_URL":  "http://legacy-akshare:8000",
+			"TAPEHUB_BAOSTOCK_ADAPTER_URL": "http://legacy-baostock:8000",
+			"TAPEHUB_TQSDK_ADAPTER_URL":    "http://legacy-tqsdk:8000",
 		}
 		value, ok := values[name]
 		return value, ok
@@ -63,26 +64,46 @@ func TestRemoteProvidersEnabledByURL(t *testing.T) {
 	}
 	for _, provider := range []string{"akshare", "baostock", "tqsdk"} {
 		if !settings.ProviderEnabled(provider) || len(settings.MissingCredentials(provider)) != 0 {
-			t.Fatalf("%s must be enabled by URL", provider)
+			t.Fatalf("%s must not depend on a static URL", provider)
 		}
 	}
 	if len(settings.CredentialValues()) != 0 {
-		t.Fatal("adapter URLs must not become credentials")
+		t.Fatal("legacy adapter URLs must be ignored")
 	}
 }
 
-func TestRemoteProvidersDisabledWithoutURL(t *testing.T) {
-	settings, err := LoadFromLookup(func(string) (string, bool) { return "", false })
+func TestAdapterRegistrationSettings(t *testing.T) {
+	settings, err := LoadFromLookup(func(name string) (string, bool) {
+		values := map[string]string{
+			"TAPEHUB_ADAPTER_REGISTRATION_TOKEN":         "registration-secret",
+			"TAPEHUB_ADAPTER_HEARTBEAT_INTERVAL_SECONDS": "2.5",
+			"TAPEHUB_ADAPTER_LEASE_SECONDS":              "8",
+		}
+		value, ok := values[name]
+		return value, ok
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for provider, setting := range map[string]string{"akshare": "TAPEHUB_AKSHARE_ADAPTER_URL", "baostock": "TAPEHUB_BAOSTOCK_ADAPTER_URL", "tqsdk": "TAPEHUB_TQSDK_ADAPTER_URL"} {
-		if settings.ProviderEnabled(provider) {
-			t.Fatalf("%s must be disabled", provider)
+	if settings.AdapterRegistrationToken != "registration-secret" || settings.AdapterHeartbeatInterval != 2500*time.Millisecond || settings.AdapterLease != 8*time.Second {
+		t.Fatalf("unexpected adapter settings %+v", settings)
+	}
+	values := settings.CredentialValues()
+	if len(values) != 1 || values[0] != "registration-secret" {
+		t.Fatalf("registration token must be treated as a credential: %+v", values)
+	}
+}
+
+func TestAdapterLeaseMustExceedHeartbeat(t *testing.T) {
+	_, err := LoadFromLookup(func(name string) (string, bool) {
+		values := map[string]string{
+			"TAPEHUB_ADAPTER_HEARTBEAT_INTERVAL_SECONDS": "5",
+			"TAPEHUB_ADAPTER_LEASE_SECONDS":              "5",
 		}
-		missing := settings.MissingCredentials(provider)
-		if len(missing) != 1 || missing[0] != setting {
-			t.Fatalf("unexpected missing settings %+v", missing)
-		}
+		value, ok := values[name]
+		return value, ok
+	})
+	if err == nil || !strings.Contains(err.Error(), "must be greater than") {
+		t.Fatalf("expected lease validation error, got %v", err)
 	}
 }

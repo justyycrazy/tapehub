@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
+	"sync"
 	"time"
 
 	"github.com/YYCrazy/tapehub/internal/domain"
@@ -18,17 +18,23 @@ import (
 const maxResponseBytes int64 = 64 << 20
 
 type Adapter struct {
-	provider               string
-	manifest               providers.Manifest
-	baseURL                string
-	client                 *http.Client
-	streamClient           *http.Client
-	streamQueueSize        int
-	streamOpenTimeout      time.Duration
-	streamReconnectBackoff time.Duration
-	streamReadTimeout      time.Duration
-	ctx                    context.Context
-	cancel                 context.CancelFunc
+	provider                      string
+	manifest                      providers.Manifest
+	client                        *http.Client
+	streamClient                  *http.Client
+	registrationClient            *http.Client
+	registrationValidationTimeout time.Duration
+	streamQueueSize               int
+	streamOpenTimeout             time.Duration
+	streamReconnectBackoff        time.Duration
+	streamReadTimeout             time.Duration
+	ctx                           context.Context
+	cancel                        context.CancelFunc
+	mu                            sync.RWMutex
+	baseURL                       string
+	instanceID                    string
+	registrationID                string
+	expiresAt                     time.Time
 }
 
 type barRequest struct {
@@ -68,14 +74,14 @@ type errorEnvelope struct {
 	} `json:"error"`
 }
 
-func New(provider string, manifest providers.Manifest, baseURL string, timeout time.Duration, streamQueueSize ...int) *Adapter {
+func New(provider string, manifest providers.Manifest, timeout time.Duration, streamQueueSize ...int) *Adapter {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	return NewWithClient(provider, manifest, baseURL, &http.Client{Timeout: timeout}, streamQueueSize...)
+	return NewWithClient(provider, manifest, &http.Client{Timeout: timeout}, streamQueueSize...)
 }
 
-func NewWithClient(provider string, manifest providers.Manifest, baseURL string, client *http.Client, streamQueueSize ...int) *Adapter {
+func NewWithClient(provider string, manifest providers.Manifest, client *http.Client, streamQueueSize ...int) *Adapter {
 	queueSize := defaultStreamQueueSize
 	if len(streamQueueSize) > 0 && streamQueueSize[0] > 0 {
 		queueSize = streamQueueSize[0]
@@ -86,24 +92,22 @@ func NewWithClient(provider string, manifest providers.Manifest, baseURL string,
 	}
 	streamClient := *client
 	streamClient.Timeout = 0
+	registrationClient := *client
+	registrationClient.Timeout = 0
+	registrationClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Adapter{
-		provider: provider, manifest: manifest, baseURL: strings.TrimRight(baseURL, "/"), client: client,
-		streamClient: &streamClient, streamQueueSize: queueSize, streamOpenTimeout: openTimeout,
+		provider: provider, manifest: manifest, client: client,
+		streamClient: &streamClient, registrationClient: &registrationClient, registrationValidationTimeout: 3 * time.Second,
+		streamQueueSize: queueSize, streamOpenTimeout: openTimeout,
 		streamReconnectBackoff: defaultStreamReconnectBackoff, streamReadTimeout: defaultStreamReadTimeout,
 		ctx: ctx, cancel: cancel,
 	}
 }
 
 func (a *Adapter) ready() error {
-	if a.ctx.Err() != nil {
-		return domain.NewError(domain.CodeUpstreamError, "Remote adapter is closed.", 502, map[string]any{"provider": a.provider})
-	}
-	if a.baseURL == "" {
-		setting := "TAPEHUB_" + strings.ToUpper(a.provider) + "_ADAPTER_URL"
-		return domain.NewError(domain.CodeProviderNotImplemented, "Remote adapter URL is not configured.", 501, map[string]any{"provider": a.provider, "setting": setting})
-	}
-	return nil
+	_, err := a.endpoint()
+	return err
 }
 
 func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.BarBatch, error) {
@@ -169,11 +173,15 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 }
 
 func (a *Adapter) post(ctx context.Context, path string, payload any) ([]byte, error) {
+	baseURL, err := a.endpoint()
+	if err != nil {
+		return nil, err
+	}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return nil, domain.Upstream(a.provider, "Failed to encode remote adapter request.", nil)
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, a.baseURL+path, bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, domain.Upstream(a.provider, "Failed to construct remote adapter request.", nil)
 	}
@@ -279,6 +287,7 @@ func (a *Adapter) Close() error {
 	a.cancel()
 	a.client.CloseIdleConnections()
 	a.streamClient.CloseIdleConnections()
+	a.registrationClient.CloseIdleConnections()
 	return nil
 }
 func (a *Adapter) String() string { return fmt.Sprintf("remote(%s)", a.provider) }

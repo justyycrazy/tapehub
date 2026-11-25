@@ -18,7 +18,7 @@ TapeHub 是使用 Go 编写的统一行情数据网关：对外提供 REST/SSE A
 
 ## Docker 快速开始
 
-要求 Docker 与 Docker Compose。复制配置模板，按需填写凭据；七家直连 Provider 的凭据都可以留空，服务仍会启动，对应 Provider 在能力目录中显示 `enabled=false`。三家 Python Provider 由各自的 adapter URL 和同名 Compose profile 启用。
+要求 Docker 与 Docker Compose。复制配置模板，按需填写凭据；七家直连 Provider 的凭据都可以留空，服务仍会启动，对应 Provider 在能力目录中显示 `enabled=false`。三家 Python Provider 由 adapter 注册和心跳租约动态启用，不再需要 TapeHub 配置 adapter 地址。
 
 ```bash
 cp .env.example .env
@@ -29,12 +29,12 @@ docker compose up --build -d
 docker compose ps
 curl http://127.0.0.1:8000/health
 
-# 可选：启用 AkShare（.env 中同时设置）
+# 可选：启用 AkShare（.env 中同时设置 profile 和注册令牌）
 # COMPOSE_PROFILES=akshare
-# TAPEHUB_AKSHARE_ADAPTER_URL=http://tapehub-akshare-adapter:8000
+# TAPEHUB_ADAPTER_REGISTRATION_TOKEN=请替换为随机共享令牌
 ```
 
-完整部署时 Compose 从 sibling 目录 `../tapehub-adapter` 构建三个适配器镜像。adapter 不发布宿主机端口；TqSdk 账户只注入 `tapehub-tqsdk-adapter`，配置项见该项目的 `.env.example`。
+完整部署时 Compose 从 sibling 目录 `../tapehub-adapter` 构建三个适配器镜像。adapter 启动后主动向 TapeHub 注册，可随时独立上下线；TapeHub 会在租约到期后停止选源，并在 adapter 恢复注册后自动启用，无需修改配置或重启。adapter 不发布宿主机端口；TqSdk 账户只注入 `tapehub-tqsdk-adapter`，配置项见该项目的 `.env.example`。
 
 Compose 默认只发布到 `127.0.0.1:8000`，容器内服务监听 `:8000`。`./secrets` 以只读方式挂载到 `/run/secrets`，私钥不会进入镜像。停止服务：
 
@@ -128,13 +128,13 @@ curl --get 'http://127.0.0.1:8000/v1/market/bars' \
   --data-urlencode 'end=2026-01-31T00:00:00+08:00'
 ```
 
-配置 `TAPEHUB_API_KEYS` 后，除 `/health` 外的请求都需添加 `X-Api-Key`。
+配置 `TAPEHUB_API_KEYS` 后，公共业务端点需添加 `X-Api-Key`；`/health` 仍豁免，adapter 注册端点则使用独立的 `X-Adapter-Token`。
 
 ## 设计要点
 
 - `configs/providers/*.yaml` 同时驱动能力目录和内部 operation 路由；缺失、重复或不完整配置启动即失败。
 - `configs/routing.yaml` 显式声明每个 `(data_type, market, asset_type)` 的回退链；auto 只在路由选择阶段回退，上游执行失败不换源。
-- 直连 Provider 凭据缺失时能力仍可见、auto 跳过；远程三家仅以 adapter URL 非空启用。显式 enabled override 优先于配置推断。
+- 直连 Provider 凭据缺失时能力仍可见、auto 跳过；远程三家仅在 adapter 注册且心跳租约有效时启用。override=false 始终禁用，override=true 不能绕过动态租约。
 - AkShare/Baostock/TqSdk 各运行一个独立 Python 容器；Python 负责 SDK 方言转换，Go 保留公共路由、闭区间复核、排序分页和响应。TqSdk shared 模式通过内部 SSE 提供 CN 九类资产的公共实时流。
 - 全市场行情时间统一输出北京时间（`+08:00`）；缺失数值为 `null`，不以 0 冒充。
 - Tiingo 快照和 SSE 共用每资产类型一个 WS Runtime，Twelve Data 快照和 SSE 共用单一 WS Runtime；TqSdk 快照与流共用 adapter 内 Runtime，经内部 SSE 接入公共流。三者均支持引用计数、首包处理、延迟退订/休眠、断连重订和慢客户端 quote 丢旧保新；TqSdk 代际回收额外输出 `recycling` 状态。

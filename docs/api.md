@@ -22,7 +22,7 @@ GET /health
 
 ## 认证与限流
 
-`TAPEHUB_API_KEYS` 留空时无入站鉴权；配置 JSON 数组后，除 `/health` 外的端点都要求 `X-Api-Key` 命中白名单，失败返回 401 `UNAUTHORIZED`。
+`TAPEHUB_API_KEYS` 留空时公共业务端点无入站鉴权；配置 JSON 数组后，公共业务端点要求 `X-Api-Key` 命中白名单，失败返回 401 `UNAUTHORIZED`。`/health` 始终豁免；`/internal/v1/adapters/register|heartbeat|unregister` 属于内部协议，使用独立的 `X-Adapter-Token`，不复用公共 API Key 或客户端限流。
 
 `TAPEHUB_CLIENT_RATE_LIMIT_PER_MINUTE` 大于 0 时启用每身份 60 秒固定窗口限流。身份为命中的 API Key，未配置白名单时为 anonymous；超限返回 429 `CLIENT_RATE_LIMITED` 和 `Retry-After`。`/health` 豁免。
 
@@ -35,7 +35,7 @@ GET /v1/capabilities?asset_type=stock&interval=P1D
 GET /v1/providers/ths/capabilities
 ```
 
-只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。直连 Provider 缺凭据时 `enabled=false`；AkShare/Baostock/TqSdk 仅以各自 adapter URL 是否非空决定启用。无长连接健康概念的 Provider 不伪造 runtime 状态。quotes capability 的 `delivery` 同时声明公共交付形式：支持快照流的 Provider 包含 `rest` 与 `sse`。
+只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。直连 Provider 缺凭据时 `enabled=false`，`runtime_status=unknown`。AkShare/Baostock/TqSdk 由 adapter 注册与心跳租约动态决定：未注册为 `enabled=false`、`runtime_status=unregistered`，租约有效为 `enabled=true`、`runtime_status=ready`，超时为 `enabled=false`、`runtime_status=expired`；override=true 不能绕过租约。quotes capability 的 `delivery` 同时声明公共交付形式：支持快照流的 Provider 包含 `rest` 与 `sse`。
 
 ## 历史 K 线
 
@@ -180,7 +180,7 @@ market/exchange 必须属于规范词汇：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/G
 | INVALID_REQUEST | 422 | 参数或标准代码校验失败 |
 | UNAUTHORIZED | 401 | 入站 API Key 缺失/错误 |
 | PROVIDER_NOT_FOUND | 404 | Provider 不存在 |
-| PROVIDER_DISABLED | 409 | Provider 被禁用或凭据不完整 |
+| PROVIDER_DISABLED | 409 | Provider 被禁用、凭据不完整，或远程 adapter 未注册/租约过期（details.reason 区分后两者） |
 | PROVIDER_NOT_IMPLEMENTED | 501 | 显式启用后运行前提仍缺失，如私钥不可读 |
 | UNSUPPORTED_CAPABILITY | 422 | 能力/operation/流不支持 |
 | NO_PROVIDER_AVAILABLE | 409 | auto 无可用候选 |

@@ -4,9 +4,9 @@ TqSdk 官方 Python SDK 由 `tapehub-tqsdk-adapter` 单进程容器承载，提�
 
 ## 启用、凭据与权限
 
-- `TAPEHUB_TQSDK_ADAPTER_URL` 非空即在 TapeHub 启用 tqsdk，不参与凭据推断；Compose 同时启用 `tqsdk` profile。
+- adapter 向 TapeHub 注册且心跳租约有效时启用，不参与 TapeHub 凭据推断；Compose 同时启用 `tqsdk` profile 和配置共享注册令牌，不再需要 TapeHub 配置 adapter URL。
 - `TAPEHUB_TQSDK_AUTH_USER` / `TAPEHUB_TQSDK_AUTH_PASSWORD` 只注入 tqsdk adapter。TapeHub 不读取、保存或转发它们，内部 RPC 也不含凭据。
-- adapter 缺任一凭据时仍可提供健康检查，但数据请求返回 409 `PROVIDER_DISABLED` 和缺失变量名。若 URL 已配置，目录仍 enabled；auto 选中后该执行错误不换源。
+- adapter 缺任一凭据时仍可注册并通过健康检查，但数据请求返回 409 `PROVIDER_DISABLED` 和缺失变量名。目录仍为 enabled；auto 选中后该执行错误不换源。
 - 账户档位决定实际权限，结构能力不以当前账户权限动态改写。权限不足或无效合约可能表现为首包超时。
 
 ## 能力

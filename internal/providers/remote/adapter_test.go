@@ -27,6 +27,15 @@ func akshareManifest(t *testing.T) providers.Manifest {
 	return manifest
 }
 
+func newBoundAdapter(provider string, manifest providers.Manifest, client *http.Client, baseURL string) *Adapter {
+	adapter := NewWithClient(provider, manifest, client)
+	adapter.baseURL = strings.TrimRight(baseURL, "/")
+	adapter.instanceID = "test-instance"
+	adapter.registrationID = "reg_test"
+	adapter.expiresAt = time.Now().Add(time.Hour)
+	return adapter
+}
+
 func barQuery() domain.BarQuery {
 	instrument, _ := domain.ParseInstrument("CN-SSE-600000")
 	start, _ := time.Parse(time.RFC3339, "2026-01-01T00:00:00+08:00")
@@ -47,7 +56,7 @@ func TestBarsRequestStandardizationAndPagination(t *testing.T) {
 		_, _ = io.WriteString(writer, `{"bars":[{"timestamp":"2026-01-06T00:00:00+08:00","open":3,"high":3,"low":3,"close":3,"volume":30,"amount":300,"extensions":null},{"timestamp":"2025-12-31T00:00:00+08:00","open":null,"high":null,"low":null,"close":null,"volume":null,"amount":null,"extensions":null},{"timestamp":"2026-01-02T05:00:00Z","open":2,"high":2,"low":2,"close":2,"volume":20,"amount":200,"extensions":{"pct_change":1.2}},{"timestamp":"2026-01-05T00:00:00+08:00","open":1,"high":1,"low":1,"close":1,"volume":10,"amount":100,"extensions":null}],"source_time":null,"partial":true}`)
 	}))
 	defer server.Close()
-	adapter := NewWithClient("akshare", akshareManifest(t), server.URL, server.Client())
+	adapter := newBoundAdapter("akshare", akshareManifest(t), server.Client(), server.URL)
 	query := barQuery()
 	query.Offset = 0
 	query.Limit = 2
@@ -91,7 +100,7 @@ func TestDefaultVariantByAsset(t *testing.T) {
 		_, _ = io.WriteString(writer, `{"bars":[],"source_time":null,"partial":false}`)
 	}))
 	defer server.Close()
-	adapter := NewWithClient("akshare", akshareManifest(t), server.URL, server.Client())
+	adapter := newBoundAdapter("akshare", akshareManifest(t), server.Client(), server.URL)
 	if _, err := adapter.FetchBars(context.Background(), query); err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +118,7 @@ func TestQuoteMapping(t *testing.T) {
 	}))
 	defer server.Close()
 	instrument, _ := domain.ParseInstrument("CN-SHFE-CU2701")
-	adapter := NewWithClient("tqsdk", manifest, server.URL, server.Client())
+	adapter := newBoundAdapter("tqsdk", manifest, server.Client(), server.URL)
 	quote, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetContract, Instrument: instrument, Variant: "tqsdk"})
 	if err != nil {
 		t.Fatal(err)
@@ -141,7 +150,7 @@ func TestRemoteErrors(t *testing.T) {
 				_ = json.NewEncoder(writer).Encode(map[string]any{"error": map[string]any{"code": test.code, "message": "sensitive raw text", "request_id": "req_internal", "details": map[string]any{"symbol": "SHFE.cu2701", "raw": "must not escape"}}})
 			}))
 			defer server.Close()
-			adapter := NewWithClient("akshare", akshareManifest(t), server.URL, server.Client())
+			adapter := newBoundAdapter("akshare", akshareManifest(t), server.Client(), server.URL)
 			_, err := adapter.FetchBars(context.Background(), barQuery())
 			var domainErr *domain.Error
 			if !errors.As(err, &domainErr) || domainErr.Code != test.want {
@@ -168,7 +177,7 @@ func TestInvalidSuccessResponses(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			_, _ = io.WriteString(writer, content)
 		}))
-		adapter := NewWithClient("akshare", akshareManifest(t), server.URL, server.Client())
+		adapter := newBoundAdapter("akshare", akshareManifest(t), server.Client(), server.URL)
 		_, err := adapter.FetchBars(context.Background(), barQuery())
 		var domainErr *domain.Error
 		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamError {
@@ -178,11 +187,11 @@ func TestInvalidSuccessResponses(t *testing.T) {
 	}
 }
 
-func TestMissingURL(t *testing.T) {
-	adapter := NewWithClient("akshare", akshareManifest(t), "", http.DefaultClient)
+func TestUnregisteredAdapter(t *testing.T) {
+	adapter := NewWithClient("akshare", akshareManifest(t), http.DefaultClient)
 	_, err := adapter.FetchBars(context.Background(), barQuery())
 	var domainErr *domain.Error
-	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeProviderNotImplemented {
+	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeProviderDisabled || domainErr.Details["reason"] != "adapter_not_registered" {
 		t.Fatalf("unexpected error %+v", err)
 	}
 }
@@ -195,7 +204,7 @@ func TestHTTPTimeout(t *testing.T) {
 	defer server.Close()
 	client := server.Client()
 	client.Timeout = 10 * time.Millisecond
-	adapter := NewWithClient("akshare", akshareManifest(t), server.URL, client)
+	adapter := newBoundAdapter("akshare", akshareManifest(t), client, server.URL)
 	_, err := adapter.FetchBars(context.Background(), barQuery())
 	var domainErr *domain.Error
 	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamTimeout || domainErr.HTTPStatus != 504 {
@@ -258,7 +267,7 @@ func TestStreamQuoteMappingAndHeartbeat(t *testing.T) {
 		<-request.Context().Done()
 		close(disconnected)
 	}))
-	adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), server.URL, server.Client())
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
 	ctx, cancel := context.WithCancel(context.Background())
 	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
 	if err != nil {
@@ -298,7 +307,7 @@ func TestStreamQuoteReconnectsAfterEOF(t *testing.T) {
 		}
 		<-request.Context().Done()
 	}))
-	adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), server.URL, server.Client())
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
 	adapter.streamReconnectBackoff = 10 * time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
 	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
@@ -350,7 +359,7 @@ func TestStreamQuoteProtocolErrorsDisconnect(t *testing.T) {
 				writer.(http.Flusher).Flush()
 				<-request.Context().Done()
 			}))
-			adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), server.URL, server.Client())
+			adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
 			adapter.streamReconnectBackoff = time.Hour
 			events, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
 			if err != nil {
@@ -375,7 +384,7 @@ func TestStreamQuoteOversizedFrameDisconnects(t *testing.T) {
 		writer.(http.Flusher).Flush()
 		<-request.Context().Done()
 	}))
-	adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), server.URL, server.Client())
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
 	adapter.streamReconnectBackoff = time.Hour
 	events, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
 	if err != nil {
@@ -394,7 +403,7 @@ func TestStreamQuoteInitialErrorsAndCapability(t *testing.T) {
 			writer.WriteHeader(http.StatusConflict)
 			_, _ = io.WriteString(writer, `{"error":{"code":"PROVIDER_DISABLED","message":"raw","request_id":"req","details":{"raw":"hidden"}}}`)
 		}))
-		adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), server.URL, server.Client())
+		adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
 		_, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
 		var domainErr *domain.Error
 		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeProviderDisabled {
@@ -411,7 +420,7 @@ func TestStreamQuoteInitialErrorsAndCapability(t *testing.T) {
 			writer.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(writer, `{}`)
 		}))
-		adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), server.URL, server.Client())
+		adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
 		_, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
 		var domainErr *domain.Error
 		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamError {
@@ -426,7 +435,7 @@ func TestStreamQuoteInitialErrorsAndCapability(t *testing.T) {
 			writer.(http.Flusher).Flush()
 			<-request.Context().Done()
 		}))
-		adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), server.URL, server.Client())
+		adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
 		adapter.streamOpenTimeout = 20 * time.Millisecond
 		_, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
 		var domainErr *domain.Error
@@ -441,7 +450,7 @@ func TestStreamQuoteInitialErrorsAndCapability(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			calls.Add(1)
 		}))
-		adapter := NewWithClient("tqsdk", remoteStreamManifest("rest"), server.URL, server.Client())
+		adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest"), server.Client(), server.URL)
 		_, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
 		var domainErr *domain.Error
 		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUnsupportedCapability || calls.Load() != 0 {
@@ -463,7 +472,7 @@ func TestStreamQuoteIgnoresRESTClientTotalTimeout(t *testing.T) {
 	}))
 	client := server.Client()
 	client.Timeout = 20 * time.Millisecond
-	adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), server.URL, client)
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), client, server.URL)
 	events, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
 	if err != nil {
 		t.Fatal(err)
@@ -481,7 +490,7 @@ func TestStreamQuoteIgnoresRESTClientTotalTimeout(t *testing.T) {
 }
 
 func TestRemoteStreamBufferCoalescesQuotesAndKeepsStatus(t *testing.T) {
-	adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), "", http.DefaultClient)
+	adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), http.DefaultClient)
 	buffer := providers.NewStreamBuffer(1)
 	subscribed := false
 	var err error
@@ -520,7 +529,7 @@ func TestStreamQuoteSilenceWatchdogReconnects(t *testing.T) {
 		}
 		<-request.Context().Done()
 	}))
-	adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), server.URL, server.Client())
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
 	adapter.streamReadTimeout = 30 * time.Millisecond
 	adapter.streamReconnectBackoff = 10 * time.Millisecond
 	events, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
