@@ -25,21 +25,22 @@ type contextKey string
 const requestIDKey contextKey = "request_id"
 
 type Server struct {
-	settings config.Settings
-	registry *providers.Registry
-	market   *application.MarketService
-	streams  *application.StreamService
-	mux      *http.ServeMux
-	logger   *slog.Logger
-	limiter  *fixedWindowLimiter
+	settings    config.Settings
+	registry    *providers.Registry
+	market      *application.MarketService
+	streams     *application.StreamService
+	instruments *application.InstrumentResolver
+	mux         *http.ServeMux
+	logger      *slog.Logger
+	limiter     *fixedWindowLimiter
 }
 
-func NewServer(settings config.Settings, registry *providers.Registry, logger *slog.Logger) *Server {
+func NewServer(settings config.Settings, registry *providers.Registry, instruments *application.InstrumentResolver, logger *slog.Logger) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	router := application.NewProviderRouter(registry)
-	server := &Server{settings: settings, registry: registry, market: application.NewMarketService(router, settings.UpstreamTimeout, settings.UpstreamConcurrencyLimit, settings.ProviderConcurrencyLimits), streams: application.NewStreamService(router, settings.StreamMaxClients, settings.StreamHeartbeat, settings.StreamIdleTimeout), mux: http.NewServeMux(), logger: logger, limiter: newFixedWindowLimiter()}
+	server := &Server{settings: settings, registry: registry, market: application.NewMarketService(router, settings.UpstreamTimeout, settings.UpstreamConcurrencyLimit, settings.ProviderConcurrencyLimits), streams: application.NewStreamService(router, settings.StreamMaxClients, settings.StreamHeartbeat, settings.StreamIdleTimeout), instruments: instruments, mux: http.NewServeMux(), logger: logger, limiter: newFixedWindowLimiter()}
 	server.routes()
 	return server
 }

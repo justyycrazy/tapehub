@@ -76,7 +76,7 @@ func (s *Server) catalogMeta(request *http.Request) map[string]any {
 }
 
 func (s *Server) bars(writer http.ResponseWriter, request *http.Request) {
-	query, err := parseBarsQuery(request, s.settings.MaxLimit)
+	query, err := parseBarsQuery(request, s.settings.MaxLimit, s.instruments)
 	if err != nil {
 		writeError(writer, request, err)
 		return
@@ -100,7 +100,7 @@ func (s *Server) bars(writer http.ResponseWriter, request *http.Request) {
 }
 
 func (s *Server) quotes(writer http.ResponseWriter, request *http.Request) {
-	query, err := parseQuoteQuery(request)
+	query, err := parseQuoteQuery(request, s.instruments)
 	if err != nil {
 		writeError(writer, request, err)
 		return
@@ -117,7 +117,7 @@ func (s *Server) quotes(writer http.ResponseWriter, request *http.Request) {
 }
 
 func (s *Server) quoteStream(writer http.ResponseWriter, request *http.Request) {
-	query, err := parseQuoteQuery(request)
+	query, err := parseQuoteQuery(request, s.instruments)
 	if err != nil {
 		writeError(writer, request, err)
 		return
@@ -164,7 +164,7 @@ func (s *Server) resolveInstruments(writer http.ResponseWriter, request *http.Re
 		writeError(writer, request, domain.InvalidRequest("q", "q is required"))
 		return
 	}
-	result := application.ResolveInstruments(query, request.URL.Query().Get("asset_type"), request.URL.Query().Get("exchange"))
+	result := s.instruments.Resolve(query, request.URL.Query().Get("asset_type"), request.URL.Query().Get("exchange"))
 	candidates := make([]map[string]any, 0, len(result.Candidates))
 	for _, candidate := range result.Candidates {
 		candidates = append(candidates, map[string]any{"instrument": candidate.Instrument.Code(), "market": candidate.Instrument.Market, "exchange": candidate.Instrument.Exchange, "symbol": candidate.Instrument.Symbol, "asset_type": candidate.AssetType})

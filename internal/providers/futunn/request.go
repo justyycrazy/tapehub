@@ -51,7 +51,7 @@ func Code(asset domain.AssetType, instrument domain.Instrument) (string, error) 
 		if asset != domain.AssetStock && asset != domain.AssetETF {
 			return "", domain.Unsupported("futunn", "futunn only supports stock and etf in HK/US")
 		}
-		if instrument.Market == "US" && instrument.Exchange != "NYSE" && instrument.Exchange != "NASDAQ" && instrument.Exchange != "AMEX" {
+		if instrument.Market == "US" && instrument.Exchange != "NYSE" && instrument.Exchange != "NASDAQ" {
 			return "", domain.Unsupported("futunn", "futunn does not support this US exchange")
 		}
 		prefix = instrument.Market

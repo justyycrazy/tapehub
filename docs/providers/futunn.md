@@ -31,7 +31,7 @@ Docker 私钥路径为 `/run/secrets/futunn_private_key.pem`，只读挂载，�
 
 ktype：PT1M→1、PT5M→6、PT15M→7、PT30M→8、PT1H→9、P1D→2、P1W→3、P1M→4；autype：none→0、qfq→1、hfq→2。均显式传参。
 
-标准代码映射：CN stock/index 支持 SH/SZ/BJ，CN ETF 仅 SH/SZ；HK 数字代码补零五位；US 仅 NYSE/NASDAQ/AMEX，前缀统一 US。美股 class-share 使用点记法直通，如 `US-NYSE-BRK.A` → `US.BRK.A`；含 `/` 拒绝。HK/US 指数、OTC/IEX 和其他资产类型不声明。
+标准代码映射：CN stock/index 支持 SH/SZ/BJ，CN ETF 仅 SH/SZ；HK 数字代码补零五位；US 仅 NYSE/NASDAQ，前缀统一 US。美股 class-share 使用点记法直通，如 `US-NYSE-BRK.A` → `US.BRK.A`；含 `/` 拒绝。HK/US 指数、AMEX/OTC/IEX 和其他资产类型不声明。
 
 ## 时间、分页与单位
 

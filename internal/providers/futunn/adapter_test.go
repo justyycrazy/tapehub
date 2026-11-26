@@ -101,6 +101,12 @@ func TestRequestMapping(t *testing.T) {
 	if err != nil || code != "HK.00700" {
 		t.Fatalf("unexpected HK code %s: %v", code, err)
 	}
+	for _, exchange := range []string{"AMEX", "OTC", "IEX"} {
+		us, _ := domain.ParseInstrument("US-" + exchange + "-AAPL")
+		if _, err := Code(domain.AssetStock, us); err == nil {
+			t.Errorf("%s should be rejected", exchange)
+		}
+	}
 }
 
 func TestFetchBarsAndQuote(t *testing.T) {

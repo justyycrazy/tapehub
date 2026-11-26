@@ -28,8 +28,7 @@ func testManifest(t *testing.T) providers.Manifest {
 }
 
 func barQuery(asset domain.AssetType, instrument, interval string, adjust domain.Adjust, start, end time.Time, offset, limit int) domain.BarQuery {
-	parsed, _ := domain.ParseInstrument(instrument)
-	return domain.BarQuery{AssetType: asset, Instrument: parsed, Interval: interval, Start: start, End: end, Adjust: adjust, Variant: "twelvedata", Offset: offset, Limit: limit}
+	return domain.BarQuery{AssetType: asset, Instrument: mustInstrument(instrument), Interval: interval, Start: start, End: end, Adjust: adjust, Variant: "twelvedata", Offset: offset, Limit: limit}
 }
 
 func beijing(value string) time.Time {
@@ -39,6 +38,12 @@ func beijing(value string) time.Time {
 
 func mustInstrument(code string) domain.Instrument {
 	instrument, _ := domain.ParseInstrument(code)
+	if instrument.Exchange == "OTC" && len(instrument.Symbol) == 6 {
+		instrument.Pair = &domain.CurrencyPair{Base: instrument.Symbol[:3], Quote: instrument.Symbol[3:]}
+	}
+	if instrument.Exchange == "CRYPTO" && strings.HasSuffix(instrument.Symbol, "USD") {
+		instrument.Pair = &domain.CurrencyPair{Base: strings.TrimSuffix(instrument.Symbol, "USD"), Quote: "USD"}
+	}
 	return instrument
 }
 
@@ -192,6 +197,16 @@ func TestCurrencyPairSymbolMapping(t *testing.T) {
 		if err != nil || symbol != test.native {
 			t.Errorf("tdSymbol(%s) = %q, %v; want %q", test.code, symbol, err, test.native)
 		}
+	}
+	instrument, _ := domain.ParseInstrument("GLOBAL-CRYPTO-BTCUSDT")
+	instrument.Pair = &domain.CurrencyPair{Base: "BTC", Quote: "USDT"}
+	symbol, err := tdSymbol(domain.QuoteQuery{AssetType: domain.AssetCrypto, Instrument: instrument})
+	if err != nil || symbol != "BTC/USDT" {
+		t.Fatalf("configured pair mapping = %q, %v; want BTC/USDT", symbol, err)
+	}
+	instrument.Pair = nil
+	if _, err := tdSymbol(domain.QuoteQuery{AssetType: domain.AssetCrypto, Instrument: instrument}); err == nil {
+		t.Fatal("missing parsed currency pair components should fail")
 	}
 }
 

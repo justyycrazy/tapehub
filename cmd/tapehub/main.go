@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/YYCrazy/tapehub/configs"
+	"github.com/YYCrazy/tapehub/internal/application"
 	"github.com/YYCrazy/tapehub/internal/config"
 	"github.com/YYCrazy/tapehub/internal/httpapi"
 	"github.com/YYCrazy/tapehub/internal/providers"
@@ -34,12 +35,17 @@ func main() {
 		logger.Error("configuration failed", "error", err)
 		os.Exit(1)
 	}
+	instruments, err := application.LoadInstrumentResolver(configs.FS, "instrument_rules.yaml")
+	if err != nil {
+		logger.Error("instrument resolver initialization failed", "error", err)
+		os.Exit(1)
+	}
 	registry, err := buildRegistry(settings)
 	if err != nil {
 		logger.Error("provider initialization failed", "error", err)
 		os.Exit(1)
 	}
-	api := httpapi.NewServer(settings, registry, logger)
+	api := httpapi.NewServer(settings, registry, instruments, logger)
 	server := &http.Server{Addr: settings.ListenAddress, Handler: api, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

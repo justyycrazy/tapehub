@@ -16,31 +16,29 @@ type ResolveResult struct {
 	Candidates []Candidate
 }
 
-var (
-	digitsRE       = regexp.MustCompile(`^[0-9]+$`)
-	usRE           = regexp.MustCompile(`^[A-Z]{1,5}(?:\.[A-Z])?$`)
-	cnContractRE   = regexp.MustCompile(`^[A-Z]{1,2}[0-9]{4}$`)
-	cnContinuousRE = regexp.MustCompile(`^[A-Z]{1,2}$`)
-	cnOptionRE     = regexp.MustCompile(`^([A-Z]{1,2})[0-9]{4}[CP][0-9]+(?:\.[0-9]+)?$`)
-	suffixRE       = regexp.MustCompile(`^([A-Z0-9]+)\.(SH|SZ|BJ|HK|US)$`)
-	prefixRE       = regexp.MustCompile(`^(SH|SZ|BJ)([0-9]{6})$`)
-)
+var digitsRE = regexp.MustCompile(`^[0-9]+$`)
 
-func ResolveInstruments(input, assetHint, exchangeHint string) ResolveResult {
+func (r *InstrumentResolver) Resolve(input, assetHint, exchangeHint string) ResolveResult {
 	result := ResolveResult{Query: input, Candidates: []Candidate{}}
 	value := strings.ToUpper(strings.TrimSpace(input))
 	if value == "" {
 		return result
 	}
+	exchangeHint = strings.ToUpper(exchangeHint)
 	add := func(code string, asset *domain.AssetType) {
 		instrument, err := domain.ParseInstrument(code)
+		if err != nil || asset == nil {
+			return
+		}
+		pair, err := r.validateInstrument(instrument, *asset)
 		if err != nil {
 			return
 		}
-		if exchangeHint != "" && instrument.Exchange != strings.ToUpper(exchangeHint) {
+		instrument.Pair = pair
+		if exchangeHint != "" && instrument.Exchange != exchangeHint {
 			return
 		}
-		if assetHint != "" && (asset == nil || string(*asset) != assetHint) {
+		if assetHint != "" && string(*asset) != assetHint {
 			return
 		}
 		for _, existing := range result.Candidates {
@@ -52,38 +50,27 @@ func ResolveInstruments(input, assetHint, exchangeHint string) ResolveResult {
 	}
 	asset := func(value domain.AssetType) *domain.AssetType { return &value }
 	if instrument, err := domain.ParseInstrument(value); err == nil {
-		var pairAsset *domain.AssetType
-		if instrument.Market == "GLOBAL" && instrument.Exchange == "OTC" {
-			pairAsset = asset(domain.AssetForex)
-		} else if instrument.Market == "GLOBAL" && instrument.Exchange == "CRYPTO" {
-			pairAsset = asset(domain.AssetCrypto)
-		}
-		if pairAsset != nil {
-			if err := domain.ValidateRequestSymbol(*pairAsset, instrument); err != nil {
-				return result
-			}
-			add(value, pairAsset)
+		if pair := r.currencyPairForInstrument(instrument); pair != nil {
+			pairAsset := pair.asset
+			add(value, &pairAsset)
 			return result
 		}
-		if instrument.Market == "US" || instrument.Market == "HK" {
-			add(value, asset(domain.AssetStock))
+		if instrument.Market == r.rules.usStock.market && containsExchange(r.rules.usStock.exchanges, instrument.Exchange) {
+			add(value, asset(r.rules.usStock.asset))
 			return result
 		}
-		if instrument.Market == "CN" {
-			if instrument.Exchange == "CSI" {
-				add(value, asset(domain.AssetIndex))
-				return result
-			}
-			if len(instrument.Symbol) == 6 && digitsRE.MatchString(instrument.Symbol) {
-				addCN(instrument.Symbol, instrument.Market+"-"+instrument.Exchange, add)
-				return result
-			}
-			if inferred, ok := inferCNDerivativeAsset(instrument); ok {
-				if inferred == domain.AssetContinuous && assetHint == string(domain.AssetWeightedIndex) {
-					inferred = domain.AssetWeightedIndex
-				}
-				if err := domain.ValidateRequestSymbol(inferred, instrument); err != nil {
-					return result
+		if instrument.Market == r.rules.hkStock.market && instrument.Exchange == r.rules.hkStock.exchange {
+			add(value, asset(r.rules.hkStock.asset))
+			return result
+		}
+		if instrument.Market == r.rules.cnSecurity.market && r.rules.cnSecurity.pattern.MatchString(instrument.Symbol) {
+			r.addCN(instrument.Symbol, instrument.Exchange, add)
+			return result
+		}
+		if instrument.Market == r.rules.derivatives.futuresMarket || instrument.Market == r.rules.derivatives.optionsMarket {
+			if inferred, _, ok := r.inferCNDerivativeAsset(instrument); ok {
+				if inferred == r.rules.derivatives.continuousAsset {
+					inferred = r.continuousAssetForHint(assetHint)
 				}
 				add(value, asset(inferred))
 				return result
@@ -94,114 +81,185 @@ func ResolveInstruments(input, assetHint, exchangeHint string) ResolveResult {
 			if err != nil {
 				return result
 			}
-			if err := domain.ValidateRequestSymbol(parsed, instrument); err != nil {
-				return result
-			}
 			add(value, &parsed)
 			return result
 		}
-		add(value, nil)
 		return result
 	}
-	if match := suffixRE.FindStringSubmatch(value); match != nil {
-		markets := map[string]string{"SH": "CN-SSE", "SZ": "CN-SZSE", "BJ": "CN-BSE", "HK": "HK-HKEX"}
-		if match[2] == "US" {
-			for _, exchange := range []string{"NYSE", "NASDAQ", "CBOE"} {
-				add("US-"+exchange+"-"+match[1], asset(domain.AssetStock))
+	if dot := strings.LastIndex(value, "."); dot > 0 && dot < len(value)-1 {
+		symbol, suffix := value[:dot], value[dot+1:]
+		if alias, ok := r.rules.suffixes[suffix]; ok && r.rules.aliasSymbolPattern.MatchString(symbol) {
+			switch alias.Generator {
+			case "us-stock":
+				for _, exchange := range r.rules.usStock.exchanges {
+					add(alias.Market+"-"+exchange+"-"+symbol, asset(r.rules.usStock.asset))
+				}
+			case "hk-stock":
+				add(alias.Market+"-"+alias.Exchange+"-"+leftPad(symbol, r.rules.hkStock.symbolWidth), asset(r.rules.hkStock.asset))
+			case "cn-security":
+				r.addCN(symbol, alias.Exchange, add)
 			}
-		} else if match[2] == "HK" {
-			add(markets[match[2]]+"-"+leftPad(match[1], 5), asset(domain.AssetStock))
-		} else {
-			addCN(match[1], markets[match[2]], add)
+			return result
 		}
-		return result
 	}
-	if match := prefixRE.FindStringSubmatch(value); match != nil {
-		markets := map[string]string{"SH": "CN-SSE", "SZ": "CN-SZSE", "BJ": "CN-BSE"}
-		addCN(match[2], markets[match[1]], add)
-		return result
+	for _, prefix := range r.rules.prefixOrder {
+		if !strings.HasPrefix(value, prefix) {
+			continue
+		}
+		symbol := strings.TrimPrefix(value, prefix)
+		if r.rules.cnSecurity.pattern.MatchString(symbol) {
+			r.addCN(symbol, r.rules.prefixes[prefix], add)
+			return result
+		}
 	}
 	if digitsRE.MatchString(value) {
-		if len(value) == 6 {
-			addCN(value, "", add)
-		} else if len(value) <= 5 {
-			add("HK-HKEX-"+leftPad(value, 5), asset(domain.AssetStock))
+		if r.rules.cnSecurity.pattern.MatchString(value) {
+			r.addCN(value, "", add)
+		} else if len(value) <= r.rules.hkStock.maxDigits {
+			add(r.rules.hkStock.market+"-"+r.rules.hkStock.exchange+"-"+leftPad(value, r.rules.hkStock.symbolWidth), asset(r.rules.hkStock.asset))
 		}
 		return result
 	}
-	if usRE.MatchString(value) {
-		for _, exchange := range []string{"NYSE", "NASDAQ", "CBOE"} {
-			add("US-"+exchange+"-"+value, asset(domain.AssetStock))
+	if match := r.rules.derivatives.continuous.FindStringSubmatch(value); match != nil {
+		product := namedCapture(r.rules.derivatives.continuous, match, "product")
+		if exchange, ok := r.rules.futuresProducts[product]; ok {
+			inferred := r.continuousAssetForHint(assetHint)
+			add(r.rules.derivatives.futuresMarket+"-"+exchange+"-"+value, asset(inferred))
 		}
 	}
-	if _, _, err := domain.SplitPair(domain.AssetForex, value); err == nil {
-		add("GLOBAL-OTC-"+value, asset(domain.AssetForex))
+	if match := r.rules.derivatives.contract.FindStringSubmatch(value); match != nil {
+		product := namedCapture(r.rules.derivatives.contract, match, "product")
+		if exchange, ok := r.rules.futuresProducts[product]; ok {
+			add(r.rules.derivatives.futuresMarket+"-"+exchange+"-"+value, asset(r.rules.derivatives.contractAsset))
+		}
 	}
-	if _, _, err := domain.SplitPair(domain.AssetCrypto, value); err == nil {
-		add("GLOBAL-CRYPTO-"+value, asset(domain.AssetCrypto))
+	if r.rules.usStock.bareWithExchange && containsExchange(r.rules.usStock.exchanges, exchangeHint) && r.rules.usStock.pattern.MatchString(value) {
+		add(r.rules.usStock.market+"-"+exchangeHint+"-"+value, asset(r.rules.usStock.asset))
+	}
+	if currencyPairMatches(r.rules.forex, value) {
+		add(r.rules.forex.market+"-"+r.rules.forex.exchange+"-"+value, asset(r.rules.forex.asset))
+	}
+	if currencyPairMatches(r.rules.crypto, value) {
+		add(r.rules.crypto.market+"-"+r.rules.crypto.exchange+"-"+value, asset(r.rules.crypto.asset))
 	}
 	return result
 }
 
-func inferCNDerivativeAsset(instrument domain.Instrument) (domain.AssetType, bool) {
-	symbol := instrument.Symbol
-	if len(symbol) == 8 && digitsRE.MatchString(symbol) {
-		if instrument.Exchange == "SSE" && strings.HasPrefix(symbol, "1") {
-			return domain.AssetETFOption, true
-		}
-		if instrument.Exchange == "SZSE" && strings.HasPrefix(symbol, "9") {
-			return domain.AssetETFOption, true
-		}
+func (r *InstrumentResolver) continuousAssetForHint(assetHint string) domain.AssetType {
+	if hinted := domain.AssetType(assetHint); r.rules.derivatives.continuousHintAssets[hinted] {
+		return hinted
 	}
-	if cnContinuousRE.MatchString(symbol) {
-		return domain.AssetContinuous, true
-	}
-	if cnContractRE.MatchString(symbol) {
-		return domain.AssetContract, true
-	}
-	if match := cnOptionRE.FindStringSubmatch(symbol); match != nil {
-		product := match[1]
-		if strings.HasPrefix(product, "I") {
-			if len(product) == 1 {
-				return domain.AssetCommodityOption, true
-			}
-			return domain.AssetIndexOption, true
-		}
-		if instrument.Exchange == "CFFEX" {
-			return domain.AssetIndexOption, true
-		}
-		return domain.AssetCommodityOption, true
-	}
-	return "", false
+	return r.rules.derivatives.continuousAsset
 }
 
-func addCN(value, fixed string, add func(string, *domain.AssetType)) {
-	stock, index, etf := domain.AssetStock, domain.AssetIndex, domain.AssetETF
-	addAt := func(exchange string, asset *domain.AssetType) {
-		if fixed == "" || fixed == exchange {
-			add(exchange+"-"+value, asset)
+func (r *InstrumentResolver) currencyPairForInstrument(instrument domain.Instrument) *compiledCurrencyPairRule {
+	if instrument.Market == r.rules.forex.market && instrument.Exchange == r.rules.forex.exchange {
+		return &r.rules.forex
+	}
+	if instrument.Market == r.rules.crypto.market && instrument.Exchange == r.rules.crypto.exchange {
+		return &r.rules.crypto
+	}
+	return nil
+}
+
+func currencyPairMatches(rule compiledCurrencyPairRule, symbol string) bool {
+	_, ok := currencyPairParts(rule, symbol)
+	return ok
+}
+
+func currencyPairParts(rule compiledCurrencyPairRule, symbol string) (*domain.CurrencyPair, bool) {
+	match := rule.pattern.FindStringSubmatch(symbol)
+	if match == nil {
+		return nil, false
+	}
+	base := namedCapture(rule.pattern, match, "base")
+	quote := namedCapture(rule.pattern, match, "quote")
+	if base == "" || quote == "" {
+		return nil, false
+	}
+	if rule.requireDistinct && base == quote {
+		return nil, false
+	}
+	if len(rule.currencies) != 0 && (!rule.currencies[base] || !rule.currencies[quote]) {
+		return nil, false
+	}
+	return &domain.CurrencyPair{Base: base, Quote: quote}, true
+}
+
+func (r *InstrumentResolver) inferCNDerivativeAsset(instrument domain.Instrument) (domain.AssetType, []string, bool) {
+	if instrument.Market == r.rules.derivatives.optionsMarket {
+		for _, rule := range r.rules.derivatives.etfOptions {
+			if instrument.Exchange == rule.exchange && rule.pattern.MatchString(instrument.Symbol) {
+				return r.rules.derivatives.etfOptionAsset, nil, true
+			}
 		}
 	}
-	switch {
-	case strings.HasPrefix(value, "000"):
-		addAt("CN-SSE", &index)
-		addAt("CN-SZSE", &stock)
-	case strings.HasPrefix(value, "399"):
-		addAt("CN-SZSE", &index)
-	case strings.HasPrefix(value, "6"):
-		addAt("CN-SSE", &stock)
-	case strings.HasPrefix(value, "5"):
-		addAt("CN-SSE", &etf)
-	case strings.HasPrefix(value, "159"):
-		addAt("CN-SZSE", &etf)
-	case strings.HasPrefix(value, "3"), strings.HasPrefix(value, "001"), strings.HasPrefix(value, "002"), strings.HasPrefix(value, "003"):
-		addAt("CN-SZSE", &stock)
-	case strings.HasPrefix(value, "899"):
-		addAt("CN-BSE", &index)
-	case strings.HasPrefix(value, "4"), strings.HasPrefix(value, "8"), strings.HasPrefix(value, "92"):
-		addAt("CN-BSE", &stock)
+	if instrument.Market == r.rules.derivatives.futuresMarket {
+		if match := r.rules.derivatives.continuous.FindStringSubmatch(instrument.Symbol); match != nil {
+			return r.rules.derivatives.continuousAsset, match, true
+		}
+		if match := r.rules.derivatives.contract.FindStringSubmatch(instrument.Symbol); match != nil {
+			return r.rules.derivatives.contractAsset, match, true
+		}
+	}
+	if instrument.Market == r.rules.derivatives.optionsMarket {
+		if match := r.rules.derivatives.option.FindStringSubmatch(instrument.Symbol); match != nil {
+			product := namedCapture(r.rules.derivatives.option, match, "product")
+			exchange, listed := r.rules.derivatives.optionProducts[product]
+			if !listed {
+				exchange, listed = r.rules.futuresProducts[product]
+			}
+			if !listed || exchange != instrument.Exchange {
+				return "", nil, false
+			}
+			asset, ok := r.optionAssetForExchange(instrument.Market, exchange)
+			if !ok {
+				return "", nil, false
+			}
+			return asset, match, true
+		}
+	}
+	return "", nil, false
+}
+
+func (r *InstrumentResolver) optionAssetForExchange(market, exchange string) (domain.AssetType, bool) {
+	assets := r.rules.standardInstruments[market+"-"+exchange]
+	var matched domain.AssetType
+	count := 0
+	for _, asset := range r.rules.derivatives.optionAssets {
+		if assets[asset] {
+			matched = asset
+			count++
+		}
+	}
+	return matched, count == 1
+}
+
+func (r *InstrumentResolver) addCN(value, fixedExchange string, add func(string, *domain.AssetType)) {
+	for _, rule := range r.rules.cnSecurity.prefixes {
+		if !strings.HasPrefix(value, rule.prefix) {
+			continue
+		}
+		for _, candidate := range rule.candidates {
+			if fixedExchange != "" && fixedExchange != candidate.Exchange {
+				continue
+			}
+			asset := domain.AssetType(candidate.AssetType)
+			add(r.rules.cnSecurity.market+"-"+candidate.Exchange+"-"+value, &asset)
+		}
+		return
 	}
 }
+
+func containsExchange(exchanges []string, target string) bool {
+	for _, exchange := range exchanges {
+		if exchange == target {
+			return true
+		}
+	}
+	return false
+}
+
 func leftPad(value string, length int) string {
 	if len(value) >= length {
 		return value

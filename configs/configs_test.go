@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/YYCrazy/tapehub/configs"
+	"github.com/YYCrazy/tapehub/internal/application"
 	"github.com/YYCrazy/tapehub/internal/domain"
 	"github.com/YYCrazy/tapehub/internal/providers"
 	"gopkg.in/yaml.v3"
@@ -28,6 +29,9 @@ func TestEmbeddedConfiguration(t *testing.T) {
 		t.Fatal("tqsdk CN contract quotes must declare SSE delivery")
 	}
 	if _, err := providers.LoadRouting(configs.FS, "routing.yaml"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := application.LoadInstrumentResolver(configs.FS, "instrument_rules.yaml"); err != nil {
 		t.Fatal(err)
 	}
 }

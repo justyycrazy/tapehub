@@ -29,8 +29,8 @@
 
 ## 标的代码映射
 
-- 外汇：`GLOBAL-OTC-EURUSD → symbol "EUR/USD"`（标准代码为六字母无分隔形式，base/quote 均须属于 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF` 且不同；适配器按 3+3 还原斜杠；exchange 段限定 `OTC`——场外聚合报价）；
-- 加密货币：`GLOBAL-CRYPTO-BTCUSD → symbol "BTC/USD"`（标准代码为非空字母或数字 base 加 `USD`，适配器从末尾还原 `*/USD`；exchange 段限定 `CRYPTO`；交易所专属对与 `exchange` 筛选参数暂不支持）；
+- 外汇：`GLOBAL-OTC-EURUSD → symbol "EUR/USD"`（默认标准代码为六字母无分隔形式，base/quote 均须属于 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF` 且不同；适配器使用统一 YAML 规则捕获的 base/quote 还原斜杠；exchange 段限定 `OTC`——场外聚合报价）；
+- 加密货币：`GLOBAL-CRYPTO-BTCUSD → symbol "BTC/USD"`（默认标准代码为非空字母或数字 base 加 `USD`；base/quote 同样来自统一规则捕获，不由适配器写死 quote；exchange 段限定 `CRYPTO`；交易所专属对与 `exchange` 筛选参数暂不支持）；
 - 美股：`US-NASDAQ-AAPL → symbol=AAPL + exchange=NASDAQ`（交易所原生 ticker 原样透传 + 显式传 `exchange` 消歧同名 ticker）；
   - exchange 段白名单 **NYSE/NASDAQ/CBOE**；OTC 粉单（数据质量差）与 IEX（目录仅 65 个标的）不接入；
 - 拒绝范围：仅支持上表资产类型与命名空间，其余抛 `UNSUPPORTED_CAPABILITY`；**CN/HK 不声明**——上游免费档（Basic）可用标的各仅 1 个（其余为 Pro/Venture 门槛 404），且官方交易所页标注 XSHG/XSHE 为 EOD-only；升档后再实测回填。

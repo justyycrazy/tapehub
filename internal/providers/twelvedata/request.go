@@ -52,11 +52,11 @@ func tdSymbol(query domain.QuoteQuery) (string, error) {
 		return "", domain.Unsupported("twelvedata", fmt.Sprintf("twelvedata exchange segment %s is not supported for %s.", query.Instrument.Exchange, query.AssetType))
 	}
 	if query.AssetType == domain.AssetForex || query.AssetType == domain.AssetCrypto {
-		base, quote, err := domain.SplitPair(query.AssetType, query.Instrument.Symbol)
-		if err != nil {
-			return "", domain.InvalidRequest("instrument", err.Error())
+		pair := query.Instrument.Pair
+		if pair == nil || pair.Base == "" || pair.Quote == "" {
+			return "", domain.InvalidRequest("instrument", "instrument is missing parsed currency pair components")
 		}
-		return base + "/" + quote, nil
+		return pair.Base + "/" + pair.Quote, nil
 	}
 	return query.Instrument.Symbol, nil
 }

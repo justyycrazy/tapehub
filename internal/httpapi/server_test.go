@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/YYCrazy/tapehub/configs"
+	"github.com/YYCrazy/tapehub/internal/application"
 	"github.com/YYCrazy/tapehub/internal/config"
 	"github.com/YYCrazy/tapehub/internal/domain"
 	"github.com/YYCrazy/tapehub/internal/providers"
@@ -342,7 +343,11 @@ func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCre
 	if err != nil {
 		t.Fatal(err)
 	}
-	api := NewServer(settings, registry, nil)
+	instruments, err := application.LoadInstrumentResolver(configs.FS, "instrument_rules.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := NewServer(settings, registry, instruments, nil)
 	server := httptest.NewServer(api)
 	environment := &testEnvironment{
 		server: server, api: api, registry: registry,
@@ -566,6 +571,20 @@ func TestHTTPEndToEnd(t *testing.T) {
 		status, content, _ = environment.request(t, "/v1/instruments/resolve", url.Values{"q": {"CN-SHFE-CU2701"}})
 		if status != 200 || !strings.Contains(string(content), `"instrument":"CN-SHFE-CU2701"`) || !strings.Contains(string(content), `"asset_type":"contract"`) {
 			t.Fatalf("unexpected contract resolution %d %s", status, content)
+		}
+		status, content, _ = environment.request(t, "/v1/instruments/resolve", url.Values{"q": {"cu2701"}})
+		if status != 200 || !strings.Contains(string(content), `"instrument":"CN-SHFE-CU2701"`) || !strings.Contains(string(content), `"asset_type":"contract"`) {
+			t.Fatalf("unexpected bare contract resolution %d %s", status, content)
+		}
+		status, content, _ = environment.request(t, "/v1/instruments/resolve", url.Values{"q": {"CU"}})
+		if status != 200 || !strings.Contains(string(content), `"instrument":"CN-SHFE-CU"`) || !strings.Contains(string(content), `"asset_type":"continuous"`) || strings.Contains(string(content), "US-NYSE-CU") {
+			t.Fatalf("unexpected bare continuous resolution %d %s", status, content)
+		}
+		for _, query := range []url.Values{{"q": {"AAPL"}}, {"q": {"CN-SHFE-XX2701"}}, {"q": {"CN-SHFE-CU2713"}}} {
+			status, content, _ = environment.request(t, "/v1/instruments/resolve", query)
+			if status != 200 || !strings.Contains(string(content), `"candidates":[]`) {
+				t.Fatalf("expected empty resolution for %v, got %d %s", query, status, content)
+			}
 		}
 	})
 }
@@ -990,5 +1009,51 @@ func TestUpstreamConcurrencyGate(t *testing.T) {
 	close(blocking.release)
 	if status := <-firstDone; status != 200 {
 		t.Fatalf("first request should complete after release, got %d", status)
+	}
+}
+
+type countingAdapter struct {
+	calls int
+}
+
+func (a *countingAdapter) FetchBars(context.Context, domain.BarQuery) (domain.BarBatch, error) {
+	a.calls++
+	return domain.BarBatch{}, fmt.Errorf("unexpected FetchBars call")
+}
+
+func (a *countingAdapter) FetchQuote(context.Context, domain.QuoteQuery) (domain.Quote, error) {
+	a.calls++
+	return domain.Quote{}, fmt.Errorf("unexpected FetchQuote call")
+}
+
+func (a *countingAdapter) StreamQuote(context.Context, domain.QuoteQuery) (<-chan domain.StreamEvent, error) {
+	a.calls++
+	return nil, fmt.Errorf("unexpected StreamQuote call")
+}
+
+func (a *countingAdapter) Close() error { return nil }
+
+func TestInvalidInstrumentRejectedBeforeProvider(t *testing.T) {
+	adapter := &countingAdapter{}
+	environment := newTestEnvironmentTuned(t, nil, nil, func(_ *config.Settings, adapters map[string]providers.Adapter) {
+		adapters["tiingo"] = adapter
+	})
+	barsParams := url.Values{"provider": {"tiingo"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-SGDUSD"}, "interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}}
+	quoteParams := url.Values{"provider": {"tiingo"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-SGDUSD"}}
+	for _, test := range []struct {
+		path   string
+		params url.Values
+	}{
+		{"/v1/market/bars", barsParams},
+		{"/v1/market/quotes", quoteParams},
+		{"/v1/market/quotes/stream", quoteParams},
+	} {
+		status, content, _ := environment.request(t, test.path, test.params)
+		if status != 422 || !strings.Contains(string(content), domain.CodeInvalidRequest) {
+			t.Errorf("%s expected 422 INVALID_REQUEST, got %d %s", test.path, status, content)
+		}
+		if adapter.calls != 0 {
+			t.Fatalf("%s reached provider %d times", test.path, adapter.calls)
+		}
 	}
 }

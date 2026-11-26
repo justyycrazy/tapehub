@@ -30,8 +30,8 @@ cmd → httpapi → application → domain
                providers（实现 domain 查询能力）
 ```
 
-- `internal/domain/`：统一模型、标准代码、周期和错误；禁止依赖 HTTP、配置或 Provider。
-- `internal/application/`：路由、查询、流生命周期、标的解析；源码不得出现具体 Provider 名称，不允许 Provider 特判。
+- `internal/domain/`：统一模型、三段式标准码词法、周期和错误；禁止依赖 HTTP、配置或 Provider，不维护市场、交易所或品种白名单。
+- `internal/application/`：路由、查询、流生命周期、标的解析及 YAML 规则校验；源码不得出现具体 Provider 名称，不允许 Provider 特判。
 - `internal/httpapi/`：参数解析、鉴权、限流、JSON/SSE；生产代码不得 import 具体适配器。
 - `internal/providers/`：Port、manifest、注册表和共享组件；`<name>/` 内封装该上游所有特殊行为；`remote/` 是三家 Python Provider 共用的内部 REST/SSE 客户端。
 - `cmd/tapehub/`：唯一依赖组装入口，负责 embed 配置、构造十家适配器和优雅停机。
@@ -40,6 +40,7 @@ cmd → httpapi → application → domain
 ## 能力与路由
 
 - `configs/providers/<name>.yaml` 是能力与 operation 的事实来源，经 `go:embed` 进入二进制。
+- `configs/instrument_rules.yaml` 是统一标的编码规则的唯一事实来源；市场、交易所、品种、格式和类型推导不得在 Domain 或 Provider 重复硬编码，Provider 仅保留自身能力和上游映射白名单。
 - capability 用于目录和公共路由；operation match 必须显式包含 data_type/market/asset_type/interval/adjust/variant，无意义维度用 null。
 - `configs/routing.yaml` 按三维声明完整回退链；auto 仅在选源阶段回退，执行失败不换源。
 - 注册时校验缺失、重复、未知引用和无路由能力，错误必须启动失败。

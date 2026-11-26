@@ -106,21 +106,24 @@ TqSdk 还有 adapter ↔ gateway 内部 SSE 跳：TqApi 代际重建通过 `recy
 ```http
 GET /v1/instruments/resolve?q=000001&asset_type=index
 GET /v1/instruments/resolve?q=AAPL&exchange=NASDAQ
+GET /v1/instruments/resolve?q=CU
+GET /v1/instruments/resolve?q=CU2701
 ```
 
 `q` 必填，`asset_type`/`exchange` 可选。响应恒为 200（含空候选），多候选时 `ambiguous=true`。规则：
 
-- 标准代码：大写归一回显并标记可确定的 asset_type；US/HK 为 `stock`，CN 六位证券代码按代码段标记、CN-CSI 为 `index`，GLOBAL 按下方 Forex/Crypto 规则校验并标记。其他无法唯一推断的标准代码可用 asset_type 参数指定候选类型；未提供时为 `null`。
+- 标准代码：大写归一回显并标记可确定的 asset_type；US/HK 为 `stock`，CN 六位证券代码按代码段标记，GLOBAL 按下方 Forex/Crypto 规则校验并标记。所有标准候选还必须通过 `standard_instruments` 组合及符号校验；无法确定合法 asset_type 时返回空候选，不再使用 `null` 类型兜底。
 - 六位 CN 证券代码：按 6/5/159/0/3/399/4/899/8/92 等代码段生成候选；`000xxx` 为上证指数/深证个股双候选，`159xxx` 为深交所 ETF，`899xxx` 为北交所指数。
-- CN 衍生品标准代码：1~2 位字母为 `continuous`（可显式传 `weighted-index` 区分），1~2 位字母加四位数字为 `contract`；再加 C/P 和多位数字为期权，其中单字母 `I` 品种为 `commodity-option`，I 开头双字母品种及 CFFEX 期权为 `index-option`，其余品种为 `commodity-option`。SSE 1 开头、SZSE 9 开头的八位数字为 `etf-option`。期权同时按既有交易所白名单校验。
+- CN 衍生品标准代码：1~2 位字母为 `continuous`（可显式传 `weighted-index` 区分），1~2 位字母加两位年份和两位月份为 `contract`，月份只允许 `01~12`。contract/continuous/weighted-index 必须命中 `configs/instrument_rules.yaml` 的品种表且交易所一致，未收录或不匹配均返回空候选，不能通过 asset_type 或 `null` 类型回退放行；两位年份不用于判断合约是否挂牌或过期。
+- 裸 CN 期货代码：已收录品种可生成主连和合约候选，如 `CU` → `CN-SHFE-CU`（continuous）、`CU2701` → `CN-SHFE-CU2701`（contract）；主连可显式传 `asset_type=weighted-index`。未收录品种不生成候选，月份约束与标准代码相同。
+- CN 期权标准代码：品种和月份后加 C/P 和多位行权价。商品期权复用 `cn_futures.products` 校验品种归属；期权专属品种（当前为 IO/MO/HO）使用 `cn_options.products`。品种必须已收录且交易所一致，再由 `standard_instruments` 中该交易所声明的期权类型区分 `commodity-option` 与 `index-option`，未收录或不匹配均返回空候选。SSE 1 开头、SZSE 9 开头的八位数字为 `etf-option`。这些规则不证明实际期权合约存在，也不新增裸期权候选。
 - 1~5 位数字：港股补零至五位，asset_type 为 `stock`。
-- 字母或点记法 ticker：生成 NYSE/NASDAQ/CBOE 候选，asset_type 为 `stock`，可用 exchange 收窄。
-- 六字母外汇货币对：base/quote 均须在货币白名单内且不同，如 `USDJPY` → `GLOBAL-OTC-USDJPY`。
-- 非空字母或数字 base 加 `USD`：生成加密货币候选，如 `BTCUSD` → `GLOBAL-CRYPTO-BTCUSD`、`1000SHIBUSD` → `GLOBAL-CRYPTO-1000SHIBUSD`。
+- 美股只经显式入口生成：完整 US 标准码直接回显；`AAPL.US` 生成 NYSE/NASDAQ/CBOE 三候选；裸 ticker 仅在 `exchange=NYSE/NASDAQ/CBOE` 时生成该交易所的单候选，如 `AAPL&exchange=NASDAQ`。无美国交易所参数的裸 `AAPL`、`BRK.B` 不生成美股候选；单独传 `asset_type=stock` 或 `exchange=AMEX/OTC/IEX` 不开启裸 ticker 解析，AMEX/OTC/IEX 完整标准码也因不在 `standard_instruments` 中而返回空候选。
+- Forex/Crypto 的识别正则、候选市场/交易所/资产类型均由 `configs/instrument_rules.yaml` 声明，裸代码和标准代码共用同一套配置。Forex 默认要求 base/quote 均属于 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF` 且不同，如 `USDJPY` → `GLOBAL-OTC-USDJPY`；Crypto 默认要求非空字母或数字 base 加 `USD`，如 `BTCUSD` → `GLOBAL-CRYPTO-BTCUSD`、`1000SHIBUSD` → `GLOBAL-CRYPTO-1000SHIBUSD`。
 - 同一裸代码同时符合多类规则时生成多候选，可用 asset_type/exchange 收窄；例如 `AUDUSD` 同时符合 Forex 与 Crypto 的结构规则。
 - 支持 `600000.SH`、`sh600000` 等常见前后缀。
 
-解析只做格式推导和候选类型标注，不验证标的存在，也不会为后续行情请求省略 asset_type；期货/期权无本地事实源，除标准代码回显外不生成候选。
+解析只做格式推导、清单归属检查和候选类型标注，不验证标的存在，也不会为后续行情请求省略 asset_type。合法月份不证明具体合约已经挂牌或仍然有效，品种清单也不代表任一 Provider 的支持范围。品种清单、月份检查和货币对识别配置同时用于本接口与 bars/quotes/stream 的标准码入口校验；Provider 的能力与映射白名单仍独立生效，组合合法不代表任一 Provider 都支持。
 
 ## 请求规范
 
@@ -128,9 +131,11 @@ GET /v1/instruments/resolve?q=AAPL&exchange=NASDAQ
 
 格式 `{market}-{exchange}-{symbol}`，大小写不敏感，响应统一大写，如 `CN-SSE-600000`、`US-NASDAQ-AAPL`、`GLOBAL-OTC-EURUSD`。不接受裸代码或点分三段。
 
-Forex symbol 为无 `/` 的六字母组合，前 3 位为 base、后 3 位为 quote；二者必须不同，且均属于 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF`，如 `GLOBAL-OTC-AUDUSD`。Crypto symbol 为非空字母或数字 base 加 `USD`，按末尾 `USD` 还原 `*/USD`，如 `GLOBAL-CRYPTO-BTCUSD`、`GLOBAL-CRYPTO-1000SHIBUSD`。Forex/Crypto 不接受带 `/` 的旧写法，也不接受 `USDT`、`USDC` 或其他 Crypto quote；品种段总长仍不得超过 32 字符。
+三段结构以外的统一编码语义均以 `configs/instrument_rules.yaml` 为唯一事实来源，Domain 不维护市场、交易所或品种白名单。resolve 和三条行情入口按 `standard_instruments` 验证 market + exchange + asset_type 组合；Forex/Crypto 组合由各自配置段声明。CN 六位证券代码同时按号段复核交易所与资产类型，CN 期货复核品种、交易所和月份，期权及货币对复核各自符号规则。验证失败返回 422 `INVALID_REQUEST`，不会进入 Provider 路由或调用。组合合法不等于具体标的存在，也不等于任一 Provider 支持。
 
-market/exchange 必须属于规范词汇：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/GFEX/CFFEX/CSI）、HK（HKEX）、US（NYSE/NASDAQ/CBOE/AMEX/OTC/IEX）、GLOBAL（OTC/CRYPTO）。Provider 接入范围是更窄子集，由其能力/映射白名单拒绝。
+Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex symbol 为无 `/` 的六字母组合，前 3 位为 base、后 3 位为 quote；二者必须不同，且均属于 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF`，如 `GLOBAL-OTC-AUDUSD`。默认 Crypto symbol 为非空字母或数字 base 加 `USD`，如 `GLOBAL-CRYPTO-BTCUSD`、`GLOBAL-CRYPTO-1000SHIBUSD`。base/quote 由 YAML 正则的命名捕获组提取并传递给 Provider，不在代码中另设拆码规则。默认不接受带 `/` 的旧写法，也不接受 `USDT`、`USDC` 或其他 Crypto quote；Provider 可继续使用更窄的独立白名单。品种段总长仍不得超过 32 字符。
+
+公共接口可用的 market/exchange 以 `standard_instruments` 为准：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/GFEX/CFFEX）、HK（HKEX）、US（NYSE/NASDAQ/CBOE）、GLOBAL（OTC/CRYPTO）。CSI、AMEX、OTC、IEX 当前不声明任何合法资产组合，即使三段结构可解析也会被统一验证拒绝。Provider 接入范围可以是更窄子集，由其能力/映射白名单拒绝。
 
 `commodity-option` 仅 SHFE/INE/DCE/CZCE/GFEX，`index-option` 仅 CFFEX，`etf-option` 仅 SSE/SZSE。结构期权 symbol 为 `{品种}{YYMM}{C/P}{行权价}`，如 `CU2701C102000`；旧连字符和 CZCE 三位月码不合法。`contract` × CZCE 必须四位年月，如 `CN-CZCE-MA2701`，由 THS 适配器还原上游三位月码。
 

@@ -10,18 +10,19 @@ import (
 	"github.com/YYCrazy/tapehub/internal/domain"
 )
 
-func parseBarsQuery(request *http.Request, maxLimit int) (domain.BarQuery, error) {
+type standardInstrumentParser interface {
+	ParseInstrument(string, domain.AssetType) (domain.Instrument, error)
+}
+
+func parseBarsQuery(request *http.Request, maxLimit int, parser standardInstrumentParser) (domain.BarQuery, error) {
 	values := request.URL.Query()
 	asset, err := requiredAsset(values.Get("asset_type"))
 	if err != nil {
 		return domain.BarQuery{}, err
 	}
-	instrument, err := domain.ParseInstrument(values.Get("instrument"))
+	instrument, err := parser.ParseInstrument(values.Get("instrument"), asset)
 	if err != nil {
 		return domain.BarQuery{}, domain.InvalidRequest("instrument", err.Error())
-	}
-	if err := domain.ValidateRequestSymbol(asset, instrument); err != nil {
-		return domain.BarQuery{}, domain.InvalidRequest("query", err.Error())
 	}
 	interval := values.Get("interval")
 	if err := domain.ValidateInterval(interval); err != nil {
@@ -70,18 +71,15 @@ func parseBarsQuery(request *http.Request, maxLimit int) (domain.BarQuery, error
 	return domain.BarQuery{Provider: provider, AssetType: asset, Instrument: instrument, Interval: interval, Start: start.In(domain.Beijing), End: end.In(domain.Beijing), Adjust: adjust, Variant: variant, Offset: offset, Limit: limit}, nil
 }
 
-func parseQuoteQuery(request *http.Request) (domain.QuoteQuery, error) {
+func parseQuoteQuery(request *http.Request, parser standardInstrumentParser) (domain.QuoteQuery, error) {
 	values := request.URL.Query()
 	asset, err := requiredAsset(values.Get("asset_type"))
 	if err != nil {
 		return domain.QuoteQuery{}, err
 	}
-	instrument, err := domain.ParseInstrument(values.Get("instrument"))
+	instrument, err := parser.ParseInstrument(values.Get("instrument"), asset)
 	if err != nil {
 		return domain.QuoteQuery{}, domain.InvalidRequest("instrument", err.Error())
-	}
-	if err := domain.ValidateRequestSymbol(asset, instrument); err != nil {
-		return domain.QuoteQuery{}, domain.InvalidRequest("query", err.Error())
 	}
 	variant, err := parseVariant(values.Get("variant"))
 	if err != nil {

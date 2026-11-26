@@ -106,6 +106,16 @@ Compose 另识别 `TAPEHUB_BIND_HOST` 和 `TAPEHUB_PORT`，它们只控制宿主
 
 每条路由显式声明三维 match 与完整 order。启动时校验未知 Provider、重复/空路由、Provider 未声明的组合和能力缺少路由，任何错误都启动失败。
 
+## 标的解析规则
+
+内置 `configs/instrument_rules.yaml` 在编译时嵌入二进制，是统一标准码的命名空间、编码格式、品种归属和资产类型推导的唯一事实来源。当前规则版本为 1；`standard_instruments` 声明 market/exchange/asset_type 组合，`aliases` 声明别名及 symbol 形状，`cn_security` 声明市场、symbol 正则和号段，`cn_futures`、`cn_options` 声明衍生品正则、类型和品种清单，`hk_stock`、`us_stock` 声明市场、默认类型和识别参数，`forex`、`crypto` 声明货币对正则、命名空间及币种约束。Go 只保留三段式词法、正则编译、候选生成和通用校验算法，不在 Domain 另存市场、交易所或品种白名单。
+
+启动时严格解析并编译规则，未知字段、错误版本、无效正则、重复号段、非法候选、跨配置不一致或品种配置错误均导致启动失败；请求期间不重复读盘或编译正则。货币对的 base/quote 由同一 YAML 正则捕获，经 Application 校验后随标准标的传递，Provider 不再按固定币种或 quote 二次拆码。
+
+标准码组合、CN 期货品种清单及期权专属补充表是统一入口校验的强制事实源：非法 market/exchange/asset_type 组合、未收录期货或期权品种、品种与交易所不匹配以及合约月份超出 `01~12` 都会被拒绝。新品种上市后必须及时维护清单；合法组合、品种和月份仍不证明真实标的存在或 Provider 可用。
+
+当前不提供外部覆盖路径或热更新。修改规则后需重新构建并发布二进制，清单维护属于发布与运维责任。`/v1/instruments/resolve`、`/v1/market/bars`、`/v1/market/quotes` 和 `/v1/market/quotes/stream` 共用同一标准码验证函数；行情请求验证失败时返回 422 `INVALID_REQUEST`，在路由和 Provider 调用之前结束。Provider manifest、路由和各适配器更窄的映射白名单仍独立生效。
+
 ## 安全纪律
 
 - 凭据仅经环境变量和私钥文件注入；`.env`、`secrets/*`、`*.pem` 均不提交。

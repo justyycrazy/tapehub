@@ -23,8 +23,8 @@ func Symbol(asset domain.AssetType, instrument domain.Instrument) (string, error
 	if instrument.Market != "GLOBAL" || (asset == domain.AssetForex && instrument.Exchange != "OTC") || (asset == domain.AssetCrypto && instrument.Exchange != "CRYPTO") || (asset != domain.AssetForex && asset != domain.AssetCrypto) {
 		return "", domain.Unsupported("tiingo", fmt.Sprintf("Tiingo does not support %s %s.", asset, instrument.Code()))
 	}
-	if _, _, err := domain.SplitPair(asset, instrument.Symbol); err != nil {
-		return "", domain.InvalidRequest("instrument", err.Error())
+	if instrument.Pair == nil || instrument.Pair.Base == "" || instrument.Pair.Quote == "" {
+		return "", domain.InvalidRequest("instrument", "instrument is missing parsed currency pair components")
 	}
 	return strings.ToLower(instrument.Symbol), nil
 }

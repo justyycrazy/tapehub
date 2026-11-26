@@ -63,32 +63,17 @@ func ParseAdjust(value string) (Adjust, error) {
 }
 
 var instrumentRE = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]{0,7})-([A-Za-z][A-Za-z0-9]{0,15})-([A-Za-z0-9/][A-Za-z0-9/._-]{0,31})$`)
-var optionSymbolRE = regexp.MustCompile(`^[A-Z]+[0-9]{4}[CP][0-9]+(?:\.[0-9]+)?$`)
-var czceContractRE = regexp.MustCompile(`^[A-Z]{1,2}[0-9]{4}$`)
-var cryptoPairSymbolRE = regexp.MustCompile(`^[A-Z0-9]+USD$`)
 
-var forexCurrencies = map[string]bool{
-	"CNY": true, "HKD": true, "USD": true, "EUR": true, "GBP": true,
-	"AUD": true, "NZD": true, "JPY": true, "CAD": true, "CHF": true,
-}
-
-var marketExchanges = map[string]map[string]bool{
-	"CN":     {"SSE": true, "SZSE": true, "BSE": true, "SHFE": true, "DCE": true, "CZCE": true, "INE": true, "GFEX": true, "CFFEX": true, "CSI": true},
-	"HK":     {"HKEX": true},
-	"US":     {"NYSE": true, "NASDAQ": true, "CBOE": true, "AMEX": true, "OTC": true, "IEX": true},
-	"GLOBAL": {"OTC": true, "CRYPTO": true},
-}
-
-var optionExchanges = map[AssetType]map[string]bool{
-	AssetCommodityOption: {"SHFE": true, "INE": true, "DCE": true, "CZCE": true, "GFEX": true},
-	AssetIndexOption:     {"CFFEX": true},
-	AssetETFOption:       {"SSE": true, "SZSE": true},
+type CurrencyPair struct {
+	Base  string
+	Quote string
 }
 
 type Instrument struct {
-	Market   string `json:"market"`
-	Exchange string `json:"exchange"`
-	Symbol   string `json:"symbol"`
+	Market   string        `json:"market"`
+	Exchange string        `json:"exchange"`
+	Symbol   string        `json:"symbol"`
+	Pair     *CurrencyPair `json:"-"`
 }
 
 func ParseInstrument(value string) (Instrument, error) {
@@ -96,56 +81,11 @@ func ParseInstrument(value string) (Instrument, error) {
 	if match == nil {
 		return Instrument{}, fmt.Errorf("invalid instrument %q: expected {MARKET}-{EXCHANGE}-{SYMBOL}", value)
 	}
-	instrument := Instrument{Market: strings.ToUpper(match[1]), Exchange: strings.ToUpper(match[2]), Symbol: strings.ToUpper(match[3])}
-	if !marketExchanges[instrument.Market][instrument.Exchange] {
-		return Instrument{}, fmt.Errorf("exchange %s is not valid for market %s", instrument.Exchange, instrument.Market)
-	}
-	return instrument, nil
+	return Instrument{Market: strings.ToUpper(match[1]), Exchange: strings.ToUpper(match[2]), Symbol: strings.ToUpper(match[3])}, nil
 }
 
 func (i Instrument) Code() string   { return i.Market + "-" + i.Exchange + "-" + i.Symbol }
 func (i Instrument) String() string { return i.Code() }
-
-func SplitPair(asset AssetType, symbol string) (string, string, error) {
-	switch asset {
-	case AssetForex:
-		if len(symbol) != 6 {
-			return "", "", fmt.Errorf("forex symbol must contain two three-letter currencies")
-		}
-		base, quote := symbol[:3], symbol[3:]
-		if !forexCurrencies[base] || !forexCurrencies[quote] {
-			return "", "", fmt.Errorf("forex currencies must be selected from CNY, HKD, USD, EUR, GBP, AUD, NZD, JPY, CAD, CHF")
-		}
-		if base == quote {
-			return "", "", fmt.Errorf("forex base and quote currencies must differ")
-		}
-		return base, quote, nil
-	case AssetCrypto:
-		if len(symbol) <= len("USD") || !cryptoPairSymbolRE.MatchString(symbol) {
-			return "", "", fmt.Errorf("crypto symbol must be a non-empty alphanumeric base followed by USD")
-		}
-		return strings.TrimSuffix(symbol, "USD"), "USD", nil
-	default:
-		return "", "", fmt.Errorf("asset type %s is not a currency pair", asset)
-	}
-}
-
-func ValidateRequestSymbol(asset AssetType, instrument Instrument) error {
-	if allowed, ok := optionExchanges[asset]; ok && !allowed[instrument.Exchange] {
-		return fmt.Errorf("asset type %s does not apply to exchange %s", asset, instrument.Exchange)
-	}
-	if (asset == AssetCommodityOption || asset == AssetIndexOption) && !optionSymbolRE.MatchString(instrument.Symbol) {
-		return fmt.Errorf("option symbol must match {PRODUCT}{YYMM}{C|P}{STRIKE}")
-	}
-	if asset == AssetContract && instrument.Exchange == "CZCE" && !czceContractRE.MatchString(instrument.Symbol) {
-		return fmt.Errorf("CZCE contract symbol must match {PRODUCT}{YYMM}")
-	}
-	if asset == AssetForex || asset == AssetCrypto {
-		_, _, err := SplitPair(asset, instrument.Symbol)
-		return err
-	}
-	return nil
-}
 
 type BarQuery struct {
 	Provider   string
