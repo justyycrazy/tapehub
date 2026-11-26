@@ -39,6 +39,9 @@ func (s *StreamService) Open(ctx context.Context, query domain.QuoteQuery) (Quot
 	if err != nil {
 		return QuoteStream{}, err
 	}
+	if !selection.Record.Manifest.SupportsDelivery(domain.MustDataType("quotes"), query.Instrument.Market, query.AssetType, providers.MustDelivery("sse")) {
+		return QuoteStream{}, domain.NewError(domain.CodeUnsupportedCapability, "Provider does not declare quote streaming.", 422, map[string]any{"provider": selection.Record.Name})
+	}
 	streamer, ok := selection.Record.Adapter.(providers.QuoteStreamer)
 	if !ok {
 		return QuoteStream{}, domain.NewError(domain.CodeUnsupportedCapability, "Provider does not implement quote streaming.", 422, map[string]any{"provider": selection.Record.Name})

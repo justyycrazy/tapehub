@@ -6,11 +6,13 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/YYCrazy/tapehub/internal/contract"
 	"github.com/YYCrazy/tapehub/internal/domain"
 	"github.com/YYCrazy/tapehub/internal/providers"
 )
@@ -41,22 +43,23 @@ func newRegistrationAdapter(t *testing.T, provider string, client *http.Client) 
 	return adapter
 }
 
-func registrationFor(server *httptest.Server, instanceID string) providers.AdapterRegistration {
-	return providers.AdapterRegistration{InstanceID: instanceID, BaseURL: server.URL, ProtocolVersion: AdapterProtocolVersion}
+func registrationFor(t *testing.T, server *httptest.Server, instanceID string) providers.AdapterRegistration {
+	t.Helper()
+	return providers.AdapterRegistration{InstanceID: instanceID, BaseURL: server.URL, ProtocolVersion: AdapterProtocolVersion, ManifestDigest: contract.ManifestDigest(akshareManifest(t))}
 }
 
 func TestRegistrationLifecycleAndLeaseRecovery(t *testing.T) {
 	server, healthy := newRegistrationServer(t, "akshare")
 	adapter := newRegistrationAdapter(t, "akshare", server.Client())
 	ctx := context.Background()
-	session, err := adapter.Register(ctx, registrationFor(server, "instance-a"), 20*time.Millisecond, time.Hour)
+	session, err := adapter.Register(ctx, registrationFor(t, server, "instance-a"), 20*time.Millisecond, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if availability := adapter.Availability(); !availability.Enabled || availability.RuntimeStatus != providers.RemoteStatusReady {
 		t.Fatalf("unexpected availability %+v", availability)
 	}
-	duplicate, err := adapter.Register(ctx, registrationFor(server, "instance-a"), 20*time.Millisecond, time.Hour)
+	duplicate, err := adapter.Register(ctx, registrationFor(t, server, "instance-a"), 20*time.Millisecond, time.Hour)
 	if err != nil || duplicate.RegistrationID == session.RegistrationID {
 		t.Fatalf("same-instance registration must rotate the session: %+v, %v", duplicate, err)
 	}
@@ -113,11 +116,11 @@ func TestRegistrationLifecycleAndLeaseRecovery(t *testing.T) {
 func TestRegistrationInstanceConflict(t *testing.T) {
 	server, _ := newRegistrationServer(t, "akshare")
 	adapter := newRegistrationAdapter(t, "akshare", server.Client())
-	first, err := adapter.Register(context.Background(), registrationFor(server, "instance-a"), time.Second, time.Hour)
+	first, err := adapter.Register(context.Background(), registrationFor(t, server, "instance-a"), time.Second, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = adapter.Register(context.Background(), registrationFor(server, "instance-b"), time.Second, time.Hour)
+	_, err = adapter.Register(context.Background(), registrationFor(t, server, "instance-b"), time.Second, time.Hour)
 	var domainErr *domain.Error
 	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeAdapterInstanceConflict {
 		t.Fatalf("unexpected conflict error %+v", err)
@@ -125,7 +128,7 @@ func TestRegistrationInstanceConflict(t *testing.T) {
 	adapter.mu.Lock()
 	adapter.expiresAt = time.Now().Add(-time.Second)
 	adapter.mu.Unlock()
-	second, err := adapter.Register(context.Background(), registrationFor(server, "instance-b"), time.Second, time.Hour)
+	second, err := adapter.Register(context.Background(), registrationFor(t, server, "instance-b"), time.Second, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +145,7 @@ func TestRegistrationRejectsInvalidEndpoints(t *testing.T) {
 	for _, baseURL := range []string{"", "ftp://adapter:8000", "http://adapter:8000/path", "http://user:secret@adapter:8000", "http://adapter:8000?x=1"} {
 		t.Run(baseURL, func(t *testing.T) {
 			_, err := adapter.Register(context.Background(), providers.AdapterRegistration{
-				InstanceID: "instance-a", BaseURL: baseURL, ProtocolVersion: AdapterProtocolVersion,
+				InstanceID: "instance-a", BaseURL: baseURL, ProtocolVersion: AdapterProtocolVersion, ManifestDigest: contract.ManifestDigest(akshareManifest(t)),
 			}, time.Second, 2*time.Second)
 			var domainErr *domain.Error
 			if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeInvalidRequest {
@@ -155,7 +158,7 @@ func TestRegistrationRejectsInvalidEndpoints(t *testing.T) {
 func TestRegistrationConcurrentReaders(t *testing.T) {
 	server, _ := newRegistrationServer(t, "akshare")
 	adapter := newRegistrationAdapter(t, "akshare", server.Client())
-	session, err := adapter.Register(context.Background(), registrationFor(server, "instance-a"), time.Second, time.Hour)
+	session, err := adapter.Register(context.Background(), registrationFor(t, server, "instance-a"), time.Second, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,4 +179,49 @@ func TestRegistrationConcurrentReaders(t *testing.T) {
 		}
 	}
 	wait.Wait()
+}
+
+func TestRegistrationManifestDigestRequiredAndVerified(t *testing.T) {
+	server, _ := newRegistrationServer(t, "akshare")
+	adapter := newRegistrationAdapter(t, "akshare", server.Client())
+	registration := registrationFor(t, server, "instance-a")
+	registration.ManifestDigest = ""
+	_, err := adapter.Register(context.Background(), registration, time.Second, time.Hour)
+	var domainErr *domain.Error
+	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeAdapterManifestRequired {
+		t.Fatalf("missing digest error = %+v", err)
+	}
+	availability := adapter.Availability()
+	if availability.Enabled || availability.ContractStatus != providers.RemoteContractUnverified || availability.Reason != "adapter_manifest_digest_required" {
+		t.Fatalf("unexpected missing digest availability %+v", availability)
+	}
+
+	registration.ManifestDigest = "sha256:" + strings.Repeat("0", 64)
+	_, err = adapter.Register(context.Background(), registration, time.Second, time.Hour)
+	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeAdapterManifestMismatch {
+		t.Fatalf("mismatch error = %+v", err)
+	}
+	availability = adapter.Availability()
+	if availability.Enabled || availability.ContractStatus != providers.RemoteContractMismatch || availability.Reason != "adapter_manifest_mismatch" {
+		t.Fatalf("unexpected mismatch availability %+v", availability)
+	}
+	if _, err := adapter.endpoint(); err == nil {
+		t.Fatal("unverified adapter must not execute")
+	}
+
+	registration = registrationFor(t, server, "instance-a")
+	if _, err := adapter.Register(context.Background(), registration, time.Second, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if availability := adapter.Availability(); !availability.Enabled || availability.ContractStatus != providers.RemoteContractVerified {
+		t.Fatalf("unexpected verified availability %+v", availability)
+	}
+	registration = registrationFor(t, server, "instance-b")
+	registration.ManifestDigest = "sha256:" + strings.Repeat("0", 64)
+	if _, err := adapter.Register(context.Background(), registration, time.Second, time.Hour); err == nil {
+		t.Fatal("mismatched replacement must fail")
+	}
+	if availability := adapter.Availability(); !availability.Enabled || availability.ContractStatus != providers.RemoteContractVerified {
+		t.Fatalf("failed replacement damaged valid session %+v", availability)
+	}
 }

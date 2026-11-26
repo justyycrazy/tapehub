@@ -77,13 +77,7 @@ quotes 为快照能力：interval/adjust 维度无意义，capabilities 与 oper
 
 ## 缺省路由参与
 
-当前回退链顺序以 `configs/routing.yaml` 为准，本文不复述 order 列表。参与组合与角色：
-
-- bars CN stock / CN index / CN etf：凭据型回退位（免费无凭据的 ths 居首）；
-- bars HK stock：缺省；
-- bars US stock / US etf：twelvedata 之后回退；
-- quotes CN stock / CN index / CN etf：回退位（ths 居首）；
-- quotes HK stock / US stock / US etf：缺省。
+参与组合与回退顺序统一见[运维文档的内置回退链](../operations.md#内置回退链)，本文不复述 order 列表。凭据缺失时 auto 跳过，执行失败不换源。
 
 ## extensions 白名单
 

@@ -28,6 +28,26 @@ func NewWithClient(manifest providers.Manifest, settings config.Settings, baseUR
 	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client}
 }
 
+func (a *Adapter) ValidateOperation(match providers.Operation) error {
+	dataType, operation := match.Match.DataType, match.Operation
+	if dataType == domain.MustDataType("bars") {
+		definition, ok := operationDefinitions[operation]
+		if !ok {
+			return domain.Unsupported("tushare", "tushare has no "+string(dataType)+" operation "+operation)
+		}
+		if definition.requiresFrequency {
+			if match.Match.Interval == nil {
+				return domain.Unsupported("tushare", "tushare pro_bar requires an interval")
+			}
+			if _, err := FreqCode(*match.Match.Interval); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return domain.Unsupported("tushare", "tushare has no "+string(dataType)+" operation "+operation)
+}
+
 func (a *Adapter) ready() error {
 	if a.settings.TushareToken == "" {
 		return domain.NewError(domain.CodeProviderNotImplemented, "tushare token is not configured.", 501, map[string]any{"provider": "tushare", "setting": "TAPEHUB_TUSHARE_TOKEN"})
@@ -39,7 +59,7 @@ func (a *Adapter) resolveBars(query domain.BarQuery) (string, error) {
 	if variant == "" {
 		variant = a.manifest.DefaultVariant
 	}
-	operation, ok := providers.ResolveOperation(a.manifest, domain.DataBars, query.Instrument.Market, query.AssetType, &query.Interval, &query.Adjust, variant)
+	operation, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("bars"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, &query.Interval, &query.Adjust, variant)
 	if !ok {
 		return "", domain.Unsupported("tushare", "Requested capability is not supported by tushare.")
 	}

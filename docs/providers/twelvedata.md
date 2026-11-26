@@ -78,10 +78,7 @@
 
 ## 缺省路由参与
 
-- bars：GLOBAL `forex`/`crypto` 承担缺省（tiingo 回退）；US `stock`/`etf` 承担缺省（优先位，alphafeed/tickflow 依次回退——本源独有分钟级）；
-- quotes：GLOBAL `forex`/`crypto` 承担缺省（tiingo 回退）；
-- 位次依据（一句话）：GLOBAL 外汇/加密货币与美股是该 Provider 的原生能力面（12 周期全量矩阵 + 分钟级），CN/HK 不声明不参与；
-- 当前回退链顺序与组合覆盖以 `configs/routing.yaml` 为准；凭据未配置时本 Provider 自动跳过，由回退链下一位生效。
+GLOBAL 外汇/加密货币与美股是该 Provider 的原生能力面（12 周期全量矩阵 + 分钟级），CN/HK 不声明不参与。具体组合与回退顺序统一见[运维文档的内置回退链](../operations.md#内置回退链)；凭据未配置时 auto 跳过，执行失败不换源。
 
 ## extensions 白名单
 

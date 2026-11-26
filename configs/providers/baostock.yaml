@@ -5,6 +5,7 @@ default_variant: baostock
 capabilities:
   - data_type: bars
     markets: [CN]
+    exchanges: {CN: [SSE, SZSE]}
     asset_types: [stock]
     delivery: [rest]
     variants: [baostock]
@@ -20,6 +21,7 @@ capabilities:
     fields: [open, high, low, close, volume, amount]
   - data_type: bars
     markets: [CN]
+    exchanges: {CN: [SSE, SZSE]}
     asset_types: [index]
     delivery: [rest]
     variants: [baostock]
@@ -31,6 +33,7 @@ capabilities:
     fields: [open, high, low, close, volume, amount]
   - data_type: bars
     markets: [CN]
+    exchanges: {CN: [SSE, SZSE]}
     asset_types: [etf]
     delivery: [rest]
     variants: [baostock]

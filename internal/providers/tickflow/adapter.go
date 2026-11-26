@@ -26,6 +26,26 @@ func NewWithClient(manifest providers.Manifest, settings config.Settings, baseUR
 	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client}
 }
 
+func (a *Adapter) ValidateOperation(match providers.Operation) error {
+	dataType, operation := match.Match.DataType, match.Operation
+	if dataType == domain.MustDataType("bars") && operation == "klines" {
+		if match.Match.Interval == nil || match.Match.Adjust == nil {
+			return domain.Unsupported("tickflow", "tickflow klines requires interval and adjust")
+		}
+		if _, ok := periodCodes[*match.Match.Interval]; !ok {
+			return domain.Unsupported("tickflow", "tickflow does not support interval "+*match.Match.Interval)
+		}
+		if _, ok := adjustCodes[*match.Match.Adjust]; !ok {
+			return domain.Unsupported("tickflow", "tickflow does not support adjust "+string(*match.Match.Adjust))
+		}
+		return nil
+	}
+	if dataType == domain.MustDataType("quotes") && operation == "quotes" && match.Match.Interval == nil && match.Match.Adjust == nil {
+		return nil
+	}
+	return domain.Unsupported("tickflow", "tickflow has no "+string(dataType)+" operation "+operation)
+}
+
 func (a *Adapter) ready() error {
 	if a.settings.TickflowAPIKey == "" {
 		return domain.NewError(domain.CodeProviderNotImplemented, "tickflow API key is not configured.", 501, map[string]any{"provider": "tickflow", "setting": "TAPEHUB_TICKFLOW_API_KEY"})
@@ -37,7 +57,7 @@ func (a *Adapter) resolveBars(query domain.BarQuery) error {
 	if variant == "" {
 		variant = a.manifest.DefaultVariant
 	}
-	if _, ok := providers.ResolveOperation(a.manifest, domain.DataBars, query.Instrument.Market, query.AssetType, &query.Interval, &query.Adjust, variant); !ok {
+	if _, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("bars"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, &query.Interval, &query.Adjust, variant); !ok {
 		return domain.Unsupported("tickflow", "Requested capability is not supported by tickflow.")
 	}
 	return nil
@@ -47,7 +67,7 @@ func (a *Adapter) resolveQuote(query domain.QuoteQuery) error {
 	if variant == "" {
 		variant = a.manifest.DefaultVariant
 	}
-	if _, ok := providers.ResolveOperation(a.manifest, domain.DataQuotes, query.Instrument.Market, query.AssetType, nil, nil, variant); !ok {
+	if _, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("quotes"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, nil, nil, variant); !ok {
 		return domain.Unsupported("tickflow", "Requested capability is not supported by tickflow.")
 	}
 	return nil

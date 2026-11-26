@@ -55,4 +55,4 @@ CZCE 期货统一四位年月转上游三位：`CN-CZCE-MA2701` → `MA701.CZC`�
 
 股票/指数/ETF 快照白名单：`open_price`、`high_price`、`low_price`、`prev_price`、`price_change`、`price_change_ratio_pct`，ETF 另有 `price_amplitude_ratio_pct`、`turnover_ratio_pct`；缺失不透出。期货/期权快照和 bars 无扩展字段。
 
-当前 CN stock/index/etf 的 auto 顺序为 `[ths,futunn]`，期货和三类期权只有 ths。THS ETF `adjust=none` 不匹配，不进入该请求候选。
+auto 参与范围与回退顺序统一见 [运维文档的内置回退链](../operations.md#内置回退链)，执行失败不换源。THS ETF `adjust=none` 不匹配，不进入该请求候选。

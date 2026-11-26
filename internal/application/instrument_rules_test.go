@@ -109,14 +109,14 @@ func TestCurrencyPairRulesAreConfigurable(t *testing.T) {
 		if len(result.Candidates) != 2 {
 			t.Fatalf("SGDUSD candidates = %+v", result.Candidates)
 		}
-		requireAssetCandidate(t, result, "GLOBAL-OTC-SGDUSD", domain.AssetForex)
-		requireAssetCandidate(t, result, "GLOBAL-CRYPTO-SGDUSD", domain.AssetCrypto)
+		requireAssetCandidate(t, result, "GLOBAL-OTC-SGDUSD", domain.MustAssetType("forex"))
+		requireAssetCandidate(t, result, "GLOBAL-CRYPTO-SGDUSD", domain.MustAssetType("crypto"))
 
 		result = resolver.Resolve("GLOBAL-OTC-SGDUSD", "", "")
 		if len(result.Candidates) != 1 {
 			t.Fatalf("standard SGDUSD candidates = %+v", result.Candidates)
 		}
-		requireAssetCandidate(t, result, "GLOBAL-OTC-SGDUSD", domain.AssetForex)
+		requireAssetCandidate(t, result, "GLOBAL-OTC-SGDUSD", domain.MustAssetType("forex"))
 	})
 
 	t.Run("crypto pattern", func(t *testing.T) {
@@ -130,9 +130,9 @@ func TestCurrencyPairRulesAreConfigurable(t *testing.T) {
 				t.Fatalf("%s candidates = %+v", input, result.Candidates)
 				continue
 			}
-			requireAssetCandidate(t, result, "GLOBAL-CRYPTO-BTCUSDT", domain.AssetCrypto)
+			requireAssetCandidate(t, result, "GLOBAL-CRYPTO-BTCUSDT", domain.MustAssetType("crypto"))
 		}
-		instrument, err := resolver.ParseInstrument("GLOBAL-CRYPTO-BTCUSDT", domain.AssetCrypto)
+		instrument, err := resolver.ParseInstrument("GLOBAL-CRYPTO-BTCUSDT", domain.MustAssetType("crypto"))
 		if err != nil || instrument.Pair == nil || instrument.Pair.Base != "BTC" || instrument.Pair.Quote != "USDT" {
 			t.Fatalf("configured pair = %+v, %v", instrument.Pair, err)
 		}
@@ -159,18 +159,18 @@ func TestInstrumentRulesAreSingleSource(t *testing.T) {
 
 	t.Run("custom namespace", func(t *testing.T) {
 		resolver := load(t, "standard_instruments:\n", "standard_instruments:\n  - {market: EU, exchange: XETRA, asset_types: [stock]}\n")
-		instrument, err := resolver.ParseInstrument("EU-XETRA-SAP", domain.AssetStock)
+		instrument, err := resolver.ParseInstrument("EU-XETRA-SAP", domain.MustAssetType("stock"))
 		if err != nil || instrument.Code() != "EU-XETRA-SAP" {
 			t.Fatalf("custom namespace = %+v, %v", instrument, err)
 		}
 		result := resolver.Resolve("EU-XETRA-SAP", "stock", "")
-		requireAssetCandidate(t, result, "EU-XETRA-SAP", domain.AssetStock)
+		requireAssetCandidate(t, result, "EU-XETRA-SAP", domain.MustAssetType("stock"))
 	})
 
 	t.Run("security pattern", func(t *testing.T) {
 		resolver := load(t, "pattern: '^[0-9]{6}$'", "pattern: '^[0-9]{5}$'")
 		result := resolver.Resolve("60000", "", "")
-		requireAssetCandidate(t, result, "CN-SSE-60000", domain.AssetStock)
+		requireAssetCandidate(t, result, "CN-SSE-60000", domain.MustAssetType("stock"))
 	})
 
 	t.Run("contract month", func(t *testing.T) {
@@ -178,6 +178,6 @@ func TestInstrumentRulesAreSingleSource(t *testing.T) {
 		newPattern := "contract_pattern: '^(?P<product>[A-Z]{1,2})(?P<year>[0-9]{2})(?P<month>0[1-9]|1[0-3])$'"
 		resolver := load(t, oldPattern, newPattern)
 		result := resolver.Resolve("CU2713", "", "")
-		requireAssetCandidate(t, result, "CN-SHFE-CU2713", domain.AssetContract)
+		requireAssetCandidate(t, result, "CN-SHFE-CU2713", domain.MustAssetType("contract"))
 	})
 }

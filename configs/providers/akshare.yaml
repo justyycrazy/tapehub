@@ -28,6 +28,7 @@ capabilities:
     fields: [open, high, low, close, volume, amount]
   - data_type: bars
     markets: [CN]
+    exchanges: {CN: [SSE, SZSE]}
     asset_types: [stock]
     delivery: [rest]
     variants: [tencent]
@@ -48,6 +49,7 @@ capabilities:
     fields: [open, high, low, close, volume, amount]
   - data_type: bars
     markets: [CN]
+    exchanges: {CN: [SSE, SZSE]}
     asset_types: [index]
     delivery: [rest]
     variants: [sina]
@@ -57,6 +59,7 @@ capabilities:
     fields: [open, high, low, close, volume]
   - data_type: bars
     markets: [CN]
+    exchanges: {CN: [SSE, SZSE]}
     asset_types: [index]
     delivery: [rest]
     variants: [tencent]
@@ -88,6 +91,7 @@ capabilities:
     fields: [open, high, low, close, volume, amount]
   - data_type: bars
     markets: [US]
+    exchanges: {US: [NYSE, NASDAQ]}
     asset_types: [stock]
     delivery: [rest]
     variants: [eastmoney]

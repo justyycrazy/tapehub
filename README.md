@@ -132,7 +132,7 @@ curl --get 'http://127.0.0.1:8000/v1/market/bars' \
 
 ## 设计要点
 
-- `configs/providers/*.yaml` 同时驱动能力目录和内部 operation 路由；缺失、重复或不完整配置启动即失败。
+- `configs/providers/*.yaml` 同时驱动能力目录和内部 operation 路由；catalog v1 可按市场用 `exchanges` 收窄交易所，auto 与显式请求共用该约束，缺失、重复或不完整配置启动即失败。
 - `configs/routing.yaml` 显式声明每个 `(data_type, market, asset_type)` 的回退链；auto 只在路由选择阶段回退，上游执行失败不换源。
 - 直连 Provider 凭据缺失时能力仍可见、auto 跳过；远程三家仅在 adapter 注册且心跳租约有效时启用。override=false 始终禁用，override=true 不能绕过动态租约。
 - AkShare/Baostock/TqSdk 各运行一个独立 Python 容器；Python 负责 SDK 方言转换，Go 保留公共路由、闭区间复核、排序分页和响应。TqSdk shared 模式通过内部 SSE 提供 CN 九类资产的公共实时流。

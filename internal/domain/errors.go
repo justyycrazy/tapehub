@@ -25,6 +25,8 @@ const (
 	CodeAdapterRegistrationDisabled = "ADAPTER_REGISTRATION_DISABLED"
 	CodeAdapterNotRegistered        = "ADAPTER_NOT_REGISTERED"
 	CodeAdapterInstanceConflict     = "ADAPTER_INSTANCE_CONFLICT"
+	CodeAdapterManifestRequired     = "ADAPTER_MANIFEST_DIGEST_REQUIRED"
+	CodeAdapterManifestMismatch     = "ADAPTER_MANIFEST_MISMATCH"
 )
 
 type Error struct {

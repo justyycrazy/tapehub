@@ -1,6 +1,6 @@
 # Tushare（tushare）
 
-Tushare Pro 官方数据源接入：CN 个股日/周/月三复权 K 线 + CN 指数日/周/月 K 线（无复权）+ CN ETF 日线（无复权）+ CN 期权合约日线（无复权，八所全覆盖）+ 期货单一合约/主力连续日线；期货与主连不参与 auto 路由、仅显式指定可用；无快照/流式。
+Tushare Pro 官方数据源接入：CN 个股日/周/月三复权 K 线 + CN 指数日/周/月 K 线（无复权）+ CN ETF 日线（无复权）+ CN 期权合约日线（无复权，八所全覆盖）+ 期货单一合约/主力连续日线；auto 参与范围以路由配置为准；无快照/流式。
 
 ## 概要
 
@@ -72,11 +72,7 @@ Tushare Pro 官方数据源接入：CN 个股日/周/月三复权 K 线 + CN 指
 
 ## 缺省路由参与
 
-当前回退链顺序以 `configs/routing.yaml` 为准。参与组合与角色：
-
-- bars CN stock / CN index / CN etf：凭据型回退位（ths 居首、alphafeed/tickflow 居前）；
-- bars CN contract / CN 期权三子类：ths 之后凭据型兜底；
-- bars CN continuous：唯一声明方，auto 缺省即 tushare——凭据缺失自动跳过并返回 `NO_PROVIDER_AVAILABLE`。
+参与组合与回退顺序统一见[运维文档的内置回退链](../operations.md#内置回退链)，本文不再复述 order。凭据缺失时 auto 跳过本 Provider，执行失败不换源。
 
 ## extensions 白名单
 

@@ -27,6 +27,7 @@ capabilities:
   # （官方 adj「只针对股票」）
   - data_type: bars
     markets: [CN]
+    exchanges: {CN: [SSE, SZSE]}
     asset_types: [index]
     delivery: [rest]
     variants: [tushare]

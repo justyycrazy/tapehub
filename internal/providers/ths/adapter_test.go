@@ -28,12 +28,20 @@ func TestSymbolMappings(t *testing.T) {
 		asset      domain.AssetType
 		code, want string
 	}{
-		{domain.AssetContract, "CN-CZCE-MA2701", "MA701.CZC"},
-		{domain.AssetCommodityOption, "CN-SHFE-CU2701C102000", "CU2701C102000.SHF"},
-		{domain.AssetCommodityOption, "CN-DCE-M2701C3500", "M2701-C-3500.DCE"},
-		{domain.AssetCommodityOption, "CN-CZCE-SR2701C5900", "SR701C5900.CZC"},
-		{domain.AssetIndexOption, "CN-CFFEX-IO2612C4000", "IO2612-C-4000.CFE"},
-		{domain.AssetETFOption, "CN-SSE-10012437", "10012437.SH"},
+		{domain.MustAssetType("stock"), "CN-BSE-920001", "920001.BJ"},
+		{domain.MustAssetType("index"), "CN-BSE-899001", "899001.BJ"},
+		{domain.MustAssetType("etf"), "CN-SZSE-159001", "159001.SZ"},
+		{domain.MustAssetType("contract"), "CN-CZCE-MA2701", "MA701.CZC"},
+		{domain.MustAssetType("contract"), "CN-INE-SC2701", "SC2701.INE"},
+		{domain.MustAssetType("contract"), "CN-GFEX-LC2701", "LC2701.GFE"},
+		{domain.MustAssetType("commodity-option"), "CN-SHFE-CU2701C102000", "CU2701C102000.SHF"},
+		{domain.MustAssetType("commodity-option"), "CN-INE-SC2701C550", "SC2701C550.INE"},
+		{domain.MustAssetType("commodity-option"), "CN-GFEX-LC2701C90000", "LC2701-C-90000.GFE"},
+		{domain.MustAssetType("commodity-option"), "CN-DCE-M2701C3500", "M2701-C-3500.DCE"},
+		{domain.MustAssetType("commodity-option"), "CN-CZCE-SR2701C5900", "SR701C5900.CZC"},
+		{domain.MustAssetType("index-option"), "CN-CFFEX-IO2612C4000", "IO2612-C-4000.CFE"},
+		{domain.MustAssetType("etf-option"), "CN-SSE-10012437", "10012437.SH"},
+		{domain.MustAssetType("etf-option"), "CN-SZSE-90008083", "90008083.SZ"},
 	}
 	for _, test := range tests {
 		instrument, err := domain.ParseInstrument(test.code)
@@ -81,7 +89,7 @@ func TestFetchBarsAndIntradayQuote(t *testing.T) {
 	defer server.Close()
 	adapter := NewWithClient(testManifest(t), config.Settings{THSAPIKey: "test-key"}, server.URL, server.Client())
 	instrument, _ := domain.ParseInstrument("cn-sse-600000")
-	batch, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.AssetStock, Instrument: instrument, Interval: "P1D", Start: start, End: end, Adjust: domain.AdjustQFQ, Variant: "ths", Limit: 500})
+	batch, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.MustAssetType("stock"), Instrument: instrument, Interval: "P1D", Start: start, End: end, Adjust: domain.MustAdjust("qfq"), Variant: "ths", Limit: 500})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +97,7 @@ func TestFetchBarsAndIntradayQuote(t *testing.T) {
 		t.Fatalf("unexpected bars: %+v", batch.Bars)
 	}
 	contract, _ := domain.ParseInstrument("CN-CZCE-MA2701")
-	quote, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetContract, Instrument: contract, Variant: "ths"})
+	quote, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("contract"), Instrument: contract, Variant: "ths"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +113,7 @@ func TestRateLimitedEnvelope(t *testing.T) {
 	defer server.Close()
 	adapter := NewWithClient(testManifest(t), config.Settings{THSAPIKey: "key"}, server.URL, server.Client())
 	instrument, _ := domain.ParseInstrument("CN-SSE-600000")
-	_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetStock, Instrument: instrument, Variant: "ths"})
+	_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: instrument, Variant: "ths"})
 	if domainErr, ok := err.(*domain.Error); !ok || domainErr.Code != domain.CodeUpstreamRateLimited {
 		t.Fatalf("unexpected error: %v", err)
 	}

@@ -29,14 +29,39 @@ func New(manifest providers.Manifest, settings config.Settings) *Adapter {
 	return NewWithClient(manifest, settings, DefaultRESTBase, &http.Client{Timeout: 20 * time.Second})
 }
 func NewWithClient(manifest providers.Manifest, settings config.Settings, baseURL string, client *http.Client) *Adapter {
-	cryptoEndpoint, _, _ := WSRoute(domain.AssetCrypto)
-	fxEndpoint, _, _ := WSRoute(domain.AssetForex)
-	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client, runtimes: map[domain.AssetType]*Runtime{}, endpoints: map[domain.AssetType]string{domain.AssetCrypto: cryptoEndpoint, domain.AssetForex: fxEndpoint}}
+	cryptoEndpoint, _, _ := WSRoute(domain.MustAssetType("crypto"))
+	fxEndpoint, _, _ := WSRoute(domain.MustAssetType("forex"))
+	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client, runtimes: map[domain.AssetType]*Runtime{}, endpoints: map[domain.AssetType]string{domain.MustAssetType("crypto"): cryptoEndpoint, domain.MustAssetType("forex"): fxEndpoint}}
 }
 func (a *Adapter) SetWSEndpoint(asset domain.AssetType, endpoint string) {
 	a.mu.Lock()
 	a.endpoints[asset] = endpoint
 	a.mu.Unlock()
+}
+
+func (a *Adapter) ValidateOperation(match providers.Operation) error {
+	dataType, operation := match.Match.DataType, match.Operation
+	if dataType == domain.MustDataType("bars") {
+		operationAsset, ok := barOperationAssets[operation]
+		if !ok {
+			return domain.Unsupported("tiingo", "Tiingo has no "+string(dataType)+" operation "+operation)
+		}
+		if match.Match.AssetType != operationAsset {
+			return domain.Unsupported("tiingo", "Tiingo operation and asset type do not match")
+		}
+		if match.Match.Interval == nil {
+			return domain.Unsupported("tiingo", "Tiingo prices requires an interval")
+		}
+		if _, ok := intervalCodes[*match.Match.Interval]; !ok {
+			return domain.Unsupported("tiingo", "Tiingo does not support interval "+*match.Match.Interval)
+		}
+		return nil
+	}
+	if dataType == domain.MustDataType("quotes") && operation == "quote" && match.Match.Interval == nil && match.Match.Adjust == nil {
+		_, _, err := WSRoute(match.Match.AssetType)
+		return err
+	}
+	return domain.Unsupported("tiingo", "Tiingo has no "+string(dataType)+" operation "+operation)
 }
 
 func (a *Adapter) ready() error {
@@ -50,7 +75,7 @@ func (a *Adapter) resolveBars(query domain.BarQuery) (string, error) {
 	if variant == "" {
 		variant = a.manifest.DefaultVariant
 	}
-	operation, ok := providers.ResolveOperation(a.manifest, domain.DataBars, query.Instrument.Market, query.AssetType, &query.Interval, &query.Adjust, variant)
+	operation, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("bars"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, &query.Interval, &query.Adjust, variant)
 	if !ok {
 		return "", domain.Unsupported("tiingo", "Requested capability is not supported by Tiingo.")
 	}
@@ -61,7 +86,7 @@ func (a *Adapter) resolveQuote(query domain.QuoteQuery) error {
 	if variant == "" {
 		variant = a.manifest.DefaultVariant
 	}
-	_, ok := providers.ResolveOperation(a.manifest, domain.DataQuotes, query.Instrument.Market, query.AssetType, nil, nil, variant)
+	_, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("quotes"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, nil, nil, variant)
 	if !ok {
 		return domain.Unsupported("tiingo", "Requested capability is not supported by Tiingo.")
 	}
@@ -119,8 +144,8 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	if err != nil {
 		return domain.BarBatch{}, err
 	}
-	partial := query.AssetType == domain.AssetCrypto && len(barList) >= cryptoMaxRows
-	if query.AssetType == domain.AssetForex && query.Interval == "PT1M" && len(barList) > 0 {
+	partial := query.AssetType == domain.MustAssetType("crypto") && len(barList) >= cryptoMaxRows
+	if query.AssetType == domain.MustAssetType("forex") && query.Interval == "PT1M" && len(barList) > 0 {
 		latest := barList[0].Timestamp
 		for _, bar := range barList {
 			if bar.Timestamp.After(latest) {

@@ -22,12 +22,12 @@ func TestResolveCNETFAndIndexCodes(t *testing.T) {
 		code  string
 		asset domain.AssetType
 	}{
-		{"159001", "CN-SZSE-159001", domain.AssetETF},
-		{"159001.SZ", "CN-SZSE-159001", domain.AssetETF},
-		{"sz159001", "CN-SZSE-159001", domain.AssetETF},
-		{"899050", "CN-BSE-899050", domain.AssetIndex},
-		{"899050.BJ", "CN-BSE-899050", domain.AssetIndex},
-		{"bj899050", "CN-BSE-899050", domain.AssetIndex},
+		{"159001", "CN-SZSE-159001", domain.MustAssetType("etf")},
+		{"159001.SZ", "CN-SZSE-159001", domain.MustAssetType("etf")},
+		{"sz159001", "CN-SZSE-159001", domain.MustAssetType("etf")},
+		{"899050", "CN-BSE-899050", domain.MustAssetType("index")},
+		{"899050.BJ", "CN-BSE-899050", domain.MustAssetType("index")},
+		{"bj899050", "CN-BSE-899050", domain.MustAssetType("index")},
 	} {
 		result := newTestInstrumentResolver(t).Resolve(test.input, "", "")
 		if len(result.Candidates) != 1 {
@@ -48,27 +48,27 @@ func TestResolveCandidateAssetTypes(t *testing.T) {
 		code      string
 		asset     domain.AssetType
 	}{
-		{"CN-SSE-600000", "", "CN-SSE-600000", domain.AssetStock},
-		{"cn-sse-000001", "", "CN-SSE-000001", domain.AssetIndex},
-		{"CN-SZSE-159001", "", "CN-SZSE-159001", domain.AssetETF},
-		{"CN-BSE-899050", "", "CN-BSE-899050", domain.AssetIndex},
-		{"US-NASDAQ-AAPL", "", "US-NASDAQ-AAPL", domain.AssetStock},
-		{"HK-HKEX-00700", "", "HK-HKEX-00700", domain.AssetStock},
-		{"GLOBAL-OTC-AUDUSD", "", "GLOBAL-OTC-AUDUSD", domain.AssetForex},
-		{"GLOBAL-CRYPTO-BTCUSD", "", "GLOBAL-CRYPTO-BTCUSD", domain.AssetCrypto},
-		{"CN-CZCE-MA2701", "contract", "CN-CZCE-MA2701", domain.AssetContract},
-		{"CN-SHFE-CU2701", "", "CN-SHFE-CU2701", domain.AssetContract},
-		{"CN-SHFE-CU", "", "CN-SHFE-CU", domain.AssetContinuous},
-		{"CN-DCE-M", "", "CN-DCE-M", domain.AssetContinuous},
-		{"CN-DCE-M", "weighted-index", "CN-DCE-M", domain.AssetWeightedIndex},
-		{"CN-DCE-M2701C3500", "", "CN-DCE-M2701C3500", domain.AssetCommodityOption},
-		{"CN-DCE-M2701C3500.5", "", "CN-DCE-M2701C3500.5", domain.AssetCommodityOption},
-		{"CN-DCE-I2701C3500", "", "CN-DCE-I2701C3500", domain.AssetCommodityOption},
-		{"CN-CFFEX-IO2701C4000", "", "CN-CFFEX-IO2701C4000", domain.AssetIndexOption},
-		{"CN-CFFEX-MO2701C6000", "", "CN-CFFEX-MO2701C6000", domain.AssetIndexOption},
-		{"CN-CFFEX-HO2701C6000", "", "CN-CFFEX-HO2701C6000", domain.AssetIndexOption},
-		{"CN-SSE-10000001", "", "CN-SSE-10000001", domain.AssetETFOption},
-		{"CN-SZSE-90000001", "", "CN-SZSE-90000001", domain.AssetETFOption},
+		{"CN-SSE-600000", "", "CN-SSE-600000", domain.MustAssetType("stock")},
+		{"cn-sse-000001", "", "CN-SSE-000001", domain.MustAssetType("index")},
+		{"CN-SZSE-159001", "", "CN-SZSE-159001", domain.MustAssetType("etf")},
+		{"CN-BSE-899050", "", "CN-BSE-899050", domain.MustAssetType("index")},
+		{"US-NASDAQ-AAPL", "", "US-NASDAQ-AAPL", domain.MustAssetType("stock")},
+		{"HK-HKEX-00700", "", "HK-HKEX-00700", domain.MustAssetType("stock")},
+		{"GLOBAL-OTC-AUDUSD", "", "GLOBAL-OTC-AUDUSD", domain.MustAssetType("forex")},
+		{"GLOBAL-CRYPTO-BTCUSD", "", "GLOBAL-CRYPTO-BTCUSD", domain.MustAssetType("crypto")},
+		{"CN-CZCE-MA2701", "contract", "CN-CZCE-MA2701", domain.MustAssetType("contract")},
+		{"CN-SHFE-CU2701", "", "CN-SHFE-CU2701", domain.MustAssetType("contract")},
+		{"CN-SHFE-CU", "", "CN-SHFE-CU", domain.MustAssetType("continuous")},
+		{"CN-DCE-M", "", "CN-DCE-M", domain.MustAssetType("continuous")},
+		{"CN-DCE-M", "weighted-index", "CN-DCE-M", domain.MustAssetType("weighted-index")},
+		{"CN-DCE-M2701C3500", "", "CN-DCE-M2701C3500", domain.MustAssetType("commodity-option")},
+		{"CN-DCE-M2701C3500.5", "", "CN-DCE-M2701C3500.5", domain.MustAssetType("commodity-option")},
+		{"CN-DCE-I2701C3500", "", "CN-DCE-I2701C3500", domain.MustAssetType("commodity-option")},
+		{"CN-CFFEX-IO2701C4000", "", "CN-CFFEX-IO2701C4000", domain.MustAssetType("index-option")},
+		{"CN-CFFEX-MO2701C6000", "", "CN-CFFEX-MO2701C6000", domain.MustAssetType("index-option")},
+		{"CN-CFFEX-HO2701C6000", "", "CN-CFFEX-HO2701C6000", domain.MustAssetType("index-option")},
+		{"CN-SSE-10000001", "", "CN-SSE-10000001", domain.MustAssetType("etf-option")},
+		{"CN-SZSE-90000001", "", "CN-SZSE-90000001", domain.MustAssetType("etf-option")},
 	} {
 		result := newTestInstrumentResolver(t).Resolve(test.input, test.assetHint, "")
 		if len(result.Candidates) != 1 {
@@ -101,7 +101,7 @@ func TestResolveCandidateAssetTypes(t *testing.T) {
 			continue
 		}
 		for _, candidate := range result.Candidates {
-			if candidate.AssetType == nil || *candidate.AssetType != domain.AssetStock {
+			if candidate.AssetType == nil || *candidate.AssetType != domain.MustAssetType("stock") {
 				t.Errorf("%s candidate has wrong asset type: %+v", test.input, candidate)
 			}
 			if test.code != "" && candidate.Instrument.Code() != test.code {
@@ -139,38 +139,38 @@ func TestResolveCurrencyPairs(t *testing.T) {
 	if len(result.Candidates) != 1 {
 		t.Fatalf("USDJPY candidates = %+v", result.Candidates)
 	}
-	requireAssetCandidate(t, result, "GLOBAL-OTC-USDJPY", domain.AssetForex)
+	requireAssetCandidate(t, result, "GLOBAL-OTC-USDJPY", domain.MustAssetType("forex"))
 
 	result = newTestInstrumentResolver(t).Resolve("BTCUSD", "", "")
 	if len(result.Candidates) != 1 {
 		t.Fatalf("BTCUSD candidates = %+v", result.Candidates)
 	}
-	requireAssetCandidate(t, result, "GLOBAL-CRYPTO-BTCUSD", domain.AssetCrypto)
+	requireAssetCandidate(t, result, "GLOBAL-CRYPTO-BTCUSD", domain.MustAssetType("crypto"))
 
 	result = newTestInstrumentResolver(t).Resolve("AUDUSD", "", "")
 	if len(result.Candidates) != 2 {
 		t.Fatalf("AUDUSD candidates = %+v", result.Candidates)
 	}
-	requireAssetCandidate(t, result, "GLOBAL-OTC-AUDUSD", domain.AssetForex)
-	requireAssetCandidate(t, result, "GLOBAL-CRYPTO-AUDUSD", domain.AssetCrypto)
+	requireAssetCandidate(t, result, "GLOBAL-OTC-AUDUSD", domain.MustAssetType("forex"))
+	requireAssetCandidate(t, result, "GLOBAL-CRYPTO-AUDUSD", domain.MustAssetType("crypto"))
 
 	result = newTestInstrumentResolver(t).Resolve("EURUSD", "crypto", "")
 	if len(result.Candidates) != 1 {
 		t.Fatalf("EURUSD crypto candidates = %+v", result.Candidates)
 	}
-	requireAssetCandidate(t, result, "GLOBAL-CRYPTO-EURUSD", domain.AssetCrypto)
+	requireAssetCandidate(t, result, "GLOBAL-CRYPTO-EURUSD", domain.MustAssetType("crypto"))
 
 	result = newTestInstrumentResolver(t).Resolve("1000SHIBUSD", "crypto", "")
 	if len(result.Candidates) != 1 {
 		t.Fatalf("1000SHIBUSD candidates = %+v", result.Candidates)
 	}
-	requireAssetCandidate(t, result, "GLOBAL-CRYPTO-1000SHIBUSD", domain.AssetCrypto)
+	requireAssetCandidate(t, result, "GLOBAL-CRYPTO-1000SHIBUSD", domain.MustAssetType("crypto"))
 
 	result = newTestInstrumentResolver(t).Resolve("AUSD", "", "")
 	if len(result.Candidates) != 1 {
 		t.Fatalf("AUSD candidates = %+v", result.Candidates)
 	}
-	requireAssetCandidate(t, result, "GLOBAL-CRYPTO-AUSD", domain.AssetCrypto)
+	requireAssetCandidate(t, result, "GLOBAL-CRYPTO-AUSD", domain.MustAssetType("crypto"))
 
 	result = newTestInstrumentResolver(t).Resolve("BTCUSDT", "", "")
 	if len(result.Candidates) != 0 {
@@ -237,7 +237,7 @@ func TestResolveCNFuturesContracts(t *testing.T) {
 			t.Errorf("%s candidates = %+v", test.input, result.Candidates)
 			continue
 		}
-		requireAssetCandidate(t, result, test.code, domain.AssetContract)
+		requireAssetCandidate(t, result, test.code, domain.MustAssetType("contract"))
 	}
 }
 
@@ -247,13 +247,13 @@ func TestResolveCNContinuous(t *testing.T) {
 	if len(result.Candidates) != 1 {
 		t.Fatalf("CU candidates = %+v", result.Candidates)
 	}
-	requireAssetCandidate(t, result, "CN-SHFE-CU", domain.AssetContinuous)
+	requireAssetCandidate(t, result, "CN-SHFE-CU", domain.MustAssetType("continuous"))
 
 	result = resolver.Resolve("cu", "weighted-index", "")
 	if len(result.Candidates) != 1 {
 		t.Fatalf("CU weighted-index candidates = %+v", result.Candidates)
 	}
-	requireAssetCandidate(t, result, "CN-SHFE-CU", domain.AssetWeightedIndex)
+	requireAssetCandidate(t, result, "CN-SHFE-CU", domain.MustAssetType("weighted-index"))
 
 	for _, test := range []struct {
 		assetHint    string
@@ -272,7 +272,7 @@ func TestResolveCNContinuous(t *testing.T) {
 	if len(result.Candidates) != 1 {
 		t.Fatalf("CU NASDAQ candidates = %+v", result.Candidates)
 	}
-	requireAssetCandidate(t, result, "US-NASDAQ-CU", domain.AssetStock)
+	requireAssetCandidate(t, result, "US-NASDAQ-CU", domain.MustAssetType("stock"))
 }
 
 func TestResolveCNFuturesValidation(t *testing.T) {
@@ -318,7 +318,7 @@ func TestResolveCNFuturesValidation(t *testing.T) {
 			t.Errorf("%s candidates = %+v", test.input, result.Candidates)
 			continue
 		}
-		requireAssetCandidate(t, result, test.code, domain.AssetContract)
+		requireAssetCandidate(t, result, test.code, domain.MustAssetType("contract"))
 	}
 }
 
@@ -330,14 +330,14 @@ func TestResolveUSStockEntries(t *testing.T) {
 			t.Errorf("AAPL %s candidates = %+v", exchange, result.Candidates)
 			continue
 		}
-		requireAssetCandidate(t, result, "US-"+exchange+"-AAPL", domain.AssetStock)
+		requireAssetCandidate(t, result, "US-"+exchange+"-AAPL", domain.MustAssetType("stock"))
 	}
 
 	result := resolver.Resolve("AAPL.US", "", "NASDAQ")
 	if len(result.Candidates) != 1 {
 		t.Fatalf("AAPL.US NASDAQ candidates = %+v", result.Candidates)
 	}
-	requireAssetCandidate(t, result, "US-NASDAQ-AAPL", domain.AssetStock)
+	requireAssetCandidate(t, result, "US-NASDAQ-AAPL", domain.MustAssetType("stock"))
 
 	for _, test := range []struct {
 		input        string
@@ -359,7 +359,7 @@ func TestResolveUSStockEntries(t *testing.T) {
 	if len(result.Candidates) != 1 {
 		t.Fatalf("BRK.B NASDAQ candidates = %+v", result.Candidates)
 	}
-	requireAssetCandidate(t, result, "US-NASDAQ-BRK.B", domain.AssetStock)
+	requireAssetCandidate(t, result, "US-NASDAQ-BRK.B", domain.MustAssetType("stock"))
 
 	for _, code := range []string{"US-AMEX-AAPL", "US-OTC-AAPL", "US-IEX-AAPL"} {
 		result = resolver.Resolve(code, "", "")
@@ -372,7 +372,7 @@ func TestResolveUSStockEntries(t *testing.T) {
 	if len(result.Candidates) != 1 {
 		t.Fatalf("AUSD NASDAQ candidates = %+v", result.Candidates)
 	}
-	requireAssetCandidate(t, result, "US-NASDAQ-AUSD", domain.AssetStock)
+	requireAssetCandidate(t, result, "US-NASDAQ-AUSD", domain.MustAssetType("stock"))
 }
 
 func TestResolveCNSecurityLongestPrefix(t *testing.T) {
@@ -382,10 +382,10 @@ func TestResolveCNSecurityLongestPrefix(t *testing.T) {
 		code  string
 		asset domain.AssetType
 	}{
-		{"399001", "CN-SZSE-399001", domain.AssetIndex},
-		{"300001", "CN-SZSE-300001", domain.AssetStock},
-		{"899001", "CN-BSE-899001", domain.AssetIndex},
-		{"800001", "CN-BSE-800001", domain.AssetStock},
+		{"399001", "CN-SZSE-399001", domain.MustAssetType("index")},
+		{"300001", "CN-SZSE-300001", domain.MustAssetType("stock")},
+		{"899001", "CN-BSE-899001", domain.MustAssetType("index")},
+		{"800001", "CN-BSE-800001", domain.MustAssetType("stock")},
 	} {
 		result := resolver.Resolve(test.input, "", "")
 		if len(result.Candidates) != 1 {

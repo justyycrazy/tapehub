@@ -28,7 +28,7 @@ func testManifest(t *testing.T) providers.Manifest {
 
 func query(instrument, interval string, adjust domain.Adjust, start, end time.Time, offset, limit int) domain.BarQuery {
 	parsed, _ := domain.ParseInstrument(instrument)
-	return domain.BarQuery{AssetType: domain.AssetStock, Instrument: parsed, Interval: interval, Start: start, End: end, Adjust: adjust, Variant: "tickflow", Offset: offset, Limit: limit}
+	return domain.BarQuery{AssetType: domain.MustAssetType("stock"), Instrument: parsed, Interval: interval, Start: start, End: end, Adjust: adjust, Variant: "tickflow", Offset: offset, Limit: limit}
 }
 
 func beijing(value string) time.Time {
@@ -100,7 +100,7 @@ func TestRequestMapping(t *testing.T) {
 	var seen []*http.Request
 	server := newUpstream(t, map[string]any{"/v1/klines": klinesPayload([]string{"2026-01-05"}, false)}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "test-key"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.AdjustQFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestRequestMapping(t *testing.T) {
 func TestResponseMappingWithExtensions(t *testing.T) {
 	server := newUpstream(t, map[string]any{"/v1/klines": klinesPayload([]string{"2026-01-05", "2026-01-06"}, true)}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil || len(batch.Bars) != 2 {
 		t.Fatalf("unexpected batch %+v err %v", batch, err)
 	}
@@ -144,7 +144,7 @@ func TestPre1970TimestampMapping(t *testing.T) {
 	// 1970 前负毫秒时间戳映射（纪元算术；实证上游有 GE 1960 年代日线）
 	server := newUpstream(t, map[string]any{"/v1/klines": klinesPayload([]string{"1960-06-15", "1960-06-16"}, false)}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query("US-NASDAQ-GE", "P1D", domain.AdjustNone, beijing("1960-01-01T00:00:00+08:00"), beijing("1961-01-01T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query("US-NASDAQ-GE", "P1D", domain.MustAdjust("none"), beijing("1960-01-01T00:00:00+08:00"), beijing("1961-01-01T00:00:00+08:00"), 0, 500))
 	if err != nil || len(batch.Bars) != 2 {
 		t.Fatalf("unexpected batch %+v err %v", batch, err)
 	}
@@ -158,7 +158,7 @@ func TestMinutePeriodsAndUnlistedIntervalsRejected(t *testing.T) {
 	// 分钟族不声明（免费档无权限，与 alphafeed 同口径收敛）+ P3D 未声明
 	for _, interval := range []string{"PT1M", "PT5M", "PT10M", "PT15M", "PT30M", "PT1H", "P3D", "P1Y"} {
 		parsed, _ := domain.ParseInstrument("CN-SSE-600000")
-		_, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.AssetStock, Instrument: parsed, Interval: interval, Start: beijing("2026-01-01T00:00:00+08:00"), End: beijing("2026-01-10T00:00:00+08:00"), Adjust: domain.AdjustQFQ, Variant: "tickflow", Limit: 500})
+		_, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.MustAssetType("stock"), Instrument: parsed, Interval: interval, Start: beijing("2026-01-01T00:00:00+08:00"), End: beijing("2026-01-10T00:00:00+08:00"), Adjust: domain.MustAdjust("qfq"), Variant: "tickflow", Limit: 500})
 		if err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 			t.Fatalf("interval %s not rejected: %v", interval, err)
 		}
@@ -173,7 +173,7 @@ func TestSymbolSuffixes(t *testing.T) {
 		"CN-SSE-600000": "600000.SH", "CN-SZSE-000001": "000001.SZ", "CN-BSE-920047": "920047.BJ",
 		"HK-HKEX-00700": "00700.HK", "US-NASDAQ-AAPL": "AAPL.US", "US-NYSE-IBM": "IBM.US",
 	} {
-		if _, err := adapter.FetchBars(context.Background(), query(code, "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
+		if _, err := adapter.FetchBars(context.Background(), query(code, "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
 			t.Fatal(err)
 		}
 		if got := seen[len(seen)-1].URL.Query().Get("symbol"); got != expected {
@@ -181,7 +181,7 @@ func TestSymbolSuffixes(t *testing.T) {
 		}
 	}
 	// 市场级后缀与 exchange 段无关；GLOBAL 不在接入范围
-	if _, err := adapter.FetchBars(context.Background(), query("GLOBAL-OTC-EURUSD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
+	if _, err := adapter.FetchBars(context.Background(), query("GLOBAL-OTC-EURUSD", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("GLOBAL not rejected: %v", err)
 	}
 }
@@ -189,7 +189,7 @@ func TestSymbolSuffixes(t *testing.T) {
 func TestClosedIntervalFilterAndPagination(t *testing.T) {
 	server := newUpstream(t, map[string]any{"/v1/klines": klinesPayload([]string{"2025-12-31", "2026-01-02", "2026-01-03", "2026-02-01"}, false)}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-31T00:00:00+08:00"), 1, 1))
+	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-31T00:00:00+08:00"), 1, 1))
 	if err != nil || batch.Offset != 1 || len(batch.Bars) != 1 {
 		t.Fatalf("unexpected batch %+v err %v", batch, err)
 	}
@@ -217,7 +217,7 @@ func TestPartialWhenUpstreamLimitReached(t *testing.T) {
 	}
 	server := newUpstream(t, map[string]any{"/v1/klines": map[string]any{"data": columns}}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-02-01T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-02-01T00:00:00+08:00"), 0, 500))
 	if err != nil || !batch.Partial {
 		t.Fatalf("partial expected, err %v", err)
 	}
@@ -236,7 +236,7 @@ func TestKlinesContractViolations(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			server := newUpstream(t, map[string]any{"/v1/klines": testCase.payload}, nil)
 			adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "k"}, server.URL, server.Client())
-			_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+			_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 			if err == nil || !strings.Contains(err.Error(), domain.CodeUpstreamError) {
 				t.Fatalf("expected UPSTREAM_ERROR, got %v", err)
 			}
@@ -259,7 +259,7 @@ func TestRateLimitAndErrorResponses(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		assertCode(t, err, domain.CodeUpstreamRateLimited)
 	})
 	t.Run("401", func(t *testing.T) {
@@ -269,7 +269,7 @@ func TestRateLimitAndErrorResponses(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		assertCode(t, err, domain.CodeUpstreamError)
 	})
 	t.Run("non-JSON", func(t *testing.T) {
@@ -278,7 +278,7 @@ func TestRateLimitAndErrorResponses(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetStock, Instrument: mustInstrument("CN-SSE-600000"), Variant: "tickflow"})
+		_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: mustInstrument("CN-SSE-600000"), Variant: "tickflow"})
 		assertCode(t, err, domain.CodeUpstreamError)
 	})
 }
@@ -292,7 +292,7 @@ func TestQuoteMapping(t *testing.T) {
 	var seen []*http.Request
 	server := newUpstream(t, map[string]any{"/v1/quotes": quotePayload("600000.SH")}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "k"}, server.URL, server.Client())
-	result, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetStock, Instrument: mustInstrument("CN-SSE-600000"), Variant: "tickflow"})
+	result, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: mustInstrument("CN-SSE-600000"), Variant: "tickflow"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +337,7 @@ func TestQuoteContractViolations(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			server := newUpstream(t, map[string]any{"/v1/quotes": testCase.payload}, nil)
 			adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "k"}, server.URL, server.Client())
-			_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetStock, Instrument: mustInstrument("CN-SSE-600000"), Variant: "tickflow"})
+			_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: mustInstrument("CN-SSE-600000"), Variant: "tickflow"})
 			if err == nil || !strings.Contains(err.Error(), domain.CodeUpstreamError) {
 				t.Fatalf("expected UPSTREAM_ERROR, got %v", err)
 			}
@@ -347,7 +347,7 @@ func TestQuoteContractViolations(t *testing.T) {
 
 func TestMissingAPIKey(t *testing.T) {
 	adapter := NewWithClient(testManifest(t), config.Settings{}, "http://unused", http.DefaultClient)
-	_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.AdjustQFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600000", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	var domainErr *domain.Error
 	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeProviderNotImplemented {
 		t.Fatalf("expected PROVIDER_NOT_IMPLEMENTED, got %v", err)

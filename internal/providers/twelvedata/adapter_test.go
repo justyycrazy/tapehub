@@ -188,10 +188,10 @@ func TestCurrencyPairSymbolMapping(t *testing.T) {
 		code   string
 		native string
 	}{
-		{domain.AssetForex, "GLOBAL-OTC-AUDUSD", "AUD/USD"},
-		{domain.AssetCrypto, "GLOBAL-CRYPTO-BTCUSD", "BTC/USD"},
-		{domain.AssetCrypto, "GLOBAL-CRYPTO-1000SHIBUSD", "1000SHIB/USD"},
-		{domain.AssetStock, "US-NASDAQ-AAPL", "AAPL"},
+		{domain.MustAssetType("forex"), "GLOBAL-OTC-AUDUSD", "AUD/USD"},
+		{domain.MustAssetType("crypto"), "GLOBAL-CRYPTO-BTCUSD", "BTC/USD"},
+		{domain.MustAssetType("crypto"), "GLOBAL-CRYPTO-1000SHIBUSD", "1000SHIB/USD"},
+		{domain.MustAssetType("stock"), "US-NASDAQ-AAPL", "AAPL"},
 	} {
 		symbol, err := tdSymbol(domain.QuoteQuery{AssetType: test.asset, Instrument: mustInstrument(test.code)})
 		if err != nil || symbol != test.native {
@@ -200,12 +200,12 @@ func TestCurrencyPairSymbolMapping(t *testing.T) {
 	}
 	instrument, _ := domain.ParseInstrument("GLOBAL-CRYPTO-BTCUSDT")
 	instrument.Pair = &domain.CurrencyPair{Base: "BTC", Quote: "USDT"}
-	symbol, err := tdSymbol(domain.QuoteQuery{AssetType: domain.AssetCrypto, Instrument: instrument})
+	symbol, err := tdSymbol(domain.QuoteQuery{AssetType: domain.MustAssetType("crypto"), Instrument: instrument})
 	if err != nil || symbol != "BTC/USDT" {
 		t.Fatalf("configured pair mapping = %q, %v; want BTC/USDT", symbol, err)
 	}
 	instrument.Pair = nil
-	if _, err := tdSymbol(domain.QuoteQuery{AssetType: domain.AssetCrypto, Instrument: instrument}); err == nil {
+	if _, err := tdSymbol(domain.QuoteQuery{AssetType: domain.MustAssetType("crypto"), Instrument: instrument}); err == nil {
 		t.Fatal("missing parsed currency pair components should fail")
 	}
 }
@@ -214,7 +214,7 @@ func TestRequestAndResponseMapping(t *testing.T) {
 	var seen []*http.Request
 	server := newUpstream(t, map[string]any{"/time_series": map[string]any{"meta": map[string]any{}, "values": valuesRows([]string{"2026-01-05 00:00:00", "2026-01-06 00:00:00"})}}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "test-key"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-OTC-EURUSD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("forex"), "GLOBAL-OTC-EURUSD", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestRequestAndResponseMapping(t *testing.T) {
 func TestCryptoZoneUTC(t *testing.T) {
 	server := newUpstream(t, map[string]any{"/time_series": map[string]any{"values": valuesRows([]string{"2026-01-05 00:00:00"})}}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetCrypto, "GLOBAL-CRYPTO-BTCUSD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("crypto"), "GLOBAL-CRYPTO-BTCUSD", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +281,7 @@ func TestIntervalCodes(t *testing.T) {
 		"PT1H": "1h", "PT2H": "2h", "PT4H": "4h", "PT8H": "8h",
 		"P1D": "1day", "P1W": "1week", "P1M": "1month", // 月线，区别于分钟 PT1M
 	} {
-		if _, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-OTC-EURUSD", interval, domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
+		if _, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("forex"), "GLOBAL-OTC-EURUSD", interval, domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
 			t.Fatal(err)
 		}
 		if got := seen[len(seen)-1].URL.Query().Get("interval"); got != expected {
@@ -294,7 +294,7 @@ func TestUSStockMapping(t *testing.T) {
 	var seen []*http.Request
 	server := newUpstream(t, map[string]any{"/time_series": map[string]any{"values": []any{map[string]any{"datetime": "2026-01-05", "open": "1", "high": "1", "low": "1", "close": "1", "volume": "12345"}}}}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetStock, "US-NASDAQ-AAPL", "P1D", domain.AdjustQFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("stock"), "US-NASDAQ-AAPL", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func TestUSStockMapping(t *testing.T) {
 	}
 
 	// 夏令时（EDT=UTC-4）边界换算：北京 7 月 1 日零点 → 纽约 6 月 30 日 12:00
-	if _, err = adapter.FetchBars(context.Background(), barQuery(domain.AssetStock, "US-NASDAQ-AAPL", "P1D", domain.AdjustQFQ, beijing("2026-07-01T00:00:00+08:00"), beijing("2026-07-10T00:00:00+08:00"), 0, 500)); err != nil {
+	if _, err = adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("stock"), "US-NASDAQ-AAPL", "P1D", domain.MustAdjust("qfq"), beijing("2026-07-01T00:00:00+08:00"), beijing("2026-07-10T00:00:00+08:00"), 0, 500)); err != nil {
 		t.Fatal(err)
 	}
 	values = seen[len(seen)-1].URL.Query()
@@ -327,7 +327,7 @@ func TestUSStockMapping(t *testing.T) {
 	}
 
 	// adjust=none 显式映射（原始价；上游默认 splits，必须显式传参）
-	if _, err = adapter.FetchBars(context.Background(), barQuery(domain.AssetStock, "US-NASDAQ-AAPL", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
+	if _, err = adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("stock"), "US-NASDAQ-AAPL", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
 		t.Fatal(err)
 	}
 	if got := seen[len(seen)-1].URL.Query().Get("adjust"); got != "none" {
@@ -335,7 +335,7 @@ func TestUSStockMapping(t *testing.T) {
 	}
 
 	// 上游无后复权等价物：hfq 在 operation 二级路由拒绝
-	if _, err = adapter.FetchBars(context.Background(), barQuery(domain.AssetStock, "US-NASDAQ-AAPL", "P1D", domain.AdjustHFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
+	if _, err = adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("stock"), "US-NASDAQ-AAPL", "P1D", domain.MustAdjust("hfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("hfq not rejected: %v", err)
 	}
 }
@@ -344,17 +344,17 @@ func TestUSExchangeWhitelist(t *testing.T) {
 	server := newUpstream(t, map[string]any{"/time_series": map[string]any{"values": valuesRows([]string{"2026-01-05"})}}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
 	// ETF 复权同 stock 生效：qfq → adjust=all；NYSE 在白名单内
-	if _, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetETF, "US-NYSE-SPY", "P1D", domain.AdjustQFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
+	if _, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("etf"), "US-NYSE-SPY", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
 		t.Fatal(err)
 	}
 	// OTC（粉单）与 IEX 不在美股白名单：exchange 段校验明确拒绝
 	for _, instrument := range []string{"US-OTC-AABB", "US-IEX-AAC"} {
-		if _, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetStock, instrument, "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
+		if _, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("stock"), instrument, "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 			t.Fatalf("%s not rejected: %v", instrument, err)
 		}
 	}
 	// 股票能力仅声明 US 市场：CN-SSE 标的在二级路由拒绝
-	if _, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetStock, "CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
+	if _, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("CN stock not rejected: %v", err)
 	}
 }
@@ -363,7 +363,7 @@ func TestValuesOrderNormalizedAscending(t *testing.T) {
 	// 上游 values 默认倒序（最新在前），适配器必须统一升序输出
 	server := newUpstream(t, map[string]any{"/time_series": map[string]any{"values": valuesRows([]string{"2026-01-06 00:00:00", "2026-01-05 00:00:00"})}}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-OTC-EURUSD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("forex"), "GLOBAL-OTC-EURUSD", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func TestNoDataWindowAndErrors(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
-		batch, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-OTC-EURUSD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		batch, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("forex"), "GLOBAL-OTC-EURUSD", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		if err != nil || len(batch.Bars) != 0 || batch.Partial {
 			t.Fatalf("expected empty batch, got %+v err %v", batch, err)
 		}
@@ -403,7 +403,7 @@ func TestNoDataWindowAndErrors(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-OTC-EURUSD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("forex"), "GLOBAL-OTC-EURUSD", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		assertCode(t, err, domain.CodeUpstreamError)
 	})
 	t.Run("429", func(t *testing.T) {
@@ -413,7 +413,7 @@ func TestNoDataWindowAndErrors(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-OTC-EURUSD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("forex"), "GLOBAL-OTC-EURUSD", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		assertCode(t, err, domain.CodeUpstreamRateLimited)
 	})
 	t.Run("401 invalid api key", func(t *testing.T) {
@@ -423,14 +423,14 @@ func TestNoDataWindowAndErrors(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-OTC-EURUSD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("forex"), "GLOBAL-OTC-EURUSD", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		assertCode(t, err, domain.CodeUpstreamError)
 	})
 	t.Run("missing datetime loud", func(t *testing.T) {
 		// 缺少时间戳等身份字段 loud 失败
 		server := newUpstream(t, map[string]any{"/time_series": map[string]any{"values": []any{map[string]any{"open": "1", "high": "1", "low": "1", "close": "1"}}}}, nil)
 		adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-OTC-EURUSD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("forex"), "GLOBAL-OTC-EURUSD", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		assertCode(t, err, domain.CodeUpstreamError)
 	})
 }
@@ -443,7 +443,7 @@ func TestPartialWhenWindowNotCovered(t *testing.T) {
 	}
 	server := newUpstream(t, map[string]any{"/time_series": map[string]any{"values": rows}}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-OTC-EURUSD", "PT1M", domain.AdjustNone, beijing("2026-01-05T00:00:00+08:00"), beijing("2026-01-20T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("forex"), "GLOBAL-OTC-EURUSD", "PT1M", domain.MustAdjust("none"), beijing("2026-01-05T00:00:00+08:00"), beijing("2026-01-20T00:00:00+08:00"), 0, 500))
 	if err != nil || !batch.Partial {
 		t.Fatalf("partial expected, err %v", err)
 	}
@@ -457,7 +457,7 @@ func TestQuoteAndStreamOverWebSocket(t *testing.T) {
 	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
 	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
 	defer adapter.Close()
-	query := domain.QuoteQuery{AssetType: domain.AssetForex, Instrument: mustInstrument("GLOBAL-OTC-EURUSD"), Variant: "twelvedata"}
+	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: mustInstrument("GLOBAL-OTC-EURUSD"), Variant: "twelvedata"}
 
 	// 冷订阅快照：等待首包 price 事件
 	quote, err := adapter.FetchQuote(context.Background(), query)
@@ -512,7 +512,7 @@ func TestCryptoPriceEventMapping(t *testing.T) {
 	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8, TwelvedataFirstSnapshotTimeout: 2 * time.Second}, "http://unused", server.Client())
 	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
 	defer adapter.Close()
-	result, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetCrypto, Instrument: mustInstrument("GLOBAL-CRYPTO-BTCUSD"), Variant: "twelvedata"})
+	result, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("crypto"), Instrument: mustInstrument("GLOBAL-CRYPTO-BTCUSD"), Variant: "twelvedata"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -546,12 +546,12 @@ func TestQuoteContractViolationsAndRouting(t *testing.T) {
 	}
 	// quotes 能力仅声明 forex/crypto：股票快照请求在二级路由拒绝
 	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, "http://unused", http.DefaultClient)
-	_, err = adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetStock, Instrument: mustInstrument("CN-SSE-600000"), Variant: "twelvedata"})
+	_, err = adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: mustInstrument("CN-SSE-600000"), Variant: "twelvedata"})
 	if err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("stock quote not rejected: %v", err)
 	}
 	// 外汇必须使用 OTC 命名空间：exchange 段不符时映射层明确拒绝
-	_, err = adapter.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-CRYPTO-EURUSD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	_, err = adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("forex"), "GLOBAL-CRYPTO-EURUSD", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("wrong namespace not rejected: %v", err)
 	}
@@ -565,7 +565,7 @@ func TestQuoteNotReadyTimeout(t *testing.T) {
 	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8, TwelvedataFirstSnapshotTimeout: 200 * time.Millisecond}, "http://unused", server.Client())
 	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
 	defer adapter.Close()
-	_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetForex, Instrument: mustInstrument("GLOBAL-OTC-EURUSD"), Variant: "twelvedata"})
+	_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: mustInstrument("GLOBAL-OTC-EURUSD"), Variant: "twelvedata"})
 	var domainErr *domain.Error
 	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeQuoteNotReady || domainErr.HTTPStatus != 408 {
 		t.Fatalf("expected 408 QUOTE_NOT_READY, got %v", err)
@@ -727,7 +727,7 @@ func receiveEvent(t *testing.T, ctx context.Context, events <-chan domain.Stream
 
 func TestMissingAPIKey(t *testing.T) {
 	adapter := NewWithClient(testManifest(t), config.Settings{}, "http://unused", http.DefaultClient)
-	_, err := adapter.FetchBars(context.Background(), barQuery(domain.AssetForex, "GLOBAL-OTC-EURUSD", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	_, err := adapter.FetchBars(context.Background(), barQuery(domain.MustAssetType("forex"), "GLOBAL-OTC-EURUSD", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	var domainErr *domain.Error
 	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeProviderNotImplemented {
 		t.Fatalf("expected PROVIDER_NOT_IMPLEMENTED, got %v", err)

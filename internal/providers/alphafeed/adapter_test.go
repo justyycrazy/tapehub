@@ -28,7 +28,7 @@ func testManifest(t *testing.T) providers.Manifest {
 
 func query(instrument, interval string, adjust domain.Adjust, start, end time.Time, offset, limit int) domain.BarQuery {
 	parsed, _ := domain.ParseInstrument(instrument)
-	return domain.BarQuery{AssetType: domain.AssetStock, Instrument: parsed, Interval: interval, Start: start, End: end, Adjust: adjust, Variant: "alphafeed", Offset: offset, Limit: limit}
+	return domain.BarQuery{AssetType: domain.MustAssetType("stock"), Instrument: parsed, Interval: interval, Start: start, End: end, Adjust: adjust, Variant: "alphafeed", Offset: offset, Limit: limit}
 }
 
 func beijing(value string) time.Time {
@@ -99,7 +99,7 @@ func TestRequestMapping(t *testing.T) {
 	var seen []*http.Request
 	server := newUpstream(t, map[string]any{"/v1/klines": klinesPayload([]string{"2026-01-05"}, false)}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "test-key"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.AdjustQFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,14 +126,14 @@ func TestPeriodAndAdjustCodes(t *testing.T) {
 	server := newUpstream(t, map[string]any{"/v1/klines": klinesPayload([]string{"2026-01-05"}, false)}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
 	for interval, expected := range map[string]string{"P1W": "1w", "P1M": "1M"} {
-		if _, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", interval, domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
+		if _, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", interval, domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
 			t.Fatal(err)
 		}
 		if got := seen[len(seen)-1].URL.Query().Get("period"); got != expected {
 			t.Fatalf("period %s = %s, want %s", interval, got, expected)
 		}
 	}
-	if _, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.AdjustHFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
+	if _, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("hfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
 		t.Fatal(err)
 	}
 	if got := seen[len(seen)-1].URL.Query().Get("adjust"); got != "backward" {
@@ -146,7 +146,7 @@ func TestMinutePeriodsRejectedByOperationRouting(t *testing.T) {
 	adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, "http://unused", http.DefaultClient)
 	for _, interval := range []string{"PT1M", "PT5M", "PT10M", "PT15M", "PT30M", "PT1H"} {
 		parsed, _ := domain.ParseInstrument("CN-SSE-600519")
-		_, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.AssetStock, Instrument: parsed, Interval: interval, Start: beijing("2026-01-01T00:00:00+08:00"), End: beijing("2026-01-10T00:00:00+08:00"), Adjust: domain.AdjustQFQ, Variant: "alphafeed", Limit: 500})
+		_, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.MustAssetType("stock"), Instrument: parsed, Interval: interval, Start: beijing("2026-01-01T00:00:00+08:00"), End: beijing("2026-01-10T00:00:00+08:00"), Adjust: domain.MustAdjust("qfq"), Variant: "alphafeed", Limit: 500})
 		if err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 			t.Fatalf("interval %s not rejected: %v", interval, err)
 		}
@@ -161,7 +161,7 @@ func TestSymbolSuffixes(t *testing.T) {
 		"CN-SSE-600519": "600519.SH", "CN-SZSE-000001": "000001.SZ", "CN-BSE-920047": "920047.BJ",
 		"HK-HKEX-00700": "00700.HK", "US-NASDAQ-AAPL": "AAPL.US", "US-NYSE-IBM": "IBM.US",
 	} {
-		if _, err := adapter.FetchBars(context.Background(), query(code, "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
+		if _, err := adapter.FetchBars(context.Background(), query(code, "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
 			t.Fatal(err)
 		}
 		if got := seen[len(seen)-1].URL.Query().Get("symbol"); got != expected {
@@ -169,7 +169,7 @@ func TestSymbolSuffixes(t *testing.T) {
 		}
 	}
 	// Provider 范围外的 CN 交易所（如中证 CSI）映射层拒绝
-	if _, err := adapter.FetchBars(context.Background(), query("CN-CSI-000905", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
+	if _, err := adapter.FetchBars(context.Background(), query("CN-CSI-000905", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("CN-CSI not rejected: %v", err)
 	}
 }
@@ -177,7 +177,7 @@ func TestSymbolSuffixes(t *testing.T) {
 func TestResponseMappingWithExtensions(t *testing.T) {
 	server := newUpstream(t, map[string]any{"/v1/klines": klinesPayload([]string{"2026-01-05", "2026-01-06"}, true)}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.AdjustQFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil || len(batch.Bars) != 2 {
 		t.Fatalf("unexpected batch %+v err %v", batch, err)
 	}
@@ -194,7 +194,7 @@ func TestPre1970TimestampMapping(t *testing.T) {
 	// 1970 前负毫秒时间戳映射（纪元算术）
 	server := newUpstream(t, map[string]any{"/v1/klines": klinesPayload([]string{"1960-06-15", "1960-06-16"}, false)}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query("US-NASDAQ-IBM", "P1D", domain.AdjustNone, beijing("1960-01-01T00:00:00+08:00"), beijing("1961-01-01T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query("US-NASDAQ-IBM", "P1D", domain.MustAdjust("none"), beijing("1960-01-01T00:00:00+08:00"), beijing("1961-01-01T00:00:00+08:00"), 0, 500))
 	if err != nil || len(batch.Bars) != 2 {
 		t.Fatalf("unexpected batch %+v err %v", batch, err)
 	}
@@ -209,7 +209,7 @@ func TestMissingValuesAreNull(t *testing.T) {
 	payload["data"].(map[string]any)["volume"] = []any{"not-a-number"}
 	server := newUpstream(t, map[string]any{"/v1/klines": payload}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestClosedIntervalFilterAndPagination(t *testing.T) {
 	// 上游返回窗口外数据 + 窗口内数据，适配器按 [start, end] 精确复核
 	server := newUpstream(t, map[string]any{"/v1/klines": klinesPayload([]string{"2025-12-31", "2026-01-02", "2026-01-03", "2026-02-01"}, false)}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-31T00:00:00+08:00"), 1, 1))
+	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-31T00:00:00+08:00"), 1, 1))
 	if err != nil || batch.Offset != 1 || len(batch.Bars) != 1 {
 		t.Fatalf("unexpected batch %+v err %v", batch, err)
 	}
@@ -250,7 +250,7 @@ func TestPartialWhenUpstreamLimitReached(t *testing.T) {
 	}
 	server := newUpstream(t, map[string]any{"/v1/klines": map[string]any{"data": columns}}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-02-01T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-02-01T00:00:00+08:00"), 0, 500))
 	if err != nil || !batch.Partial {
 		t.Fatalf("partial expected, err %v", err)
 	}
@@ -272,7 +272,7 @@ func TestEmptyColumnarBatchAndInvalidSymbolFingerprints(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			server := newUpstream(t, map[string]any{"/v1/klines": testCase.payload}, nil)
 			adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
-			batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+			batch, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 			if testCase.wantErr {
 				if err == nil || !strings.Contains(err.Error(), domain.CodeUpstreamError) {
 					t.Fatalf("expected UPSTREAM_ERROR, got %v", err)
@@ -302,7 +302,7 @@ func TestRateLimitAndErrorResponses(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		if assertCode(t, err, domain.CodeUpstreamRateLimited).Details["retry_after_ms"] != int64(250) {
 			t.Fatalf("retry_after_ms missing: %+v", err)
 		}
@@ -314,7 +314,7 @@ func TestRateLimitAndErrorResponses(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		assertCode(t, err, domain.CodeUpstreamError)
 	})
 	t.Run("non-JSON", func(t *testing.T) {
@@ -323,7 +323,7 @@ func TestRateLimitAndErrorResponses(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		assertCode(t, err, domain.CodeUpstreamError)
 	})
 }
@@ -333,7 +333,7 @@ func TestQuoteMapping(t *testing.T) {
 	server := newUpstream(t, map[string]any{"/v1/quotes": quotePayload()}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
 	parsed, _ := domain.ParseInstrument("CN-SSE-600519")
-	result, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetStock, Instrument: parsed, Variant: "alphafeed"})
+	result, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: parsed, Variant: "alphafeed"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +381,7 @@ func TestQuoteContractViolations(t *testing.T) {
 			server := newUpstream(t, map[string]any{"/v1/quotes": testCase.payload}, nil)
 			adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
 			parsed, _ := domain.ParseInstrument("CN-SSE-600519")
-			_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetStock, Instrument: parsed, Variant: "alphafeed"})
+			_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: parsed, Variant: "alphafeed"})
 			if err == nil || !strings.Contains(err.Error(), domain.CodeUpstreamError) {
 				t.Fatalf("expected UPSTREAM_ERROR, got %v", err)
 			}
@@ -391,7 +391,7 @@ func TestQuoteContractViolations(t *testing.T) {
 
 func TestMissingAPIKey(t *testing.T) {
 	adapter := NewWithClient(testManifest(t), config.Settings{}, "http://unused", http.DefaultClient)
-	_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.AdjustQFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	var domainErr *domain.Error
 	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeProviderNotImplemented {
 		t.Fatalf("expected PROVIDER_NOT_IMPLEMENTED, got %v", err)

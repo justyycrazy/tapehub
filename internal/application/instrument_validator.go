@@ -25,6 +25,20 @@ func (r *InstrumentResolver) ValidateInstrument(instrument domain.Instrument, as
 	return err
 }
 
+func (r *InstrumentResolver) SupportsStandardAsset(market string, asset domain.AssetType) bool {
+	prefix := market + "-"
+	for key, assets := range r.rules.standardInstruments {
+		if strings.HasPrefix(key, prefix) && assets[asset] {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *InstrumentResolver) SupportsStandardCombination(market, exchange string, asset domain.AssetType) bool {
+	return r.rules.standardInstruments[market+"-"+exchange][asset]
+}
+
 func (r *InstrumentResolver) validateInstrument(instrument domain.Instrument, asset domain.AssetType) (*domain.CurrencyPair, error) {
 	key := instrument.Market + "-" + instrument.Exchange
 	if !r.rules.standardInstruments[key][asset] {

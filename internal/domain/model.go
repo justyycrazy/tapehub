@@ -11,55 +11,70 @@ var Beijing = time.FixedZone("CST", 8*60*60)
 
 type AssetType string
 
-const (
-	AssetETF             AssetType = "etf"
-	AssetIndex           AssetType = "index"
-	AssetStock           AssetType = "stock"
-	AssetContract        AssetType = "contract"
-	AssetContinuous      AssetType = "continuous"
-	AssetWeightedIndex   AssetType = "weighted-index"
-	AssetCommodityOption AssetType = "commodity-option"
-	AssetIndexOption     AssetType = "index-option"
-	AssetETFOption       AssetType = "etf-option"
-	AssetForex           AssetType = "forex"
-	AssetCrypto          AssetType = "crypto"
-)
-
-var assetTypes = map[AssetType]bool{
-	AssetETF: true, AssetIndex: true, AssetStock: true, AssetContract: true,
-	AssetContinuous: true, AssetWeightedIndex: true, AssetCommodityOption: true,
-	AssetIndexOption: true, AssetETFOption: true, AssetForex: true, AssetCrypto: true,
+var assetTypes = map[AssetType]struct{}{
+	"etf": {}, "index": {}, "stock": {}, "contract": {},
+	"continuous": {}, "weighted-index": {}, "commodity-option": {},
+	"index-option": {}, "etf-option": {}, "forex": {}, "crypto": {},
 }
 
 func ParseAssetType(value string) (AssetType, error) {
 	asset := AssetType(value)
-	if !assetTypes[asset] {
+	if _, ok := assetTypes[asset]; !ok {
 		return "", fmt.Errorf("unknown asset_type %q", value)
 	}
 	return asset, nil
 }
 
+func MustAssetType(value string) AssetType {
+	asset, err := ParseAssetType(value)
+	if err != nil {
+		panic(err)
+	}
+	return asset
+}
+
 type DataType string
 
-const (
-	DataBars   DataType = "bars"
-	DataQuotes DataType = "quotes"
-)
+var dataTypes = map[DataType]struct{}{
+	"bars": {}, "quotes": {},
+}
+
+func ParseDataType(value string) (DataType, error) {
+	dataType := DataType(value)
+	if _, ok := dataTypes[dataType]; !ok {
+		return "", fmt.Errorf("unknown data_type %q", value)
+	}
+	return dataType, nil
+}
+
+func MustDataType(value string) DataType {
+	dataType, err := ParseDataType(value)
+	if err != nil {
+		panic(err)
+	}
+	return dataType
+}
 
 type Adjust string
 
-const (
-	AdjustNone Adjust = "none"
-	AdjustQFQ  Adjust = "qfq"
-	AdjustHFQ  Adjust = "hfq"
-)
+var adjustments = map[Adjust]struct{}{
+	"none": {}, "qfq": {}, "hfq": {},
+}
 
 func ParseAdjust(value string) (Adjust, error) {
 	adjust := Adjust(value)
-	if adjust != AdjustNone && adjust != AdjustQFQ && adjust != AdjustHFQ {
+	if _, ok := adjustments[adjust]; !ok {
 		return "", fmt.Errorf("unknown adjust %q", value)
 	}
 	return adjust, nil
+}
+
+func MustAdjust(value string) Adjust {
+	adjust, err := ParseAdjust(value)
+	if err != nil {
+		panic(err)
+	}
+	return adjust
 }
 
 var instrumentRE = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]{0,7})-([A-Za-z][A-Za-z0-9]{0,15})-([A-Za-z0-9/][A-Za-z0-9/._-]{0,31})$`)
@@ -84,7 +99,13 @@ func ParseInstrument(value string) (Instrument, error) {
 	return Instrument{Market: strings.ToUpper(match[1]), Exchange: strings.ToUpper(match[2]), Symbol: strings.ToUpper(match[3])}, nil
 }
 
-func (i Instrument) Code() string   { return i.Market + "-" + i.Exchange + "-" + i.Symbol }
+func FormatInstrumentCode(market, exchange, symbol string) string {
+	return market + "-" + exchange + "-" + symbol
+}
+
+func (i Instrument) Code() string {
+	return FormatInstrumentCode(i.Market, i.Exchange, i.Symbol)
+}
 func (i Instrument) String() string { return i.Code() }
 
 type BarQuery struct {

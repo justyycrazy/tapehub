@@ -85,7 +85,7 @@ func TestSignatures(t *testing.T) {
 
 func TestRequestMapping(t *testing.T) {
 	instrument, _ := domain.ParseInstrument("US-NASDAQ-AAPL")
-	query := domain.BarQuery{AssetType: domain.AssetStock, Instrument: instrument, Interval: "PT5M", Start: time.Date(2026, 1, 1, 0, 0, 0, 0, domain.Beijing), End: time.Date(2026, 1, 2, 0, 0, 0, 0, domain.Beijing), Adjust: domain.AdjustQFQ}
+	query := domain.BarQuery{AssetType: domain.MustAssetType("stock"), Instrument: instrument, Interval: "PT5M", Start: time.Date(2026, 1, 1, 0, 0, 0, 0, domain.Beijing), End: time.Date(2026, 1, 2, 0, 0, 0, 0, domain.Beijing), Adjust: domain.MustAdjust("qfq")}
 	request, err := BuildBarRequest("history_kline", query, "")
 	if err != nil {
 		t.Fatal(err)
@@ -97,13 +97,13 @@ func TestRequestMapping(t *testing.T) {
 		t.Fatalf("unexpected query %s", request.RawQuery)
 	}
 	hk, _ := domain.ParseInstrument("HK-HKEX-700")
-	code, err := Code(domain.AssetStock, hk)
+	code, err := Code(domain.MustAssetType("stock"), hk)
 	if err != nil || code != "HK.00700" {
 		t.Fatalf("unexpected HK code %s: %v", code, err)
 	}
 	for _, exchange := range []string{"AMEX", "OTC", "IEX"} {
 		us, _ := domain.ParseInstrument("US-" + exchange + "-AAPL")
-		if _, err := Code(domain.AssetStock, us); err == nil {
+		if _, err := Code(domain.MustAssetType("stock"), us); err == nil {
 			t.Errorf("%s should be rejected", exchange)
 		}
 	}
@@ -130,18 +130,45 @@ func TestFetchBarsAndQuote(t *testing.T) {
 	instrument, _ := domain.ParseInstrument("CN-SSE-600000")
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, domain.Beijing)
 	end := time.Date(2026, 1, 2, 0, 0, 0, 0, domain.Beijing)
-	batch, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.AssetStock, Instrument: instrument, Interval: "PT1M", Start: start, End: end, Adjust: domain.AdjustQFQ, Variant: "futunn", Limit: 500})
+	batch, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.MustAssetType("stock"), Instrument: instrument, Interval: "PT1M", Start: start, End: end, Adjust: domain.MustAdjust("qfq"), Variant: "futunn", Limit: 500})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(batch.Bars) != 1 || *batch.Bars[0].Volume != 100 {
 		t.Fatalf("unexpected bars %+v", batch.Bars)
 	}
-	quote, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetStock, Instrument: instrument, Variant: "futunn"})
+	quote, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: instrument, Variant: "futunn"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if *quote.LastPrice != 10.2 || quote.Extensions["suspension"] != false {
 		t.Fatalf("unexpected quote %+v", quote)
+	}
+}
+
+func TestCNExchangeMappings(t *testing.T) {
+	tests := []struct {
+		asset domain.AssetType
+		code  string
+		want  string
+	}{
+		{domain.MustAssetType("stock"), "CN-SSE-600000", "SH.600000"},
+		{domain.MustAssetType("stock"), "CN-SZSE-000001", "SZ.000001"},
+		{domain.MustAssetType("stock"), "CN-BSE-920001", "BJ.920001"},
+		{domain.MustAssetType("index"), "CN-SSE-000001", "SH.000001"},
+		{domain.MustAssetType("index"), "CN-SZSE-399001", "SZ.399001"},
+		{domain.MustAssetType("index"), "CN-BSE-899001", "BJ.899001"},
+		{domain.MustAssetType("etf"), "CN-SSE-510050", "SH.510050"},
+		{domain.MustAssetType("etf"), "CN-SZSE-159001", "SZ.159001"},
+	}
+	for _, test := range tests {
+		instrument, err := domain.ParseInstrument(test.code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		actual, err := Code(test.asset, instrument)
+		if err != nil || actual != test.want {
+			t.Errorf("%s = %q, %v; want %q", test.code, actual, err, test.want)
+		}
 	}
 }

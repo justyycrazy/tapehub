@@ -2,6 +2,7 @@ package application
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/YYCrazy/tapehub/internal/domain"
 	"github.com/YYCrazy/tapehub/internal/providers"
@@ -18,12 +19,42 @@ func NewProviderRouter(registry *providers.Registry) *ProviderRouter {
 	return &ProviderRouter{registry: registry}
 }
 
+func ValidateCatalogNamespaces(instruments *InstrumentResolver, manifests []providers.Manifest, routing providers.RoutingConfig) error {
+	for _, manifest := range manifests {
+		for capabilityIndex, capability := range manifest.Capabilities {
+			for _, market := range capability.Markets {
+				for _, asset := range capability.AssetTypes {
+					if !instruments.SupportsStandardAsset(market, asset) {
+						return fmt.Errorf("provider %s capabilities[%d] declares non-standard %s/%s", manifest.Provider, capabilityIndex, market, asset)
+					}
+					for _, exchange := range capability.Exchanges[market] {
+						if !instruments.SupportsStandardCombination(market, exchange, asset) {
+							return fmt.Errorf("provider %s capabilities[%d] declares non-standard %s/%s/%s", manifest.Provider, capabilityIndex, market, exchange, asset)
+						}
+					}
+				}
+			}
+			for market := range capability.Exchanges {
+				if !slices.Contains(capability.Markets, market) {
+					return fmt.Errorf("provider %s capabilities[%d] exchanges references undeclared market %s", manifest.Provider, capabilityIndex, market)
+				}
+			}
+		}
+	}
+	for index, entry := range routing.Defaults {
+		if !instruments.SupportsStandardAsset(entry.Match.Market, entry.Match.AssetType) {
+			return fmt.Errorf("routing defaults[%d] declares non-standard %s/%s", index, entry.Match.Market, entry.Match.AssetType)
+		}
+	}
+	return nil
+}
+
 func (r *ProviderRouter) SelectBars(query domain.BarQuery) (Selection, error) {
 	variant := query.Variant
-	return r.selectProvider(query.Provider, domain.DataBars, query.Instrument, query.AssetType, &query.Interval, &query.Adjust, variant)
+	return r.selectProvider(query.Provider, domain.MustDataType("bars"), query.Instrument, query.AssetType, &query.Interval, &query.Adjust, variant)
 }
 func (r *ProviderRouter) SelectQuote(query domain.QuoteQuery) (Selection, error) {
-	return r.selectProvider(query.Provider, domain.DataQuotes, query.Instrument, query.AssetType, nil, nil, query.Variant)
+	return r.selectProvider(query.Provider, domain.MustDataType("quotes"), query.Instrument, query.AssetType, nil, nil, query.Variant)
 }
 
 func (r *ProviderRouter) selectProvider(requested string, dataType domain.DataType, instrument domain.Instrument, asset domain.AssetType, interval *string, adjust *domain.Adjust, variant string) (Selection, error) {
@@ -49,7 +80,7 @@ func (r *ProviderRouter) selectProvider(requested string, dataType domain.DataTy
 		if resolvedVariant == "" {
 			resolvedVariant = record.Manifest.DefaultVariantFor(asset)
 		}
-		if _, ok := providers.ResolveOperation(record.Manifest, dataType, instrument.Market, asset, interval, adjust, resolvedVariant); !ok {
+		if _, ok := providers.ResolveOperation(record.Manifest, dataType, instrument.Market, instrument.Exchange, asset, interval, adjust, resolvedVariant); !ok {
 			return Selection{}, domain.NewError(domain.CodeUnsupportedCapability, "Requested capability is not supported by the provider.", 422, map[string]any{"provider": requested})
 		}
 		return Selection{Record: record, Variant: resolvedVariant}, nil
@@ -63,7 +94,7 @@ func (r *ProviderRouter) selectProvider(requested string, dataType domain.DataTy
 		if resolvedVariant == "" {
 			resolvedVariant = record.Manifest.DefaultVariantFor(asset)
 		}
-		if _, ok := providers.ResolveOperation(record.Manifest, dataType, instrument.Market, asset, interval, adjust, resolvedVariant); ok {
+		if _, ok := providers.ResolveOperation(record.Manifest, dataType, instrument.Market, instrument.Exchange, asset, interval, adjust, resolvedVariant); ok {
 			return Selection{Record: record, Variant: resolvedVariant}, nil
 		}
 	}

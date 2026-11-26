@@ -26,6 +26,32 @@ func NewWithClient(manifest providers.Manifest, settings config.Settings, baseUR
 	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client}
 }
 
+func (a *Adapter) ValidateOperation(match providers.Operation) error {
+	dataType, operation := match.Match.DataType, match.Operation
+	switch dataType {
+	case domain.MustDataType("bars"):
+		if definition, ok := barOperations[operation]; ok {
+			if match.Match.Interval == nil || *match.Match.Interval != "P1D" {
+				return domain.Unsupported("ths", "ths only supports P1D")
+			}
+			if definition.stockAdjust {
+				if match.Match.Adjust == nil {
+					return domain.Unsupported("ths", "ths stock history requires adjust")
+				}
+				if _, ok := adjustCodes[*match.Match.Adjust]; !ok {
+					return domain.Unsupported("ths", "ths does not support adjust "+string(*match.Match.Adjust))
+				}
+			}
+			return nil
+		}
+	case domain.MustDataType("quotes"):
+		if _, ok := quotePaths[operation]; ok && match.Match.Interval == nil && match.Match.Adjust == nil {
+			return nil
+		}
+	}
+	return domain.Unsupported("ths", "ths has no "+string(dataType)+" operation "+operation)
+}
+
 func (a *Adapter) ready() error {
 	if a.settings.THSAPIKey == "" {
 		return domain.NewError(domain.CodeProviderNotImplemented, "ths API key is not configured.", 501, map[string]any{"provider": "ths", "setting": "TAPEHUB_THS_API_KEY"})
@@ -37,7 +63,7 @@ func (a *Adapter) resolveBars(query domain.BarQuery) (string, error) {
 	if variant == "" {
 		variant = a.manifest.DefaultVariant
 	}
-	operation, ok := providers.ResolveOperation(a.manifest, domain.DataBars, query.Instrument.Market, query.AssetType, &query.Interval, &query.Adjust, variant)
+	operation, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("bars"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, &query.Interval, &query.Adjust, variant)
 	if !ok {
 		return "", domain.Unsupported("ths", "Requested capability is not supported by ths.")
 	}
@@ -48,7 +74,7 @@ func (a *Adapter) resolveQuote(query domain.QuoteQuery) (string, error) {
 	if variant == "" {
 		variant = a.manifest.DefaultVariant
 	}
-	operation, ok := providers.ResolveOperation(a.manifest, domain.DataQuotes, query.Instrument.Market, query.AssetType, nil, nil, variant)
+	operation, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("quotes"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, nil, nil, variant)
 	if !ok {
 		return "", domain.Unsupported("ths", "Requested capability is not supported by ths.")
 	}

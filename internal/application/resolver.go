@@ -92,10 +92,10 @@ func (r *InstrumentResolver) Resolve(input, assetHint, exchangeHint string) Reso
 			switch alias.Generator {
 			case "us-stock":
 				for _, exchange := range r.rules.usStock.exchanges {
-					add(alias.Market+"-"+exchange+"-"+symbol, asset(r.rules.usStock.asset))
+					add(domain.FormatInstrumentCode(alias.Market, exchange, symbol), asset(r.rules.usStock.asset))
 				}
 			case "hk-stock":
-				add(alias.Market+"-"+alias.Exchange+"-"+leftPad(symbol, r.rules.hkStock.symbolWidth), asset(r.rules.hkStock.asset))
+				add(domain.FormatInstrumentCode(alias.Market, alias.Exchange, leftPad(symbol, r.rules.hkStock.symbolWidth)), asset(r.rules.hkStock.asset))
 			case "cn-security":
 				r.addCN(symbol, alias.Exchange, add)
 			}
@@ -116,7 +116,7 @@ func (r *InstrumentResolver) Resolve(input, assetHint, exchangeHint string) Reso
 		if r.rules.cnSecurity.pattern.MatchString(value) {
 			r.addCN(value, "", add)
 		} else if len(value) <= r.rules.hkStock.maxDigits {
-			add(r.rules.hkStock.market+"-"+r.rules.hkStock.exchange+"-"+leftPad(value, r.rules.hkStock.symbolWidth), asset(r.rules.hkStock.asset))
+			add(domain.FormatInstrumentCode(r.rules.hkStock.market, r.rules.hkStock.exchange, leftPad(value, r.rules.hkStock.symbolWidth)), asset(r.rules.hkStock.asset))
 		}
 		return result
 	}
@@ -124,23 +124,23 @@ func (r *InstrumentResolver) Resolve(input, assetHint, exchangeHint string) Reso
 		product := namedCapture(r.rules.derivatives.continuous, match, "product")
 		if exchange, ok := r.rules.futuresProducts[product]; ok {
 			inferred := r.continuousAssetForHint(assetHint)
-			add(r.rules.derivatives.futuresMarket+"-"+exchange+"-"+value, asset(inferred))
+			add(domain.FormatInstrumentCode(r.rules.derivatives.futuresMarket, exchange, value), asset(inferred))
 		}
 	}
 	if match := r.rules.derivatives.contract.FindStringSubmatch(value); match != nil {
 		product := namedCapture(r.rules.derivatives.contract, match, "product")
 		if exchange, ok := r.rules.futuresProducts[product]; ok {
-			add(r.rules.derivatives.futuresMarket+"-"+exchange+"-"+value, asset(r.rules.derivatives.contractAsset))
+			add(domain.FormatInstrumentCode(r.rules.derivatives.futuresMarket, exchange, value), asset(r.rules.derivatives.contractAsset))
 		}
 	}
 	if r.rules.usStock.bareWithExchange && containsExchange(r.rules.usStock.exchanges, exchangeHint) && r.rules.usStock.pattern.MatchString(value) {
-		add(r.rules.usStock.market+"-"+exchangeHint+"-"+value, asset(r.rules.usStock.asset))
+		add(domain.FormatInstrumentCode(r.rules.usStock.market, exchangeHint, value), asset(r.rules.usStock.asset))
 	}
 	if currencyPairMatches(r.rules.forex, value) {
-		add(r.rules.forex.market+"-"+r.rules.forex.exchange+"-"+value, asset(r.rules.forex.asset))
+		add(domain.FormatInstrumentCode(r.rules.forex.market, r.rules.forex.exchange, value), asset(r.rules.forex.asset))
 	}
 	if currencyPairMatches(r.rules.crypto, value) {
-		add(r.rules.crypto.market+"-"+r.rules.crypto.exchange+"-"+value, asset(r.rules.crypto.asset))
+		add(domain.FormatInstrumentCode(r.rules.crypto.market, r.rules.crypto.exchange, value), asset(r.rules.crypto.asset))
 	}
 	return result
 }
@@ -245,7 +245,7 @@ func (r *InstrumentResolver) addCN(value, fixedExchange string, add func(string,
 				continue
 			}
 			asset := domain.AssetType(candidate.AssetType)
-			add(r.rules.cnSecurity.market+"-"+candidate.Exchange+"-"+value, &asset)
+			add(domain.FormatInstrumentCode(r.rules.cnSecurity.market, candidate.Exchange, value), &asset)
 		}
 		return
 	}

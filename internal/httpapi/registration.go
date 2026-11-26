@@ -16,6 +16,7 @@ type adapterRegistrationRequest struct {
 	InstanceID      string `json:"instance_id"`
 	BaseURL         string `json:"base_url"`
 	ProtocolVersion string `json:"protocol_version"`
+	ManifestDigest  string `json:"manifest_digest"`
 }
 
 type adapterSessionRequest struct {
@@ -35,18 +36,14 @@ func (s *Server) registerAdapter(writer http.ResponseWriter, request *http.Reque
 		return
 	}
 	session, err := remote.Register(request.Context(), providers.AdapterRegistration{
-		InstanceID: payload.InstanceID, BaseURL: payload.BaseURL, ProtocolVersion: payload.ProtocolVersion,
+		InstanceID: payload.InstanceID, BaseURL: payload.BaseURL, ProtocolVersion: payload.ProtocolVersion, ManifestDigest: payload.ManifestDigest,
 	}, s.settings.AdapterHeartbeatInterval, s.settings.AdapterLease)
 	if err != nil {
 		writeError(writer, request, err)
 		return
 	}
 	s.logger.Info("adapter registered", "provider", payload.Provider)
-	writeJSON(writer, http.StatusOK, map[string]any{
-		"registration_id":            session.RegistrationID,
-		"heartbeat_interval_seconds": session.HeartbeatInterval.Seconds(),
-		"lease_seconds":              session.Lease.Seconds(),
-	})
+	writeJSON(writer, http.StatusOK, providers.NewAdapterSessionResponse(session))
 }
 
 func (s *Server) heartbeatAdapter(writer http.ResponseWriter, request *http.Request) {

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/YYCrazy/tapehub/internal/contract"
 	"github.com/YYCrazy/tapehub/internal/domain"
 	"github.com/YYCrazy/tapehub/internal/providers"
 )
@@ -24,6 +25,9 @@ type Adapter struct {
 	streamClient                  *http.Client
 	registrationClient            *http.Client
 	registrationValidationTimeout time.Duration
+	expectedManifestDigest        string
+	contractStatus                string
+	contractReason                string
 	streamQueueSize               int
 	streamOpenTimeout             time.Duration
 	streamReconnectBackoff        time.Duration
@@ -35,43 +39,6 @@ type Adapter struct {
 	instanceID                    string
 	registrationID                string
 	expiresAt                     time.Time
-}
-
-type barRequest struct {
-	Operation  string `json:"operation"`
-	AssetType  string `json:"asset_type"`
-	Instrument string `json:"instrument"`
-	Interval   string `json:"interval"`
-	Start      string `json:"start"`
-	End        string `json:"end"`
-	Adjust     string `json:"adjust"`
-	Variant    string `json:"variant"`
-}
-
-type quoteRequest struct {
-	Operation  string `json:"operation"`
-	AssetType  string `json:"asset_type"`
-	Instrument string `json:"instrument"`
-	Variant    string `json:"variant"`
-}
-
-type barsResponse struct {
-	Bars       []domain.Bar `json:"bars"`
-	SourceTime *time.Time   `json:"source_time"`
-	Partial    bool         `json:"partial"`
-}
-
-type quoteResponse struct {
-	Quote domain.Quote `json:"quote"`
-}
-
-type errorEnvelope struct {
-	Error struct {
-		Code      string         `json:"code"`
-		Message   string         `json:"message"`
-		RequestID string         `json:"request_id"`
-		Details   map[string]any `json:"details"`
-	} `json:"error"`
 }
 
 func New(provider string, manifest providers.Manifest, timeout time.Duration, streamQueueSize ...int) *Adapter {
@@ -99,6 +66,7 @@ func NewWithClient(provider string, manifest providers.Manifest, client *http.Cl
 	return &Adapter{
 		provider: provider, manifest: manifest, client: client,
 		streamClient: &streamClient, registrationClient: &registrationClient, registrationValidationTimeout: 3 * time.Second,
+		expectedManifestDigest: contract.ManifestDigest(manifest), contractStatus: providers.RemoteContractUnverified,
 		streamQueueSize: queueSize, streamOpenTimeout: openTimeout,
 		streamReconnectBackoff: defaultStreamReconnectBackoff, streamReadTimeout: defaultStreamReadTimeout,
 		ctx: ctx, cancel: cancel,
@@ -110,6 +78,14 @@ func (a *Adapter) ready() error {
 	return err
 }
 
+func (a *Adapter) ValidateOperation(match providers.Operation) error {
+	dataType, operation := match.Match.DataType, match.Operation
+	if operation != "" && (dataType == domain.MustDataType("bars") || dataType == domain.MustDataType("quotes")) {
+		return nil
+	}
+	return domain.Unsupported(a.provider, "remote adapter cannot validate "+string(dataType)+" operation "+operation)
+}
+
 func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.BarBatch, error) {
 	if err := a.ready(); err != nil {
 		return domain.BarBatch{}, err
@@ -118,7 +94,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	if variant == "" {
 		variant = a.manifest.DefaultVariantFor(query.AssetType)
 	}
-	operation, ok := providers.ResolveOperation(a.manifest, domain.DataBars, query.Instrument.Market, query.AssetType, &query.Interval, &query.Adjust, variant)
+	operation, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("bars"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, &query.Interval, &query.Adjust, variant)
 	if !ok {
 		return domain.BarBatch{}, domain.Unsupported(a.provider, "Requested capability is not supported by "+a.provider+".")
 	}
@@ -153,7 +129,7 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 	if variant == "" {
 		variant = a.manifest.DefaultVariantFor(query.AssetType)
 	}
-	operation, ok := providers.ResolveOperation(a.manifest, domain.DataQuotes, query.Instrument.Market, query.AssetType, nil, nil, variant)
+	operation, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("quotes"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, nil, nil, variant)
 	if !ok {
 		return domain.Quote{}, domain.Unsupported(a.provider, "Requested capability is not supported by "+a.provider+".")
 	}

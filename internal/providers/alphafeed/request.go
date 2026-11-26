@@ -20,7 +20,7 @@ var periodCodes = map[string]string{"P1D": "1d", "P1W": "1w", "P1M": "1M"}
 // 复权映射：qfq→forward（前复权）、hfq→backward（后复权）；上游另有
 // forward_additive/backward_additive 差值加法变体，不对外暴露。
 var adjustCodes = map[domain.Adjust]string{
-	domain.AdjustNone: "none", domain.AdjustQFQ: "forward", domain.AdjustHFQ: "backward",
+	domain.MustAdjust("none"): "none", domain.MustAdjust("qfq"): "forward", domain.MustAdjust("hfq"): "backward",
 }
 
 // 市场级后缀（HK/US 后缀与 exchange 段无关，市场段即后缀）；CN 按交易所

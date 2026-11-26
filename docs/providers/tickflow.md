@@ -65,13 +65,7 @@ history.start（北京时间零点，实测）：CN `1990-12-19`（上交所开�
 
 ## 缺省路由参与
 
-当前回退链顺序以 `configs/routing.yaml` 为准。参与组合与角色（均为凭据型回退位）：
-
-- bars CN stock / CN index / CN etf：回退位（ths 居首、alphafeed 居前）；
-- bars HK stock：alphafeed 之后回退；
-- bars US stock / US etf：twelvedata/alphafeed 之后回退；
-- quotes CN stock / CN index / CN etf：回退位（ths/alphafeed 居前）；
-- quotes HK stock / US stock / US etf：alphafeed 之后回退。
+参与组合与回退顺序统一见[运维文档的内置回退链](../operations.md#内置回退链)，本文不复述 order 列表。凭据缺失时 auto 跳过，执行失败不换源。
 
 ## extensions 白名单
 

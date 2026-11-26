@@ -43,15 +43,17 @@ go build -o tapehub ./cmd/tapehub
 | tushare | `TAPEHUB_TUSHARE_TOKEN` |
 | twelvedata | `TAPEHUB_TWELVEDATA_API_KEY` |
 
-凭据缺失不阻止启动：能力目录保留 `enabled=false`，auto 路由跳过，显式请求返回 `PROVIDER_DISABLED` 并列出缺失变量。
+凭据缺失不阻止启动：能力目录保留 `enabled=false`，auto 路由跳过，显式请求返回 `PROVIDER_DISABLED` 并列出缺失变量。上述 Provider 凭据统一由 `internal/config` 的 `credentialDefinitions` 描述，环境变量加载、缺失检查和日志脱敏值收集共用该表；私钥路径是必需配置但不作为秘密值收集。
 
-`TAPEHUB_PROVIDER_ENABLED_OVERRIDES` 是 JSON 对象，例如 `{"ths":false,"tiingo":true}`。`false` 始终禁用；直连 Provider 的 `true` 不会伪造凭据，远程 Provider 的 `true` 也不能绕过注册租约。实际请求仍可能返回 `PROVIDER_NOT_IMPLEMENTED`。
+`TAPEHUB_PROVIDER_ENABLED_OVERRIDES` 是 JSON 对象，例如 `{"ths":false,"tiingo":true}`。`false` 始终禁用；直连 Provider 的 `true` 不会伪造凭据，远程 Provider 的 `true` 也不能绕过注册租约。实际请求仍可能返回 `PROVIDER_NOT_IMPLEMENTED`。启用覆盖和 `TAPEHUB_PROVIDER_CONCURRENCY_LIMITS` 中的 Provider 名称都会在 Registry 启动组装时校验，未知名称直接启动失败。
 
 ### Python 远程 Provider
 
 AkShare、Baostock、TqSdk 分别由独立的 `tapehub-akshare-adapter`、`tapehub-baostock-adapter`、`tapehub-tqsdk-adapter` 提供。TapeHub 不再配置或保存静态 adapter URL；三个 Provider 启动时均在目录中显示 `enabled=false`、`runtime_status=unregistered`。
 
-adapter 配置 `TAPEHUB_GATEWAY_URL` 后，会在后台向 TapeHub 注册并上报自己的 `TAPEHUB_ADVERTISE_URL`、随机实例 ID 和 `adapter_v1` 协议版本。注册及每次心跳续租前，TapeHub 都以短超时反向请求该地址的 `/health`，校验服务身份后才建立或延长租约。默认每 5 秒心跳、15 秒租约；`ready` 表示租约有效，超过租约未续期则变为 `expired`。
+adapter 配置 `TAPEHUB_GATEWAY_URL` 后，会在后台向 TapeHub 注册并上报自己的 `TAPEHUB_ADVERTISE_URL`、随机实例 ID、`adapter_v1` 协议版本和必填 `manifest_digest`。digest 由 `internal/contract` 按 Provider 的规范化 manifest 计算；缺失返回 `ADAPTER_MANIFEST_DIGEST_REQUIRED`，不匹配返回 `ADAPTER_MANIFEST_MISMATCH`，均禁止执行。`contract_status` 分别为 `verified/unverified/mismatch`，与 ready/expired/unregistered 生命周期独立。三仓库使用同一组生成制品同步发布，不为混用新旧 Gateway/Adapter 提供兼容路径。
+
+注册及每次心跳续租前，TapeHub 都以短超时反向请求该地址的 `/health`，校验服务身份后才建立或延长租约。默认每 5 秒心跳、15 秒租约；`ready` 表示租约有效且 digest 已验证，超过租约未续期则变为 `expired`。
 
 - 注册和心跳使用 `TAPEHUB_ADAPTER_REGISTRATION_TOKEN` 对应的 `X-Adapter-Token`，与公共 `X-Api-Key` 完全独立。令牌为空时注册端点返回 503，adapter 保持运行并退避重试。
 - adapter 可在 TapeHub 之前或之后启动，也可随时停止、重启或更换地址，无需修改 TapeHub 配置或重启。停机注销是 best-effort；进程消失时由租约到期保证下线。
@@ -100,15 +102,66 @@ Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、P
 
 Compose 另识别 `TAPEHUB_BIND_HOST` 和 `TAPEHUB_PORT`，它们只控制宿主机发布地址。Go 镜像构建参数 `GOPROXY` 默认 `https://proxy.golang.org,direct`，网络环境需要时可覆盖，例如 `GOPROXY=https://goproxy.cn,direct docker compose build tapehub`。
 
+## Provider 装配与一致性校验
+
+`cmd/tapehub` 的 `providerRegistrations` 是 Provider 名称与构造器的唯一装配表。加载 manifest、核对名称和构造 adapter 共用同一注册项，不再通过位置索引关联；内嵌 manifest 与注册项的一一对应由离线测试保证。
+
+manifest 加载时统一校验 Domain 的资产类型、数据类型、复权类型和周期，并展开 capability 的 market/asset/variant/interval/adjust 组合，检查 capability 与 operation 双向覆盖。catalog v1 可用 `exchanges: {MARKET: [...]}` 收窄交易所，未声明时继承公共命名空间；加载和注册时复核 market 引用、空列表、重复值及 exchange + asset_type 合法性，选源与 adapter 的 operation 解析共用该约束。delivery 只允许 `rest/sse`，bars 不得声明 SSE；Registry 同时检查 SSE 声明必须具有 `QuoteStreamer` 实现。capability `fields` 只声明标准输出字段并检查必填项、未知值和重复项，Provider 扩展字段继续由各自的响应白名单维护。
+
+Registry 调用每个 adapter 的 `ValidateOperation` 核对完整 operation 及其执行映射，同时检查 Provider manifest/routing 的 market + asset_type 是否属于 `instrument_rules.yaml` 的公共命名空间。Futunn、Tiingo、Tushare 和 THS 的 operation 注册表同时驱动启动校验与请求分派。远程 adapter 只验证内部 DTO 和 operation 非空，Python 端实现仍由 adapter 契约及其离线测试负责。
+
+HTTP variant 白名单不再单独维护，Registry 从 default variant、按资产覆盖、capability 和 operation 汇总合法值。Provider 的上游周期、复权、交易所和 Symbol 映射仍封装在各自适配器中，由离线请求构造测试覆盖，不并入公共 Domain。HTTP 路由由 `routeDefinitions` 统一驱动注册、405 方法检查和内部 adapter 路由识别。
+
+`internal/config/deployment_test.go` 持续核对 Go 默认配置、Compose 注入及默认值、`.env.example` 和本文档，新增凭据或修改默认值时必须同步通过这些检查。Go 与 Python 的模型契约测试使用 `uv run --no-sync`，比较资产/复权枚举、由 YAML 派生的标的接受/拒绝矩阵、远程 operation 全组合及 `adapter_v1` DTO/SSE；sibling 或对应离线 Python 环境不存在时本地可明确跳过。跨仓库 CI 设置 `TAPEHUB_REQUIRE_SIBLING_CONTRACT=1`，此时缺 sibling、uv 或离线环境必须失败，不以跳过冒充通过。Probes 的目录夹具由 `test_manifest_fixture.py` 从 manifest 生成并在 CI 逐条比较。
+
 ## 自定义路由
 
 内置 `configs/routing.yaml` 在编译时嵌入二进制。设置 `TAPEHUB_ROUTING_CONFIG_PATH` 可整体替换，不做合并。Docker 使用外部文件时需自行增加只读挂载并把变量指向容器路径。
 
-每条路由显式声明三维 match 与完整 order。启动时校验未知 Provider、重复/空路由、Provider 未声明的组合和能力缺少路由，任何错误都启动失败。
+每条路由显式声明三维 match 与完整 order。启动时校验未知 Provider、重复/空路由、Provider 未声明的组合和能力缺少路由，任何错误都启动失败。routing 的 `match.data_type`、`match.asset_type` 统一经过 Domain 校验，公共命名空间不合法的 market + asset_type 同样启动失败。
+
+### 内置回退链
+
+下表由 `configs/routing.yaml` 派生，并由离线测试逐条复核；Provider 文档只链接本表，不再另写顺序。
+
+| data_type | market | asset_type | order |
+| --- | --- | --- | --- |
+| bars | CN | stock | baostock, ths, alphafeed, tickflow, tushare, futunn, akshare |
+| bars | CN | index | baostock, ths, alphafeed, tickflow, tushare, futunn, akshare |
+| bars | CN | etf | baostock, ths, alphafeed, tickflow, tushare, futunn, akshare |
+| bars | CN | contract | tqsdk, ths, tushare |
+| bars | CN | continuous | tqsdk, tushare |
+| bars | CN | weighted-index | tqsdk |
+| bars | CN | commodity-option | tqsdk, ths, tushare |
+| bars | CN | index-option | tqsdk, ths, tushare |
+| bars | CN | etf-option | tqsdk, ths, tushare |
+| bars | HK | stock | futunn, alphafeed, tickflow |
+| bars | HK | etf | futunn |
+| bars | US | stock | futunn, alphafeed, tickflow, twelvedata |
+| bars | US | etf | futunn, alphafeed, tickflow, twelvedata |
+| bars | GLOBAL | forex | twelvedata, tiingo |
+| bars | GLOBAL | crypto | twelvedata, tiingo |
+| quotes | CN | stock | ths, alphafeed, tickflow, futunn |
+| quotes | CN | index | ths, alphafeed, tickflow, futunn |
+| quotes | CN | etf | ths, alphafeed, tickflow, futunn |
+| quotes | CN | contract | tqsdk |
+| quotes | CN | continuous | tqsdk |
+| quotes | CN | weighted-index | tqsdk |
+| quotes | CN | commodity-option | tqsdk, ths |
+| quotes | CN | index-option | tqsdk, ths |
+| quotes | CN | etf-option | tqsdk, ths |
+| quotes | HK | stock | futunn, alphafeed, tickflow |
+| quotes | HK | etf | futunn |
+| quotes | US | stock | futunn, alphafeed, tickflow |
+| quotes | US | etf | futunn, alphafeed, tickflow |
+| quotes | GLOBAL | forex | twelvedata, tiingo |
+| quotes | GLOBAL | crypto | twelvedata, tiingo |
 
 ## 标的解析规则
 
 内置 `configs/instrument_rules.yaml` 在编译时嵌入二进制，是统一标准码的命名空间、编码格式、品种归属和资产类型推导的唯一事实来源。当前规则版本为 1；`standard_instruments` 声明 market/exchange/asset_type 组合，`aliases` 声明别名及 symbol 形状，`cn_security` 声明市场、symbol 正则和号段，`cn_futures`、`cn_options` 声明衍生品正则、类型和品种清单，`hk_stock`、`us_stock` 声明市场、默认类型和识别参数，`forex`、`crypto` 声明货币对正则、命名空间及币种约束。Go 只保留三段式词法、正则编译、候选生成和通用校验算法，不在 Domain 另存市场、交易所或品种白名单。
+
+三段式标准码的拼接统一由 Domain 的 `FormatInstrumentCode` 负责，`Instrument.Code()` 与候选生成共用该入口。资产、数据、复权类型分别只在 Domain 的 `assetTypes`、`dataTypes`、`adjustments` 注册表声明：程序内固定引用使用对应的 `Must...`，HTTP 参数和 YAML 等外部输入使用对应的 `Parse...`。周期统一使用 `ValidateInterval`，日内判断由周期结构推导，不再维护独立的分钟代码列表。Provider manifest 的 capability、operation、default variant override 以及 routing match 均在启动加载时经过同一校验，未知域值会启动失败。
 
 启动时严格解析并编译规则，未知字段、错误版本、无效正则、重复号段、非法候选、跨配置不一致或品种配置错误均导致启动失败；请求期间不重复读盘或编译正则。货币对的 base/quote 由同一 YAML 正则捕获，经 Application 校验后随标准标的传递，Provider 不再按固定币种或 quote 二次拆码。
 

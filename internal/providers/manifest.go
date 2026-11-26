@@ -21,14 +21,15 @@ type IntervalEntry struct {
 }
 
 type Capability struct {
-	DataType    domain.DataType    `yaml:"data_type" json:"data_type"`
-	Markets     []string           `yaml:"markets" json:"markets"`
-	AssetTypes  []domain.AssetType `yaml:"asset_types" json:"asset_types"`
-	Delivery    []string           `yaml:"delivery" json:"delivery"`
-	Variants    []string           `yaml:"variants" json:"variants"`
-	Intervals   []IntervalEntry    `yaml:"intervals" json:"intervals"`
-	Adjustments []domain.Adjust    `yaml:"adjustments" json:"adjustments"`
-	Fields      []string           `yaml:"fields" json:"fields"`
+	DataType    domain.DataType     `yaml:"data_type" json:"data_type"`
+	Markets     []string            `yaml:"markets" json:"markets"`
+	Exchanges   map[string][]string `yaml:"exchanges,omitempty" json:"exchanges,omitempty"`
+	AssetTypes  []domain.AssetType  `yaml:"asset_types" json:"asset_types"`
+	Delivery    []string            `yaml:"delivery" json:"delivery"`
+	Variants    []string            `yaml:"variants" json:"variants"`
+	Intervals   []IntervalEntry     `yaml:"intervals" json:"intervals"`
+	Adjustments []domain.Adjust     `yaml:"adjustments" json:"adjustments"`
+	Fields      []string            `yaml:"fields" json:"fields"`
 }
 
 type OperationMatch struct {
@@ -65,6 +66,9 @@ func LoadManifest(files fs.FS, path string) (Manifest, error) {
 	if manifest.Provider == "" || manifest.DefaultVariant == "" || len(manifest.Capabilities) == 0 {
 		return Manifest{}, fmt.Errorf("manifest %s is incomplete", path)
 	}
+	if err := validateManifestDomainValues(manifest, path); err != nil {
+		return Manifest{}, err
+	}
 	validAssets := map[string]bool{}
 	variantsByAsset := map[string]map[string]bool{}
 	for _, capability := range manifest.Capabilities {
@@ -89,25 +93,159 @@ func LoadManifest(files fs.FS, path string) (Manifest, error) {
 			return Manifest{}, fmt.Errorf("manifest %s has unknown default variant override %s=%s", path, asset, variant)
 		}
 	}
-	seen := map[string]bool{}
-	for _, operation := range manifest.Operations {
-		interval, adjust := "<nil>", "<nil>"
-		if operation.Match.Interval != nil {
-			interval = *operation.Match.Interval
-		}
-		if operation.Match.Adjust != nil {
-			adjust = string(*operation.Match.Adjust)
-		}
-		key := fmt.Sprintf("%s/%s/%s/%s/%s/%s", operation.Match.DataType, operation.Match.Market, operation.Match.AssetType, interval, adjust, operation.Match.Variant)
-		if seen[key] {
-			return Manifest{}, fmt.Errorf("manifest %s has duplicate operation %s", path, key)
-		}
-		seen[key] = true
+	if err := validateManifestOperations(manifest, path); err != nil {
+		return Manifest{}, err
 	}
 	return manifest, nil
 }
 
-func ResolveOperation(manifest Manifest, dataType domain.DataType, market string, asset domain.AssetType, interval *string, adjust *domain.Adjust, variant string) (string, bool) {
+func validateManifestDomainValues(manifest Manifest, path string) error {
+	for capabilityIndex, capability := range manifest.Capabilities {
+		if _, err := domain.ParseDataType(string(capability.DataType)); err != nil {
+			return fmt.Errorf("manifest %s capabilities[%d].data_type: %w", path, capabilityIndex, err)
+		}
+		seenDeliveries := map[string]struct{}{}
+		for deliveryIndex, delivery := range capability.Delivery {
+			if _, err := ParseDelivery(delivery); err != nil {
+				return fmt.Errorf("manifest %s capabilities[%d].delivery[%d]: %w", path, capabilityIndex, deliveryIndex, err)
+			}
+			if _, duplicate := seenDeliveries[delivery]; duplicate {
+				return fmt.Errorf("manifest %s capabilities[%d] has duplicate delivery %s", path, capabilityIndex, delivery)
+			}
+			seenDeliveries[delivery] = struct{}{}
+			if delivery == MustDelivery("sse") && capability.DataType != domain.MustDataType("quotes") {
+				return fmt.Errorf("manifest %s capabilities[%d] declares SSE for %s", path, capabilityIndex, capability.DataType)
+			}
+		}
+		if _, ok := seenDeliveries[MustDelivery("rest")]; !ok {
+			return fmt.Errorf("manifest %s capabilities[%d] must declare REST delivery", path, capabilityIndex)
+		}
+		if err := validateCapabilityFields(capability.DataType, capability.Fields); err != nil {
+			return fmt.Errorf("manifest %s capabilities[%d].fields: %w", path, capabilityIndex, err)
+		}
+		for market, exchanges := range capability.Exchanges {
+			if !contains(capability.Markets, market) {
+				return fmt.Errorf("manifest %s capabilities[%d].exchanges references undeclared market %q", path, capabilityIndex, market)
+			}
+			if len(exchanges) == 0 {
+				return fmt.Errorf("manifest %s capabilities[%d].exchanges[%q] must not be empty", path, capabilityIndex, market)
+			}
+			seenExchanges := map[string]struct{}{}
+			for exchangeIndex, exchange := range exchanges {
+				if _, err := domain.ParseInstrument(domain.FormatInstrumentCode(market, exchange, "A")); err != nil {
+					return fmt.Errorf("manifest %s capabilities[%d].exchanges[%q][%d]: %w", path, capabilityIndex, market, exchangeIndex, err)
+				}
+				if _, duplicate := seenExchanges[exchange]; duplicate {
+					return fmt.Errorf("manifest %s capabilities[%d].exchanges[%q] has duplicate exchange %q", path, capabilityIndex, market, exchange)
+				}
+				seenExchanges[exchange] = struct{}{}
+			}
+		}
+		for assetIndex, asset := range capability.AssetTypes {
+			if _, err := domain.ParseAssetType(string(asset)); err != nil {
+				return fmt.Errorf("manifest %s capabilities[%d].asset_types[%d]: %w", path, capabilityIndex, assetIndex, err)
+			}
+		}
+		for intervalIndex, entry := range capability.Intervals {
+			if err := domain.ValidateInterval(entry.Code); err != nil {
+				return fmt.Errorf("manifest %s capabilities[%d].intervals[%d]: %w", path, capabilityIndex, intervalIndex, err)
+			}
+		}
+		for adjustIndex, adjust := range capability.Adjustments {
+			if _, err := domain.ParseAdjust(string(adjust)); err != nil {
+				return fmt.Errorf("manifest %s capabilities[%d].adjustments[%d]: %w", path, capabilityIndex, adjustIndex, err)
+			}
+		}
+	}
+	for operationIndex, operation := range manifest.Operations {
+		if _, err := domain.ParseDataType(string(operation.Match.DataType)); err != nil {
+			return fmt.Errorf("manifest %s operations[%d].match.data_type: %w", path, operationIndex, err)
+		}
+		if _, err := domain.ParseAssetType(string(operation.Match.AssetType)); err != nil {
+			return fmt.Errorf("manifest %s operations[%d].match.asset_type: %w", path, operationIndex, err)
+		}
+		if operation.Match.Interval != nil {
+			if err := domain.ValidateInterval(*operation.Match.Interval); err != nil {
+				return fmt.Errorf("manifest %s operations[%d].match.interval: %w", path, operationIndex, err)
+			}
+		}
+		if operation.Match.Adjust != nil {
+			if _, err := domain.ParseAdjust(string(*operation.Match.Adjust)); err != nil {
+				return fmt.Errorf("manifest %s operations[%d].match.adjust: %w", path, operationIndex, err)
+			}
+		}
+	}
+	for asset := range manifest.DefaultVariantByAsset {
+		if _, err := domain.ParseAssetType(asset); err != nil {
+			return fmt.Errorf("manifest %s default_variant_by_asset[%q]: %w", path, asset, err)
+		}
+	}
+	return nil
+}
+
+func validateManifestOperations(manifest Manifest, path string) error {
+	operations := map[string]bool{}
+	for _, operation := range manifest.Operations {
+		key := operationMatchKey(operation.Match)
+		if operations[key] {
+			return fmt.Errorf("manifest %s has duplicate operation %s", path, key)
+		}
+		operations[key] = true
+	}
+	capabilities := map[string]bool{}
+	for _, capability := range manifest.Capabilities {
+		intervals := []string{"<nil>"}
+		if len(capability.Intervals) != 0 {
+			intervals = []string{}
+			for _, entry := range capability.Intervals {
+				intervals = append(intervals, entry.Code)
+			}
+		}
+		adjustments := []string{"<nil>"}
+		if len(capability.Adjustments) != 0 {
+			adjustments = []string{}
+			for _, adjust := range capability.Adjustments {
+				adjustments = append(adjustments, string(adjust))
+			}
+		}
+		for _, market := range capability.Markets {
+			for _, asset := range capability.AssetTypes {
+				for _, variant := range capability.Variants {
+					for _, interval := range intervals {
+						for _, adjust := range adjustments {
+							key := fmt.Sprintf("%s/%s/%s/%s/%s/%s", capability.DataType, market, asset, interval, adjust, variant)
+							capabilities[key] = true
+						}
+					}
+				}
+			}
+		}
+	}
+	for key := range operations {
+		if !capabilities[key] {
+			return fmt.Errorf("manifest %s operation %s is outside declared capabilities", path, key)
+		}
+	}
+	for key := range capabilities {
+		if !operations[key] {
+			return fmt.Errorf("manifest %s capability %s has no operation", path, key)
+		}
+	}
+	return nil
+}
+
+func operationMatchKey(match OperationMatch) string {
+	interval, adjust := "<nil>", "<nil>"
+	if match.Interval != nil {
+		interval = *match.Interval
+	}
+	if match.Adjust != nil {
+		adjust = string(*match.Adjust)
+	}
+	return fmt.Sprintf("%s/%s/%s/%s/%s/%s", match.DataType, match.Market, match.AssetType, interval, adjust, match.Variant)
+}
+
+func ResolveOperation(manifest Manifest, dataType domain.DataType, market, exchange string, asset domain.AssetType, interval *string, adjust *domain.Adjust, variant string) (string, bool) {
 	for _, operation := range manifest.Operations {
 		match := operation.Match
 		if match.DataType != dataType || match.Market != market || match.AssetType != asset || match.Variant != variant {
@@ -119,9 +257,25 @@ func ResolveOperation(manifest Manifest, dataType domain.DataType, market string
 		if (match.Adjust == nil) != (adjust == nil) || (match.Adjust != nil && *match.Adjust != *adjust) {
 			continue
 		}
+		if !manifest.SupportsExchange(dataType, market, exchange, asset, variant) {
+			return "", false
+		}
 		return operation.Operation, true
 	}
 	return "", false
+}
+
+func (m Manifest) SupportsExchange(dataType domain.DataType, market, exchange string, asset domain.AssetType, variant string) bool {
+	for _, capability := range m.Capabilities {
+		if capability.DataType != dataType || !contains(capability.Markets, market) || !containsAsset(capability.AssetTypes, asset) || !contains(capability.Variants, variant) {
+			continue
+		}
+		exchanges, restricted := capability.Exchanges[market]
+		if !restricted || contains(exchanges, exchange) {
+			return true
+		}
+	}
+	return false
 }
 
 func (m Manifest) DefaultVariantFor(asset domain.AssetType) string {

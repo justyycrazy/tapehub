@@ -32,6 +32,26 @@ func NewWithClient(manifest providers.Manifest, settings config.Settings, baseUR
 	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client}
 }
 
+func (a *Adapter) ValidateOperation(match providers.Operation) error {
+	dataType, operation := match.Match.DataType, match.Operation
+	if dataType == domain.MustDataType("bars") && supportsOperation(dataType, operation) {
+		if match.Match.Interval == nil || match.Match.Adjust == nil || marketZones[match.Match.Market] == nil {
+			return domain.Unsupported("futunn", "futunn history_kline has an incomplete match")
+		}
+		if _, ok := intervalKtypes[*match.Match.Interval]; !ok {
+			return domain.Unsupported("futunn", "futunn does not support interval "+*match.Match.Interval)
+		}
+		if _, ok := adjustAutypes[*match.Match.Adjust]; !ok {
+			return domain.Unsupported("futunn", "futunn does not support adjust "+string(*match.Match.Adjust))
+		}
+		return nil
+	}
+	if dataType == domain.MustDataType("quotes") && supportsOperation(dataType, operation) && match.Match.Interval == nil && match.Match.Adjust == nil {
+		return nil
+	}
+	return domain.Unsupported("futunn", "futunn has no "+string(dataType)+" operation "+operation)
+}
+
 func (a *Adapter) ready() (any, error) {
 	if a.settings.FutunnAppKey == "" {
 		return nil, domain.NewError(domain.CodeProviderNotImplemented, "futunn AppKey is not configured.", 501, map[string]any{"provider": "futunn", "setting": "TAPEHUB_FUTUNN_APP_KEY"})
@@ -52,7 +72,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	if variant == "" {
 		variant = a.manifest.DefaultVariant
 	}
-	operation, ok := providers.ResolveOperation(a.manifest, domain.DataBars, query.Instrument.Market, query.AssetType, &query.Interval, &query.Adjust, variant)
+	operation, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("bars"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, &query.Interval, &query.Adjust, variant)
 	if !ok {
 		return domain.BarBatch{}, domain.Unsupported("futunn", "Requested capability is not supported by futunn.")
 	}
@@ -96,7 +116,7 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 	if variant == "" {
 		variant = a.manifest.DefaultVariant
 	}
-	operation, ok := providers.ResolveOperation(a.manifest, domain.DataQuotes, query.Instrument.Market, query.AssetType, nil, nil, variant)
+	operation, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("quotes"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, nil, nil, variant)
 	if !ok {
 		return domain.Quote{}, domain.Unsupported("futunn", "Requested capability is not supported by futunn.")
 	}

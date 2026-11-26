@@ -28,9 +28,9 @@ var indexSuffixes = map[string]string{"SSE": "SH", "SZSE": "SZ"}
 var etfSuffixes = map[string]string{"SSE": "SH", "SZSE": "SZ"}
 var futuresSuffixes = map[string]string{"SHFE": "SHF", "DCE": "DCE", "INE": "INE", "CFFEX": "CFX", "CZCE": "ZCE", "GFEX": "GFE"}
 var optionSuffixTables = map[domain.AssetType]map[string]string{
-	domain.AssetETFOption:       {"SSE": "SH", "SZSE": "SZ"},
-	domain.AssetIndexOption:     {"CFFEX": "CFX"},
-	domain.AssetCommodityOption: {"DCE": "DCE", "SHFE": "SHF", "CZCE": "ZCE", "INE": "INE", "GFEX": "GFE"},
+	domain.MustAssetType("etf-option"):       {"SSE": "SH", "SZSE": "SZ"},
+	domain.MustAssetType("index-option"):     {"CFFEX": "CFX"},
+	domain.MustAssetType("commodity-option"): {"DCE": "DCE", "SHFE": "SHF", "CZCE": "ZCE", "INE": "INE", "GFEX": "GFE"},
 }
 
 // 主力连续 ts_code 规则：多数交易所主连 = 品种 + "L"（CUL.SHF/SRL.ZCE/
@@ -84,15 +84,15 @@ func optionNativeSymbol(instrument domain.Instrument) (string, error) {
 func TSCode(query domain.BarQuery) (string, error) {
 	var table map[string]string
 	switch query.AssetType {
-	case domain.AssetStock:
+	case domain.MustAssetType("stock"):
 		table = stockSuffixes
-	case domain.AssetIndex:
+	case domain.MustAssetType("index"):
 		table = indexSuffixes
-	case domain.AssetETF:
+	case domain.MustAssetType("etf"):
 		table = etfSuffixes
-	case domain.AssetContract, domain.AssetContinuous:
+	case domain.MustAssetType("contract"), domain.MustAssetType("continuous"):
 		table = futuresSuffixes
-	case domain.AssetCommodityOption, domain.AssetIndexOption, domain.AssetETFOption:
+	case domain.MustAssetType("commodity-option"), domain.MustAssetType("index-option"), domain.MustAssetType("etf-option"):
 		table = optionSuffixTables[query.AssetType]
 	default:
 		return "", domain.Unsupported("tushare", fmt.Sprintf("tushare does not support asset type %s.", query.AssetType))
@@ -102,8 +102,8 @@ func TSCode(query domain.BarQuery) (string, error) {
 		return "", err
 	}
 	symbol := query.Instrument.Symbol
-	if query.AssetType == domain.AssetETFOption || query.AssetType == domain.AssetIndexOption || query.AssetType == domain.AssetCommodityOption {
-		if query.AssetType == domain.AssetETFOption {
+	if query.AssetType == domain.MustAssetType("etf-option") || query.AssetType == domain.MustAssetType("index-option") || query.AssetType == domain.MustAssetType("commodity-option") {
+		if query.AssetType == domain.MustAssetType("etf-option") {
 			return symbol + "." + code, nil // 数字合约码原样透传
 		}
 		native, err := optionNativeSymbol(query.Instrument)
@@ -112,7 +112,7 @@ func TSCode(query domain.BarQuery) (string, error) {
 		}
 		return native + "." + code, nil
 	}
-	if query.AssetType == domain.AssetContinuous && !continuousDirectExchanges[query.Instrument.Exchange] {
+	if query.AssetType == domain.MustAssetType("continuous") && !continuousDirectExchanges[query.Instrument.Exchange] {
 		symbol += continuousProductSuffix
 	}
 	return symbol + "." + code, nil
@@ -127,39 +127,56 @@ func FreqCode(interval string) (string, error) {
 	return code, nil
 }
 
+type operationDefinition struct {
+	requiresFrequency bool
+	plan              func(domain.BarQuery, string, string, string) ([]Call, error)
+}
+
+var operationDefinitions = map[string]operationDefinition{
+	"pro_bar":    {requiresFrequency: true, plan: planProBar},
+	"fut_daily":  {plan: singleCallPlanner("fut_daily")},
+	"fund_daily": {plan: singleCallPlanner("fund_daily")},
+	"opt_daily":  {plan: singleCallPlanner("opt_daily")},
+}
+
+func singleCallPlanner(operation string) func(domain.BarQuery, string, string, string) ([]Call, error) {
+	return func(_ domain.BarQuery, tsCode, startDate, endDate string) ([]Call, error) {
+		return []Call{{APIName: operation, Params: map[string]any{"ts_code": tsCode, "start_date": startDate, "end_date": endDate}}}, nil
+	}
+}
+
+func planProBar(query domain.BarQuery, tsCode, startDate, endDate string) ([]Call, error) {
+	freq, err := FreqCode(query.Interval)
+	if err != nil {
+		return nil, err
+	}
+	params := map[string]any{"ts_code": tsCode, "start_date": startDate, "end_date": endDate}
+	calls := []Call{{APIName: apiName(query.AssetType, freq), Params: params}}
+	// adj 官方语义「只针对股票」（指数/ETF/期货/期权无复权）；qfq/hfq
+	// 经 adj_factor 接口在网关侧换算（公式见 docs 与 request 注释）
+	if query.AssetType == domain.MustAssetType("stock") && query.Adjust != domain.MustAdjust("none") {
+		calls = append(calls, Call{APIName: "adj_factor", Params: map[string]any{"ts_code": tsCode, "start_date": startDate, "end_date": endDate}})
+	}
+	return calls, nil
+}
+
 // REST 调用（api_name, params）对：官方明确 pro_bar 为 SDK 集成接口、
 // 「暂时没法用 http 的方式调取」（doc_id=109），网关保留 manifest 内部
 // operation 名，直连对应 REST 数据接口（见 docs/providers/tushare.md）。
 func PlanCalls(operation string, query domain.BarQuery) ([]Call, error) {
+	definition, ok := operationDefinitions[operation]
+	if !ok {
+		return nil, domain.Unsupported("tushare", "tushare has no operation "+operation)
+	}
 	tsCode, err := TSCode(query)
 	if err != nil {
 		return nil, err
 	}
-	startDate := query.Start.Format("20060102")
-	endDate := query.End.Format("20060102")
-	switch operation {
-	case "pro_bar":
-		freq, err := FreqCode(query.Interval)
-		if err != nil {
-			return nil, err
-		}
-		params := map[string]any{"ts_code": tsCode, "start_date": startDate, "end_date": endDate}
-		calls := []Call{{APIName: apiName(query.AssetType, freq), Params: params}}
-		// adj 官方语义「只针对股票」（指数/ETF/期货/期权无复权）；qfq/hfq
-		// 经 adj_factor 接口在网关侧换算（公式见 docs 与 request 注释）
-		if query.AssetType == domain.AssetStock && query.Adjust != domain.AdjustNone {
-			calls = append(calls, Call{APIName: "adj_factor", Params: map[string]any{"ts_code": tsCode, "start_date": startDate, "end_date": endDate}})
-		}
-		return calls, nil
-	case "fut_daily", "fund_daily", "opt_daily":
-		return []Call{{APIName: operation, Params: map[string]any{"ts_code": tsCode, "start_date": startDate, "end_date": endDate}}}, nil
-	default:
-		return nil, domain.Unsupported("tushare", "tushare has no operation "+operation)
-	}
+	return definition.plan(query, tsCode, query.Start.Format("20060102"), query.End.Format("20060102"))
 }
 
 func apiName(asset domain.AssetType, freq string) string {
-	if asset == domain.AssetIndex {
+	if asset == domain.MustAssetType("index") {
 		return map[string]string{"D": "index_daily", "W": "index_weekly", "M": "index_monthly"}[freq]
 	}
 	return map[string]string{"D": "daily", "W": "weekly", "M": "monthly"}[freq]

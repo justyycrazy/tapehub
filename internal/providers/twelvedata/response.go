@@ -26,11 +26,11 @@ func DisplayZone(asset domain.AssetType) (*time.Location, error) {
 		return nil, domain.Upstream("twelvedata", "timezone database is unavailable.", nil)
 	}
 	switch asset {
-	case domain.AssetForex:
+	case domain.MustAssetType("forex"):
 		return sydneyZone, nil
-	case domain.AssetCrypto:
+	case domain.MustAssetType("crypto"):
 		return time.UTC, nil
-	case domain.AssetStock, domain.AssetETF:
+	case domain.MustAssetType("stock"), domain.MustAssetType("etf"):
 		return newYorkZone, nil
 	default:
 		return nil, domain.Unsupported("twelvedata", "twelvedata does not support asset type "+string(asset))

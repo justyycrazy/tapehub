@@ -13,18 +13,30 @@ import (
 const DefaultRESTBase = "https://fuyao.aicubes.cn"
 
 var suffixes = map[domain.AssetType]map[string]string{
-	domain.AssetStock:           {"SSE": "SH", "SZSE": "SZ", "BSE": "BJ"},
-	domain.AssetIndex:           {"SSE": "SH", "SZSE": "SZ", "BSE": "BJ"},
-	domain.AssetETF:             {"SSE": "SH", "SZSE": "SZ"},
-	domain.AssetContract:        {"SHFE": "SHF", "CZCE": "CZC", "DCE": "DCE", "INE": "INE", "GFEX": "GFE", "CFFEX": "CFE"},
-	domain.AssetCommodityOption: {"SHFE": "SHF", "INE": "INE", "DCE": "DCE", "CZCE": "CZC", "GFEX": "GFE"},
-	domain.AssetIndexOption:     {"CFFEX": "CFE"},
-	domain.AssetETFOption:       {"SSE": "SH", "SZSE": "SZ"},
+	domain.MustAssetType("stock"):            {"SSE": "SH", "SZSE": "SZ", "BSE": "BJ"},
+	domain.MustAssetType("index"):            {"SSE": "SH", "SZSE": "SZ", "BSE": "BJ"},
+	domain.MustAssetType("etf"):              {"SSE": "SH", "SZSE": "SZ"},
+	domain.MustAssetType("contract"):         {"SHFE": "SHF", "CZCE": "CZC", "DCE": "DCE", "INE": "INE", "GFEX": "GFE", "CFFEX": "CFE"},
+	domain.MustAssetType("commodity-option"): {"SHFE": "SHF", "INE": "INE", "DCE": "DCE", "CZCE": "CZC", "GFEX": "GFE"},
+	domain.MustAssetType("index-option"):     {"CFFEX": "CFE"},
+	domain.MustAssetType("etf-option"):       {"SSE": "SH", "SZSE": "SZ"},
 }
 
-var barPaths = map[string]string{
-	"a_share_historical": "/api/a-share/prices/historical", "index_historical": "/api/a-share-index/prices/historical",
-	"fund_historical": "/api/fund/market/historical", "futures_daily": "/api/futures/prices/daily", "options_daily": "/api/options/prices/daily",
+var adjustCodes = map[domain.Adjust]string{
+	domain.MustAdjust("none"): "none", domain.MustAdjust("qfq"): "forward", domain.MustAdjust("hfq"): "backward",
+}
+
+type barOperationDefinition struct {
+	path        string
+	stockAdjust bool
+}
+
+var barOperations = map[string]barOperationDefinition{
+	"a_share_historical": {path: "/api/a-share/prices/historical", stockAdjust: true},
+	"index_historical":   {path: "/api/a-share-index/prices/historical"},
+	"fund_historical":    {path: "/api/fund/market/historical"},
+	"futures_daily":      {path: "/api/futures/prices/daily"},
+	"options_daily":      {path: "/api/options/prices/daily"},
 }
 var quotePaths = map[string]string{
 	"a_share_snapshot": "/api/a-share/prices/snapshot", "index_snapshot": "/api/a-share-index/prices/snapshot",
@@ -48,11 +60,11 @@ func symbol(asset domain.AssetType, instrument domain.Instrument) (string, error
 		return "", domain.Unsupported("ths", fmt.Sprintf("ths does not support exchange %s for %s.", instrument.Exchange, asset))
 	}
 	value := instrument.Symbol
-	if instrument.Exchange == "CZCE" && asset == domain.AssetContract {
+	if instrument.Exchange == "CZCE" && asset == domain.MustAssetType("contract") {
 		if match := czceMonthRE.FindStringSubmatch(value); match != nil {
 			value = match[1] + match[2][1:] + match[3]
 		}
-	} else if asset == domain.AssetCommodityOption || asset == domain.AssetIndexOption {
+	} else if asset == domain.MustAssetType("commodity-option") || asset == domain.MustAssetType("index-option") {
 		match := optionRE.FindStringSubmatch(value)
 		if match == nil {
 			return "", domain.Unsupported("ths", "invalid unified option symbol")
@@ -67,7 +79,7 @@ func symbol(asset domain.AssetType, instrument domain.Instrument) (string, error
 }
 
 func BuildBarRequest(baseURL, operation string, query domain.BarQuery) (string, error) {
-	path, ok := barPaths[operation]
+	definition, ok := barOperations[operation]
 	if !ok {
 		return "", domain.Unsupported("ths", "ths has no endpoint for operation "+operation)
 	}
@@ -83,15 +95,15 @@ func BuildBarRequest(baseURL, operation string, query domain.BarQuery) (string, 
 		params.Set("time_period", "day_1")
 	} else {
 		params.Set("interval", "1d")
-		if operation == "a_share_historical" {
-			adjust := map[domain.Adjust]string{domain.AdjustNone: "none", domain.AdjustQFQ: "forward", domain.AdjustHFQ: "backward"}[query.Adjust]
+		if definition.stockAdjust {
+			adjust := adjustCodes[query.Adjust]
 			if adjust == "" {
 				return "", domain.Unsupported("ths", "unsupported adjust")
 			}
 			params.Set("adjust", adjust)
 		}
 	}
-	return strings.TrimRight(baseURL, "/") + path + "?" + params.Encode(), nil
+	return strings.TrimRight(baseURL, "/") + definition.path + "?" + params.Encode(), nil
 }
 
 func BuildQuoteRequest(baseURL, operation string, query domain.QuoteQuery) (string, error) {

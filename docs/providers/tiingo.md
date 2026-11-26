@@ -40,4 +40,4 @@ crypto 返回达到 5001 行时标 partial；上游分段保头截尾，不做�
 
 `GET /v1/market/quotes/stream` 与快照共用订阅。首条匹配数据先产生 `subscribed`，再产生 quote；重连重订同样处理。通用心跳、空闲退订、客户端容量和 quote 丢旧保新见 [../api.md](../api.md)。流关闭释放监听和引用，上游退订仍遵守 linger。
 
-当前 GLOBAL forex/crypto 的 bars、quotes 和流只有 Tiingo，因此 auto 不需要跨 Provider 回退。
+GLOBAL forex/crypto 的 bars、quotes 和流的 auto 回退顺序统一见[运维文档的内置回退链](../operations.md#内置回退链)，执行失败不换源。

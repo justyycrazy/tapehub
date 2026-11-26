@@ -19,3 +19,38 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build ./cmd/tapehub
+
+  cross-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tapehub
+      - uses: actions/checkout@v4
+        with:
+          repository: YYCrazy/tapehub-adapter
+          path: tapehub-adapter
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.27.x
+          cache: true
+          cache-dependency-path: tapehub/go.sum
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.11.24
+          enable-cache: true
+      - run: uv sync --locked
+        working-directory: tapehub-adapter
+      - name: 检查生成契约
+        run: |
+          go run ./tools/contractgen -out contracts/adapter_v1 -go-out internal/providers/remote/zz_generated_models.go -python-out ../tapehub-adapter/common/src/tapehub_adapter_common/zz_generated_models.py -check
+          go run ./tools/contractgen -out ../tapehub-adapter/contracts/adapter_v1 -check
+        working-directory: tapehub
+      - run: go test -race ./internal/domain ./internal/application ./internal/providers/remote
+        working-directory: tapehub
+        env:
+          TAPEHUB_ADAPTER_REPO: ${{ github.workspace }}/tapehub-adapter
+          TAPEHUB_REQUIRE_SIBLING_CONTRACT: "1"

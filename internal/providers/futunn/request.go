@@ -21,10 +21,20 @@ type UpstreamRequest struct {
 	Body                   []byte
 }
 
+var supportedOperations = map[domain.DataType]map[string]struct{}{
+	domain.MustDataType("bars"):   {"history_kline": {}},
+	domain.MustDataType("quotes"): {"stock_quote": {}},
+}
+
+func supportsOperation(dataType domain.DataType, operation string) bool {
+	_, ok := supportedOperations[dataType][operation]
+	return ok
+}
+
 var intervalKtypes = map[string]int{"PT1M": 1, "PT5M": 6, "PT15M": 7, "PT30M": 8, "PT1H": 9, "P1D": 2, "P1W": 3, "P1M": 4}
-var adjustAutypes = map[domain.Adjust]int{domain.AdjustNone: 0, domain.AdjustQFQ: 1, domain.AdjustHFQ: 2}
+var adjustAutypes = map[domain.Adjust]int{domain.MustAdjust("none"): 0, domain.MustAdjust("qfq"): 1, domain.MustAdjust("hfq"): 2}
 var cnPrefixes = map[domain.AssetType]map[string]string{
-	domain.AssetStock: {"SSE": "SH", "SZSE": "SZ", "BSE": "BJ"}, domain.AssetIndex: {"SSE": "SH", "SZSE": "SZ", "BSE": "BJ"}, domain.AssetETF: {"SSE": "SH", "SZSE": "SZ"},
+	domain.MustAssetType("stock"): {"SSE": "SH", "SZSE": "SZ", "BSE": "BJ"}, domain.MustAssetType("index"): {"SSE": "SH", "SZSE": "SZ", "BSE": "BJ"}, domain.MustAssetType("etf"): {"SSE": "SH", "SZSE": "SZ"},
 }
 var marketZones = map[string]*time.Location{"CN": domain.Beijing, "HK": domain.Beijing, "US": mustLocation("America/New_York")}
 
@@ -48,7 +58,7 @@ func Code(asset domain.AssetType, instrument domain.Instrument) (string, error) 
 			return "", domain.Unsupported("futunn", "futunn does not support exchange "+instrument.Exchange)
 		}
 	} else if instrument.Market == "HK" || instrument.Market == "US" {
-		if asset != domain.AssetStock && asset != domain.AssetETF {
+		if asset != domain.MustAssetType("stock") && asset != domain.MustAssetType("etf") {
 			return "", domain.Unsupported("futunn", "futunn only supports stock and etf in HK/US")
 		}
 		if instrument.Market == "US" && instrument.Exchange != "NYSE" && instrument.Exchange != "NASDAQ" {
@@ -75,7 +85,7 @@ func Code(asset domain.AssetType, instrument domain.Instrument) (string, error) 
 }
 
 func BuildBarRequest(operation string, query domain.BarQuery, pageToken string) (UpstreamRequest, error) {
-	if operation != "history_kline" {
+	if !supportsOperation(domain.MustDataType("bars"), operation) {
 		return UpstreamRequest{}, domain.Unsupported("futunn", "futunn has no endpoint for operation "+operation)
 	}
 	code, err := Code(query.AssetType, query.Instrument)
@@ -96,7 +106,7 @@ func BuildBarRequest(operation string, query domain.BarQuery, pageToken string) 
 	}
 	start := query.Start.In(zone).Format("2006-01-02")
 	endTime := query.End.In(zone)
-	if domain.IsMinuteInterval(query.Interval) {
+	if domain.IsIntradayInterval(query.Interval) {
 		endTime = endTime.AddDate(0, 0, 1)
 	}
 	pairs := [][2]string{{"start", start}, {"end", endTime.Format("2006-01-02")}, {"ktype", strconv.Itoa(ktype)}, {"autype", strconv.Itoa(autype)}, {"num", strconv.Itoa(PageSize)}}
@@ -111,7 +121,7 @@ func BuildBarRequest(operation string, query domain.BarQuery, pageToken string) 
 }
 
 func BuildQuoteRequest(operation string, query domain.QuoteQuery) (UpstreamRequest, error) {
-	if operation != "stock_quote" {
+	if !supportsOperation(domain.MustDataType("quotes"), operation) {
 		return UpstreamRequest{}, domain.Unsupported("futunn", "futunn has no endpoint for operation "+operation)
 	}
 	code, err := Code(query.AssetType, query.Instrument)

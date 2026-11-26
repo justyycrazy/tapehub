@@ -7,7 +7,7 @@ Baostock 官方 Python SDK 由 `tapehub-baostock-adapter` 单进程容器承载�
 - adapter 向 TapeHub 注册且心跳租约有效时启用；Compose 同时启用 `baostock` profile 和配置共享注册令牌，不再需要 TapeHub 配置 adapter URL。
 - 免费上游无需凭据；单 variant `baostock`。只支持 bars，不支持 quotes/SSE。
 - CN stock/etf：P1D/P1W/P1M 与 PT5M/PT15M/PT30M/PT1H，none/qfq/hfq；CN index：仅日/周/月与 none。
-- 所有组合调用 `query_history_k_data_plus`，完整声明见 `configs/providers/baostock.yaml`。北交所不映射，指数分钟线不声明。
+- 所有组合调用 `query_history_k_data_plus`，完整声明见 `configs/providers/baostock.yaml`。`exchanges` 仅声明 SSE/SZSE，BSE 在选源和显式 operation 解析阶段即被拒绝，不会进入 auto 执行链；指数分钟线不声明。
 
 ## 参数、时间与数值
 

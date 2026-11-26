@@ -1,0 +1,3173 @@
+{
+  "schema_version": 1,
+  "protocol_version": "adapter_v1",
+  "providers": {
+    "akshare": {
+      "manifest": {
+        "provider": "akshare",
+        "default_variant": "eastmoney",
+        "default_variant_by_asset": {
+          "continuous": "sina",
+          "contract": "sina"
+        },
+        "capabilities": [
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {
+              "CN": [
+                "SSE",
+                "SZSE"
+              ]
+            },
+            "asset_types": [
+              "index"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "sina"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "1990-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {
+              "CN": [
+                "SSE",
+                "SZSE"
+              ]
+            },
+            "asset_types": [
+              "index"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tencent"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "1990-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {
+              "CN": [
+                "SSE",
+                "SZSE"
+              ]
+            },
+            "asset_types": [
+              "stock"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tencent"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "1990-12-18T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "hfq",
+              "none",
+              "qfq"
+            ],
+            "fields": [
+              "amount",
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "continuous"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "sina"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "2009-02-28T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "contract"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "sina"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "etf"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "eastmoney"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "2005-02-28T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1M",
+                "history": {
+                  "start": "2005-02-28T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1W",
+                "history": {
+                  "start": "2005-02-28T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "hfq",
+              "none",
+              "qfq"
+            ],
+            "fields": [
+              "amount",
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "index"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "eastmoney"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "1990-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1M",
+                "history": {
+                  "start": "1990-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1W",
+                "history": {
+                  "start": "1990-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "amount",
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "stock"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "eastmoney"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "1990-12-18T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1M",
+                "history": {
+                  "start": "1990-12-18T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1W",
+                "history": {
+                  "start": "1990-12-18T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "hfq",
+              "none",
+              "qfq"
+            ],
+            "fields": [
+              "amount",
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "stock"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "sina"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "1990-12-18T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "hfq",
+              "none",
+              "qfq"
+            ],
+            "fields": [
+              "amount",
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "HK"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "stock"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "eastmoney"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "1999-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1M",
+                "history": {
+                  "start": "1999-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1W",
+                "history": {
+                  "start": "1999-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "hfq",
+              "none",
+              "qfq"
+            ],
+            "fields": [
+              "amount",
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "US"
+            ],
+            "exchanges": {
+              "US": [
+                "NASDAQ",
+                "NYSE"
+              ]
+            },
+            "asset_types": [
+              "stock"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "eastmoney"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "1999-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1M",
+                "history": {
+                  "start": "1999-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1W",
+                "history": {
+                  "start": "1999-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "hfq",
+              "none",
+              "qfq"
+            ],
+            "fields": [
+              "amount",
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          }
+        ],
+        "operations": [
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "continuous",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "sina"
+            },
+            "operation": "futures_zh_daily_sina"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "contract",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "sina"
+            },
+            "operation": "futures_zh_daily_sina"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1D",
+              "adjust": "hfq",
+              "variant": "eastmoney"
+            },
+            "operation": "fund_etf_hist_em"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "fund_etf_hist_em"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1D",
+              "adjust": "qfq",
+              "variant": "eastmoney"
+            },
+            "operation": "fund_etf_hist_em"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1M",
+              "adjust": "hfq",
+              "variant": "eastmoney"
+            },
+            "operation": "fund_etf_hist_em"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1M",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "fund_etf_hist_em"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1M",
+              "adjust": "qfq",
+              "variant": "eastmoney"
+            },
+            "operation": "fund_etf_hist_em"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1W",
+              "adjust": "hfq",
+              "variant": "eastmoney"
+            },
+            "operation": "fund_etf_hist_em"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1W",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "fund_etf_hist_em"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1W",
+              "adjust": "qfq",
+              "variant": "eastmoney"
+            },
+            "operation": "fund_etf_hist_em"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "index_zh_a_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "sina"
+            },
+            "operation": "stock_zh_index_daily"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "tencent"
+            },
+            "operation": "stock_zh_index_daily_tx"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "P1M",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "index_zh_a_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "P1W",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "index_zh_a_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "hfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_zh_a_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "hfq",
+              "variant": "sina"
+            },
+            "operation": "stock_zh_a_daily"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "hfq",
+              "variant": "tencent"
+            },
+            "operation": "stock_zh_a_hist_tx"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_zh_a_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "sina"
+            },
+            "operation": "stock_zh_a_daily"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "tencent"
+            },
+            "operation": "stock_zh_a_hist_tx"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "qfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_zh_a_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "qfq",
+              "variant": "sina"
+            },
+            "operation": "stock_zh_a_daily"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "qfq",
+              "variant": "tencent"
+            },
+            "operation": "stock_zh_a_hist_tx"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1M",
+              "adjust": "hfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_zh_a_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1M",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_zh_a_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1M",
+              "adjust": "qfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_zh_a_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1W",
+              "adjust": "hfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_zh_a_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1W",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_zh_a_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1W",
+              "adjust": "qfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_zh_a_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "HK",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "hfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_hk_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "HK",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_hk_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "HK",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "qfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_hk_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "HK",
+              "asset_type": "stock",
+              "interval": "P1M",
+              "adjust": "hfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_hk_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "HK",
+              "asset_type": "stock",
+              "interval": "P1M",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_hk_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "HK",
+              "asset_type": "stock",
+              "interval": "P1M",
+              "adjust": "qfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_hk_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "HK",
+              "asset_type": "stock",
+              "interval": "P1W",
+              "adjust": "hfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_hk_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "HK",
+              "asset_type": "stock",
+              "interval": "P1W",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_hk_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "HK",
+              "asset_type": "stock",
+              "interval": "P1W",
+              "adjust": "qfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_hk_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "US",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "hfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_us_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "US",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_us_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "US",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "qfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_us_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "US",
+              "asset_type": "stock",
+              "interval": "P1M",
+              "adjust": "hfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_us_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "US",
+              "asset_type": "stock",
+              "interval": "P1M",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_us_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "US",
+              "asset_type": "stock",
+              "interval": "P1M",
+              "adjust": "qfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_us_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "US",
+              "asset_type": "stock",
+              "interval": "P1W",
+              "adjust": "hfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_us_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "US",
+              "asset_type": "stock",
+              "interval": "P1W",
+              "adjust": "none",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_us_hist"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "US",
+              "asset_type": "stock",
+              "interval": "P1W",
+              "adjust": "qfq",
+              "variant": "eastmoney"
+            },
+            "operation": "stock_us_hist"
+          }
+        ]
+      },
+      "manifest_digest": "sha256:54002a0fb696c1098920e1df31bc4e749530f94c38472513459ee9c15d064b84"
+    },
+    "baostock": {
+      "manifest": {
+        "provider": "baostock",
+        "default_variant": "baostock",
+        "default_variant_by_asset": {},
+        "capabilities": [
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {
+              "CN": [
+                "SSE",
+                "SZSE"
+              ]
+            },
+            "asset_types": [
+              "etf"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "baostock"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "2005-02-22T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1M",
+                "history": {
+                  "start": "2005-02-22T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1W",
+                "history": {
+                  "start": "2005-02-22T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT15M",
+                "history": {
+                  "start": "2025-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT1H",
+                "history": {
+                  "start": "2025-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT30M",
+                "history": {
+                  "start": "2025-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT5M",
+                "history": {
+                  "start": "2025-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "hfq",
+              "none",
+              "qfq"
+            ],
+            "fields": [
+              "amount",
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {
+              "CN": [
+                "SSE",
+                "SZSE"
+              ]
+            },
+            "asset_types": [
+              "index"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "baostock"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "1990-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1M",
+                "history": {
+                  "start": "1990-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1W",
+                "history": {
+                  "start": "1990-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "amount",
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {
+              "CN": [
+                "SSE",
+                "SZSE"
+              ]
+            },
+            "asset_types": [
+              "stock"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "baostock"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "1990-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1M",
+                "history": {
+                  "start": "1990-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "P1W",
+                "history": {
+                  "start": "1990-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT15M",
+                "history": {
+                  "start": "2019-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT1H",
+                "history": {
+                  "start": "2019-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT30M",
+                "history": {
+                  "start": "2019-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT5M",
+                "history": {
+                  "start": "2019-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "hfq",
+              "none",
+              "qfq"
+            ],
+            "fields": [
+              "amount",
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          }
+        ],
+        "operations": [
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1D",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1D",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1M",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1M",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1M",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1W",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1W",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1W",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT15M",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT15M",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT15M",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT1H",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT1H",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT1H",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT30M",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT30M",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT30M",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT5M",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT5M",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT5M",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "P1M",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "P1W",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1M",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1M",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1M",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1W",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1W",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1W",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT15M",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT15M",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT15M",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT1H",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT1H",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT1H",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT30M",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT30M",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT30M",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT5M",
+              "adjust": "hfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT5M",
+              "adjust": "none",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT5M",
+              "adjust": "qfq",
+              "variant": "baostock"
+            },
+            "operation": "history_k_data_plus"
+          }
+        ]
+      },
+      "manifest_digest": "sha256:48265989ca0b0063647f62ec7bd428992fcd3488911bd24651485e88a5ea16b9"
+    },
+    "tqsdk": {
+      "manifest": {
+        "provider": "tqsdk",
+        "default_variant": "tqsdk",
+        "default_variant_by_asset": {},
+        "capabilities": [
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "commodity-option"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tqsdk"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "continuous"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tqsdk"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "2015-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT15M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 240
+                }
+              },
+              {
+                "code": "PT1H",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 840
+                }
+              },
+              {
+                "code": "PT1M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 14
+                }
+              },
+              {
+                "code": "PT30M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 450
+                }
+              },
+              {
+                "code": "PT5M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 84
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "contract"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tqsdk"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT15M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT1H",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT1M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT30M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT5M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "etf"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tqsdk"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "2017-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT1H",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 1500
+                }
+              },
+              {
+                "code": "PT30M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 930
+                }
+              }
+            ],
+            "adjustments": [
+              "hfq",
+              "none",
+              "qfq"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "etf"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tqsdk"
+            ],
+            "intervals": [
+              {
+                "code": "PT15M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 450
+                }
+              },
+              {
+                "code": "PT1M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 28
+                }
+              },
+              {
+                "code": "PT5M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 150
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "etf-option"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tqsdk"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "index"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tqsdk"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "2017-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT15M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 450
+                }
+              },
+              {
+                "code": "PT1H",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 1500
+                }
+              },
+              {
+                "code": "PT1M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 28
+                }
+              },
+              {
+                "code": "PT30M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 930
+                }
+              },
+              {
+                "code": "PT5M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 150
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "index-option"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tqsdk"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": null
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "stock"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tqsdk"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "2017-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT1H",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 1500
+                }
+              },
+              {
+                "code": "PT30M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 930
+                }
+              }
+            ],
+            "adjustments": [
+              "hfq",
+              "none",
+              "qfq"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "stock"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tqsdk"
+            ],
+            "intervals": [
+              {
+                "code": "PT15M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 450
+                }
+              },
+              {
+                "code": "PT1M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 28
+                }
+              },
+              {
+                "code": "PT5M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 150
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "bars",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "weighted-index"
+            ],
+            "delivery": [
+              "rest"
+            ],
+            "variants": [
+              "tqsdk"
+            ],
+            "intervals": [
+              {
+                "code": "P1D",
+                "history": {
+                  "start": "2015-12-31T16:00:00Z",
+                  "end": null,
+                  "retention_days": null
+                }
+              },
+              {
+                "code": "PT15M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 180
+                }
+              },
+              {
+                "code": "PT1H",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 690
+                }
+              },
+              {
+                "code": "PT1M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 14
+                }
+              },
+              {
+                "code": "PT30M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 390
+                }
+              },
+              {
+                "code": "PT5M",
+                "history": {
+                  "start": null,
+                  "end": null,
+                  "retention_days": 70
+                }
+              }
+            ],
+            "adjustments": [
+              "none"
+            ],
+            "fields": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "volume"
+            ]
+          },
+          {
+            "data_type": "quotes",
+            "markets": [
+              "CN"
+            ],
+            "exchanges": {},
+            "asset_types": [
+              "commodity-option",
+              "continuous",
+              "contract",
+              "etf",
+              "etf-option",
+              "index",
+              "index-option",
+              "stock",
+              "weighted-index"
+            ],
+            "delivery": [
+              "rest",
+              "sse"
+            ],
+            "variants": [
+              "tqsdk"
+            ],
+            "intervals": [],
+            "adjustments": [],
+            "fields": [
+              "amount",
+              "ask_price1",
+              "ask_price2",
+              "ask_price3",
+              "ask_price4",
+              "ask_price5",
+              "ask_volume1",
+              "ask_volume2",
+              "ask_volume3",
+              "ask_volume4",
+              "ask_volume5",
+              "bid_price1",
+              "bid_price2",
+              "bid_price3",
+              "bid_price4",
+              "bid_price5",
+              "bid_volume1",
+              "bid_volume2",
+              "bid_volume3",
+              "bid_volume4",
+              "bid_volume5",
+              "last_price",
+              "timestamp",
+              "volume"
+            ]
+          }
+        ],
+        "operations": [
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "commodity-option",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "continuous",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "continuous",
+              "interval": "PT15M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "continuous",
+              "interval": "PT1H",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "continuous",
+              "interval": "PT1M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "continuous",
+              "interval": "PT30M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "continuous",
+              "interval": "PT5M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "contract",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "contract",
+              "interval": "PT15M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "contract",
+              "interval": "PT1H",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "contract",
+              "interval": "PT1M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "contract",
+              "interval": "PT30M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "contract",
+              "interval": "PT5M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1D",
+              "adjust": "hfq",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "P1D",
+              "adjust": "qfq",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT15M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT1H",
+              "adjust": "hfq",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT1H",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT1H",
+              "adjust": "qfq",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT1M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT30M",
+              "adjust": "hfq",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT30M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT30M",
+              "adjust": "qfq",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": "PT5M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "etf-option",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "PT15M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "PT1H",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "PT1M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "PT30M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": "PT5M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "index-option",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "hfq",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "P1D",
+              "adjust": "qfq",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT15M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT1H",
+              "adjust": "hfq",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT1H",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT1H",
+              "adjust": "qfq",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT1M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT30M",
+              "adjust": "hfq",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT30M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT30M",
+              "adjust": "qfq",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": "PT5M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "weighted-index",
+              "interval": "P1D",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "weighted-index",
+              "interval": "PT15M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "weighted-index",
+              "interval": "PT1H",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "weighted-index",
+              "interval": "PT1M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "weighted-index",
+              "interval": "PT30M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "bars",
+              "market": "CN",
+              "asset_type": "weighted-index",
+              "interval": "PT5M",
+              "adjust": "none",
+              "variant": "tqsdk"
+            },
+            "operation": "get_kline_serial"
+          },
+          {
+            "match": {
+              "data_type": "quotes",
+              "market": "CN",
+              "asset_type": "commodity-option",
+              "interval": null,
+              "adjust": null,
+              "variant": "tqsdk"
+            },
+            "operation": "get_quote"
+          },
+          {
+            "match": {
+              "data_type": "quotes",
+              "market": "CN",
+              "asset_type": "continuous",
+              "interval": null,
+              "adjust": null,
+              "variant": "tqsdk"
+            },
+            "operation": "get_quote"
+          },
+          {
+            "match": {
+              "data_type": "quotes",
+              "market": "CN",
+              "asset_type": "contract",
+              "interval": null,
+              "adjust": null,
+              "variant": "tqsdk"
+            },
+            "operation": "get_quote"
+          },
+          {
+            "match": {
+              "data_type": "quotes",
+              "market": "CN",
+              "asset_type": "etf",
+              "interval": null,
+              "adjust": null,
+              "variant": "tqsdk"
+            },
+            "operation": "get_quote"
+          },
+          {
+            "match": {
+              "data_type": "quotes",
+              "market": "CN",
+              "asset_type": "etf-option",
+              "interval": null,
+              "adjust": null,
+              "variant": "tqsdk"
+            },
+            "operation": "get_quote"
+          },
+          {
+            "match": {
+              "data_type": "quotes",
+              "market": "CN",
+              "asset_type": "index",
+              "interval": null,
+              "adjust": null,
+              "variant": "tqsdk"
+            },
+            "operation": "get_quote"
+          },
+          {
+            "match": {
+              "data_type": "quotes",
+              "market": "CN",
+              "asset_type": "index-option",
+              "interval": null,
+              "adjust": null,
+              "variant": "tqsdk"
+            },
+            "operation": "get_quote"
+          },
+          {
+            "match": {
+              "data_type": "quotes",
+              "market": "CN",
+              "asset_type": "stock",
+              "interval": null,
+              "adjust": null,
+              "variant": "tqsdk"
+            },
+            "operation": "get_quote"
+          },
+          {
+            "match": {
+              "data_type": "quotes",
+              "market": "CN",
+              "asset_type": "weighted-index",
+              "interval": null,
+              "adjust": null,
+              "variant": "tqsdk"
+            },
+            "operation": "get_quote"
+          }
+        ]
+      },
+      "manifest_digest": "sha256:3c7acff11e68d96710d1623b2c822ed692ea067a84d2b0cedb5abacc9c9e4996"
+    }
+  }
+}

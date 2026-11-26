@@ -33,6 +33,7 @@ func newBoundAdapter(provider string, manifest providers.Manifest, client *http.
 	adapter.instanceID = "test-instance"
 	adapter.registrationID = "reg_test"
 	adapter.expiresAt = time.Now().Add(time.Hour)
+	adapter.contractStatus = providers.RemoteContractVerified
 	return adapter
 }
 
@@ -40,7 +41,7 @@ func barQuery() domain.BarQuery {
 	instrument, _ := domain.ParseInstrument("CN-SSE-600000")
 	start, _ := time.Parse(time.RFC3339, "2026-01-01T00:00:00+08:00")
 	end, _ := time.Parse(time.RFC3339, "2026-01-31T23:59:59+08:00")
-	return domain.BarQuery{AssetType: domain.AssetStock, Instrument: instrument, Interval: "P1D", Start: start, End: end, Adjust: domain.AdjustQFQ, Variant: "eastmoney", Offset: 1, Limit: 1}
+	return domain.BarQuery{AssetType: domain.MustAssetType("stock"), Instrument: instrument, Interval: "P1D", Start: start, End: end, Adjust: domain.MustAdjust("qfq"), Variant: "eastmoney", Offset: 1, Limit: 1}
 }
 
 func TestBarsRequestStandardizationAndPagination(t *testing.T) {
@@ -86,9 +87,9 @@ func TestBarsRequestStandardizationAndPagination(t *testing.T) {
 
 func TestDefaultVariantByAsset(t *testing.T) {
 	query := barQuery()
-	query.AssetType = domain.AssetContinuous
+	query.AssetType = domain.MustAssetType("continuous")
 	query.Instrument, _ = domain.ParseInstrument("CN-SHFE-RB")
-	query.Adjust = domain.AdjustNone
+	query.Adjust = domain.MustAdjust("none")
 	query.Variant = ""
 	query.Offset = 0
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -107,7 +108,11 @@ func TestDefaultVariantByAsset(t *testing.T) {
 }
 
 func TestQuoteMapping(t *testing.T) {
-	manifest := providers.Manifest{Provider: "tqsdk", DefaultVariant: "tqsdk", Operations: []providers.Operation{{Match: providers.OperationMatch{DataType: domain.DataQuotes, Market: "CN", AssetType: domain.AssetContract, Variant: "tqsdk"}, Operation: "get_quote"}}}
+	manifest := providers.Manifest{
+		Provider: "tqsdk", DefaultVariant: "tqsdk",
+		Capabilities: []providers.Capability{{DataType: domain.MustDataType("quotes"), Markets: []string{"CN"}, AssetTypes: []domain.AssetType{domain.MustAssetType("contract")}, Variants: []string{"tqsdk"}}},
+		Operations:   []providers.Operation{{Match: providers.OperationMatch{DataType: domain.MustDataType("quotes"), Market: "CN", AssetType: domain.MustAssetType("contract"), Variant: "tqsdk"}, Operation: "get_quote"}},
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		var payload map[string]any
 		_ = json.NewDecoder(request.Body).Decode(&payload)
@@ -119,7 +124,7 @@ func TestQuoteMapping(t *testing.T) {
 	defer server.Close()
 	instrument, _ := domain.ParseInstrument("CN-SHFE-CU2701")
 	adapter := newBoundAdapter("tqsdk", manifest, server.Client(), server.URL)
-	quote, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetContract, Instrument: instrument, Variant: "tqsdk"})
+	quote, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("contract"), Instrument: instrument, Variant: "tqsdk"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,16 +223,16 @@ func remoteStreamManifest(delivery ...string) providers.Manifest {
 	return providers.Manifest{
 		Provider: "tqsdk", DefaultVariant: "tqsdk",
 		Capabilities: []providers.Capability{{
-			DataType: domain.DataQuotes, Markets: []string{"CN"}, AssetTypes: []domain.AssetType{domain.AssetContract},
+			DataType: domain.MustDataType("quotes"), Markets: []string{"CN"}, AssetTypes: []domain.AssetType{domain.MustAssetType("contract")},
 			Delivery: delivery, Variants: []string{"tqsdk"}, Intervals: []providers.IntervalEntry{}, Adjustments: []domain.Adjust{},
 		}},
-		Operations: []providers.Operation{{Match: providers.OperationMatch{DataType: domain.DataQuotes, Market: "CN", AssetType: domain.AssetContract, Variant: "tqsdk"}, Operation: "get_quote"}},
+		Operations: []providers.Operation{{Match: providers.OperationMatch{DataType: domain.MustDataType("quotes"), Market: "CN", AssetType: domain.MustAssetType("contract"), Variant: "tqsdk"}, Operation: "get_quote"}},
 	}
 }
 
 func remoteStreamQuery() domain.QuoteQuery {
 	instrument, _ := domain.ParseInstrument("CN-SHFE-CU2701")
-	return domain.QuoteQuery{AssetType: domain.AssetContract, Instrument: instrument, Variant: "tqsdk"}
+	return domain.QuoteQuery{AssetType: domain.MustAssetType("contract"), Instrument: instrument, Variant: "tqsdk"}
 }
 
 func writeRemoteStreamFrame(writer http.ResponseWriter, event, data string) {

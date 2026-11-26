@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YYCrazy/tapehub/configs"
 	"github.com/YYCrazy/tapehub/internal/config"
+	"github.com/YYCrazy/tapehub/internal/contract"
 	"github.com/YYCrazy/tapehub/internal/domain"
 	"github.com/YYCrazy/tapehub/internal/providers"
 )
@@ -38,15 +40,25 @@ func (e *testEnvironment) adapterRequest(t *testing.T, method, path, token strin
 	return response.StatusCode, content, response.Header
 }
 
-func (e *testEnvironment) registrationPayload(provider, instanceID string) map[string]any {
+func (e *testEnvironment) manifestDigest(t *testing.T, provider string) string {
+	t.Helper()
+	manifest, err := providers.LoadManifest(configs.FS, "providers/"+provider+".yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return contract.ManifestDigest(manifest)
+}
+
+func (e *testEnvironment) registrationPayload(t *testing.T, provider, instanceID string) map[string]any {
 	return map[string]any{
 		"provider": provider, "instance_id": instanceID, "base_url": e.adapterURLs[provider], "protocol_version": "adapter_v1",
+		"manifest_digest": e.manifestDigest(t, provider),
 	}
 }
 
 func TestAdapterRegistrationAuthenticationAndContract(t *testing.T) {
 	environment := newTestEnvironment(t)
-	status, content, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "wrong", environment.registrationPayload("akshare", "other"))
+	status, content, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "wrong", environment.registrationPayload(t, "akshare", "other"))
 	if status != 401 || !strings.Contains(string(content), domain.CodeUnauthorized) {
 		t.Fatalf("wrong token: status=%d body=%s", status, content)
 	}
@@ -54,7 +66,7 @@ func TestAdapterRegistrationAuthenticationAndContract(t *testing.T) {
 	if status != 405 || headers.Get("Allow") != http.MethodPost || !strings.Contains(string(content), domain.CodeMethodNotAllowed) {
 		t.Fatalf("wrong method: status=%d allow=%q body=%s", status, headers.Get("Allow"), content)
 	}
-	payload := environment.registrationPayload("akshare", "other")
+	payload := environment.registrationPayload(t, "akshare", "other")
 	payload["unknown"] = true
 	status, content, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "adapter-test-token", payload)
 	if status != 422 || !strings.Contains(string(content), domain.CodeInvalidRequest) {
@@ -68,7 +80,7 @@ func TestAdapterRegistrationAuthenticationAndContract(t *testing.T) {
 	disabled := newTestEnvironmentTuned(t, nil, nil, func(settings *config.Settings, _ map[string]providers.Adapter) {
 		settings.AdapterRegistrationToken = ""
 	})
-	status, content, _ = disabled.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "adapter-test-token", disabled.registrationPayload("akshare", "instance-a"))
+	status, content, _ = disabled.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "adapter-test-token", disabled.registrationPayload(t, "akshare", "instance-a"))
 	if status != 503 || !strings.Contains(string(content), domain.CodeAdapterRegistrationDisabled) {
 		t.Fatalf("disabled registration: status=%d body=%s", status, content)
 	}
@@ -77,7 +89,7 @@ func TestAdapterRegistrationAuthenticationAndContract(t *testing.T) {
 func TestAdapterInstanceConflictAndUnregister(t *testing.T) {
 	environment := newTestEnvironment(t)
 	oldSession := environment.adapterSessions["tqsdk"]
-	status, content, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "adapter-test-token", environment.registrationPayload("tqsdk", "instance-new"))
+	status, content, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "adapter-test-token", environment.registrationPayload(t, "tqsdk", "instance-new"))
 	if status != 409 || !strings.Contains(string(content), domain.CodeAdapterInstanceConflict) {
 		t.Fatalf("instance conflict: status=%d body=%s", status, content)
 	}
@@ -136,5 +148,29 @@ func TestAdapterOfflineRoutingAndRecovery(t *testing.T) {
 	status, content, _ = environment.request(t, "/v1/market/quotes", url.Values{"provider": {"tqsdk"}, "asset_type": {"contract"}, "instrument": {"CN-SHFE-CU2701"}})
 	if status != 200 || !strings.Contains(string(content), `"provider":"tqsdk"`) {
 		t.Fatalf("recovered request: status=%d body=%s", status, content)
+	}
+}
+
+func TestAdapterManifestDigestIsRequired(t *testing.T) {
+	environment := newTestEnvironment(t)
+	status, _, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/unregister", "adapter-test-token", map[string]any{"provider": "akshare", "registration_id": environment.adapterSessions["akshare"]})
+	if status != 200 {
+		t.Fatalf("prepare unregistered adapter: %d", status)
+	}
+	payload := environment.registrationPayload(t, "akshare", "instance-missing")
+	delete(payload, "manifest_digest")
+	status, content, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "adapter-test-token", payload)
+	if status != 409 || !strings.Contains(string(content), domain.CodeAdapterManifestRequired) {
+		t.Fatalf("missing digest: status=%d body=%s", status, content)
+	}
+	payload = environment.registrationPayload(t, "akshare", "instance-mismatch")
+	payload["manifest_digest"] = "sha256:" + strings.Repeat("0", 64)
+	status, content, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "adapter-test-token", payload)
+	if status != 409 || !strings.Contains(string(content), domain.CodeAdapterManifestMismatch) {
+		t.Fatalf("mismatch digest: status=%d body=%s", status, content)
+	}
+	status, content, _ = environment.request(t, "/v1/providers/akshare/capabilities", nil)
+	if status != 200 || !strings.Contains(string(content), `"contract_status":"mismatch"`) || !strings.Contains(string(content), `"enabled":false`) {
+		t.Fatalf("unexpected mismatch catalog %d %s", status, content)
 	}
 }

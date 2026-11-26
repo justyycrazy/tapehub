@@ -14,7 +14,11 @@ type standardInstrumentParser interface {
 	ParseInstrument(string, domain.AssetType) (domain.Instrument, error)
 }
 
-func parseBarsQuery(request *http.Request, maxLimit int, parser standardInstrumentParser) (domain.BarQuery, error) {
+type variantValidator interface {
+	HasVariant(string) bool
+}
+
+func parseBarsQuery(request *http.Request, maxLimit int, parser standardInstrumentParser, variants variantValidator) (domain.BarQuery, error) {
 	values := request.URL.Query()
 	asset, err := requiredAsset(values.Get("asset_type"))
 	if err != nil {
@@ -39,9 +43,9 @@ func parseBarsQuery(request *http.Request, maxLimit int, parser standardInstrume
 	if !start.Before(end) {
 		return domain.BarQuery{}, domain.InvalidRequest("start", "start must be earlier than end")
 	}
-	adjust := domain.AdjustNone
-	if asset == domain.AssetStock || asset == domain.AssetETF {
-		adjust = domain.AdjustQFQ
+	adjust := domain.MustAdjust("none")
+	if asset == domain.MustAssetType("stock") || asset == domain.MustAssetType("etf") {
+		adjust = domain.MustAdjust("qfq")
 	}
 	if values.Has("adjust") {
 		adjust, err = domain.ParseAdjust(values.Get("adjust"))
@@ -60,7 +64,7 @@ func parseBarsQuery(request *http.Request, maxLimit int, parser standardInstrume
 	if limit > maxLimit {
 		return domain.BarQuery{}, domain.InvalidRequest("limit", fmt.Sprintf("limit must not exceed configured maximum %d", maxLimit))
 	}
-	variant, err := parseVariant(values.Get("variant"))
+	variant, err := parseVariant(values.Get("variant"), variants)
 	if err != nil {
 		return domain.BarQuery{}, err
 	}
@@ -71,7 +75,7 @@ func parseBarsQuery(request *http.Request, maxLimit int, parser standardInstrume
 	return domain.BarQuery{Provider: provider, AssetType: asset, Instrument: instrument, Interval: interval, Start: start.In(domain.Beijing), End: end.In(domain.Beijing), Adjust: adjust, Variant: variant, Offset: offset, Limit: limit}, nil
 }
 
-func parseQuoteQuery(request *http.Request, parser standardInstrumentParser) (domain.QuoteQuery, error) {
+func parseQuoteQuery(request *http.Request, parser standardInstrumentParser, variants variantValidator) (domain.QuoteQuery, error) {
 	values := request.URL.Query()
 	asset, err := requiredAsset(values.Get("asset_type"))
 	if err != nil {
@@ -81,7 +85,7 @@ func parseQuoteQuery(request *http.Request, parser standardInstrumentParser) (do
 	if err != nil {
 		return domain.QuoteQuery{}, domain.InvalidRequest("instrument", err.Error())
 	}
-	variant, err := parseVariant(values.Get("variant"))
+	variant, err := parseVariant(values.Get("variant"), variants)
 	if err != nil {
 		return domain.QuoteQuery{}, err
 	}
@@ -119,14 +123,13 @@ func parseInt(value string, fallback, minimum int, name string) (int, error) {
 	}
 	return parsed, nil
 }
-func parseVariant(value string) (string, error) {
+func parseVariant(value string, variants variantValidator) (string, error) {
 	if value == "" {
 		return "", nil
 	}
-	switch strings.ToLower(value) {
-	case "ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata", "akshare", "baostock", "tqsdk", "eastmoney", "sina", "tencent":
-		return strings.ToLower(value), nil
-	default:
+	normalized := strings.ToLower(value)
+	if !variants.HasVariant(normalized) {
 		return "", domain.InvalidRequest("variant", "unknown variant "+strconv.Quote(value))
 	}
+	return normalized, nil
 }

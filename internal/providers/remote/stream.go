@@ -24,19 +24,6 @@ const (
 	maxStreamFrameBytes           = 1 << 20
 )
 
-type streamStatusFrame struct {
-	Status domain.StreamStatus `json:"status"`
-}
-
-type streamQuoteFrame struct {
-	Quote domain.Quote `json:"quote"`
-}
-
-type streamHeartbeatFrame struct {
-	Type string    `json:"type"`
-	TS   time.Time `json:"ts"`
-}
-
 type streamOpenResult struct {
 	response *http.Response
 	err      error
@@ -50,8 +37,8 @@ func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-c
 	if variant == "" {
 		variant = a.manifest.DefaultVariantFor(query.AssetType)
 	}
-	operation, ok := providers.ResolveOperation(a.manifest, domain.DataQuotes, query.Instrument.Market, query.AssetType, nil, nil, variant)
-	if !ok || !a.manifest.SupportsDelivery(domain.DataQuotes, query.Instrument.Market, query.AssetType, "sse") {
+	operation, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("quotes"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, nil, nil, variant)
+	if !ok || !a.manifest.SupportsDelivery(domain.MustDataType("quotes"), query.Instrument.Market, query.AssetType, providers.MustDelivery("sse")) {
 		return nil, domain.Unsupported(a.provider, "Requested capability is not supported by "+a.provider+".")
 	}
 	payload, err := json.Marshal(quoteRequest{Operation: operation, AssetType: string(query.AssetType), Instrument: query.Instrument.Code(), Variant: variant})

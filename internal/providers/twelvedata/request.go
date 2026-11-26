@@ -29,19 +29,19 @@ var intervalCodes = map[string]string{
 // none→"none"（原始价）、qfq→"all"（上游拆股+分红前复权，与国内 qfq 口径
 // 一致）；hfq 上游无等价物，能力不声明。参数名陷阱：上游 REST 只认 adjust，
 // 传 adj 会被静默忽略落回上游默认（=splits 仅拆股），因此美股始终显式传参。
-var adjustCodes = map[domain.Adjust]string{domain.AdjustNone: "none", domain.AdjustQFQ: "all"}
+var adjustCodes = map[domain.Adjust]string{domain.MustAdjust("none"): "none", domain.MustAdjust("qfq"): "all"}
 
 // 标准代码中 exchange 段的约定命名空间（美股为白名单集合：NYSE/NASDAQ/
 // CBOE；OTC 粉单与 IEX 不接入，依据见 docs/providers/twelvedata.md）。
 var assetExchanges = map[domain.AssetType]map[string]bool{
-	domain.AssetForex:  {"OTC": true},
-	domain.AssetCrypto: {"CRYPTO": true},
-	domain.AssetStock:  {"NYSE": true, "NASDAQ": true, "CBOE": true},
-	domain.AssetETF:    {"NYSE": true, "NASDAQ": true, "CBOE": true},
+	domain.MustAssetType("forex"):  {"OTC": true},
+	domain.MustAssetType("crypto"): {"CRYPTO": true},
+	domain.MustAssetType("stock"):  {"NYSE": true, "NASDAQ": true, "CBOE": true},
+	domain.MustAssetType("etf"):    {"NYSE": true, "NASDAQ": true, "CBOE": true},
 }
 
 // 需要显式传 exchange 与 adjust 的资产类型（美股；货币对不传）。
-var usEquityTypes = map[domain.AssetType]bool{domain.AssetStock: true, domain.AssetETF: true}
+var usEquityTypes = map[domain.AssetType]bool{domain.MustAssetType("stock"): true, domain.MustAssetType("etf"): true}
 
 func tdSymbol(query domain.QuoteQuery) (string, error) {
 	allowed, ok := assetExchanges[query.AssetType]
@@ -51,7 +51,7 @@ func tdSymbol(query domain.QuoteQuery) (string, error) {
 	if !allowed[query.Instrument.Exchange] {
 		return "", domain.Unsupported("twelvedata", fmt.Sprintf("twelvedata exchange segment %s is not supported for %s.", query.Instrument.Exchange, query.AssetType))
 	}
-	if query.AssetType == domain.AssetForex || query.AssetType == domain.AssetCrypto {
+	if query.AssetType == domain.MustAssetType("forex") || query.AssetType == domain.MustAssetType("crypto") {
 		pair := query.Instrument.Pair
 		if pair == nil || pair.Base == "" || pair.Quote == "" {
 			return "", domain.InvalidRequest("instrument", "instrument is missing parsed currency pair components")

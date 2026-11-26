@@ -307,39 +307,43 @@ func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCre
 		}
 	}
 	names := []string{"ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata", "akshare", "baostock", "tqsdk"}
-	manifests := make([]providers.Manifest, 0, len(names))
+	manifests := map[string]providers.Manifest{}
 	for _, name := range names {
 		manifest, err := providers.LoadManifest(configs.FS, "providers/"+name+".yaml")
 		if err != nil {
 			t.Fatal(err)
 		}
-		manifests = append(manifests, manifest)
+		manifests[name] = manifest
 	}
 	routing, err := providers.LoadRouting(configs.FS, "routing.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	tiingoAdapter := tiingo.NewWithClient(manifests[2], settings, tiingoUpstream.URL, tiingoUpstream.Client())
-	tiingoAdapter.SetWSEndpoint(domain.AssetForex, "ws"+strings.TrimPrefix(wsUpstream.URL, "http"))
-	tiingoAdapter.SetWSEndpoint(domain.AssetCrypto, "ws"+strings.TrimPrefix(wsUpstream.URL, "http"))
-	twelvedataAdapter := twelvedata.NewWithClient(manifests[6], settings, twelvedataUpstream.URL, twelvedataUpstream.Client())
+	tiingoAdapter := tiingo.NewWithClient(manifests["tiingo"], settings, tiingoUpstream.URL, tiingoUpstream.Client())
+	tiingoAdapter.SetWSEndpoint(domain.MustAssetType("forex"), "ws"+strings.TrimPrefix(wsUpstream.URL, "http"))
+	tiingoAdapter.SetWSEndpoint(domain.MustAssetType("crypto"), "ws"+strings.TrimPrefix(wsUpstream.URL, "http"))
+	twelvedataAdapter := twelvedata.NewWithClient(manifests["twelvedata"], settings, twelvedataUpstream.URL, twelvedataUpstream.Client())
 	twelvedataAdapter.SetWSEndpoint("ws" + strings.TrimPrefix(tdWSUpstream.URL, "http"))
 	adapters := map[string]providers.Adapter{
-		"ths":        ths.NewWithClient(manifests[0], settings, thsUpstream.URL, thsUpstream.Client()),
-		"futunn":     futunn.NewWithClient(manifests[1], settings, futunnUpstream.URL, futunnUpstream.Client()),
+		"ths":        ths.NewWithClient(manifests["ths"], settings, thsUpstream.URL, thsUpstream.Client()),
+		"futunn":     futunn.NewWithClient(manifests["futunn"], settings, futunnUpstream.URL, futunnUpstream.Client()),
 		"tiingo":     tiingoAdapter,
-		"alphafeed":  alphafeed.NewWithClient(manifests[3], settings, alphafeedUpstream.URL, alphafeedUpstream.Client()),
-		"tickflow":   tickflow.NewWithClient(manifests[4], settings, tickflowUpstream.URL, tickflowUpstream.Client()),
-		"tushare":    tushare.NewWithClient(manifests[5], settings, tushareUpstream.URL, tushareUpstream.Client()),
+		"alphafeed":  alphafeed.NewWithClient(manifests["alphafeed"], settings, alphafeedUpstream.URL, alphafeedUpstream.Client()),
+		"tickflow":   tickflow.NewWithClient(manifests["tickflow"], settings, tickflowUpstream.URL, tickflowUpstream.Client()),
+		"tushare":    tushare.NewWithClient(manifests["tushare"], settings, tushareUpstream.URL, tushareUpstream.Client()),
 		"twelvedata": twelvedataAdapter,
-		"akshare":    remote.NewWithClient("akshare", manifests[7], akshareUpstream.Client()),
-		"baostock":   remote.NewWithClient("baostock", manifests[8], baostockUpstream.Client()),
-		"tqsdk":      remote.NewWithClient("tqsdk", manifests[9], tqsdkUpstream.Client()),
+		"akshare":    remote.NewWithClient("akshare", manifests["akshare"], akshareUpstream.Client()),
+		"baostock":   remote.NewWithClient("baostock", manifests["baostock"], baostockUpstream.Client()),
+		"tqsdk":      remote.NewWithClient("tqsdk", manifests["tqsdk"], tqsdkUpstream.Client()),
 	}
 	if tune != nil {
 		tune(&settings, adapters)
 	}
-	registry, err := providers.NewRegistry(settings, manifests, adapters, routing)
+	manifestList := make([]providers.Manifest, 0, len(names))
+	for _, name := range names {
+		manifestList = append(manifestList, manifests[name])
+	}
+	registry, err := providers.NewRegistry(settings, manifestList, adapters, routing)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -367,6 +371,7 @@ func (e *testEnvironment) registerAdapter(t *testing.T, provider, instanceID str
 	t.Helper()
 	content, _ := json.Marshal(map[string]any{
 		"provider": provider, "instance_id": instanceID, "base_url": e.adapterURLs[provider], "protocol_version": "adapter_v1",
+		"manifest_digest": e.manifestDigest(t, provider),
 	})
 	request, _ := http.NewRequest(http.MethodPost, e.server.URL+"/internal/v1/adapters/register", strings.NewReader(string(content)))
 	request.Header.Set("X-Adapter-Token", "adapter-test-token")
@@ -443,6 +448,33 @@ func TestHTTPEndToEnd(t *testing.T) {
 		status, content, _ := environment.request(t, "/v1/market/bars", params)
 		if status != 200 || !strings.Contains(string(content), `"provider":"baostock"`) || !strings.Contains(string(content), `"close":12.56`) {
 			t.Fatalf("unexpected default bars %d %s", status, content)
+		}
+	})
+	t.Run("BSE stock auto skips baostock", func(t *testing.T) {
+		params := url.Values{"provider": {"auto"}, "asset_type": {"stock"}, "instrument": {"CN-BSE-920001"}, "interval": {"P1D"}, "adjust": {"none"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"ths"`) {
+			t.Fatalf("unexpected BSE stock routing %d %s", status, content)
+		}
+	})
+	t.Run("BSE index auto skips baostock", func(t *testing.T) {
+		params := url.Values{"provider": {"auto"}, "asset_type": {"index"}, "instrument": {"CN-BSE-899001"}, "interval": {"P1D"}, "adjust": {"none"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 200 || !strings.Contains(string(content), `"provider":"ths"`) {
+			t.Fatalf("unexpected BSE index routing %d %s", status, content)
+		}
+	})
+	t.Run("explicit baostock rejects BSE before remote execution", func(t *testing.T) {
+		params := url.Values{"provider": {"baostock"}, "asset_type": {"stock"}, "instrument": {"CN-BSE-920001"}, "interval": {"P1D"}, "adjust": {"none"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}}
+		status, content, _ := environment.request(t, "/v1/market/bars", params)
+		if status != 422 || !strings.Contains(string(content), domain.CodeUnsupportedCapability) {
+			t.Fatalf("unexpected explicit BSE response %d %s", status, content)
+		}
+	})
+	t.Run("catalog exposes narrowed exchanges", func(t *testing.T) {
+		status, content, _ := environment.request(t, "/v1/providers/baostock/capabilities", nil)
+		if status != 200 || !strings.Contains(string(content), `"exchanges":{"CN":["SSE","SZSE"]}`) {
+			t.Fatalf("unexpected exchange catalog %d %s", status, content)
 		}
 	})
 	t.Run("akshare bars through remote adapter", func(t *testing.T) {
@@ -961,7 +993,8 @@ func (a *blockingAdapter) FetchQuote(context.Context, domain.QuoteQuery) (domain
 	return domain.Quote{}, nil
 }
 
-func (a *blockingAdapter) Close() error { return nil }
+func (a *blockingAdapter) ValidateOperation(providers.Operation) error { return nil }
+func (a *blockingAdapter) Close() error                                { return nil }
 
 func (a *blockingAdapter) arrive() {
 	a.once.Do(func() { close(a.started) })
@@ -1031,7 +1064,8 @@ func (a *countingAdapter) StreamQuote(context.Context, domain.QuoteQuery) (<-cha
 	return nil, fmt.Errorf("unexpected StreamQuote call")
 }
 
-func (a *countingAdapter) Close() error { return nil }
+func (a *countingAdapter) ValidateOperation(providers.Operation) error { return nil }
+func (a *countingAdapter) Close() error                                { return nil }
 
 func TestInvalidInstrumentRejectedBeforeProvider(t *testing.T) {
 	adapter := &countingAdapter{}

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -40,7 +41,7 @@ func main() {
 		logger.Error("instrument resolver initialization failed", "error", err)
 		os.Exit(1)
 	}
-	registry, err := buildRegistry(settings)
+	registry, err := buildRegistry(settings, instruments)
 	if err != nil {
 		logger.Error("provider initialization failed", "error", err)
 		os.Exit(1)
@@ -68,15 +69,52 @@ func main() {
 	}
 }
 
-func buildRegistry(settings config.Settings) (*providers.Registry, error) {
-	names := []string{"ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata", "akshare", "baostock", "tqsdk"}
-	manifests := make([]providers.Manifest, 0, len(names))
-	for _, name := range names {
-		manifest, err := providers.LoadManifest(configs.FS, "providers/"+name+".yaml")
+type providerFactory func(string, config.Settings, providers.Manifest) providers.Adapter
+
+type providerRegistration struct {
+	name       string
+	newAdapter providerFactory
+}
+
+func directProviderFactory[T providers.Adapter](constructor func(providers.Manifest, config.Settings) T) providerFactory {
+	return func(_ string, settings config.Settings, manifest providers.Manifest) providers.Adapter {
+		return constructor(manifest, settings)
+	}
+}
+
+func remoteProviderFactory(name string, settings config.Settings, manifest providers.Manifest) providers.Adapter {
+	return remote.New(name, manifest, settings.UpstreamTimeout, settings.StreamQueueSize)
+}
+
+func providerRegistrations() []providerRegistration {
+	return []providerRegistration{
+		{name: "ths", newAdapter: directProviderFactory(ths.New)},
+		{name: "futunn", newAdapter: directProviderFactory(futunn.New)},
+		{name: "tiingo", newAdapter: directProviderFactory(tiingo.New)},
+		{name: "alphafeed", newAdapter: directProviderFactory(alphafeed.New)},
+		{name: "tickflow", newAdapter: directProviderFactory(tickflow.New)},
+		{name: "tushare", newAdapter: directProviderFactory(tushare.New)},
+		{name: "twelvedata", newAdapter: directProviderFactory(twelvedata.New)},
+		{name: "akshare", newAdapter: remoteProviderFactory},
+		{name: "baostock", newAdapter: remoteProviderFactory},
+		{name: "tqsdk", newAdapter: remoteProviderFactory},
+	}
+}
+
+func buildRegistry(settings config.Settings, instruments *application.InstrumentResolver) (*providers.Registry, error) {
+	registrations := providerRegistrations()
+	manifests := make([]providers.Manifest, 0, len(registrations))
+	adapters := make(map[string]providers.Adapter, len(registrations))
+	for _, registration := range registrations {
+		manifest, err := providers.LoadManifest(configs.FS, "providers/"+registration.name+".yaml")
 		if err != nil {
 			return nil, err
 		}
+		if manifest.Provider != registration.name {
+			return nil, fmt.Errorf("provider manifest %s declares %s", registration.name, manifest.Provider)
+		}
 		manifests = append(manifests, manifest)
+		adapters[registration.name] = registration.newAdapter(registration.name, settings, manifest)
 	}
 	var routingFS fs.FS = configs.FS
 	routingPath := "routing.yaml"
@@ -88,13 +126,8 @@ func buildRegistry(settings config.Settings) (*providers.Registry, error) {
 	if err != nil {
 		return nil, err
 	}
-	adapters := map[string]providers.Adapter{
-		"ths": ths.New(manifests[0], settings), "futunn": futunn.New(manifests[1], settings), "tiingo": tiingo.New(manifests[2], settings),
-		"alphafeed": alphafeed.New(manifests[3], settings), "tickflow": tickflow.New(manifests[4], settings),
-		"tushare": tushare.New(manifests[5], settings), "twelvedata": twelvedata.New(manifests[6], settings),
-		"akshare":  remote.New("akshare", manifests[7], settings.UpstreamTimeout, settings.StreamQueueSize),
-		"baostock": remote.New("baostock", manifests[8], settings.UpstreamTimeout, settings.StreamQueueSize),
-		"tqsdk":    remote.New("tqsdk", manifests[9], settings.UpstreamTimeout, settings.StreamQueueSize),
+	if err := application.ValidateCatalogNamespaces(instruments, manifests, routing); err != nil {
+		return nil, err
 	}
 	return providers.NewRegistry(settings, manifests, adapters, routing)
 }

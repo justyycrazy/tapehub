@@ -33,7 +33,7 @@ func testPairInstrument(code, base, quote string) domain.Instrument {
 
 func TestRequestAndResponseMapping(t *testing.T) {
 	instrument := testPairInstrument("GLOBAL-OTC-EURUSD", "EUR", "USD")
-	query := domain.BarQuery{AssetType: domain.AssetForex, Instrument: instrument, Interval: "PT1H", Start: time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2020, 1, 2, 0, 0, 0, 0, time.UTC)}
+	query := domain.BarQuery{AssetType: domain.MustAssetType("forex"), Instrument: instrument, Interval: "PT1H", Start: time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2020, 1, 2, 0, 0, 0, 0, time.UTC)}
 	requestURL, err := BuildRequest(DefaultRESTBase, "fx_prices", query)
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestRequestAndResponseMapping(t *testing.T) {
 		t.Fatalf("unexpected URL %s", requestURL)
 	}
 	instrument.Pair = nil
-	if _, err := Symbol(domain.AssetForex, instrument); err == nil {
+	if _, err := Symbol(domain.MustAssetType("forex"), instrument); err == nil {
 		t.Fatal("missing parsed currency pair components should fail")
 	}
 	rows := []map[string]any{{"ticker": "btcusd", "priceData": []any{map[string]any{"date": "2026-01-01T00:00:00+00:00", "open": 1, "high": 2, "low": 0.5, "close": 1.5, "volume": 12}}}}
@@ -69,7 +69,7 @@ func TestFetchCryptoBars(t *testing.T) {
 	instrument := testPairInstrument("GLOBAL-CRYPTO-BTCUSD", "BTC", "USD")
 	start := time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
 	end := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
-	batch, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.AssetCrypto, Instrument: instrument, Interval: "P1D", Start: start, End: end, Adjust: domain.AdjustNone, Variant: "tiingo", Limit: 500})
+	batch, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.MustAssetType("crypto"), Instrument: instrument, Interval: "P1D", Start: start, End: end, Adjust: domain.MustAdjust("none"), Variant: "tiingo", Limit: 500})
 	if err != nil || len(batch.Bars) != 1 || *batch.Bars[0].Volume != 10 {
 		t.Fatalf("unexpected batch %+v: %v", batch, err)
 	}
@@ -107,10 +107,10 @@ func TestQuoteAndStreamOverWebSocket(t *testing.T) {
 	defer server.Close()
 	settings := config.Settings{TiingoAPIKey: "test-token", TiingoSubscriptionLimit: 8, TiingoFirstSnapshotTimeout: 2 * time.Second, StreamQueueSize: 64}
 	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
-	adapter.SetWSEndpoint(domain.AssetForex, "ws"+strings.TrimPrefix(server.URL, "http"))
+	adapter.SetWSEndpoint(domain.MustAssetType("forex"), "ws"+strings.TrimPrefix(server.URL, "http"))
 	defer adapter.Close()
 	instrument := testPairInstrument("GLOBAL-OTC-EURUSD", "EUR", "USD")
-	query := domain.QuoteQuery{AssetType: domain.AssetForex, Instrument: instrument, Variant: "tiingo"}
+	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: instrument, Variant: "tiingo"}
 	quote, err := adapter.FetchQuote(context.Background(), query)
 	if err != nil {
 		t.Fatal(err)

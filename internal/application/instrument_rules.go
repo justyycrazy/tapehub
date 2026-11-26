@@ -243,11 +243,11 @@ func compileInstrumentRules(document instrumentRuleDocument) (compiledInstrument
 		}
 		return prefixOrder[i] < prefixOrder[j]
 	})
-	forex, err := compileCurrencyPair("forex", document.Forex, domain.AssetForex)
+	forex, err := compileCurrencyPair("forex", document.Forex, domain.MustAssetType("forex"))
 	if err != nil {
 		return compiledInstrumentRules{}, err
 	}
-	crypto, err := compileCurrencyPair("crypto", document.Crypto, domain.AssetCrypto)
+	crypto, err := compileCurrencyPair("crypto", document.Crypto, domain.MustAssetType("crypto"))
 	if err != nil {
 		return compiledInstrumentRules{}, err
 	}
@@ -314,7 +314,7 @@ func compileStandardInstruments(entries []standardInstrumentRule) (map[string]ma
 		if len(entry.AssetTypes) == 0 {
 			return nil, fmt.Errorf("standard_instruments.asset_types must not be empty for %s-%s", entry.Market, entry.Exchange)
 		}
-		if _, err := domain.ParseInstrument(entry.Market + "-" + entry.Exchange + "-A"); err != nil {
+		if _, err := domain.ParseInstrument(domain.FormatInstrumentCode(entry.Market, entry.Exchange, "A")); err != nil {
 			return nil, fmt.Errorf("standard_instruments: %w", err)
 		}
 		for _, value := range entry.AssetTypes {
@@ -351,11 +351,11 @@ func compileCurrencyPair(name string, rule currencyPairRule, expectedAsset domai
 	if err != nil {
 		return compiledCurrencyPairRule{}, err
 	}
-	if _, err := domain.ParseInstrument(rule.Market + "-" + rule.Exchange + "-ABC"); err != nil {
+	if _, err := domain.ParseInstrument(domain.FormatInstrumentCode(rule.Market, rule.Exchange, "ABC")); err != nil {
 		return compiledCurrencyPairRule{}, fmt.Errorf("%s namespace: %w", name, err)
 	}
 	compiled := compiledCurrencyPairRule{market: rule.Market, exchange: rule.Exchange, asset: asset, pattern: pattern, requireDistinct: rule.RequireDistinct}
-	if expectedAsset == domain.AssetCrypto {
+	if expectedAsset == domain.MustAssetType("crypto") {
 		if len(rule.Currencies) != 0 || rule.CurrencyPattern != "" {
 			return compiledCurrencyPairRule{}, fmt.Errorf("crypto currency rules are not supported")
 		}
@@ -417,7 +417,7 @@ func compileHKStock(rule hkStockRule, combinations map[string]map[domain.AssetTy
 	if !combinations[rule.Market+"-"+rule.Exchange][asset] {
 		return compiledHKStockRule{}, fmt.Errorf("hk_stock namespace does not declare asset type %s", asset)
 	}
-	if _, err := domain.ParseInstrument(rule.Market + "-" + rule.Exchange + "-" + strings.Repeat("0", rule.SymbolWidth)); err != nil {
+	if _, err := domain.ParseInstrument(domain.FormatInstrumentCode(rule.Market, rule.Exchange, strings.Repeat("0", rule.SymbolWidth))); err != nil {
 		return compiledHKStockRule{}, fmt.Errorf("hk_stock symbol_width: %w", err)
 	}
 	return compiledHKStockRule{market: rule.Market, exchange: rule.Exchange, asset: asset, maxDigits: rule.MaxDigits, symbolWidth: rule.SymbolWidth}, nil
@@ -436,9 +436,9 @@ func validateAlias(alias instrumentAlias) error {
 	default:
 		return fmt.Errorf("unknown generator %q", alias.Generator)
 	}
-	_, err := domain.ParseInstrument(alias.Market + "-" + alias.Exchange + "-A")
+	_, err := domain.ParseInstrument(domain.FormatInstrumentCode(alias.Market, alias.Exchange, "A"))
 	if alias.Exchange == "" {
-		_, err = domain.ParseInstrument(alias.Market + "-X-A")
+		_, err = domain.ParseInstrument(domain.FormatInstrumentCode(alias.Market, "X", "A"))
 	}
 	return err
 }

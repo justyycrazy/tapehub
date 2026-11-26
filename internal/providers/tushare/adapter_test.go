@@ -143,7 +143,7 @@ func TestStockRequestAndResponseMapping(t *testing.T) {
 		"adj_factor": []map[string]any{{"trade_date": "20260105", "adj_factor": 1.0}, {"trade_date": "20260106", "adj_factor": 1.0}},
 	}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "test-token"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query(domain.AssetStock, "CN-SSE-600000", "P1D", domain.AdjustQFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestStockRequestAndResponseMapping(t *testing.T) {
 
 func TestBSEStockSuffix(t *testing.T) {
 	// 北交所 BSE→BJ 后缀映射（920000.BJ daily 可用）
-	tsCode, err := TSCode(query(domain.AssetStock, "CN-BSE-920000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	tsCode, err := TSCode(query(domain.MustAssetType("stock"), "CN-BSE-920000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil || tsCode != "920000.BJ" {
 		t.Fatalf("unexpected ts_code %s err %v", tsCode, err)
 	}
@@ -194,7 +194,7 @@ func TestAdjustCallsFactorAndAppliesFormula(t *testing.T) {
 	}
 	server := newUpstream(t, map[string][]map[string]any{"daily": rows, "adj_factor": factorRows}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query(domain.AssetStock, "CN-SSE-600000", "P1D", domain.AdjustQFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func TestAdjustCallsFactorAndAppliesFormula(t *testing.T) {
 		t.Fatalf("unexpected qfq closes %v %v", *first, *second)
 	}
 	// hfq：价 × 因子
-	batch, err = adapter.FetchBars(context.Background(), query(domain.AssetStock, "CN-SSE-600000", "P1D", domain.AdjustHFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err = adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("hfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestWeeklyMonthlyUnitsPassthrough(t *testing.T) {
 	server := newUpstream(t, map[string][]map[string]any{"weekly": weeklyRows([]string{"2026-01-05", "2026-01-12"}), "monthly": weeklyRows([]string{"2026-01-05"})}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
 	for interval, api := range map[string]string{"P1W": "weekly", "P1M": "monthly"} {
-		batch, err := adapter.FetchBars(context.Background(), query(domain.AssetStock, "CN-SSE-600000", interval, domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-31T00:00:00+08:00"), 0, 500))
+		batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", interval, domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-31T00:00:00+08:00"), 0, 500))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -272,7 +272,7 @@ func TestIndexMapping(t *testing.T) {
 	var seen []callRecord
 	server := newUpstream(t, map[string][]map[string]any{"index_daily": stockRows([]string{"2026-01-05"}), "index_weekly": stockRows([]string{"2026-01-05"}), "index_monthly": stockRows([]string{"2026-01-05"})}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query(domain.AssetIndex, "CN-SSE-000001", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("index"), "CN-SSE-000001", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,14 +282,14 @@ func TestIndexMapping(t *testing.T) {
 	if *batch.Bars[0].Volume != 1234500.0 || *batch.Bars[0].Amount != 12345000.0 {
 		t.Fatalf("index daily units mismatch: %+v", batch.Bars[0])
 	}
-	if _, err = adapter.FetchBars(context.Background(), query(domain.AssetIndex, "CN-SZSE-399001", "P1W", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
+	if _, err = adapter.FetchBars(context.Background(), query(domain.MustAssetType("index"), "CN-SZSE-399001", "P1W", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
 		t.Fatal(err)
 	}
 	if seen[len(seen)-1].APIName != "index_weekly" || seen[len(seen)-1].Params["ts_code"] != "399001.SZ" {
 		t.Fatalf("unexpected SZSE index call %+v", seen[len(seen)-1])
 	}
 	// 指数拒绝范围 {SSE, SZSE}：BSE 指数不在官方「沪深指数」枚举内
-	if _, err = adapter.FetchBars(context.Background(), query(domain.AssetIndex, "CN-BSE-899050", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
+	if _, err = adapter.FetchBars(context.Background(), query(domain.MustAssetType("index"), "CN-BSE-899050", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("BSE index not rejected: %v", err)
 	}
 }
@@ -302,7 +302,7 @@ func TestETFMapping(t *testing.T) {
 	}}
 	server := newUpstream(t, map[string][]map[string]any{"fund_daily": rows}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query(domain.AssetETF, "CN-SSE-510050", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("etf"), "CN-SSE-510050", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,11 +313,11 @@ func TestETFMapping(t *testing.T) {
 		t.Fatalf("unexpected extensions %+v", batch.Bars[0].Extensions)
 	}
 	// ETF 拒绝范围 {SSE, SZSE} 之外的 exchange 段（如 BSE）：映射层明确拒绝
-	if _, err = adapter.FetchBars(context.Background(), query(domain.AssetETF, "CN-BSE-920000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
+	if _, err = adapter.FetchBars(context.Background(), query(domain.MustAssetType("etf"), "CN-BSE-920000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("BSE ETF not rejected: %v", err)
 	}
 	// ETF 缺省复权为 qfq（能力过滤拒绝），显式 adjust=qfq 不可达
-	if _, err = adapter.FetchBars(context.Background(), query(domain.AssetETF, "CN-SSE-510050", "P1D", domain.AdjustQFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
+	if _, err = adapter.FetchBars(context.Background(), query(domain.MustAssetType("etf"), "CN-SSE-510050", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("ETF qfq not rejected by capability routing: %v", err)
 	}
 }
@@ -325,12 +325,12 @@ func TestETFMapping(t *testing.T) {
 func TestOptionMapping(t *testing.T) {
 	// 期权八所 ts_code 映射（统一式入参 → 逐所原生式 + 后缀分表）
 	for asset, code := range map[domain.AssetType]map[string]string{
-		domain.AssetETFOption:       {"CN-SSE-10012437": "10012437.SH", "CN-SZSE-90008083": "90008083.SZ"},
-		domain.AssetIndexOption:     {"CN-CFFEX-IO2611C4150": "IO2611-C-4150.CFX"},
-		domain.AssetCommodityOption: {"CN-DCE-M2612C3500": "M2612-C-3500.DCE", "CN-SHFE-FU2612C6100": "FU2612C6100.SHF", "CN-CZCE-SR2701C5900": "SR701C5900.ZCE", "CN-INE-SC2701C550": "SC2701C550.INE", "CN-GFEX-LC2701C90000": "LC2701-C-90000.GFE"},
+		domain.MustAssetType("etf-option"):       {"CN-SSE-10012437": "10012437.SH", "CN-SZSE-90008083": "90008083.SZ"},
+		domain.MustAssetType("index-option"):     {"CN-CFFEX-IO2611C4150": "IO2611-C-4150.CFX"},
+		domain.MustAssetType("commodity-option"): {"CN-DCE-M2612C3500": "M2612-C-3500.DCE", "CN-SHFE-FU2612C6100": "FU2612C6100.SHF", "CN-CZCE-SR2701C5900": "SR701C5900.ZCE", "CN-INE-SC2701C550": "SC2701C550.INE", "CN-GFEX-LC2701C90000": "LC2701-C-90000.GFE"},
 	} {
 		for instrument, expectedCode := range code {
-			tsCode, err := TSCode(query(asset, instrument, "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+			tsCode, err := TSCode(query(asset, instrument, "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 			if err != nil || tsCode != expectedCode {
 				t.Fatalf("option %s = %s, want %s (err %v)", instrument, tsCode, expectedCode, err)
 			}
@@ -339,14 +339,14 @@ func TestOptionMapping(t *testing.T) {
 	// 映射层防御纵深：期权后缀分表按子类收窄，BSE（北交所无期权）即使绕过
 	// 域层校验也明确拒绝而非透传上游
 	parsed := mustInstrument("CN-BSE-IO2601C4000")
-	_, err := TSCode(domain.BarQuery{AssetType: domain.AssetCommodityOption, Instrument: parsed, Interval: "P1D", Start: beijing("2026-01-01T00:00:00+08:00"), End: beijing("2026-01-10T00:00:00+08:00"), Adjust: domain.AdjustNone, Variant: "tushare", Limit: 500})
+	_, err := TSCode(domain.BarQuery{AssetType: domain.MustAssetType("commodity-option"), Instrument: parsed, Interval: "P1D", Start: beijing("2026-01-01T00:00:00+08:00"), End: beijing("2026-01-10T00:00:00+08:00"), Adjust: domain.MustAdjust("none"), Variant: "tushare", Limit: 500})
 	if err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("BSE option not rejected: %v", err)
 	}
 	// opt_daily 响应：amount 万元→元（×10000），extensions settle/oi
 	server := newUpstream(t, map[string][]map[string]any{"opt_daily": optionRows([]string{"2026-01-05"})}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query(domain.AssetIndexOption, "CN-CFFEX-IO2611C4150", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("index-option"), "CN-CFFEX-IO2611C4150", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -367,20 +367,20 @@ func TestFuturesMapping(t *testing.T) {
 		asset    domain.AssetType
 		expected string
 	}{
-		"CN-SHFE-CU2401":  {domain.AssetContract, "CU2401.SHF"},
-		"CN-DCE-V2601":    {domain.AssetContract, "V2601.DCE"},
-		"CN-INE-SC2409":   {domain.AssetContract, "SC2409.INE"},
-		"CN-CFFEX-IF2409": {domain.AssetContract, "IF2409.CFX"},
-		"CN-GFEX-LC2706":  {domain.AssetContract, "LC2706.GFE"},
-		"CN-CZCE-RM2701":  {domain.AssetContract, "RM2701.ZCE"},
-		"CN-SHFE-CU":      {domain.AssetContinuous, "CUL.SHF"},
-		"CN-CZCE-SR":      {domain.AssetContinuous, "SRL.ZCE"},
-		"CN-DCE-M":        {domain.AssetContinuous, "ML.DCE"},
-		"CN-INE-SC":       {domain.AssetContinuous, "SCL.INE"},
-		"CN-CFFEX-IF":     {domain.AssetContinuous, "IF.CFX"},
-		"CN-GFEX-LC":      {domain.AssetContinuous, "LCL.GFE"},
+		"CN-SHFE-CU2401":  {domain.MustAssetType("contract"), "CU2401.SHF"},
+		"CN-DCE-V2601":    {domain.MustAssetType("contract"), "V2601.DCE"},
+		"CN-INE-SC2409":   {domain.MustAssetType("contract"), "SC2409.INE"},
+		"CN-CFFEX-IF2409": {domain.MustAssetType("contract"), "IF2409.CFX"},
+		"CN-GFEX-LC2706":  {domain.MustAssetType("contract"), "LC2706.GFE"},
+		"CN-CZCE-RM2701":  {domain.MustAssetType("contract"), "RM2701.ZCE"},
+		"CN-SHFE-CU":      {domain.MustAssetType("continuous"), "CUL.SHF"},
+		"CN-CZCE-SR":      {domain.MustAssetType("continuous"), "SRL.ZCE"},
+		"CN-DCE-M":        {domain.MustAssetType("continuous"), "ML.DCE"},
+		"CN-INE-SC":       {domain.MustAssetType("continuous"), "SCL.INE"},
+		"CN-CFFEX-IF":     {domain.MustAssetType("continuous"), "IF.CFX"},
+		"CN-GFEX-LC":      {domain.MustAssetType("continuous"), "LCL.GFE"},
 	} {
-		if _, err := adapter.FetchBars(context.Background(), query(item.asset, code, "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
+		if _, err := adapter.FetchBars(context.Background(), query(item.asset, code, "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err != nil {
 			t.Fatal(err)
 		}
 		if got := seen[len(seen)-1].Params["ts_code"]; got != item.expected {
@@ -388,11 +388,11 @@ func TestFuturesMapping(t *testing.T) {
 		}
 	}
 	// 六所期货交易所之外的 exchange 段在映射层明确拒绝，不透传上游
-	if _, err := adapter.FetchBars(context.Background(), query(domain.AssetContract, "CN-SSE-CU2401", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
+	if _, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("contract"), "CN-SSE-CU2401", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500)); err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("unexpected exchange not rejected: %v", err)
 	}
 	// 期货响应：vol 保持手；amount 万元→元（×10000）；extensions settle/oi
-	batch, err := adapter.FetchBars(context.Background(), query(domain.AssetContract, "CN-SHFE-CU2401", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("contract"), "CN-SHFE-CU2401", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -412,7 +412,7 @@ func TestFuturesPartialOnRowLimit(t *testing.T) {
 	}
 	server := newUpstream(t, map[string][]map[string]any{"fut_daily": rows}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query(domain.AssetContract, "CN-SHFE-CU2401", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("contract"), "CN-SHFE-CU2401", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil || !batch.Partial {
 		t.Fatalf("partial expected on %d rows, err %v", len(rows), err)
 	}
@@ -421,7 +421,7 @@ func TestFuturesPartialOnRowLimit(t *testing.T) {
 func TestClosedIntervalFilterAndPagination(t *testing.T) {
 	server := newUpstream(t, map[string][]map[string]any{"daily": stockRows([]string{"2025-12-31", "2026-01-02", "2026-01-03", "2026-02-01"})}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-	batch, err := adapter.FetchBars(context.Background(), query(domain.AssetStock, "CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-31T00:00:00+08:00"), 1, 1))
+	batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-31T00:00:00+08:00"), 1, 1))
 	if err != nil || batch.Offset != 1 || len(batch.Bars) != 1 {
 		t.Fatalf("unexpected batch %+v err %v", batch, err)
 	}
@@ -441,7 +441,7 @@ func TestEmptyBatchAndUpstreamErrors(t *testing.T) {
 	t.Run("empty rows", func(t *testing.T) {
 		server := newUpstream(t, map[string][]map[string]any{"daily": nil}, nil)
 		adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-		batch, err := adapter.FetchBars(context.Background(), query(domain.AssetStock, "CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		if err != nil || len(batch.Bars) != 0 {
 			t.Fatalf("expected empty batch, got %+v err %v", batch, err)
 		}
@@ -450,7 +450,7 @@ func TestEmptyBatchAndUpstreamErrors(t *testing.T) {
 		// SDK 在因子窗口为空时返回 None → 空批次（不伪造复权价）
 		server := newUpstream(t, map[string][]map[string]any{"daily": stockRows([]string{"2026-01-05"}), "adj_factor": nil}, nil)
 		adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-		batch, err := adapter.FetchBars(context.Background(), query(domain.AssetStock, "CN-SSE-600000", "P1D", domain.AdjustQFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		if err != nil || len(batch.Bars) != 0 {
 			t.Fatalf("expected empty batch, got %+v err %v", batch, err)
 		}
@@ -461,7 +461,7 @@ func TestEmptyBatchAndUpstreamErrors(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), query(domain.AssetStock, "CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		var domainErr *domain.Error
 		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamError {
 			t.Fatalf("expected UPSTREAM_ERROR, got %v", err)
@@ -473,7 +473,7 @@ func TestEmptyBatchAndUpstreamErrors(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), query(domain.AssetStock, "CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		assertCode(t, err, domain.CodeUpstreamRateLimited)
 	})
 	t.Run("malformed response", func(t *testing.T) {
@@ -482,7 +482,7 @@ func TestEmptyBatchAndUpstreamErrors(t *testing.T) {
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), query(domain.AssetStock, "CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		assertCode(t, err, domain.CodeUpstreamError)
 	})
 	t.Run("missing trade_date", func(t *testing.T) {
@@ -490,14 +490,14 @@ func TestEmptyBatchAndUpstreamErrors(t *testing.T) {
 		rows := []map[string]any{{"ts_code": "600000.SH", "open": 10.0, "high": 10.3, "low": 9.9, "close": 10.2, "vol": 1.0, "amount": 1.0}}
 		server := newUpstream(t, map[string][]map[string]any{"daily": rows}, nil)
 		adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-		_, err := adapter.FetchBars(context.Background(), query(domain.AssetStock, "CN-SSE-600000", "P1D", domain.AdjustNone, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		_, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 		assertCode(t, err, domain.CodeUpstreamError)
 	})
 }
 
 func TestMissingToken(t *testing.T) {
 	adapter := NewWithClient(testManifest(t), config.Settings{}, "http://unused", http.DefaultClient)
-	_, err := adapter.FetchBars(context.Background(), query(domain.AssetStock, "CN-SSE-600000", "P1D", domain.AdjustQFQ, beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+	_, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	var domainErr *domain.Error
 	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeProviderNotImplemented {
 		t.Fatalf("expected PROVIDER_NOT_IMPLEMENTED, got %v", err)
@@ -507,7 +507,7 @@ func TestMissingToken(t *testing.T) {
 func TestQuoteIsUnsupported(t *testing.T) {
 	// tushare 未声明 quotes 能力：显式拒绝且不发起上游调用
 	adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, "http://unused", http.DefaultClient)
-	_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.AssetStock, Instrument: mustInstrument("CN-SSE-600000"), Variant: "tushare"})
+	_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: mustInstrument("CN-SSE-600000"), Variant: "tushare"})
 	if err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("expected UNSUPPORTED_CAPABILITY, got %v", err)
 	}

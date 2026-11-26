@@ -45,6 +45,24 @@ type Settings struct {
 	ShutdownTimeout                time.Duration
 }
 
+type credentialDefinition struct {
+	provider    string
+	environment string
+	field       func(*Settings) *string
+	secret      bool
+}
+
+var credentialDefinitions = []credentialDefinition{
+	{provider: "ths", environment: "THS_API_KEY", field: func(settings *Settings) *string { return &settings.THSAPIKey }, secret: true},
+	{provider: "tiingo", environment: "TIINGO_API_KEY", field: func(settings *Settings) *string { return &settings.TiingoAPIKey }, secret: true},
+	{provider: "futunn", environment: "FUTUNN_APP_KEY", field: func(settings *Settings) *string { return &settings.FutunnAppKey }, secret: true},
+	{provider: "futunn", environment: "FUTUNN_PRIVATE_KEY_PATH", field: func(settings *Settings) *string { return &settings.FutunnPrivateKeyPath }},
+	{provider: "alphafeed", environment: "ALPHAFEED_API_KEY", field: func(settings *Settings) *string { return &settings.AlphafeedAPIKey }, secret: true},
+	{provider: "tickflow", environment: "TICKFLOW_API_KEY", field: func(settings *Settings) *string { return &settings.TickflowAPIKey }, secret: true},
+	{provider: "tushare", environment: "TUSHARE_TOKEN", field: func(settings *Settings) *string { return &settings.TushareToken }, secret: true},
+	{provider: "twelvedata", environment: "TWELVEDATA_API_KEY", field: func(settings *Settings) *string { return &settings.TwelvedataAPIKey }, secret: true},
+}
+
 func Load() (Settings, error) { return LoadFromLookup(os.LookupEnv) }
 
 func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
@@ -66,13 +84,14 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 		&settings.CatalogVersion: get("CATALOG_VERSION"), &settings.DeploymentMode: get("DEPLOYMENT_MODE"),
 		&settings.ListenAddress: get("HTTP_ADDR"), &settings.RoutingConfigPath: get("ROUTING_CONFIG_PATH"),
 		&settings.AdapterRegistrationToken: get("ADAPTER_REGISTRATION_TOKEN"),
-		&settings.THSAPIKey:                get("THS_API_KEY"), &settings.TiingoAPIKey: get("TIINGO_API_KEY"),
-		&settings.FutunnAppKey: get("FUTUNN_APP_KEY"), &settings.FutunnPrivateKeyPath: get("FUTUNN_PRIVATE_KEY_PATH"),
-		&settings.AlphafeedAPIKey: get("ALPHAFEED_API_KEY"), &settings.TickflowAPIKey: get("TICKFLOW_API_KEY"),
-		&settings.TushareToken: get("TUSHARE_TOKEN"), &settings.TwelvedataAPIKey: get("TWELVEDATA_API_KEY"),
 	} {
 		if value != "" {
 			*target = value
+		}
+	}
+	for _, definition := range credentialDefinitions {
+		if value := get(definition.environment); value != "" {
+			*definition.field(&settings) = value
 		}
 	}
 	if settings.DeploymentMode != "single" {
@@ -169,52 +188,11 @@ func envSeconds(value string, fallback time.Duration) (time.Duration, error) {
 	return time.Duration(seconds * float64(time.Second)), nil
 }
 
-var requiredCredentials = map[string][]string{
-	"ths":        {"TAPEHUB_THS_API_KEY"},
-	"tiingo":     {"TAPEHUB_TIINGO_API_KEY"},
-	"futunn":     {"TAPEHUB_FUTUNN_APP_KEY", "TAPEHUB_FUTUNN_PRIVATE_KEY_PATH"},
-	"alphafeed":  {"TAPEHUB_ALPHAFEED_API_KEY"},
-	"tickflow":   {"TAPEHUB_TICKFLOW_API_KEY"},
-	"tushare":    {"TAPEHUB_TUSHARE_TOKEN"},
-	"twelvedata": {"TAPEHUB_TWELVEDATA_API_KEY"},
-}
-
 func (s Settings) MissingCredentials(provider string) []string {
 	var missing []string
-	for _, name := range requiredCredentials[provider] {
-		switch name {
-		case "TAPEHUB_THS_API_KEY":
-			if s.THSAPIKey == "" {
-				missing = append(missing, name)
-			}
-		case "TAPEHUB_TIINGO_API_KEY":
-			if s.TiingoAPIKey == "" {
-				missing = append(missing, name)
-			}
-		case "TAPEHUB_FUTUNN_APP_KEY":
-			if s.FutunnAppKey == "" {
-				missing = append(missing, name)
-			}
-		case "TAPEHUB_FUTUNN_PRIVATE_KEY_PATH":
-			if s.FutunnPrivateKeyPath == "" {
-				missing = append(missing, name)
-			}
-		case "TAPEHUB_ALPHAFEED_API_KEY":
-			if s.AlphafeedAPIKey == "" {
-				missing = append(missing, name)
-			}
-		case "TAPEHUB_TICKFLOW_API_KEY":
-			if s.TickflowAPIKey == "" {
-				missing = append(missing, name)
-			}
-		case "TAPEHUB_TUSHARE_TOKEN":
-			if s.TushareToken == "" {
-				missing = append(missing, name)
-			}
-		case "TAPEHUB_TWELVEDATA_API_KEY":
-			if s.TwelvedataAPIKey == "" {
-				missing = append(missing, name)
-			}
+	for _, definition := range credentialDefinitions {
+		if definition.provider == provider && *definition.field(&s) == "" {
+			missing = append(missing, "TAPEHUB_"+definition.environment)
 		}
 	}
 	return missing
@@ -228,10 +206,12 @@ func (s Settings) ProviderEnabled(provider string) bool {
 }
 
 func (s Settings) CredentialValues() []string {
-	values := []string{s.AdapterRegistrationToken, s.THSAPIKey, s.TiingoAPIKey, s.FutunnAppKey, s.AlphafeedAPIKey, s.TickflowAPIKey, s.TushareToken, s.TwelvedataAPIKey}
-	result := make([]string, 0, len(values))
-	for _, value := range values {
-		if value != "" {
+	result := make([]string, 0, len(credentialDefinitions)+1)
+	if s.AdapterRegistrationToken != "" {
+		result = append(result, s.AdapterRegistrationToken)
+	}
+	for _, definition := range credentialDefinitions {
+		if value := *definition.field(&s); definition.secret && value != "" {
 			result = append(result, value)
 		}
 	}

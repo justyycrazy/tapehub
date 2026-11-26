@@ -107,7 +107,7 @@ func proBar(rows []map[string]any, factors []map[string]any, query domain.BarQue
 	}
 	sort.SliceStable(entries, func(i, j int) bool { return entries[i].timestamp.Before(entries[j].timestamp) })
 
-	if query.Adjust != domain.AdjustNone {
+	if query.Adjust != domain.MustAdjust("none") {
 		factorByDate := map[string]float64{}
 		var latestTime time.Time
 		var latestFactor float64
@@ -139,7 +139,7 @@ func proBar(rows []map[string]any, factors []map[string]any, query domain.BarQue
 			entries[index].factor = next
 		}
 		for index := range entries {
-			if entries[index].factor != nil && query.Adjust == domain.AdjustQFQ && latestFactor != 0 {
+			if entries[index].factor != nil && query.Adjust == domain.MustAdjust("qfq") && latestFactor != 0 {
 				value := *entries[index].factor / latestFactor
 				entries[index].factor = &value
 			}
@@ -182,7 +182,7 @@ func proBar(rows []map[string]any, factors []map[string]any, query domain.BarQue
 			if result == nil {
 				return nil
 			}
-			if query.Adjust == domain.AdjustNone {
+			if query.Adjust == domain.MustAdjust("none") {
 				return result // 无复权：原始价透传
 			}
 			if item.factor == nil {

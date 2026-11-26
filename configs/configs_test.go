@@ -1,7 +1,9 @@
 package configs_test
 
 import (
+	"io/fs"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/YYCrazy/tapehub/configs"
@@ -12,7 +14,16 @@ import (
 )
 
 func TestEmbeddedConfiguration(t *testing.T) {
-	for _, name := range []string{"ths", "futunn", "tiingo", "alphafeed", "tickflow", "tushare", "twelvedata", "akshare", "baostock", "tqsdk"} {
+	entries, err := fs.ReadDir(configs.FS, "providers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifests := make([]providers.Manifest, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".yaml") {
+			continue
+		}
+		name := strings.TrimSuffix(entry.Name(), ".yaml")
 		manifest, err := providers.LoadManifest(configs.FS, "providers/"+name+".yaml")
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -20,18 +31,24 @@ func TestEmbeddedConfiguration(t *testing.T) {
 		if manifest.Provider != name || len(manifest.Operations) == 0 {
 			t.Fatalf("incomplete manifest %s", name)
 		}
+		manifests = append(manifests, manifest)
 	}
 	manifest, err := providers.LoadManifest(configs.FS, "providers/tqsdk.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !manifest.SupportsDelivery(domain.DataQuotes, "CN", domain.AssetContract, "sse") {
+	if !manifest.SupportsDelivery(domain.MustDataType("quotes"), "CN", domain.MustAssetType("contract"), "sse") {
 		t.Fatal("tqsdk CN contract quotes must declare SSE delivery")
 	}
-	if _, err := providers.LoadRouting(configs.FS, "routing.yaml"); err != nil {
+	routing, err := providers.LoadRouting(configs.FS, "routing.yaml")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := application.LoadInstrumentResolver(configs.FS, "instrument_rules.yaml"); err != nil {
+	instruments, err := application.LoadInstrumentResolver(configs.FS, "instrument_rules.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := application.ValidateCatalogNamespaces(instruments, manifests, routing); err != nil {
 		t.Fatal(err)
 	}
 }

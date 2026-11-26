@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 var durationRE = regexp.MustCompile(`^P(?:([0-9]+)D|([0-9]+)W|([0-9]+)M)$|^PT(?:([0-9]+)S|([0-9]+)M|([0-9]+)H)$`)
@@ -25,11 +26,6 @@ func ValidateInterval(value string) error {
 	return nil
 }
 
-func IsMinuteInterval(value string) bool {
-	switch value {
-	case "PT1M", "PT5M", "PT15M", "PT30M", "PT1H":
-		return true
-	default:
-		return false
-	}
+func IsIntradayInterval(value string) bool {
+	return strings.HasPrefix(value, "PT") && ValidateInterval(value) == nil
 }

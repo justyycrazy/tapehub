@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -105,5 +106,38 @@ func TestAdapterLeaseMustExceedHeartbeat(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "must be greater than") {
 		t.Fatalf("expected lease validation error, got %v", err)
+	}
+}
+
+func TestCredentialDefinitionsDriveLoadingAndRedaction(t *testing.T) {
+	values := map[string]string{}
+	expected := map[string]string{}
+	for _, definition := range credentialDefinitions {
+		value := "test-value-" + definition.environment
+		values["TAPEHUB_"+definition.environment] = value
+		expected[definition.environment] = value
+	}
+	settings, err := LoadFromLookup(func(name string) (string, bool) {
+		value, ok := values[name]
+		return value, ok
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	redacted := settings.CredentialValues()
+	for _, definition := range credentialDefinitions {
+		value := expected[definition.environment]
+		if actual := *definition.field(&settings); actual != value {
+			t.Errorf("%s loaded value = %q, want %q", definition.environment, actual, value)
+		}
+		if missing := settings.MissingCredentials(definition.provider); len(missing) != 0 {
+			t.Errorf("%s should not have missing credentials: %v", definition.provider, missing)
+		}
+		if slices.Contains(redacted, value) != definition.secret {
+			t.Errorf("%s redaction membership does not match secret flag", definition.environment)
+		}
+		if !slices.Contains((Settings{}).MissingCredentials(definition.provider), "TAPEHUB_"+definition.environment) {
+			t.Errorf("%s is missing from empty-settings validation", definition.environment)
+		}
 	}
 }

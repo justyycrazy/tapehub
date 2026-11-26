@@ -19,8 +19,13 @@ const (
 
 var intervalCodes = map[string]string{"PT1M": "1min", "PT5M": "5min", "PT15M": "15min", "PT30M": "30min", "PT1H": "1hour", "PT2H": "2hour", "PT4H": "4hour", "P1D": "1day"}
 
+var barOperationAssets = map[string]domain.AssetType{
+	"fx_prices":     domain.MustAssetType("forex"),
+	"crypto_prices": domain.MustAssetType("crypto"),
+}
+
 func Symbol(asset domain.AssetType, instrument domain.Instrument) (string, error) {
-	if instrument.Market != "GLOBAL" || (asset == domain.AssetForex && instrument.Exchange != "OTC") || (asset == domain.AssetCrypto && instrument.Exchange != "CRYPTO") || (asset != domain.AssetForex && asset != domain.AssetCrypto) {
+	if instrument.Market != "GLOBAL" || (asset == domain.MustAssetType("forex") && instrument.Exchange != "OTC") || (asset == domain.MustAssetType("crypto") && instrument.Exchange != "CRYPTO") || (asset != domain.MustAssetType("forex") && asset != domain.MustAssetType("crypto")) {
 		return "", domain.Unsupported("tiingo", fmt.Sprintf("Tiingo does not support %s %s.", asset, instrument.Code()))
 	}
 	if instrument.Pair == nil || instrument.Pair.Base == "" || instrument.Pair.Quote == "" {
@@ -39,21 +44,23 @@ func BuildRequest(baseURL, operation string, query domain.BarQuery) (string, err
 		return "", domain.Unsupported("tiingo", "Tiingo does not support interval "+query.Interval)
 	}
 	params := url.Values{"endDate": {boundary(query.End)}, "resampleFreq": {frequency}}
+	operationAsset, ok := barOperationAssets[operation]
+	if !ok || operationAsset != query.AssetType {
+		return "", domain.Unsupported("tiingo", "Tiingo has no endpoint for operation "+operation)
+	}
 	path := ""
-	switch operation {
-	case "fx_prices":
+	switch operationAsset {
+	case domain.MustAssetType("forex"):
 		path = "/tiingo/fx/" + ticker + "/prices"
 		start := boundary(query.Start)
 		if start < FXArchiveFloor {
 			start = FXArchiveFloor
 		}
 		params.Set("startDate", start)
-	case "crypto_prices":
+	case domain.MustAssetType("crypto"):
 		path = "/tiingo/crypto/prices"
 		params.Set("tickers", ticker)
 		params.Set("startDate", boundary(query.Start))
-	default:
-		return "", domain.Unsupported("tiingo", "Tiingo has no endpoint for operation "+operation)
 	}
 	return strings.TrimRight(baseURL, "/") + path + "?" + params.Encode(), nil
 }
@@ -62,9 +69,9 @@ func boundary(value time.Time) string { return value.UTC().Format("2006-01-02T15
 
 func WSRoute(asset domain.AssetType) (string, int, error) {
 	switch asset {
-	case domain.AssetCrypto:
+	case domain.MustAssetType("crypto"):
 		return DefaultWSCryptoEndpoint, 2, nil
-	case domain.AssetForex:
+	case domain.MustAssetType("forex"):
 		return DefaultWSFXEndpoint, 5, nil
 	default:
 		return "", 0, domain.Unsupported("tiingo", "Tiingo does not stream "+string(asset))

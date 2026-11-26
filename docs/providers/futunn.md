@@ -54,4 +54,4 @@ ktype：PT1M→1、PT5M→6、PT15M→7、PT30M→8、PT1H→9、P1D→2、P1W�
 
 快照白名单：`open_price`、`high_price`、`low_price`、`prev_close_price`、`turnover_rate`、`amplitude`、`suspension`；bars 无扩展字段。
 
-当前 CN stock/index/etf auto 顺序为 `[ths,futunn]`；HK/US stock/ETF 只有 futunn。auto 执行失败后不会从 ths 改投 futunn，反之亦然。
+auto 参与范围与回退顺序统一见[运维文档的内置回退链](../operations.md#内置回退链)，执行失败后不会改投其他 Provider。

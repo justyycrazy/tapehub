@@ -14,6 +14,7 @@ import (
 type Adapter interface {
 	FetchBars(context.Context, domain.BarQuery) (domain.BarBatch, error)
 	FetchQuote(context.Context, domain.QuoteQuery) (domain.Quote, error)
+	ValidateOperation(Operation) error
 	Close() error
 }
 
@@ -52,6 +53,13 @@ func (r *Record) RuntimeStatus() string {
 	return "unknown"
 }
 
+func (r *Record) ContractStatus() string {
+	if remote, ok := r.Adapter.(RemoteAdapter); ok {
+		return remote.Availability().ContractStatus
+	}
+	return ""
+}
+
 func (r *Record) Remote() (RemoteAdapter, bool) {
 	remote, ok := r.Adapter.(RemoteAdapter)
 	return remote, ok
@@ -72,13 +80,19 @@ type RoutingConfig struct {
 }
 
 type Registry struct {
-	records map[string]*Record
-	order   []string
-	routes  map[string][]string
+	records  map[string]*Record
+	order    []string
+	routes   map[string][]string
+	variants map[string]struct{}
 }
 
 func NewRegistry(settings config.Settings, manifests []Manifest, adapters map[string]Adapter, routing RoutingConfig) (*Registry, error) {
-	registry := &Registry{records: map[string]*Record{}, routes: map[string][]string{}}
+	registry := &Registry{records: map[string]*Record{}, routes: map[string][]string{}, variants: map[string]struct{}{}}
+	addVariant := func(value string) {
+		if value != "" {
+			registry.variants[value] = struct{}{}
+		}
+	}
 	for _, manifest := range manifests {
 		if _, exists := registry.records[manifest.Provider]; exists {
 			return nil, fmt.Errorf("duplicate provider %s", manifest.Provider)
@@ -87,8 +101,44 @@ func NewRegistry(settings config.Settings, manifests []Manifest, adapters map[st
 		if adapter == nil {
 			return nil, fmt.Errorf("provider %s has no adapter", manifest.Provider)
 		}
+		for operationIndex, operation := range manifest.Operations {
+			if err := adapter.ValidateOperation(operation); err != nil {
+				return nil, fmt.Errorf("provider %s operations[%d]: %w", manifest.Provider, operationIndex, err)
+			}
+		}
+		for capabilityIndex, capability := range manifest.Capabilities {
+			for _, delivery := range capability.Delivery {
+				if delivery == MustDelivery("sse") {
+					if _, ok := adapter.(QuoteStreamer); !ok {
+						return nil, fmt.Errorf("provider %s capabilities[%d] declares SSE without a quote streamer", manifest.Provider, capabilityIndex)
+					}
+				}
+			}
+		}
 		registry.records[manifest.Provider] = &Record{Name: manifest.Provider, Manifest: manifest, Adapter: adapter, settings: settings}
 		registry.order = append(registry.order, manifest.Provider)
+		addVariant(manifest.DefaultVariant)
+		for _, variant := range manifest.DefaultVariantByAsset {
+			addVariant(variant)
+		}
+		for _, capability := range manifest.Capabilities {
+			for _, variant := range capability.Variants {
+				addVariant(variant)
+			}
+		}
+		for _, operation := range manifest.Operations {
+			addVariant(operation.Match.Variant)
+		}
+	}
+	for name := range settings.ProviderEnabledOverrides {
+		if registry.records[name] == nil {
+			return nil, fmt.Errorf("provider enabled override references unknown provider %s", name)
+		}
+	}
+	for name := range settings.ProviderConcurrencyLimits {
+		if registry.records[name] == nil {
+			return nil, fmt.Errorf("provider concurrency limit references unknown provider %s", name)
+		}
 	}
 	sort.Strings(registry.order)
 	for _, entry := range routing.Defaults {
@@ -137,6 +187,14 @@ func LoadRouting(files fs.FS, path string) (RoutingConfig, error) {
 	if routing.Version != 1 {
 		return RoutingConfig{}, fmt.Errorf("unsupported routing version %d", routing.Version)
 	}
+	for index, entry := range routing.Defaults {
+		if _, err := domain.ParseDataType(string(entry.Match.DataType)); err != nil {
+			return RoutingConfig{}, fmt.Errorf("routing %s defaults[%d].match.data_type: %w", path, index, err)
+		}
+		if _, err := domain.ParseAssetType(string(entry.Match.AssetType)); err != nil {
+			return RoutingConfig{}, fmt.Errorf("routing %s defaults[%d].match.asset_type: %w", path, index, err)
+		}
+	}
 	return routing, nil
 }
 
@@ -146,6 +204,10 @@ func routeKey(dataType domain.DataType, market string, asset domain.AssetType) s
 func (r *Registry) Record(name string) (*Record, bool) {
 	record, ok := r.records[name]
 	return record, ok
+}
+func (r *Registry) HasVariant(value string) bool {
+	_, ok := r.variants[value]
+	return ok
 }
 func (r *Registry) Route(dataType domain.DataType, market string, asset domain.AssetType) []string {
 	return append([]string(nil), r.routes[routeKey(dataType, market, asset)]...)

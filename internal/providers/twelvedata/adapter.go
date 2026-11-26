@@ -39,6 +39,36 @@ func (a *Adapter) SetWSEndpoint(endpoint string) {
 	a.mu.Unlock()
 }
 
+func (a *Adapter) ValidateOperation(match providers.Operation) error {
+	dataType, operation := match.Match.DataType, match.Operation
+	if dataType == domain.MustDataType("bars") && operation == "time_series" {
+		if match.Match.Interval == nil {
+			return domain.Unsupported("twelvedata", "twelvedata time_series requires an interval")
+		}
+		if _, ok := intervalCodes[*match.Match.Interval]; !ok {
+			return domain.Unsupported("twelvedata", "twelvedata does not support interval "+*match.Match.Interval)
+		}
+		if _, err := DisplayZone(match.Match.AssetType); err != nil {
+			return err
+		}
+		if usEquityTypes[match.Match.AssetType] {
+			if match.Match.Adjust == nil {
+				return domain.Unsupported("twelvedata", "twelvedata US equities require adjust")
+			}
+			if _, ok := adjustCodes[*match.Match.Adjust]; !ok {
+				return domain.Unsupported("twelvedata", "twelvedata does not support adjust "+string(*match.Match.Adjust))
+			}
+		}
+		return nil
+	}
+	if dataType == domain.MustDataType("quotes") && operation == "quote" && match.Match.Interval == nil && match.Match.Adjust == nil {
+		if _, ok := assetExchanges[match.Match.AssetType]; ok {
+			return nil
+		}
+	}
+	return domain.Unsupported("twelvedata", "twelvedata has no "+string(dataType)+" operation "+operation)
+}
+
 func (a *Adapter) ready() error {
 	if a.settings.TwelvedataAPIKey == "" {
 		return domain.NewError(domain.CodeProviderNotImplemented, "twelvedata API key is not configured.", 501, map[string]any{"provider": "twelvedata", "setting": "TAPEHUB_TWELVEDATA_API_KEY"})
@@ -50,7 +80,7 @@ func (a *Adapter) resolveBars(query domain.BarQuery) error {
 	if variant == "" {
 		variant = a.manifest.DefaultVariant
 	}
-	if _, ok := providers.ResolveOperation(a.manifest, domain.DataBars, query.Instrument.Market, query.AssetType, &query.Interval, &query.Adjust, variant); !ok {
+	if _, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("bars"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, &query.Interval, &query.Adjust, variant); !ok {
 		return domain.Unsupported("twelvedata", "Requested capability is not supported by twelvedata.")
 	}
 	return nil
@@ -60,7 +90,7 @@ func (a *Adapter) resolveQuote(query domain.QuoteQuery) error {
 	if variant == "" {
 		variant = a.manifest.DefaultVariant
 	}
-	if _, ok := providers.ResolveOperation(a.manifest, domain.DataQuotes, query.Instrument.Market, query.AssetType, nil, nil, variant); !ok {
+	if _, ok := providers.ResolveOperation(a.manifest, domain.MustDataType("quotes"), query.Instrument.Market, query.Instrument.Exchange, query.AssetType, nil, nil, variant); !ok {
 		return domain.Unsupported("twelvedata", "Requested capability is not supported by twelvedata.")
 	}
 	return nil

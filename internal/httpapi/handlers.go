@@ -69,14 +69,18 @@ func capabilityView(record *providers.Record) map[string]any {
 			}
 		}
 	}
-	return map[string]any{"provider": record.Name, "enabled": record.Enabled(), "runtime_status": record.RuntimeStatus(), "default_variant": defaults, "capabilities": record.Manifest.Capabilities}
+	view := map[string]any{"provider": record.Name, "enabled": record.Enabled(), "runtime_status": record.RuntimeStatus(), "default_variant": defaults, "capabilities": record.Manifest.Capabilities}
+	if _, ok := record.Remote(); ok {
+		view["contract_status"] = record.ContractStatus()
+	}
+	return view
 }
 func (s *Server) catalogMeta(request *http.Request) map[string]any {
 	return map[string]any{"request_id": requestID(request), "generated_at": time.Now().In(domain.Beijing), "catalog_version": s.settings.CatalogVersion}
 }
 
 func (s *Server) bars(writer http.ResponseWriter, request *http.Request) {
-	query, err := parseBarsQuery(request, s.settings.MaxLimit, s.instruments)
+	query, err := parseBarsQuery(request, s.settings.MaxLimit, s.instruments, s.registry)
 	if err != nil {
 		writeError(writer, request, err)
 		return
@@ -100,7 +104,7 @@ func (s *Server) bars(writer http.ResponseWriter, request *http.Request) {
 }
 
 func (s *Server) quotes(writer http.ResponseWriter, request *http.Request) {
-	query, err := parseQuoteQuery(request, s.instruments)
+	query, err := parseQuoteQuery(request, s.instruments, s.registry)
 	if err != nil {
 		writeError(writer, request, err)
 		return
@@ -117,7 +121,7 @@ func (s *Server) quotes(writer http.ResponseWriter, request *http.Request) {
 }
 
 func (s *Server) quoteStream(writer http.ResponseWriter, request *http.Request) {
-	query, err := parseQuoteQuery(request, s.instruments)
+	query, err := parseQuoteQuery(request, s.instruments, s.registry)
 	if err != nil {
 		writeError(writer, request, err)
 		return

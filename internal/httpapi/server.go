@@ -45,39 +45,43 @@ func NewServer(settings config.Settings, registry *providers.Registry, instrumen
 	return server
 }
 
+type routeDefinition struct {
+	method   string
+	pattern  string
+	handler  func(*Server, http.ResponseWriter, *http.Request)
+	internal bool
+}
+
+var routeDefinitions = []routeDefinition{
+	{method: http.MethodGet, pattern: "/health", handler: (*Server).health},
+	{method: http.MethodGet, pattern: "/v1/capabilities", handler: (*Server).capabilities},
+	{method: http.MethodGet, pattern: "/v1/providers/{provider}/capabilities", handler: (*Server).providerCapabilities},
+	{method: http.MethodGet, pattern: "/v1/market/bars", handler: (*Server).bars},
+	{method: http.MethodGet, pattern: "/v1/market/quotes", handler: (*Server).quotes},
+	{method: http.MethodGet, pattern: "/v1/market/quotes/stream", handler: (*Server).quoteStream},
+	{method: http.MethodGet, pattern: "/v1/instruments/resolve", handler: (*Server).resolveInstruments},
+	{method: http.MethodPost, pattern: "/internal/v1/adapters/register", handler: (*Server).registerAdapter, internal: true},
+	{method: http.MethodPost, pattern: "/internal/v1/adapters/heartbeat", handler: (*Server).heartbeatAdapter, internal: true},
+	{method: http.MethodPost, pattern: "/internal/v1/adapters/unregister", handler: (*Server).unregisterAdapter, internal: true},
+}
+
 func (s *Server) routes() {
-	s.mux.HandleFunc("GET /health", s.health)
-	s.mux.HandleFunc("GET /v1/capabilities", s.capabilities)
-	s.mux.HandleFunc("GET /v1/providers/{provider}/capabilities", s.providerCapabilities)
-	s.mux.HandleFunc("GET /v1/market/bars", s.bars)
-	s.mux.HandleFunc("GET /v1/market/quotes", s.quotes)
-	s.mux.HandleFunc("GET /v1/market/quotes/stream", s.quoteStream)
-	s.mux.HandleFunc("GET /v1/instruments/resolve", s.resolveInstruments)
-	s.mux.HandleFunc("POST /internal/v1/adapters/register", s.registerAdapter)
-	s.mux.HandleFunc("POST /internal/v1/adapters/heartbeat", s.heartbeatAdapter)
-	s.mux.HandleFunc("POST /internal/v1/adapters/unregister", s.unregisterAdapter)
+	for _, route := range routeDefinitions {
+		s.mux.HandleFunc(route.method+" "+route.pattern, func(writer http.ResponseWriter, request *http.Request) {
+			route.handler(s, writer, request)
+		})
+	}
 	// 兜底 404：mux 的路径清洗/尾斜杠重定向发生在树匹配之前，不受影响。
 	s.mux.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {
 		writeError(writer, request, domain.NotFound())
 	})
 }
 
-// 已知路径但方法不匹配时返回结构化 405，未知路径交给 mux 兜底 404。
-var knownRoutes = map[string]string{
-	"/health":                          http.MethodGet,
-	"/v1/capabilities":                 http.MethodGet,
-	"/v1/market/bars":                  http.MethodGet,
-	"/v1/market/quotes":                http.MethodGet,
-	"/v1/market/quotes/stream":         http.MethodGet,
-	"/v1/instruments/resolve":          http.MethodGet,
-	"/internal/v1/adapters/register":   http.MethodPost,
-	"/internal/v1/adapters/heartbeat":  http.MethodPost,
-	"/internal/v1/adapters/unregister": http.MethodPost,
-}
-
 func knownRoute(path string) (string, bool) {
-	if method, ok := knownRoutes[path]; ok {
-		return method, true
+	for _, route := range routeDefinitions {
+		if route.pattern == path {
+			return route.method, true
+		}
 	}
 	rest, ok := strings.CutPrefix(path, "/v1/providers/")
 	if !ok {
@@ -88,8 +92,12 @@ func knownRoute(path string) (string, bool) {
 }
 
 func adapterInternalRoute(path string) bool {
-	method, ok := knownRoutes[path]
-	return ok && method == http.MethodPost
+	for _, route := range routeDefinitions {
+		if route.pattern == path {
+			return route.internal
+		}
+	}
+	return false
 }
 
 func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
