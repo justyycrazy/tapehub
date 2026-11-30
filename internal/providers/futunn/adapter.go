@@ -102,7 +102,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	if err != nil {
 		return domain.BarBatch{}, err
 	}
-	partial := len(barList) >= PageSize*maxPages && len(barList) > 0 && earliest(barList).After(query.Start)
+	partial := pageToken != "" || (len(barList) >= PageSize*maxPages && len(barList) > 0 && earliest(barList).After(query.Start))
 	barList = providers.FilterWindow(barList, query)
 	return domain.BarBatch{Instrument: query.Instrument, Interval: query.Interval, Bars: providers.PaginateBars(barList, query.Offset, query.Limit), Provider: "futunn", ReceivedAt: time.Now().In(domain.Beijing), Offset: query.Offset, Limit: query.Limit, Partial: partial}, nil
 }
@@ -169,12 +169,15 @@ func (a *Adapter) call(ctx context.Context, key any, upstream UpstreamRequest) (
 	}
 	response, err := a.client.Do(request)
 	if err != nil {
-		return nil, domain.WrapError(err, domain.CodeUpstreamError, "futunn upstream request failed.", 502, map[string]any{"provider": "futunn"})
+		return nil, providers.UpstreamTransportError("futunn", "futunn upstream request failed.", err)
 	}
 	defer response.Body.Close()
 	content, err := io.ReadAll(io.LimitReader(response.Body, 32<<20))
 	if err != nil {
-		return nil, domain.Upstream("futunn", "failed to read futunn response.", nil)
+		return nil, providers.UpstreamTransportError("futunn", "failed to read futunn response.", err)
+	}
+	if response.StatusCode == http.StatusTooManyRequests {
+		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "futunn upstream rate limit exceeded.", 429, map[string]any{"provider": "futunn", "status_code": response.StatusCode})
 	}
 	if response.StatusCode >= 400 {
 		return nil, domain.Upstream("futunn", "futunn upstream returned an error response.", map[string]any{"status_code": response.StatusCode})
@@ -196,7 +199,7 @@ func (a *Adapter) call(ctx context.Context, key any, upstream UpstreamRequest) (
 		if message == nil || message == "" {
 			message = payload["message"]
 		}
-		details := map[string]any{"upstream_code": code, "upstream_message": providers.TruncateMessage(message)}
+		details := map[string]any{"upstream_code": code, "upstream_message": providers.Scrub(providers.TruncateMessage(message), a.settings.CredentialValues())}
 		if code == -11 {
 			if retry := response.Header.Get("Retry-After"); retry != "" {
 				details["retry_after"] = retry

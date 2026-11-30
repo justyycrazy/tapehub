@@ -40,7 +40,7 @@ func NewServer(settings config.Settings, registry *providers.Registry, instrumen
 		logger = slog.Default()
 	}
 	router := application.NewProviderRouter(registry)
-	server := &Server{settings: settings, registry: registry, market: application.NewMarketService(router, settings.UpstreamTimeout, settings.UpstreamConcurrencyLimit, settings.ProviderConcurrencyLimits), streams: application.NewStreamService(router, settings.StreamMaxClients, settings.StreamHeartbeat, settings.StreamIdleTimeout), instruments: instruments, mux: http.NewServeMux(), logger: logger, limiter: newFixedWindowLimiter()}
+	server := &Server{settings: settings, registry: registry, market: application.NewMarketService(router, settings.UpstreamTimeout, settings.UpstreamConcurrencyLimit, settings.ProviderConcurrencyLimits), streams: application.NewStreamService(router, settings.StreamMaxClients, settings.StreamHeartbeat, settings.StreamFirstStatusTimeout, settings.StreamIdleTimeout), instruments: instruments, mux: http.NewServeMux(), logger: logger, limiter: newFixedWindowLimiter()}
 	server.routes()
 	return server
 }
@@ -73,7 +73,7 @@ func (s *Server) routes() {
 	}
 	// 兜底 404：mux 的路径清洗/尾斜杠重定向发生在树匹配之前，不受影响。
 	s.mux.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {
-		writeError(writer, request, domain.NotFound())
+		s.writeError(writer, request, domain.NotFound())
 	})
 }
 
@@ -107,35 +107,44 @@ func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("X-Request-ID", requestID)
 	tracked := &statusWriter{ResponseWriter: writer, status: http.StatusOK}
 	defer func() {
-		s.logger.Info("http request", "request_id", requestID, "method", request.Method, "path", request.URL.Path, "status", tracked.status, "duration_ms", time.Since(started).Milliseconds())
+		if request.URL.Path != "/health" || tracked.status >= 400 {
+			attributes := []any{"request_id", requestID, "method", request.Method, "path", request.URL.Path, "status", tracked.status, "duration_ms", time.Since(started).Milliseconds()}
+			if tracked.errorCode != "" {
+				attributes = append(attributes, "error_code", tracked.errorCode)
+			}
+			if tracked.provider != "" {
+				attributes = append(attributes, "provider", tracked.provider)
+			}
+			s.logger.Info("http request", attributes...)
+		}
 	}()
 	if adapterInternalRoute(request.URL.Path) {
 		if s.settings.AdapterRegistrationToken == "" {
-			writeError(tracked, request, domain.NewError(domain.CodeAdapterRegistrationDisabled, "Adapter registration is disabled.", 503, nil))
+			s.writeError(tracked, request, domain.NewError(domain.CodeAdapterRegistrationDisabled, "Adapter registration is disabled.", 503, nil))
 			return
 		}
 		if !s.authenticateAdapter(request) {
-			writeError(tracked, request, domain.NewError(domain.CodeUnauthorized, "Adapter token is missing or invalid.", 401, nil))
+			s.writeError(tracked, request, domain.NewError(domain.CodeUnauthorized, "Adapter token is missing or invalid.", 401, nil))
 			return
 		}
 	} else if request.URL.Path != "/health" {
 		identity, ok := s.authenticate(request)
 		if !ok {
-			writeError(tracked, request, domain.NewError(domain.CodeUnauthorized, "API key is missing or invalid.", 401, nil))
+			s.writeError(tracked, request, domain.NewError(domain.CodeUnauthorized, "API key is missing or invalid.", 401, nil))
 			return
 		}
 		if s.settings.ClientRateLimitPerMinute > 0 {
 			retry, limited := s.limiter.hit(identity, s.settings.ClientRateLimitPerMinute, time.Now())
 			if limited {
 				tracked.Header().Set("Retry-After", retry)
-				writeError(tracked, request, domain.NewError(domain.CodeClientRateLimited, "Client rate limit exceeded.", 429, map[string]any{"retry_after": retry}))
+				s.writeError(tracked, request, domain.NewError(domain.CodeClientRateLimited, "Client rate limit exceeded.", 429, map[string]any{"retry_after": retry}))
 				return
 			}
 		}
 	}
 	if method, ok := knownRoute(request.URL.Path); ok && request.Method != method {
 		tracked.Header().Set("Allow", method)
-		writeError(tracked, request, domain.MethodNotAllowed())
+		s.writeError(tracked, request, domain.MethodNotAllowed())
 		return
 	}
 	s.mux.ServeHTTP(tracked, request)
@@ -146,6 +155,9 @@ func (s *Server) authenticate(request *http.Request) (string, bool) {
 		return "anonymous", true
 	}
 	provided := request.Header.Get("X-Api-Key")
+	if provided == "" {
+		return "anonymous", false
+	}
 	for _, key := range s.settings.APIKeys {
 		if subtle.ConstantTimeCompare([]byte(provided), []byte(key)) == 1 {
 			return key, true
@@ -169,7 +181,9 @@ func newRequestID() string {
 
 type statusWriter struct {
 	http.ResponseWriter
-	status int
+	status    int
+	errorCode string
+	provider  string
 }
 
 func (w *statusWriter) WriteHeader(status int) {
@@ -189,10 +203,44 @@ func writeJSON(writer http.ResponseWriter, status int, payload any) {
 	_ = json.NewEncoder(writer).Encode(payload)
 }
 
-func writeError(writer http.ResponseWriter, request *http.Request, err error) {
+func (s *Server) writeError(writer http.ResponseWriter, request *http.Request, err error) {
+	if errors.Is(err, context.Canceled) && request.Context().Err() != nil {
+		return
+	}
 	var domainErr *domain.Error
 	if !errors.As(err, &domainErr) {
 		domainErr = domain.NewError(domain.CodeUpstreamError, "Upstream request failed.", 502, nil)
+	}
+	provider, _ := domainErr.Details["provider"].(string)
+	if provider == "" {
+		provider = request.URL.Query().Get("provider")
+	}
+	if tracked, ok := writer.(*statusWriter); ok {
+		tracked.errorCode = domainErr.Code
+		tracked.provider = provider
+	}
+	if domainErr.HTTPStatus >= 500 {
+		dataType := ""
+		switch request.URL.Path {
+		case "/v1/market/bars":
+			dataType = "bars"
+		case "/v1/market/quotes", "/v1/market/quotes/stream":
+			dataType = "quotes"
+		}
+		attributes := []any{
+			"request_id", requestID(request),
+			"provider", provider,
+			"data_type", dataType,
+			"instrument", providers.TruncateMessage(request.URL.Query().Get("instrument")),
+			"error_code", domainErr.Code,
+			"status_code", domainErr.Details["status_code"],
+			"upstream_code", domainErr.Details["upstream_code"],
+		}
+		if domainErr.Cause != nil {
+			cause := providers.Scrub(domainErr.Cause.Error(), s.settings.CredentialValues())
+			attributes = append(attributes, "cause", providers.TruncateMessage(cause))
+		}
+		s.logger.Warn("upstream request failed", attributes...)
 	}
 	writeJSON(writer, domainErr.HTTPStatus, map[string]any{"error": map[string]any{"code": domainErr.Code, "message": domainErr.Message, "request_id": requestID(request), "details": domainErr.Details}})
 }

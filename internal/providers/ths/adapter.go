@@ -142,12 +142,15 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (map[string]any, 
 	request.Header.Set("X-api-key", a.settings.THSAPIKey)
 	response, err := a.client.Do(request)
 	if err != nil {
-		return nil, domain.WrapError(err, domain.CodeUpstreamError, "ths upstream request failed.", 502, map[string]any{"provider": "ths"})
+		return nil, providers.UpstreamTransportError("ths", "ths upstream request failed.", err)
 	}
 	defer response.Body.Close()
 	content, err := io.ReadAll(io.LimitReader(response.Body, 16<<20))
 	if err != nil {
-		return nil, domain.Upstream("ths", "failed to read ths response.", nil)
+		return nil, providers.UpstreamTransportError("ths", "failed to read ths response.", err)
+	}
+	if response.StatusCode == http.StatusTooManyRequests {
+		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "ths upstream rate limit exceeded.", 429, map[string]any{"provider": "ths", "status_code": response.StatusCode})
 	}
 	if response.StatusCode >= 400 {
 		return nil, domain.Upstream("ths", "ths upstream returned an error response.", map[string]any{"status_code": response.StatusCode})
@@ -158,7 +161,7 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (map[string]any, 
 	}
 	code, ok := providers.Int64(payload["code"])
 	if !ok || code != 0 {
-		details := map[string]any{"upstream_code": payload["code"], "upstream_message": providers.TruncateMessage(payload["message"])}
+		details := map[string]any{"upstream_code": payload["code"], "upstream_message": providers.Scrub(providers.TruncateMessage(payload["message"]), a.settings.CredentialValues())}
 		if code == 4001 {
 			return nil, domain.NewError(domain.CodeUpstreamRateLimited, "ths upstream rate limit exceeded.", 429, details)
 		}

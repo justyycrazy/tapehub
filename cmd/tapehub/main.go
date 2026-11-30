@@ -87,7 +87,7 @@ func remoteProviderFactory(name string, settings config.Settings, manifest provi
 }
 
 func providerRegistrations() []providerRegistration {
-	return []providerRegistration{
+	registrations := []providerRegistration{
 		{name: "ths", newAdapter: directProviderFactory(ths.New)},
 		{name: "futunn", newAdapter: directProviderFactory(futunn.New)},
 		{name: "tiingo", newAdapter: directProviderFactory(tiingo.New)},
@@ -95,10 +95,11 @@ func providerRegistrations() []providerRegistration {
 		{name: "tickflow", newAdapter: directProviderFactory(tickflow.New)},
 		{name: "tushare", newAdapter: directProviderFactory(tushare.New)},
 		{name: "twelvedata", newAdapter: directProviderFactory(twelvedata.New)},
-		{name: "akshare", newAdapter: remoteProviderFactory},
-		{name: "baostock", newAdapter: remoteProviderFactory},
-		{name: "tqsdk", newAdapter: remoteProviderFactory},
 	}
+	for _, name := range providers.RemoteProviderNames() {
+		registrations = append(registrations, providerRegistration{name: name, newAdapter: remoteProviderFactory})
+	}
+	return registrations
 }
 
 func buildRegistry(settings config.Settings, instruments *application.InstrumentResolver) (*providers.Registry, error) {

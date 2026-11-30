@@ -2,6 +2,7 @@ package twelvedata
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -161,6 +162,10 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 		if ctx.Err() != nil {
 			return domain.Quote{}, ctx.Err()
 		}
+		var domainErr *domain.Error
+		if errors.As(err, &domainErr) {
+			return domain.Quote{}, err
+		}
 		return domain.Quote{}, domain.NewError(domain.CodeQuoteNotReady, "Quote snapshot not ready within the first-packet timeout.", 408, map[string]any{"provider": "twelvedata", "symbol": symbol, "timeout_s": a.settings.TwelvedataFirstSnapshotTimeout.Seconds()})
 	}
 	result, err := wsPriceToQuote(snapshot)
@@ -193,12 +198,27 @@ func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-c
 		return nil, err
 	}
 	buffer := providers.NewStreamBuffer(a.settings.StreamQueueSize)
-	remove := runtime.AddListener(symbol, func(kind domain.StreamStatus, snapshot map[string]any) {
-		buffer.Put(domain.StreamEvent{Kind: kind})
-		if snapshot != nil {
-			quote, err := wsPriceToQuote(snapshot)
+	var stateMu sync.Mutex
+	ready := false
+	remove := runtime.AddListener(symbol, func(event SnapshotEvent) {
+		stateMu.Lock()
+		defer stateMu.Unlock()
+		if event.Kind == domain.StatusSubscribed {
+			ready = true
+		}
+		if event.Kind == domain.StatusStreamClosed {
+			buffer.Put(domain.StreamEvent{Kind: event.Kind, Reason: event.Reason})
+			buffer.Close()
+			return
+		}
+		if event.Kind != "" {
+			buffer.Put(domain.StreamEvent{Kind: event.Kind, Reason: event.Reason})
+		}
+		if event.Snapshot != nil {
+			quote, err := wsPriceToQuote(event.Snapshot)
 			if err != nil {
-				buffer.Put(domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected})
+				buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseUpstreamError})
+				buffer.Close()
 				return
 			}
 			quote.Provider = "twelvedata"
@@ -209,7 +229,16 @@ func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-c
 	output := make(chan domain.StreamEvent)
 	go func() {
 		defer close(output)
-		defer runtime.Unsubscribe(symbol)
+		defer func() {
+			stateMu.Lock()
+			cold := !ready
+			stateMu.Unlock()
+			if cold {
+				runtime.UnsubscribeNow(symbol)
+			} else {
+				runtime.Unsubscribe(symbol)
+			}
+		}()
 		defer remove()
 		defer buffer.Close()
 		for {
@@ -256,12 +285,12 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 	request.Header.Set("Authorization", "apikey "+a.settings.TwelvedataAPIKey)
 	response, err := a.client.Do(request)
 	if err != nil {
-		return nil, domain.WrapError(err, domain.CodeUpstreamError, "twelvedata upstream request failed.", 502, map[string]any{"provider": "twelvedata"})
+		return nil, providers.UpstreamTransportError("twelvedata", "twelvedata upstream request failed.", err)
 	}
 	defer response.Body.Close()
 	content, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
 	if err != nil {
-		return nil, domain.Upstream("twelvedata", "failed to read twelvedata response.", nil)
+		return nil, providers.UpstreamTransportError("twelvedata", "failed to read twelvedata response.", err)
 	}
 	if response.StatusCode == http.StatusTooManyRequests {
 		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "twelvedata upstream rate limit exceeded.", 429, map[string]any{"status_code": response.StatusCode})
@@ -270,7 +299,7 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 		return map[string]any{"values": []any{}}, nil
 	}
 	if response.StatusCode >= 400 {
-		return nil, domain.Upstream("twelvedata", "twelvedata upstream returned an error response.", map[string]any{"status_code": response.StatusCode, "upstream_message": providers.TruncateMessage(string(content))})
+		return nil, domain.Upstream("twelvedata", "twelvedata upstream returned an error response.", map[string]any{"status_code": response.StatusCode})
 	}
 	var payload any
 	if err := providers.DecodeJSON(content, &payload); err != nil {

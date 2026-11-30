@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"sync"
 	"time"
@@ -164,15 +164,12 @@ func (a *Adapter) post(ctx context.Context, path string, payload any) ([]byte, e
 	request.Header.Set("Content-Type", "application/json")
 	response, err := a.client.Do(request)
 	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) {
-			return nil, domain.WrapError(err, domain.CodeUpstreamTimeout, "Remote adapter request timed out.", 504, map[string]any{"provider": a.provider})
-		}
-		return nil, domain.WrapError(err, domain.CodeUpstreamError, "Remote adapter request failed.", 502, map[string]any{"provider": a.provider})
+		return nil, providers.UpstreamTransportError(a.provider, "Remote adapter request failed.", err)
 	}
 	defer response.Body.Close()
 	content, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
-		return nil, domain.Upstream(a.provider, "Failed to read remote adapter response.", nil)
+		return nil, providers.UpstreamTransportError(a.provider, "Failed to read remote adapter response.", err)
 	}
 	if int64(len(content)) > maxResponseBytes {
 		return nil, domain.Upstream(a.provider, "Remote adapter response exceeded the size limit.", map[string]any{"limit_bytes": maxResponseBytes})
@@ -245,6 +242,11 @@ func sanitizeDetails(provider string, input map[string]any) map[string]any {
 			result[key] = providers.TruncateMessage(typed)
 		case bool, json.Number:
 			result[key] = typed
+		}
+	}
+	if value, ok := input["retry_after"].(json.Number); ok {
+		if seconds, err := value.Float64(); err == nil && seconds >= 0 && !math.IsNaN(seconds) && !math.IsInf(seconds, 0) {
+			result["retry_after"] = value
 		}
 	}
 	if missing, ok := input["missing_credentials"].([]any); ok {

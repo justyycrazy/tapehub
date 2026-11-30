@@ -1,0 +1,194 @@
+package twelvedata
+
+import (
+	"context"
+	"errors"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/YYCrazy/tapehub/internal/config"
+	"github.com/YYCrazy/tapehub/internal/domain"
+)
+
+func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
+	upstream := &fakeTDWS{pushQueue: []map[string]any{
+		wsPriceEvent("EUR/USD", "1.1", nil),
+		wsPriceEvent("EUR/USD", "1.2", nil),
+		wsPriceEvent("EUR/USD", "1.3", nil),
+	}}
+	server := httptest.NewServer(upstream.handler())
+	defer server.Close()
+	settings := config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8, StreamQueueSize: 64}
+	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
+	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
+	defer adapter.Close()
+	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: mustInstrument("GLOBAL-OTC-EURUSD"), Variant: "twelvedata"}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	events, err := adapter.StreamQuote(ctx, query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := receiveEvent(t, ctx, events)
+	if first.Kind != domain.StatusSubscribed || first.Quote != nil {
+		t.Fatalf("unexpected first event %+v", first)
+	}
+	for index := 0; index < 3; index++ {
+		event := receiveEvent(t, ctx, events)
+		if event.Quote == nil {
+			t.Fatalf("tick %d produced a non-quote event %+v", index, event)
+		}
+	}
+	select {
+	case event := <-events:
+		t.Fatalf("unexpected extra event %+v", event)
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+func TestResubscribeInvalidatesCachedSnapshots(t *testing.T) {
+	runtime := NewRuntime("k", "ws://unused", 8)
+	runtime.snapshots["EUR/USD"] = map[string]any{"price": "1.1"}
+	if err := runtime.resubscribe(); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.snapshots["EUR/USD"] != nil {
+		t.Fatal("stale snapshot survived resubscribe")
+	}
+	called := false
+	remove := runtime.AddListener("EUR/USD", func(SnapshotEvent) { called = true })
+	defer remove()
+	if called {
+		t.Fatal("listener received a stale subscribed snapshot")
+	}
+}
+
+func TestSubscriptionLimitDoesNotExposeActiveSymbols(t *testing.T) {
+	runtime := NewRuntime("k", "ws://unused", 1)
+	runtime.snapshots["EUR/USD"] = map[string]any{"price": "1.1"}
+	err := runtime.Subscribe("BTC/USD")
+	var domainErr *domain.Error
+	if !errors.As(err, &domainErr) || domainErr.Details["active_count"] != 1 {
+		t.Fatalf("unexpected subscription limit error %+v", err)
+	}
+	if _, exists := domainErr.Details["active"]; exists {
+		t.Fatal("active symbol list must not be exposed")
+	}
+}
+
+func TestStreamQuoteRejectedSubscriptionClosesAndFailsSnapshot(t *testing.T) {
+	upstream := &fakeTDWS{rejects: map[string]bool{"BTC/USD": true}}
+	server := httptest.NewServer(upstream.handler())
+	defer server.Close()
+	settings := config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8, StreamQueueSize: 64, TwelvedataFirstSnapshotTimeout: time.Second}
+	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
+	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
+	defer adapter.Close()
+	query := domain.QuoteQuery{AssetType: domain.MustAssetType("crypto"), Instrument: mustInstrument("GLOBAL-CRYPTO-BTCUSD"), Variant: "twelvedata"}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	events, err := adapter.StreamQuote(ctx, query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := receiveEvent(t, ctx, events)
+	if event.Kind != domain.StatusStreamClosed || event.Reason != domain.StreamCloseSubscriptionFailed {
+		t.Fatalf("unexpected terminal event %+v", event)
+	}
+	if _, ok := <-events; ok {
+		t.Fatal("rejected stream produced an event after its terminal status")
+	}
+	_, err = adapter.FetchQuote(ctx, query)
+	var domainErr *domain.Error
+	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamError {
+		t.Fatalf("rejected snapshot did not fail explicitly: %v", err)
+	}
+}
+
+func TestStreamQuoteColdCancellationReleasesPendingQuota(t *testing.T) {
+	upstream := &fakeTDWS{}
+	server := httptest.NewServer(upstream.handler())
+	defer server.Close()
+	settings := config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 1, StreamQueueSize: 64}
+	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
+	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
+	defer adapter.Close()
+	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: mustInstrument("GLOBAL-OTC-EURUSD"), Variant: "twelvedata"}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	events, err := adapter.StreamQuote(ctx, query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	subscribeDeadline := time.Now().Add(time.Second)
+	for upstream.countActions("subscribe") != 1 {
+		if time.Now().After(subscribeDeadline) {
+			t.Fatal("upstream did not receive the initial subscribe")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	cancel()
+	if _, ok := <-events; ok {
+		t.Fatal("cold stream produced an unexpected event while being cancelled")
+	}
+	runtime, err := adapter.runtimeFor()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if active := runtime.ActiveSymbols(); len(active) != 0 {
+		t.Fatalf("pending symbol survived cold cancellation: %v", active)
+	}
+	deadline := time.Now().Add(time.Second)
+	for upstream.countUnsubscribes("EUR/USD") != 1 {
+		if time.Now().After(deadline) {
+			t.Fatal("cold cancellation did not send one upstream unsubscribe")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := runtime.Subscribe("BTC/USD"); err != nil {
+		t.Fatalf("released quota did not admit another symbol: %v", err)
+	}
+	runtime.UnsubscribeNow("BTC/USD")
+}
+
+func TestUnsubscribeNowKeepsSharedPendingUntilLastReference(t *testing.T) {
+	runtime := NewRuntime("k", "ws://unused", 1)
+	runtime.startOnce.Do(func() {})
+	defer runtime.Close()
+	if err := runtime.Subscribe("EUR/USD"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runtime.Subscribe("EUR/USD"); err != nil {
+		t.Fatal(err)
+	}
+	runtime.UnsubscribeNow("EUR/USD")
+	if active := runtime.ActiveSymbols(); len(active) != 1 {
+		t.Fatalf("shared pending symbol was released early: %v", active)
+	}
+	runtime.UnsubscribeNow("EUR/USD")
+	if active := runtime.ActiveSymbols(); len(active) != 0 {
+		t.Fatalf("last reference did not release pending symbol: %v", active)
+	}
+	if err := runtime.sendAwait(runtime.frame("subscribe", "EUR/USD")); !errors.Is(err, errNotConnected) {
+		t.Fatalf("sendAwait without connection = %v", err)
+	}
+}
+
+func TestAddListenerObservesExistingSubscriptionFailure(t *testing.T) {
+	runtime := NewRuntime("k", "ws://unused", 1)
+	runtime.startOnce.Do(func() {})
+	defer runtime.Close()
+	if err := runtime.Subscribe("BTC/USD"); err != nil {
+		t.Fatal(err)
+	}
+	runtime.failSubscription("BTC/USD")
+	var received SnapshotEvent
+	remove := runtime.AddListener("BTC/USD", func(event SnapshotEvent) { received = event })
+	defer remove()
+	if received.Kind != domain.StatusStreamClosed || received.Reason != domain.StreamCloseSubscriptionFailed {
+		t.Fatalf("late listener missed terminal state %+v", received)
+	}
+	runtime.Unsubscribe("BTC/USD")
+}

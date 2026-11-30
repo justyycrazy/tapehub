@@ -113,7 +113,7 @@
   "registration": {
     "base_url": "http://tapehub-akshare-adapter:8000",
     "instance_id": "adapter_contract",
-    "manifest_digest": "sha256:54002a0fb696c1098920e1df31bc4e749530f94c38472513459ee9c15d064b84",
+    "manifest_digest": "sha256:8604cc5a8624aaf2a356c8aae1265ec380b3b63cf79ef11e875071dc6346f532",
     "protocol_version": "adapter_v1",
     "provider": "akshare"
   },

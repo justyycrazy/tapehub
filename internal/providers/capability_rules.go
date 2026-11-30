@@ -25,6 +25,7 @@ func MustDelivery(value string) string {
 	return delivery
 }
 
+// bars 的 timestamp 是隐式身份字段；quotes 必须显式声明 timestamp。extensions 均由 Provider 白名单维护。
 var capabilityFields = map[domain.DataType]map[string]struct{}{
 	domain.MustDataType("bars"): {
 		"open": {}, "high": {}, "low": {}, "close": {}, "volume": {}, "amount": {},

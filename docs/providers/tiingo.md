@@ -27,17 +27,17 @@ crypto 返回达到 5001 行时标 partial；上游分段保头截尾，不做�
 每种资产类型懒启动一个共享 Runtime，快照与 SSE 同源。订阅帧包含 eventName=subscribe、authorization、thresholdLevel 和单 symbol tickers；退订帧同构。支持：
 
 - per-symbol 引用计数；引用归零 60 秒 linger 后真退订并清缓存，窗口内复活取消退订。
-- 活跃订阅即时读缓存；冷订阅默认 5 秒等首包，超时 `QUOTE_NOT_READY`。
+- 活跃订阅即时读缓存；REST 快照冷订阅默认 5 秒等首包，超时 `QUOTE_NOT_READY`。
 - forex/crypto 各自默认最多 8 个活跃 symbol（缓存/等首包/linger），超限 `UPSTREAM_SUBSCRIPTION_LIMIT`。
 - 建连超时 20 秒、静默看门狗 180 秒、失败/断连固定 2 秒退避；重连后自动重订活跃 symbol。
-- 断连和停机广播 `upstream_disconnected`，不静默断流；停机取消全部任务。
+- 断连广播过渡态 `upstream_disconnected`，停机以 `stream_closed/server_shutdown` 终结；停机取消全部任务。
 
-下行 Q/T 位置数组按实测格式解析：fx Q 为 8 元素，crypto Q 多 exchange 为 9 元素，T 为 5/6 元素；对象形态防御兼容。按 ticker 过滤非订阅报文，H 心跳仅用于连接活性，E 错误帧脱敏记录。
+下行 Q/T 位置数组按实测格式解析：fx Q 为 8 元素，crypto Q 多 exchange 为 9 元素，T 为 5/6 元素；对象形态防御兼容。按 ticker 过滤非订阅报文，H 心跳仅用于连接活性，E 错误帧脱敏记录；仅当 response 含明确 ticker 或单元素 tickers 时将该 symbol 以 `stream_closed/subscription_failed` 终结，无法归属时只记录日志。
 
 快照 last_price 取 lastPrice，缺失回退 midPrice；两者都缺失或 date 无效为契约违背。映射单档 bid/ask price/size，其他档位 null；lastSize 不冒充累计 volume，标准 volume/amount 恒 null。extensions 可含 exchange 和 `snapshot_age_ms`（Runtime 到达时刻距响应的毫秒数）。
 
 ## SSE
 
-`GET /v1/market/quotes/stream` 与快照共用订阅。首条匹配数据先产生 `subscribed`，再产生 quote；重连重订同样处理。通用心跳、空闲退订、客户端容量和 quote 丢旧保新见 [../api.md](../api.md)。流关闭释放监听和引用，上游退订仍遵守 linger。
+`GET /v1/market/quotes/stream` 与快照共用订阅。首条匹配数据先产生 `subscribed`，再产生 quote；重连重订同样处理。冷流首个 `subscribed` 默认最多等待 30 秒（`TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS`），超时以 `stream_closed/quote_not_ready` 结束并释放当前引用，最后一个 pending 引用立即退订而不进入 linger；共享 symbol 仍有其他引用时不得误清状态。通用心跳、空闲退订、客户端容量和 quote 丢旧保新见 [../api.md](../api.md)。正常流关闭释放监听和引用，上游退订仍遵守 linger。
 
 GLOBAL forex/crypto 的 bars、quotes 和流的 auto 回退顺序统一见[运维文档的内置回退链](../operations.md#内置回退链)，执行失败不换源。

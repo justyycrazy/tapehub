@@ -21,17 +21,21 @@ type streamSlot struct {
 }
 
 type StreamService struct {
-	router      *ProviderRouter
-	maxClients  int
-	heartbeat   time.Duration
-	idleTimeout time.Duration
-	mu          sync.Mutex
-	slots       map[*streamSlot]bool
-	closed      bool
+	router             *ProviderRouter
+	maxClients         int
+	heartbeat          time.Duration
+	firstStatusTimeout time.Duration
+	idleTimeout        time.Duration
+	mu                 sync.Mutex
+	slots              map[*streamSlot]bool
+	closed             bool
 }
 
-func NewStreamService(router *ProviderRouter, maxClients int, heartbeat, idleTimeout time.Duration) *StreamService {
-	return &StreamService{router: router, maxClients: maxClients, heartbeat: heartbeat, idleTimeout: idleTimeout, slots: map[*streamSlot]bool{}}
+func NewStreamService(router *ProviderRouter, maxClients int, heartbeat, firstStatusTimeout, idleTimeout time.Duration) *StreamService {
+	if firstStatusTimeout <= 0 {
+		firstStatusTimeout = 30 * time.Second
+	}
+	return &StreamService{router: router, maxClients: maxClients, heartbeat: heartbeat, firstStatusTimeout: firstStatusTimeout, idleTimeout: idleTimeout, slots: map[*streamSlot]bool{}}
 }
 
 func (s *StreamService) Open(ctx context.Context, query domain.QuoteQuery) (QuoteStream, error) {
@@ -77,20 +81,42 @@ func (s *StreamService) drive(ctx context.Context, cancel context.CancelFunc, sl
 	defer s.release(slot)
 	heartbeat := time.NewTicker(s.heartbeat)
 	defer heartbeat.Stop()
+	firstStatus := time.NewTimer(s.firstStatusTimeout)
+	defer firstStatus.Stop()
+	subscribed := false
 	lastData := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-slot.done:
-			s.send(ctx, output, domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected})
+			s.send(ctx, output, domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseServerShutdown})
 			return
 		case event, ok := <-upstream:
 			if !ok {
 				return
 			}
-			lastData = time.Now()
+			if event.Kind == domain.StatusSubscribed && !subscribed {
+				subscribed = true
+				if !firstStatus.Stop() {
+					select {
+					case <-firstStatus.C:
+					default:
+					}
+				}
+			}
+			if event.Quote != nil {
+				lastData = time.Now()
+			}
 			if !s.send(ctx, output, event) {
+				return
+			}
+			if event.Kind == domain.StatusStreamClosed || event.Kind == domain.StatusIdleUnsubscribed {
+				return
+			}
+		case <-firstStatus.C:
+			if !subscribed {
+				s.send(ctx, output, domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseQuoteNotReady})
 				return
 			}
 		case <-heartbeat.C:

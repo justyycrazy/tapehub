@@ -3,6 +3,7 @@ package twelvedata
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"sort"
 	"sync"
@@ -30,7 +31,15 @@ const (
 // 错误日志必须 Scrub。
 const WSPriceEndpoint = "wss://ws.twelvedata.com/v1/quotes/price"
 
-type SnapshotListener func(domain.StreamStatus, map[string]any)
+var errNotConnected = errors.New("twelvedata websocket is not connected")
+
+type SnapshotEvent struct {
+	Kind     domain.StreamStatus
+	Reason   domain.StreamCloseReason
+	Snapshot map[string]any
+}
+
+type SnapshotListener func(SnapshotEvent)
 
 type Runtime struct {
 	apiKey   string
@@ -49,6 +58,7 @@ type Runtime struct {
 	conn              *websocket.Conn
 	refs              map[string]int
 	pending           map[string]bool
+	failed            map[string]domain.StreamCloseReason
 	snapshots         map[string]map[string]any
 	waiters           map[string][]chan map[string]any
 	listeners         map[string]map[int]SnapshotListener
@@ -61,7 +71,7 @@ func NewRuntime(apiKey, endpoint string, limit int) *Runtime {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Runtime{apiKey: apiKey, endpoint: endpoint, limit: limit, ctx: ctx, cancel: cancel,
 		backoff: reconnectBackoff, lingerTimeout: snapshotLinger, heartbeatInterval: wsHeartbeat,
-		refs: map[string]int{}, pending: map[string]bool{}, snapshots: map[string]map[string]any{},
+		refs: map[string]int{}, pending: map[string]bool{}, failed: map[string]domain.StreamCloseReason{}, snapshots: map[string]map[string]any{},
 		waiters: map[string][]chan map[string]any{}, listeners: map[string]map[int]SnapshotListener{}, linger: map[string]*time.Timer{}}
 }
 
@@ -73,10 +83,14 @@ func (r *Runtime) Subscribe(symbol string) error {
 		r.mu.Unlock()
 		return domain.NewError(domain.CodeUpstreamError, "twelvedata runtime is closed.", 502, map[string]any{"provider": "twelvedata"})
 	}
+	if _, failed := r.failed[symbol]; failed {
+		r.mu.Unlock()
+		return domain.NewError(domain.CodeUpstreamError, "twelvedata subscription is finishing after rejection.", 502, map[string]any{"provider": "twelvedata", "symbol": symbol, "reason": domain.StreamCloseSubscriptionFailed})
+	}
 	if r.refs[symbol] == 0 && r.snapshots[symbol] == nil && !r.pending[symbol] && len(r.activeSymbolsLocked()) >= r.limit {
 		active := r.activeSymbolsLocked()
 		r.mu.Unlock()
-		return domain.NewError(domain.CodeUpstreamSubscriptionLimit, "twelvedata concurrent subscription limit reached, retry later.", 429, map[string]any{"provider": "twelvedata", "limit": r.limit, "active": active})
+		return domain.NewError(domain.CodeUpstreamSubscriptionLimit, "twelvedata concurrent subscription limit reached, retry later.", 429, map[string]any{"provider": "twelvedata", "limit": r.limit, "active_count": len(active)})
 	}
 	if timer := r.linger[symbol]; timer != nil {
 		timer.Stop()
@@ -97,6 +111,14 @@ func (r *Runtime) Subscribe(symbol string) error {
 }
 
 func (r *Runtime) Unsubscribe(symbol string) {
+	r.unsubscribe(symbol, true)
+}
+
+func (r *Runtime) UnsubscribeNow(symbol string) {
+	r.unsubscribe(symbol, false)
+}
+
+func (r *Runtime) unsubscribe(symbol string, linger bool) {
 	r.mu.Lock()
 	if r.refs[symbol] > 1 {
 		r.refs[symbol]--
@@ -104,12 +126,24 @@ func (r *Runtime) Unsubscribe(symbol string) {
 		return
 	}
 	delete(r.refs, symbol)
+	if _, failed := r.failed[symbol]; failed {
+		delete(r.failed, symbol)
+		delete(r.pending, symbol)
+		delete(r.snapshots, symbol)
+		r.mu.Unlock()
+		return
+	}
 	if r.snapshots[symbol] == nil && !r.pending[symbol] {
 		r.mu.Unlock()
 		return
 	}
 	if r.closed {
 		r.mu.Unlock()
+		return
+	}
+	if !linger {
+		r.mu.Unlock()
+		r.release(symbol, true)
 		return
 	}
 	if r.linger[symbol] == nil {
@@ -127,6 +161,7 @@ func (r *Runtime) release(symbol string, send bool) {
 	}
 	delete(r.snapshots, symbol)
 	delete(r.pending, symbol)
+	delete(r.failed, symbol)
 	r.mu.Unlock()
 	if send {
 		r.send(r.frame("unsubscribe", symbol))
@@ -155,8 +190,16 @@ func (r *Runtime) ActiveSymbols() []string {
 	return r.activeSymbolsLocked()
 }
 
+func subscriptionFailedError(symbol string) error {
+	return domain.NewError(domain.CodeUpstreamError, "twelvedata subscription was rejected.", 502, map[string]any{"provider": "twelvedata", "symbol": symbol, "reason": domain.StreamCloseSubscriptionFailed})
+}
+
 func (r *Runtime) WaitSnapshot(ctx context.Context, symbol string, timeout time.Duration) (map[string]any, error) {
 	r.mu.Lock()
+	if _, failed := r.failed[symbol]; failed {
+		r.mu.Unlock()
+		return nil, subscriptionFailedError(symbol)
+	}
 	if snapshot := r.snapshots[symbol]; snapshot != nil {
 		copy := clone(snapshot)
 		r.mu.Unlock()
@@ -182,7 +225,10 @@ func (r *Runtime) WaitSnapshot(ctx context.Context, symbol string, timeout time.
 		r.mu.Unlock()
 	}()
 	select {
-	case snapshot := <-waiter:
+	case snapshot, ok := <-waiter:
+		if !ok {
+			return nil, subscriptionFailedError(symbol)
+		}
 		return snapshot, nil
 	case <-timer.C:
 		return nil, context.DeadlineExceeded
@@ -202,9 +248,15 @@ func (r *Runtime) AddListener(symbol string, listener SnapshotListener) func() {
 	}
 	r.listeners[symbol][id] = listener
 	snapshot := clone(r.snapshots[symbol])
+	reason, failed := r.failed[symbol]
+	closed := r.closed
 	r.mu.Unlock()
-	if snapshot != nil {
-		listener(domain.StatusSubscribed, snapshot)
+	if closed {
+		listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseServerShutdown})
+	} else if failed {
+		listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: reason})
+	} else if snapshot != nil {
+		listener(SnapshotEvent{Kind: domain.StatusSubscribed, Snapshot: snapshot})
 	}
 	return func() {
 		r.mu.Lock()
@@ -261,6 +313,8 @@ func (r *Runtime) run() {
 		if r.conn == conn {
 			r.conn = nil
 		}
+		r.snapshots = map[string]map[string]any{}
+		r.pending = map[string]bool{}
 		closed := r.closed
 		r.mu.Unlock()
 		conn.Close(websocket.StatusNormalClosure, "")
@@ -270,7 +324,7 @@ func (r *Runtime) run() {
 		if err != nil {
 			slog.Warn("twelvedata ws connection ended", "error", providers.Scrub(err.Error(), []string{r.apiKey}))
 		}
-		r.notifyAll(domain.StatusUpstreamDisconnected)
+		r.notifyAll(domain.StatusUpstreamDisconnected, "")
 		if !sleep(r.ctx, r.backoff) {
 			return
 		}
@@ -306,9 +360,13 @@ func sleep(ctx context.Context, duration time.Duration) bool {
 
 func (r *Runtime) resubscribe() error {
 	r.mu.Lock()
+	r.snapshots = map[string]map[string]any{}
 	r.pending = map[string]bool{}
 	symbols := make([]string, 0, len(r.refs))
 	for symbol, refs := range r.refs {
+		if _, failed := r.failed[symbol]; failed {
+			continue
+		}
 		if refs > 0 {
 			symbols = append(symbols, symbol)
 			r.pending[symbol] = true
@@ -346,6 +404,10 @@ func (r *Runtime) handleMessage(message map[string]any) {
 	case "price":
 		symbol, _ := message["symbol"].(string)
 		r.mu.Lock()
+		if _, failed := r.failed[symbol]; failed {
+			r.mu.Unlock()
+			return
+		}
 		if symbol == "" || r.refs[symbol] == 0 {
 			r.mu.Unlock()
 			return
@@ -365,16 +427,14 @@ func (r *Runtime) handleMessage(message map[string]any) {
 			default:
 			}
 		}
-		kind := domain.StatusSubscribed
-		if !first {
-			kind = "quote"
+		kind := domain.StreamStatus("")
+		if first {
+			kind = domain.StatusSubscribed
 		}
 		for _, listener := range listeners {
-			listener(kind, clone(snapshot))
+			listener(SnapshotEvent{Kind: kind, Snapshot: clone(snapshot)})
 		}
 	case "subscribe-status":
-		// 拒订（如超出 WS credit）：逐 symbol 显式断流收尾，绝不挂死；
-		// 引用由适配器 finally 的 unsubscribe 常规释放
 		fails, _ := message["fails"].([]any)
 		for _, fail := range fails {
 			object, ok := fail.(map[string]any)
@@ -385,17 +445,36 @@ func (r *Runtime) handleMessage(message map[string]any) {
 			if symbol == "" {
 				continue
 			}
-			r.mu.Lock()
-			delete(r.pending, symbol)
-			listeners := r.listenerCopyLocked(symbol)
-			r.mu.Unlock()
+			r.failSubscription(symbol)
 			slog.Warn("twelvedata ws subscription rejected", "symbol", symbol)
-			for _, listener := range listeners {
-				listener(domain.StatusUpstreamDisconnected, nil)
-			}
 		}
 	default:
 		// heartbeat 应答、unsubscribe-status 及其他事件忽略
+	}
+}
+
+func (r *Runtime) failSubscription(symbol string) {
+	r.mu.Lock()
+	if r.refs[symbol] == 0 {
+		r.mu.Unlock()
+		return
+	}
+	if _, failed := r.failed[symbol]; failed {
+		r.mu.Unlock()
+		return
+	}
+	r.failed[symbol] = domain.StreamCloseSubscriptionFailed
+	delete(r.pending, symbol)
+	delete(r.snapshots, symbol)
+	waiters := r.waiters[symbol]
+	delete(r.waiters, symbol)
+	listeners := r.listenerCopyLocked(symbol)
+	r.mu.Unlock()
+	for _, waiter := range waiters {
+		close(waiter)
+	}
+	for _, listener := range listeners {
+		listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseSubscriptionFailed})
 	}
 }
 
@@ -406,23 +485,26 @@ func (r *Runtime) listenerCopyLocked(symbol string) []SnapshotListener {
 	}
 	return result
 }
-func (r *Runtime) notify(symbol string, kind domain.StreamStatus) {
+func (r *Runtime) notify(symbol string, kind domain.StreamStatus, reason domain.StreamCloseReason) {
 	r.mu.Lock()
 	listeners := r.listenerCopyLocked(symbol)
 	r.mu.Unlock()
 	for _, listener := range listeners {
-		listener(kind, nil)
+		listener(SnapshotEvent{Kind: kind, Reason: reason})
 	}
 }
-func (r *Runtime) notifyAll(kind domain.StreamStatus) {
+func (r *Runtime) notifyAll(kind domain.StreamStatus, reason domain.StreamCloseReason) {
 	r.mu.Lock()
 	symbols := make([]string, 0, len(r.listeners))
 	for symbol := range r.listeners {
+		if _, failed := r.failed[symbol]; failed {
+			continue
+		}
 		symbols = append(symbols, symbol)
 	}
 	r.mu.Unlock()
 	for _, symbol := range symbols {
-		r.notify(symbol, kind)
+		r.notify(symbol, kind, reason)
 	}
 }
 
@@ -433,7 +515,7 @@ func (r *Runtime) sendAwait(payload map[string]any) error {
 	closed := r.closed
 	r.mu.Unlock()
 	if conn == nil || closed {
-		return nil
+		return errNotConnected
 	}
 	content, err := json.Marshal(payload)
 	if err != nil {
@@ -460,7 +542,7 @@ func (r *Runtime) Close() error {
 		if conn != nil {
 			conn.Close(websocket.StatusNormalClosure, "")
 		}
-		r.notifyAll(domain.StatusUpstreamDisconnected)
+		r.notifyAll(domain.StatusStreamClosed, domain.StreamCloseServerShutdown)
 	})
 	return nil
 }

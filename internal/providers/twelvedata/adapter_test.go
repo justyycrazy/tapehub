@@ -309,8 +309,8 @@ func TestUSStockMapping(t *testing.T) {
 			t.Fatalf("param %s = %s, want %s", key, values.Get(key), expected)
 		}
 	}
-	// 美股日线 date-only 按纽约零点解释：EST 期落北京 13:00
-	if !batch.Bars[0].Timestamp.Equal(beijing("2026-01-05T13:00:00+08:00")) {
+	// 美股日线先按纽约交易日解析，公共周期键统一为该日北京零点。
+	if !batch.Bars[0].Timestamp.Equal(beijing("2026-01-05T00:00:00+08:00")) {
 		t.Fatalf("unexpected timestamp %+v", batch.Bars[0].Timestamp)
 	}
 	if *batch.Bars[0].Volume != 12345 || batch.Bars[0].Amount != nil {
@@ -621,7 +621,7 @@ func TestLingerUnsubscribe(t *testing.T) {
 	}
 }
 
-func TestSubscribeRejectedNotifiesDisconnected(t *testing.T) {
+func TestSubscribeRejectedEmitsTerminalStatus(t *testing.T) {
 	upstream := &fakeTDWS{rejects: map[string]bool{"BTC/USD": true}}
 	server := httptest.NewServer(upstream.handler())
 	defer server.Close()
@@ -633,19 +633,28 @@ func TestSubscribeRejectedNotifiesDisconnected(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime.backoff = 20 * time.Millisecond
-	notifications := make(chan domain.StreamStatus, 4)
-	remove := runtime.AddListener("BTC/USD", func(kind domain.StreamStatus, _ map[string]any) { notifications <- kind })
+	notifications := make(chan SnapshotEvent, 4)
+	remove := runtime.AddListener("BTC/USD", func(event SnapshotEvent) { notifications <- event })
 	defer remove()
 	if err := runtime.Subscribe("BTC/USD"); err != nil {
 		t.Fatal(err)
 	}
 	select {
-	case kind := <-notifications:
-		if kind != domain.StatusUpstreamDisconnected {
-			t.Fatalf("expected upstream_disconnected, got %v", kind)
+	case event := <-notifications:
+		if event.Kind != domain.StatusStreamClosed || event.Reason != domain.StreamCloseSubscriptionFailed {
+			t.Fatalf("unexpected terminal event %+v", event)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("no disconnect notification for rejected subscription")
+		t.Fatal("no terminal notification for rejected subscription")
+	}
+	runtime.handleMessage(wsPriceEvent("BTC/USD", "1.0", nil))
+	if snapshot := runtime.snapshots["BTC/USD"]; snapshot != nil {
+		t.Fatal("late tick revived a rejected subscription")
+	}
+	select {
+	case event := <-notifications:
+		t.Fatalf("late tick produced an extra listener event %+v", event)
+	default:
 	}
 	runtime.Unsubscribe("BTC/USD")
 }
@@ -663,7 +672,7 @@ func TestDisconnectTriggersReconnectAndResubscribe(t *testing.T) {
 	}
 	runtime.backoff = 30 * time.Millisecond
 	notifications := make(chan domain.StreamStatus, 8)
-	remove := runtime.AddListener("EUR/USD", func(kind domain.StreamStatus, _ map[string]any) { notifications <- kind })
+	remove := runtime.AddListener("EUR/USD", func(event SnapshotEvent) { notifications <- event.Kind })
 	defer remove()
 	if err := runtime.Subscribe("EUR/USD"); err != nil {
 		t.Fatal(err)

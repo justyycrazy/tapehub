@@ -50,6 +50,22 @@ func TestConcurrencyLimitSettingsRejectInvalid(t *testing.T) {
 	}
 }
 
+func TestAPIKeysRejectBlankDuplicateAndNull(t *testing.T) {
+	for _, value := range []string{`[""]`, `["real-key",""]`, `[" "]`, `["real-key","real-key"]`, `null`} {
+		t.Run(value, func(t *testing.T) {
+			_, err := LoadFromLookup(func(name string) (string, bool) {
+				if name == "TAPEHUB_API_KEYS" {
+					return value, true
+				}
+				return "", false
+			})
+			if err == nil || !strings.Contains(err.Error(), "TAPEHUB_API_KEYS") {
+				t.Fatalf("expected API key validation error, got %v", err)
+			}
+		})
+	}
+}
+
 func TestRemoteProvidersDoNotRequireStaticURLs(t *testing.T) {
 	settings, err := LoadFromLookup(func(name string) (string, bool) {
 		values := map[string]string{

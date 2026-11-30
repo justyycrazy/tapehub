@@ -446,14 +446,17 @@ func TestEmptyBatchAndUpstreamErrors(t *testing.T) {
 			t.Fatalf("expected empty batch, got %+v err %v", batch, err)
 		}
 	})
-	t.Run("empty factor window with adj returns empty", func(t *testing.T) {
-		// SDK 在因子窗口为空时返回 None → 空批次（不伪造复权价）
+	t.Run("empty factor window with adj fails loudly", func(t *testing.T) {
 		server := newUpstream(t, map[string][]map[string]any{"daily": stockRows([]string{"2026-01-05"}), "adj_factor": nil}, nil)
 		adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
-		batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
-		if err != nil || len(batch.Bars) != 0 {
-			t.Fatalf("expected empty batch, got %+v err %v", batch, err)
-		}
+		_, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		assertCode(t, err, domain.CodeUpstreamError)
+	})
+	t.Run("non-positive latest factor fails loudly", func(t *testing.T) {
+		server := newUpstream(t, map[string][]map[string]any{"daily": stockRows([]string{"2026-01-05"}), "adj_factor": {{"trade_date": "20260105", "adj_factor": 0.0}}}, nil)
+		adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
+		_, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+		assertCode(t, err, domain.CodeUpstreamError)
 	})
 	t.Run("business error code", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -467,6 +470,25 @@ func TestEmptyBatchAndUpstreamErrors(t *testing.T) {
 			t.Fatalf("expected UPSTREAM_ERROR, got %v", err)
 		}
 	})
+	for _, test := range []struct {
+		name    string
+		payload string
+		want    string
+	}{
+		{name: "per-minute fingerprint", payload: `{"code":40203,"msg":"抱歉，您每分钟最多访问该接口200次"}`, want: domain.CodeUpstreamRateLimited},
+		{name: "same code permission error", payload: `{"code":40203,"msg":"抱歉，您没有访问该接口的权限"}`, want: domain.CodeUpstreamError},
+		{name: "40002 remains unclassified", payload: `{"code":40002,"msg":"抱歉，您没有访问该接口的权限"}`, want: domain.CodeUpstreamError},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				_, _ = writer.Write([]byte(test.payload))
+			}))
+			defer server.Close()
+			adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
+			_, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
+			assertCode(t, err, test.want)
+		})
+	}
 	t.Run("http 429", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			writer.WriteHeader(http.StatusTooManyRequests)

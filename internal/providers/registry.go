@@ -8,7 +8,6 @@ import (
 
 	"github.com/YYCrazy/tapehub/internal/config"
 	"github.com/YYCrazy/tapehub/internal/domain"
-	"gopkg.in/yaml.v3"
 )
 
 type Adapter interface {
@@ -181,7 +180,7 @@ func LoadRouting(files fs.FS, path string) (RoutingConfig, error) {
 		return RoutingConfig{}, err
 	}
 	var routing RoutingConfig
-	if err := yaml.Unmarshal(content, &routing); err != nil {
+	if err := decodeStrictYAML(content, &routing); err != nil {
 		return RoutingConfig{}, err
 	}
 	if routing.Version != 1 {

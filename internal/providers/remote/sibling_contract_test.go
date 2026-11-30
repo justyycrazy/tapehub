@@ -214,7 +214,7 @@ func remoteSiblingOperations(t *testing.T, manifest providers.Manifest) []remote
 
 func TestSiblingRemoteOperationMatrix(t *testing.T) {
 	cases := []remoteSiblingOperationCase{}
-	for _, name := range []string{"akshare", "baostock", "tqsdk"} {
+	for _, name := range providers.RemoteProviderNames() {
 		manifest, err := providers.LoadManifest(configs.FS, "providers/"+name+".yaml")
 		if err != nil {
 			t.Fatal(err)
@@ -341,5 +341,45 @@ func TestSiblingAdapterProtocol(t *testing.T) {
 	}
 	if !strings.Contains(string(result.Bars), `"source_time"`) {
 		t.Fatal("source_time null contract was not preserved")
+	}
+}
+
+func TestSiblingCalendarWindowNormalization(t *testing.T) {
+	baseQuery := func(asset, instrument, interval, end string) map[string]any {
+		return map[string]any{
+			"operation": "test_window", "asset_type": asset, "instrument": instrument,
+			"interval": interval, "start": "2026-01-02T00:00:00+08:00", "end": end,
+			"adjust": "none", "variant": "eastmoney",
+		}
+	}
+	cases := []struct {
+		ID        string         `json:"id"`
+		Query     map[string]any `json:"query"`
+		Timestamp string         `json:"timestamp"`
+		Expected  bool           `json:"expected"`
+	}{
+		{ID: "us-daily-end-midnight", Query: baseQuery("stock", "US-NASDAQ-AAPL", "P1D", "2026-01-05T00:00:00+08:00"), Timestamp: "2026-01-05T13:00:00+08:00", Expected: true},
+		{ID: "us-daily-before-date", Query: baseQuery("stock", "US-NASDAQ-AAPL", "P1D", "2026-01-04T23:59:59+08:00"), Timestamp: "2026-01-05T13:00:00+08:00", Expected: false},
+		{ID: "cn-daily-end-midnight", Query: baseQuery("stock", "CN-SSE-600000", "P1D", "2026-01-05T00:00:00+08:00"), Timestamp: "2026-01-05T00:00:00+08:00", Expected: true},
+		{ID: "us-weekly", Query: baseQuery("stock", "US-NASDAQ-AAPL", "P1W", "2026-01-05T00:00:00+08:00"), Timestamp: "2026-01-05T13:00:00+08:00", Expected: true},
+		{ID: "us-monthly", Query: baseQuery("stock", "US-NASDAQ-AAPL", "P1M", "2026-01-05T00:00:00+08:00"), Timestamp: "2026-01-05T13:00:00+08:00", Expected: true},
+		{ID: "intraday-remains-instant", Query: baseQuery("stock", "US-NASDAQ-AAPL", "PT1H", "2026-01-05T00:00:00+08:00"), Timestamp: "2026-01-05T13:00:00+08:00", Expected: false},
+		{ID: "forex-remains-instant", Query: baseQuery("forex", "GLOBAL-OTC-EURUSD", "P1D", "2026-01-05T00:00:00+08:00"), Timestamp: "2026-01-05T13:00:00+08:00", Expected: false},
+	}
+	output := runRemoteSiblingDriver(t, "window", cases)
+	var results []struct {
+		ID       string `json:"id"`
+		Accepted bool   `json:"accepted"`
+	}
+	if err := json.Unmarshal(output, &results); err != nil {
+		t.Fatalf("invalid window driver output %q: %v", output, err)
+	}
+	if len(results) != len(cases) {
+		t.Fatalf("window result count = %d, want %d", len(results), len(cases))
+	}
+	for index, result := range results {
+		if result.ID != cases[index].ID || result.Accepted != cases[index].Expected {
+			t.Errorf("%s accepted = %v, want %v", result.ID, result.Accepted, cases[index].Expected)
+		}
 	}
 }

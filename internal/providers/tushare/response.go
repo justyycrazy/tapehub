@@ -125,9 +125,11 @@ func proBar(rows []map[string]any, factors []map[string]any, query domain.BarQue
 				latestTime, latestFactor = timestamp, *value
 			}
 		}
-		if len(factorByDate) == 0 {
-			// SDK 在因子窗口为空时返回 None → 空批次（如实透传，不伪造复权价）
-			return []domain.Bar{}, nil
+		if len(factorByDate) == 0 && len(entries) > 0 {
+			return nil, domain.Upstream("tushare", "tushare returned prices without adjustment factors.", map[string]any{"field": "adj_factor"})
+		}
+		if len(entries) > 0 && latestFactor <= 0 {
+			return nil, domain.Upstream("tushare", "tushare returned a non-positive latest adjustment factor.", map[string]any{"field": "adj_factor"})
 		}
 		// bfill：升序缺失因子取其后最近交易日因子；无因子处保持 null
 		var next *float64
@@ -139,7 +141,11 @@ func proBar(rows []map[string]any, factors []map[string]any, query domain.BarQue
 			entries[index].factor = next
 		}
 		for index := range entries {
-			if entries[index].factor != nil && query.Adjust == domain.MustAdjust("qfq") && latestFactor != 0 {
+			if entries[index].factor != nil && *entries[index].factor <= 0 {
+				entries[index].factor = nil
+				continue
+			}
+			if entries[index].factor != nil && query.Adjust == domain.MustAdjust("qfq") {
 				value := *entries[index].factor / latestFactor
 				entries[index].factor = &value
 			}

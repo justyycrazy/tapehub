@@ -67,7 +67,7 @@ func columnValue(columns map[string]any, field string, index int) any {
 	return values[index]
 }
 
-func standardBars(payload any) ([]domain.Bar, error) {
+func standardBars(payload any, query domain.BarQuery) ([]domain.Bar, error) {
 	columns, err := dataColumns(payload)
 	if err != nil {
 		return nil, err
@@ -96,6 +96,10 @@ func standardBars(payload any) ([]domain.Bar, error) {
 		if len(extensions) == 0 {
 			extensions = nil
 		}
+		amount := providers.Float(columns["amount"].([]any)[index])
+		if (query.Instrument.Market == "HK" || query.Instrument.Market == "US") && query.Interval == "P1D" && amount != nil && *amount == 0 {
+			amount = nil
+		}
 		result = append(result, domain.Bar{
 			Timestamp:  timestamp,
 			Open:       providers.Float(columns["open"].([]any)[index]),
@@ -103,7 +107,7 @@ func standardBars(payload any) ([]domain.Bar, error) {
 			Low:        providers.Float(columns["low"].([]any)[index]),
 			Close:      providers.Float(columns["close"].([]any)[index]),
 			Volume:     providers.Float(columns["volume"].([]any)[index]),
-			Amount:     providers.Float(columns["amount"].([]any)[index]),
+			Amount:     amount,
 			Extensions: extensions,
 		})
 	}

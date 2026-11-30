@@ -122,29 +122,29 @@ capabilities:
 
 operations:
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: none, variant: eastmoney}
-    operation: stock_zh_a_hist
+    operation: stock_zh_a_hist_em
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: qfq, variant: eastmoney}
-    operation: stock_zh_a_hist
+    operation: stock_zh_a_hist_em
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: hfq, variant: eastmoney}
-    operation: stock_zh_a_hist
+    operation: stock_zh_a_hist_em
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1W, adjust: none, variant: eastmoney}
-    operation: stock_zh_a_hist
+    operation: stock_zh_a_hist_em
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1W, adjust: qfq, variant: eastmoney}
-    operation: stock_zh_a_hist
+    operation: stock_zh_a_hist_em
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1W, adjust: hfq, variant: eastmoney}
-    operation: stock_zh_a_hist
+    operation: stock_zh_a_hist_em
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1M, adjust: none, variant: eastmoney}
-    operation: stock_zh_a_hist
+    operation: stock_zh_a_hist_em
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1M, adjust: qfq, variant: eastmoney}
-    operation: stock_zh_a_hist
+    operation: stock_zh_a_hist_em
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1M, adjust: hfq, variant: eastmoney}
-    operation: stock_zh_a_hist
+    operation: stock_zh_a_hist_em
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: none, variant: sina}
-    operation: stock_zh_a_daily
+    operation: stock_zh_a_hist_sina
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: qfq, variant: sina}
-    operation: stock_zh_a_daily
+    operation: stock_zh_a_hist_sina
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: hfq, variant: sina}
-    operation: stock_zh_a_daily
+    operation: stock_zh_a_hist_sina
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: none, variant: tencent}
     operation: stock_zh_a_hist_tx
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: qfq, variant: tencent}
@@ -152,15 +152,15 @@ operations:
   - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: hfq, variant: tencent}
     operation: stock_zh_a_hist_tx
   - match: {data_type: bars, market: CN, asset_type: index, interval: P1D, adjust: none, variant: eastmoney}
-    operation: index_zh_a_hist
+    operation: index_zh_hist_em
   - match: {data_type: bars, market: CN, asset_type: index, interval: P1W, adjust: none, variant: eastmoney}
-    operation: index_zh_a_hist
+    operation: index_zh_hist_em
   - match: {data_type: bars, market: CN, asset_type: index, interval: P1M, adjust: none, variant: eastmoney}
-    operation: index_zh_a_hist
+    operation: index_zh_hist_em
   - match: {data_type: bars, market: CN, asset_type: index, interval: P1D, adjust: none, variant: sina}
-    operation: stock_zh_index_daily
+    operation: index_zh_daily_sina
   - match: {data_type: bars, market: CN, asset_type: index, interval: P1D, adjust: none, variant: tencent}
-    operation: stock_zh_index_daily_tx
+    operation: index_zh_daily_tx
   - match: {data_type: bars, market: CN, asset_type: etf, interval: P1D, adjust: none, variant: eastmoney}
     operation: fund_etf_hist_em
   - match: {data_type: bars, market: CN, asset_type: etf, interval: P1D, adjust: qfq, variant: eastmoney}
@@ -180,41 +180,41 @@ operations:
   - match: {data_type: bars, market: CN, asset_type: etf, interval: P1M, adjust: hfq, variant: eastmoney}
     operation: fund_etf_hist_em
   - match: {data_type: bars, market: HK, asset_type: stock, interval: P1D, adjust: none, variant: eastmoney}
-    operation: stock_hk_hist
+    operation: stock_hk_hist_em
   - match: {data_type: bars, market: HK, asset_type: stock, interval: P1D, adjust: qfq, variant: eastmoney}
-    operation: stock_hk_hist
+    operation: stock_hk_hist_em
   - match: {data_type: bars, market: HK, asset_type: stock, interval: P1D, adjust: hfq, variant: eastmoney}
-    operation: stock_hk_hist
+    operation: stock_hk_hist_em
   - match: {data_type: bars, market: HK, asset_type: stock, interval: P1W, adjust: none, variant: eastmoney}
-    operation: stock_hk_hist
+    operation: stock_hk_hist_em
   - match: {data_type: bars, market: HK, asset_type: stock, interval: P1W, adjust: qfq, variant: eastmoney}
-    operation: stock_hk_hist
+    operation: stock_hk_hist_em
   - match: {data_type: bars, market: HK, asset_type: stock, interval: P1W, adjust: hfq, variant: eastmoney}
-    operation: stock_hk_hist
+    operation: stock_hk_hist_em
   - match: {data_type: bars, market: HK, asset_type: stock, interval: P1M, adjust: none, variant: eastmoney}
-    operation: stock_hk_hist
+    operation: stock_hk_hist_em
   - match: {data_type: bars, market: HK, asset_type: stock, interval: P1M, adjust: qfq, variant: eastmoney}
-    operation: stock_hk_hist
+    operation: stock_hk_hist_em
   - match: {data_type: bars, market: HK, asset_type: stock, interval: P1M, adjust: hfq, variant: eastmoney}
-    operation: stock_hk_hist
+    operation: stock_hk_hist_em
   - match: {data_type: bars, market: US, asset_type: stock, interval: P1D, adjust: none, variant: eastmoney}
-    operation: stock_us_hist
+    operation: stock_us_hist_em
   - match: {data_type: bars, market: US, asset_type: stock, interval: P1D, adjust: qfq, variant: eastmoney}
-    operation: stock_us_hist
+    operation: stock_us_hist_em
   - match: {data_type: bars, market: US, asset_type: stock, interval: P1D, adjust: hfq, variant: eastmoney}
-    operation: stock_us_hist
+    operation: stock_us_hist_em
   - match: {data_type: bars, market: US, asset_type: stock, interval: P1W, adjust: none, variant: eastmoney}
-    operation: stock_us_hist
+    operation: stock_us_hist_em
   - match: {data_type: bars, market: US, asset_type: stock, interval: P1W, adjust: qfq, variant: eastmoney}
-    operation: stock_us_hist
+    operation: stock_us_hist_em
   - match: {data_type: bars, market: US, asset_type: stock, interval: P1W, adjust: hfq, variant: eastmoney}
-    operation: stock_us_hist
+    operation: stock_us_hist_em
   - match: {data_type: bars, market: US, asset_type: stock, interval: P1M, adjust: none, variant: eastmoney}
-    operation: stock_us_hist
+    operation: stock_us_hist_em
   - match: {data_type: bars, market: US, asset_type: stock, interval: P1M, adjust: qfq, variant: eastmoney}
-    operation: stock_us_hist
+    operation: stock_us_hist_em
   - match: {data_type: bars, market: US, asset_type: stock, interval: P1M, adjust: hfq, variant: eastmoney}
-    operation: stock_us_hist
+    operation: stock_us_hist_em
   - match: {data_type: bars, market: CN, asset_type: contract, interval: P1D, adjust: none, variant: sina}
     operation: futures_zh_daily_sina
   - match: {data_type: bars, market: CN, asset_type: continuous, interval: P1D, adjust: none, variant: sina}

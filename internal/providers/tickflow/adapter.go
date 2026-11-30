@@ -88,7 +88,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	if err != nil {
 		return domain.BarBatch{}, err
 	}
-	barList, err := standardBars(payload)
+	barList, err := standardBars(payload, query)
 	if err != nil {
 		return domain.BarBatch{}, err
 	}
@@ -134,18 +134,18 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 	request.Header.Set("X-Api-Key", a.settings.TickflowAPIKey)
 	response, err := a.client.Do(request)
 	if err != nil {
-		return nil, domain.WrapError(err, domain.CodeUpstreamError, "tickflow upstream request failed.", 502, map[string]any{"provider": "tickflow"})
+		return nil, providers.UpstreamTransportError("tickflow", "tickflow upstream request failed.", err)
 	}
 	defer response.Body.Close()
 	content, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
 	if err != nil {
-		return nil, domain.Upstream("tickflow", "failed to read tickflow response.", nil)
+		return nil, providers.UpstreamTransportError("tickflow", "failed to read tickflow response.", err)
 	}
 	if response.StatusCode == http.StatusTooManyRequests {
 		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "tickflow upstream rate limit exceeded.", 429, map[string]any{"status_code": response.StatusCode})
 	}
 	if response.StatusCode >= 400 {
-		return nil, domain.Upstream("tickflow", "tickflow upstream returned an error response.", map[string]any{"status_code": response.StatusCode, "upstream_message": providers.TruncateMessage(string(content))})
+		return nil, domain.Upstream("tickflow", "tickflow upstream returned an error response.", map[string]any{"status_code": response.StatusCode})
 	}
 	var payload any
 	if err := providers.DecodeJSON(content, &payload); err != nil {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/YYCrazy/tapehub/internal/config"
@@ -115,9 +116,8 @@ func (a *Adapter) FetchQuote(_ context.Context, _ domain.QuoteQuery) (domain.Quo
 }
 
 // call 提交一次 POST {api_name, token, params}（官方 doc_id=130 REST 通用
-// 形态；不传 fields，响应列集由白名单收敛）。业务码 code!=0 统一
-// UPSTREAM_ERROR（官方核实 2002=权限问题；其余积分/限频业务码未在文档中
-// 核实，不冒充分类），HTTP 429 单独映射 UPSTREAM_RATE_LIMITED。
+// 形态；不传 fields，响应列集由白名单收敛）。业务码 code!=0 仅对明确的
+// 每分钟限频文案映射 429，不孤立猜测业务码含义；其余统一 UPSTREAM_ERROR。
 func (a *Adapter) call(ctx context.Context, call Call) (map[string]any, error) {
 	body, err := json.Marshal(map[string]any{"api_name": call.APIName, "token": a.settings.TushareToken, "params": call.Params})
 	if err != nil {
@@ -130,18 +130,18 @@ func (a *Adapter) call(ctx context.Context, call Call) (map[string]any, error) {
 	request.Header.Set("Content-Type", "application/json")
 	response, err := a.client.Do(request)
 	if err != nil {
-		return nil, domain.WrapError(err, domain.CodeUpstreamError, "tushare upstream request failed.", 502, map[string]any{"provider": "tushare"})
+		return nil, providers.UpstreamTransportError("tushare", "tushare upstream request failed.", err)
 	}
 	defer response.Body.Close()
 	content, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
 	if err != nil {
-		return nil, domain.Upstream("tushare", "failed to read tushare response.", nil)
+		return nil, providers.UpstreamTransportError("tushare", "failed to read tushare response.", err)
 	}
 	if response.StatusCode == http.StatusTooManyRequests {
 		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "tushare upstream rate limit exceeded.", 429, map[string]any{"status_code": response.StatusCode})
 	}
 	if response.StatusCode >= 400 {
-		return nil, domain.Upstream("tushare", "tushare upstream returned an error response.", map[string]any{"status_code": response.StatusCode, "upstream_message": providers.TruncateMessage(string(content))})
+		return nil, domain.Upstream("tushare", "tushare upstream returned an error response.", map[string]any{"status_code": response.StatusCode})
 	}
 	var payload map[string]any
 	if err := providers.DecodeJSON(content, &payload); err != nil {
@@ -149,7 +149,12 @@ func (a *Adapter) call(ctx context.Context, call Call) (map[string]any, error) {
 	}
 	code, ok := providers.Int64(payload["code"])
 	if !ok || code != 0 {
-		return nil, domain.Upstream("tushare", "tushare upstream returned a business error.", map[string]any{"upstream_code": payload["code"], "upstream_message": providers.TruncateMessage(payload["msg"])})
+		details := map[string]any{"upstream_code": payload["code"]}
+		message, _ := payload["msg"].(string)
+		if ok && strings.Contains(message, "每分钟最多访问该接口") {
+			return nil, domain.NewError(domain.CodeUpstreamRateLimited, "tushare upstream rate limit exceeded.", 429, details)
+		}
+		return nil, domain.Upstream("tushare", "tushare upstream returned a business error.", details)
 	}
 	return payload, nil
 }

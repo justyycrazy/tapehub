@@ -24,7 +24,7 @@ type manifestProvider struct {
 
 func remoteManifestArtifact() (manifestArtifact, error) {
 	artifact := manifestArtifact{SchemaVersion: 1, ProtocolVersion: "adapter_v1", Providers: map[string]manifestProvider{}}
-	for _, name := range []string{"akshare", "baostock", "tqsdk"} {
+	for _, name := range providers.RemoteProviderNames() {
 		manifest, err := providers.LoadManifest(configs.FS, "providers/"+name+".yaml")
 		if err != nil {
 			return manifestArtifact{}, err

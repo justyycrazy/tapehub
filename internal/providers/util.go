@@ -2,12 +2,16 @@ package providers
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
+	"net"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/YYCrazy/tapehub/internal/domain"
 )
@@ -85,12 +89,29 @@ func PaginateBars(bars []domain.Bar, offset, limit int) []domain.Bar {
 
 func FilterWindow(bars []domain.Bar, query domain.BarQuery) []domain.Bar {
 	result := make([]domain.Bar, 0, len(bars))
+	calendarPeriod := query.Interval == "P1D" || query.Interval == "P1W" || query.Interval == "P1M"
+	security := query.AssetType == domain.MustAssetType("stock") || query.AssetType == domain.MustAssetType("index") || query.AssetType == domain.MustAssetType("etf")
 	for _, bar := range bars {
+		if calendarPeriod && security {
+			local := bar.Timestamp.In(domain.Beijing)
+			bar.Timestamp = time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, domain.Beijing)
+		}
 		if !bar.Timestamp.Before(query.Start) && !bar.Timestamp.After(query.End) {
 			result = append(result, bar)
 		}
 	}
 	return result
+}
+
+func UpstreamTransportError(provider, message string, err error) error {
+	if errors.Is(err, context.Canceled) {
+		return err
+	}
+	var networkError net.Error
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &networkError) && networkError.Timeout()) {
+		return domain.WrapError(err, domain.CodeUpstreamTimeout, message, 504, map[string]any{"provider": provider})
+	}
+	return domain.WrapError(err, domain.CodeUpstreamError, message, 502, map[string]any{"provider": provider})
 }
 
 func TruncateMessage(value any) string {

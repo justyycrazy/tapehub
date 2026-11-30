@@ -188,10 +188,23 @@ const (
 	StatusUpstreamDisconnected StreamStatus = "upstream_disconnected"
 	StatusRecycling            StreamStatus = "recycling"
 	StatusIdleUnsubscribed     StreamStatus = "idle_unsubscribed"
+	StatusStreamClosed         StreamStatus = "stream_closed"
+)
+
+type StreamCloseReason string
+
+const (
+	StreamCloseProviderDisabled   StreamCloseReason = "provider_disabled"
+	StreamCloseSubscriptionFailed StreamCloseReason = "subscription_failed"
+	StreamCloseReconnectExhausted StreamCloseReason = "reconnect_exhausted"
+	StreamCloseServerShutdown     StreamCloseReason = "server_shutdown"
+	StreamCloseQuoteNotReady      StreamCloseReason = "quote_not_ready"
+	StreamCloseUpstreamError      StreamCloseReason = "upstream_error"
 )
 
 type StreamEvent struct {
 	Kind      StreamStatus
+	Reason    StreamCloseReason
 	Quote     *Quote
 	Heartbeat bool
 }

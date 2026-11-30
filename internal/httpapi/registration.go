@@ -27,19 +27,19 @@ type adapterSessionRequest struct {
 func (s *Server) registerAdapter(writer http.ResponseWriter, request *http.Request) {
 	var payload adapterRegistrationRequest
 	if err := decodeInternalRequest(writer, request, &payload); err != nil {
-		writeError(writer, request, domain.InvalidRequest("body", "invalid registration JSON"))
+		s.writeError(writer, request, domain.InvalidRequest("body", "invalid registration JSON"))
 		return
 	}
 	remote, err := s.remoteAdapter(payload.Provider)
 	if err != nil {
-		writeError(writer, request, err)
+		s.writeError(writer, request, err)
 		return
 	}
 	session, err := remote.Register(request.Context(), providers.AdapterRegistration{
 		InstanceID: payload.InstanceID, BaseURL: payload.BaseURL, ProtocolVersion: payload.ProtocolVersion, ManifestDigest: payload.ManifestDigest,
 	}, s.settings.AdapterHeartbeatInterval, s.settings.AdapterLease)
 	if err != nil {
-		writeError(writer, request, err)
+		s.writeError(writer, request, err)
 		return
 	}
 	s.logger.Info("adapter registered", "provider", payload.Provider)
@@ -49,20 +49,20 @@ func (s *Server) registerAdapter(writer http.ResponseWriter, request *http.Reque
 func (s *Server) heartbeatAdapter(writer http.ResponseWriter, request *http.Request) {
 	var payload adapterSessionRequest
 	if err := decodeInternalRequest(writer, request, &payload); err != nil {
-		writeError(writer, request, domain.InvalidRequest("body", "invalid heartbeat JSON"))
+		s.writeError(writer, request, domain.InvalidRequest("body", "invalid heartbeat JSON"))
 		return
 	}
 	remote, err := s.remoteAdapter(payload.Provider)
 	if err != nil {
-		writeError(writer, request, err)
+		s.writeError(writer, request, err)
 		return
 	}
 	if payload.RegistrationID == "" {
-		writeError(writer, request, domain.InvalidRequest("registration_id", "must not be empty"))
+		s.writeError(writer, request, domain.InvalidRequest("registration_id", "must not be empty"))
 		return
 	}
 	if err := remote.Heartbeat(request.Context(), payload.RegistrationID, s.settings.AdapterLease); err != nil {
-		writeError(writer, request, err)
+		s.writeError(writer, request, err)
 		return
 	}
 	writeJSON(writer, http.StatusOK, map[string]any{"status": "ok"})
@@ -71,16 +71,16 @@ func (s *Server) heartbeatAdapter(writer http.ResponseWriter, request *http.Requ
 func (s *Server) unregisterAdapter(writer http.ResponseWriter, request *http.Request) {
 	var payload adapterSessionRequest
 	if err := decodeInternalRequest(writer, request, &payload); err != nil {
-		writeError(writer, request, domain.InvalidRequest("body", "invalid unregister JSON"))
+		s.writeError(writer, request, domain.InvalidRequest("body", "invalid unregister JSON"))
 		return
 	}
 	remote, err := s.remoteAdapter(payload.Provider)
 	if err != nil {
-		writeError(writer, request, err)
+		s.writeError(writer, request, err)
 		return
 	}
 	if !remote.Unregister(payload.RegistrationID) {
-		writeError(writer, request, domain.NewError(domain.CodeAdapterNotRegistered, "Adapter registration is unknown.", 404, map[string]any{"provider": payload.Provider}))
+		s.writeError(writer, request, domain.NewError(domain.CodeAdapterNotRegistered, "Adapter registration is unknown.", 404, map[string]any{"provider": payload.Provider}))
 		return
 	}
 	s.logger.Info("adapter unregistered", "provider", payload.Provider)

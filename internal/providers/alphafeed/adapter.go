@@ -89,7 +89,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	if err != nil {
 		return domain.BarBatch{}, err
 	}
-	barList, err := standardBars(payload)
+	barList, err := standardBars(payload, query)
 	if err != nil {
 		return domain.BarBatch{}, err
 	}
@@ -137,12 +137,12 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 	request.Header.Set("X-API-Key", a.settings.AlphafeedAPIKey)
 	response, err := a.client.Do(request)
 	if err != nil {
-		return nil, domain.WrapError(err, domain.CodeUpstreamError, "alphafeed upstream request failed.", 502, map[string]any{"provider": "alphafeed"})
+		return nil, providers.UpstreamTransportError("alphafeed", "alphafeed upstream request failed.", err)
 	}
 	defer response.Body.Close()
 	content, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
 	if err != nil {
-		return nil, domain.Upstream("alphafeed", "failed to read alphafeed response.", nil)
+		return nil, providers.UpstreamTransportError("alphafeed", "failed to read alphafeed response.", err)
 	}
 	if response.StatusCode == http.StatusTooManyRequests {
 		details := map[string]any{"status_code": response.StatusCode}
@@ -155,7 +155,7 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "alphafeed upstream rate limit exceeded.", 429, details)
 	}
 	if response.StatusCode >= 400 {
-		return nil, domain.Upstream("alphafeed", "alphafeed upstream returned an error response.", map[string]any{"status_code": response.StatusCode, "upstream_message": providers.TruncateMessage(string(content))})
+		return nil, domain.Upstream("alphafeed", "alphafeed upstream returned an error response.", map[string]any{"status_code": response.StatusCode})
 	}
 	var payload any
 	if err := providers.DecodeJSON(content, &payload); err != nil {

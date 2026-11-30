@@ -310,12 +310,16 @@ func TestRateLimitAndErrorResponses(t *testing.T) {
 	t.Run("403 without retry_after", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			writer.WriteHeader(http.StatusForbidden)
-			_, _ = writer.Write([]byte(`{"code":403,"message":"no permission"}`))
+			_, _ = writer.Write([]byte(`{"code":403,"message":"no permission secret-upstream-key"}`))
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
 		_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
-		assertCode(t, err, domain.CodeUpstreamError)
+		domainErr := assertCode(t, err, domain.CodeUpstreamError)
+		details, _ := json.Marshal(domainErr.Details)
+		if strings.Contains(string(details), "secret-upstream-key") || strings.Contains(string(details), "no permission") {
+			t.Fatalf("upstream body leaked through details %s", details)
+		}
 	})
 	t.Run("non-JSON", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

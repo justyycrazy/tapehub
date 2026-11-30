@@ -2,6 +2,7 @@ package tiingo
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -115,12 +116,12 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	request.Header.Set("Authorization", "Token "+a.settings.TiingoAPIKey)
 	response, err := a.client.Do(request)
 	if err != nil {
-		return domain.BarBatch{}, domain.WrapError(err, domain.CodeUpstreamError, "Tiingo upstream request failed.", 502, map[string]any{"provider": "tiingo"})
+		return domain.BarBatch{}, providers.UpstreamTransportError("tiingo", "Tiingo upstream request failed.", err)
 	}
 	defer response.Body.Close()
 	content, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
 	if err != nil {
-		return domain.BarBatch{}, domain.Upstream("tiingo", "failed to read Tiingo response.", nil)
+		return domain.BarBatch{}, providers.UpstreamTransportError("tiingo", "failed to read Tiingo response.", err)
 	}
 	if response.StatusCode == 429 {
 		return domain.BarBatch{}, domain.NewError(domain.CodeUpstreamRateLimited, "Tiingo upstream rate limit exceeded.", 429, map[string]any{"provider": "tiingo", "status_code": 429})
@@ -200,6 +201,10 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 		if ctx.Err() != nil {
 			return domain.Quote{}, ctx.Err()
 		}
+		var domainErr *domain.Error
+		if errors.As(err, &domainErr) {
+			return domain.Quote{}, err
+		}
 		return domain.Quote{}, domain.NewError(domain.CodeQuoteNotReady, "Quote snapshot not ready within the first-packet timeout.", 408, map[string]any{"provider": "tiingo", "symbol": symbol, "timeout_s": a.settings.TiingoFirstSnapshotTimeout.Seconds()})
 	}
 	result, err := wsPriceToQuote(snapshot)
@@ -230,12 +235,27 @@ func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-c
 		return nil, err
 	}
 	buffer := providers.NewStreamBuffer(a.settings.StreamQueueSize)
-	remove := runtime.AddListener(symbol, func(kind domain.StreamStatus, snapshot map[string]any) {
-		buffer.Put(domain.StreamEvent{Kind: kind})
-		if snapshot != nil {
-			quote, err := wsPriceToQuote(snapshot)
+	var stateMu sync.Mutex
+	ready := false
+	remove := runtime.AddListener(symbol, func(event SnapshotEvent) {
+		stateMu.Lock()
+		defer stateMu.Unlock()
+		if event.Kind == domain.StatusSubscribed {
+			ready = true
+		}
+		if event.Kind == domain.StatusStreamClosed {
+			buffer.Put(domain.StreamEvent{Kind: event.Kind, Reason: event.Reason})
+			buffer.Close()
+			return
+		}
+		if event.Kind != "" {
+			buffer.Put(domain.StreamEvent{Kind: event.Kind, Reason: event.Reason})
+		}
+		if event.Snapshot != nil {
+			quote, err := wsPriceToQuote(event.Snapshot)
 			if err != nil {
-				buffer.Put(domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected})
+				buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseUpstreamError})
+				buffer.Close()
 				return
 			}
 			quote.Provider = "tiingo"
@@ -246,7 +266,16 @@ func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-c
 	output := make(chan domain.StreamEvent)
 	go func() {
 		defer close(output)
-		defer runtime.Unsubscribe(symbol)
+		defer func() {
+			stateMu.Lock()
+			cold := !ready
+			stateMu.Unlock()
+			if cold {
+				runtime.UnsubscribeNow(symbol)
+			} else {
+				runtime.Unsubscribe(symbol)
+			}
+		}()
 		defer remove()
 		defer buffer.Close()
 		for {

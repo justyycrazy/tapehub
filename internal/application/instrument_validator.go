@@ -71,6 +71,14 @@ func (r *InstrumentResolver) validateInstrument(instrument domain.Instrument, as
 			return nil, fmt.Errorf("symbol %q does not match asset type %s", instrument.Symbol, asset)
 		}
 	default:
+		if instrument.Market == r.rules.usStock.market && containsExchange(r.rules.usStock.exchanges, instrument.Exchange) && !r.rules.usStock.pattern.MatchString(instrument.Symbol) {
+			return nil, fmt.Errorf("symbol %q does not match us_stock.pattern", instrument.Symbol)
+		}
+		if instrument.Market == r.rules.hkStock.market && instrument.Exchange == r.rules.hkStock.exchange {
+			if !digitsRE.MatchString(instrument.Symbol) || len(instrument.Symbol) > r.rules.hkStock.maxDigits {
+				return nil, fmt.Errorf("symbol %q does not match hk_stock digit rules", instrument.Symbol)
+			}
+		}
 		if instrument.Market == r.rules.cnSecurity.market && r.rules.cnSecurity.assets[asset] {
 			if !r.rules.cnSecurity.pattern.MatchString(instrument.Symbol) {
 				return nil, fmt.Errorf("%s symbol does not match cn_security.pattern", asset)

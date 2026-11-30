@@ -20,9 +20,9 @@ Baostock 官方 Python SDK 由 `tapehub-baostock-adapter` 单进程容器承载�
 
 ## 会话与截断
 
-SDK 的 login/query 使用模块级全局 socket 且非线程安全。adapter 以全局锁串行化登录、查询与行收集，懒登录并在进程内复用；遇到未登录 `10001001` 或网络类 `10002xxx` 时重登一次并重试一次，其余错误直接映射 `UPSTREAM_ERROR`。不主动并发创建多个会话，不支持多 replica 共享状态。
+SDK 的 login/query 使用模块级全局 socket 且非线程安全。adapter 以全局锁串行化登录、查询与行收集，懒登录并在进程内复用；遇到未登录 `10001001` 或网络类 `10002xxx` 时重登一次并重试一次。SDK 明确的参数、日期、代码、指标及支持范围错误（`10004005`–`10004015` 中已分类项、`10004018`）映射 `INVALID_REQUEST` 422；`10001005` 登录数上限和认证、权限、黑名单错误因恢复语义不明确保持 `UPSTREAM_ERROR` 502，以受控 `details.reason` 区分，不伪造 `retry_after`。不主动并发创建多个会话，不支持多 replica 共享状态。
 
-上游单次达 5000 行时 `partial=true`，该判断基于过滤/分页前原始行数。宽分钟窗口历史实测可能超过 30 秒；需要时将 TapeHub `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` 调至 120。HTTP 取消不能强杀同步 SDK 线程，服务以有界并发防止无限堆积。
+上游单次达 5000 行时 `partial=true`，该判断基于过滤/分页前原始行数。宽分钟窗口历史实测可能超过 30 秒；需要时将 TapeHub `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` 调至 120。common 路由监听客户端断开，已放弃且仍在等待全局锁的请求会在登录和查询前退出，不再打上游；已经进入第三方同步 SDK 的调用不能强杀线程，服务以有界并发防止无限堆积。
 
 extensions 白名单：
 

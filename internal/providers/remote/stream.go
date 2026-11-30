@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"strings"
@@ -22,7 +23,12 @@ const (
 	defaultStreamReconnectBackoff = 2 * time.Second
 	defaultStreamReadTimeout      = 45 * time.Second
 	maxStreamFrameBytes           = 1 << 20
+	maxColdStreamFailures         = 3
 )
+
+const remoteSubscriptionFailed domain.StreamStatus = "subscription_failed"
+
+var errRemoteStreamTerminated = errors.New("remote adapter terminated quote stream")
 
 type streamOpenResult struct {
 	response *http.Response
@@ -60,8 +66,9 @@ func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-c
 	}
 	buffer := providers.NewStreamBuffer(a.streamQueueSize)
 	output := make(chan domain.StreamEvent)
-	go a.driveQuoteStream(streamCtx, cancel, payload, response, responseCancel, buffer)
-	go a.pumpQuoteStream(streamCtx, buffer, output)
+	pumpDone := make(chan struct{})
+	go a.driveQuoteStream(streamCtx, cancel, payload, response, responseCancel, buffer, pumpDone)
+	go a.pumpQuoteStream(streamCtx, buffer, output, pumpDone)
 	return output, nil
 }
 
@@ -151,17 +158,48 @@ func (a *Adapter) driveQuoteStream(
 	response *http.Response,
 	responseCancel context.CancelFunc,
 	buffer *providers.StreamBuffer,
+	pumpDone <-chan struct{},
 ) {
-	defer cancel()
-	defer buffer.Close()
+	coldFailures := 0
+	defer func() {
+		buffer.Close()
+		timer := time.NewTimer(2 * time.Second)
+		defer timer.Stop()
+		select {
+		case <-pumpDone:
+		case <-ctx.Done():
+		case <-timer.C:
+		}
+		cancel()
+	}()
 	for {
-		_ = a.consumeQuoteStream(ctx, response, buffer)
+		subscribed := false
+		err := a.consumeQuoteStream(ctx, response, buffer, &subscribed)
+		if ctx.Err() == nil {
+			if errors.Is(err, errRemoteStreamTerminated) {
+				slog.Info("remote adapter quote stream terminated", "provider", a.provider, "reason", "subscription_failed")
+			} else if err == nil {
+				slog.Warn("remote adapter quote stream ended", "provider", a.provider, "reason", "EOF")
+			} else {
+				slog.Warn("remote adapter quote stream ended", "provider", a.provider, "error", providers.TruncateMessage(err))
+			}
+		}
 		response.Body.Close()
 		responseCancel()
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || errors.Is(err, errRemoteStreamTerminated) {
 			return
 		}
+		if errors.Is(err, io.EOF) && !subscribed {
+			coldFailures++
+		} else if subscribed {
+			coldFailures = 0
+		}
 		buffer.Put(domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected})
+		if coldFailures >= maxColdStreamFailures {
+			slog.Warn("remote adapter quote stream stopped after repeated cold EOF", "provider", a.provider, "attempts", coldFailures)
+			buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseReconnectExhausted})
+			return
+		}
 		if !sleepStream(ctx, a.streamReconnectBackoff) {
 			return
 		}
@@ -172,8 +210,12 @@ func (a *Adapter) driveQuoteStream(
 				responseCancel = nextCancel
 				break
 			}
+			if ctx.Err() == nil {
+				slog.Warn("remote adapter quote stream reconnect failed", "provider", a.provider, "error", providers.TruncateMessage(err))
+			}
 			var domainErr *domain.Error
 			if errors.As(err, &domainErr) && domainErr.Code == domain.CodeProviderDisabled {
+				buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseProviderDisabled})
 				return
 			}
 			if ctx.Err() != nil || !sleepStream(ctx, a.streamReconnectBackoff) {
@@ -183,7 +225,8 @@ func (a *Adapter) driveQuoteStream(
 	}
 }
 
-func (a *Adapter) pumpQuoteStream(ctx context.Context, buffer *providers.StreamBuffer, output chan<- domain.StreamEvent) {
+func (a *Adapter) pumpQuoteStream(ctx context.Context, buffer *providers.StreamBuffer, output chan<- domain.StreamEvent, done chan<- struct{}) {
+	defer close(done)
 	defer close(output)
 	for {
 		event, err := buffer.Get(ctx)
@@ -198,11 +241,11 @@ func (a *Adapter) pumpQuoteStream(ctx context.Context, buffer *providers.StreamB
 	}
 }
 
-func (a *Adapter) consumeQuoteStream(ctx context.Context, response *http.Response, buffer *providers.StreamBuffer) error {
+func (a *Adapter) consumeQuoteStream(ctx context.Context, response *http.Response, buffer *providers.StreamBuffer, subscribed *bool) error {
 	activity := make(chan struct{}, 1)
 	done := make(chan error, 1)
 	go func() {
-		done <- a.readQuoteStream(response.Body, buffer, activity)
+		done <- a.readQuoteStream(response.Body, buffer, activity, subscribed)
 	}()
 	timer := time.NewTimer(a.streamReadTimeout)
 	defer timer.Stop()
@@ -230,12 +273,12 @@ func (a *Adapter) consumeQuoteStream(ctx context.Context, response *http.Respons
 	}
 }
 
-func (a *Adapter) readQuoteStream(body io.Reader, buffer *providers.StreamBuffer, activity chan<- struct{}) error {
+func (a *Adapter) readQuoteStream(body io.Reader, buffer *providers.StreamBuffer, activity chan<- struct{}, subscribed *bool) error {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 4096), maxStreamFrameBytes+1)
 	eventName, data := "", ""
 	frameBytes := 0
-	subscribed := false
+	currentSubscribed := false
 	for scanner.Scan() {
 		line := scanner.Text()
 		frameBytes += len(line) + 1
@@ -250,11 +293,12 @@ func (a *Adapter) readQuoteStream(body io.Reader, buffer *providers.StreamBuffer
 			if eventName == "" || data == "" {
 				return fmt.Errorf("remote adapter stream frame is incomplete")
 			}
-			nextSubscribed, err := a.handleStreamFrame(eventName, data, subscribed, buffer)
+			nextSubscribed, err := a.handleStreamFrame(eventName, data, currentSubscribed, buffer)
 			if err != nil {
 				return err
 			}
-			subscribed = nextSubscribed
+			currentSubscribed = nextSubscribed
+			*subscribed = currentSubscribed
 			select {
 			case activity <- struct{}{}:
 			default:
@@ -303,6 +347,9 @@ func (a *Adapter) handleStreamFrame(eventName, data string, subscribed bool, buf
 		switch frame.Status {
 		case domain.StatusSubscribed:
 			subscribed = true
+		case remoteSubscriptionFailed:
+			buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseSubscriptionFailed})
+			return subscribed, errRemoteStreamTerminated
 		case domain.StatusUpstreamDisconnected, domain.StatusRecycling:
 			if !subscribed {
 				return subscribed, fmt.Errorf("remote adapter stream status preceded subscription")

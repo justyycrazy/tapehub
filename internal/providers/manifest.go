@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/YYCrazy/tapehub/internal/domain"
-	"gopkg.in/yaml.v3"
 )
 
 type History struct {
@@ -60,7 +59,7 @@ func LoadManifest(files fs.FS, path string) (Manifest, error) {
 		return Manifest{}, err
 	}
 	var manifest Manifest
-	if err := yaml.Unmarshal(content, &manifest); err != nil {
+	if err := decodeStrictYAML(content, &manifest); err != nil {
 		return Manifest{}, fmt.Errorf("parse %s: %w", path, err)
 	}
 	if manifest.Provider == "" || manifest.DefaultVariant == "" || len(manifest.Capabilities) == 0 {

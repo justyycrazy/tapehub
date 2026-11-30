@@ -22,7 +22,7 @@ GET /health
 
 ## 认证与限流
 
-`TAPEHUB_API_KEYS` 留空时公共业务端点无入站鉴权；配置 JSON 数组后，公共业务端点要求 `X-Api-Key` 命中白名单，失败返回 401 `UNAUTHORIZED`。`/health` 始终豁免；`/internal/v1/adapters/register|heartbeat|unregister` 属于内部协议，使用独立的 `X-Adapter-Token`，不复用公共 API Key 或客户端限流。
+`TAPEHUB_API_KEYS` 留空时公共业务端点无入站鉴权；配置 JSON 数组后，公共业务端点要求 `X-Api-Key` 命中白名单，失败返回 401 `UNAUTHORIZED`。数组元素必须是非空白且不重复的字符串，`null`、空元素和重复元素均在启动时拒绝。`/health` 始终豁免；`/internal/v1/adapters/register|heartbeat|unregister` 属于内部协议，使用独立的 `X-Adapter-Token`，不复用公共 API Key 或客户端限流。
 
 `TAPEHUB_CLIENT_RATE_LIMIT_PER_MINUTE` 大于 0 时启用每身份 60 秒固定窗口限流。身份为命中的 API Key，未配置白名单时为 anonymous；超限返回 429 `CLIENT_RATE_LIMITED` 和 `Retry-After`。`/health` 豁免。
 
@@ -35,7 +35,7 @@ GET /v1/capabilities?asset_type=stock&interval=P1D
 GET /v1/providers/ths/capabilities
 ```
 
-只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。直连 Provider 缺凭据时 `enabled=false`，`runtime_status=unknown`。AkShare/Baostock/TqSdk 由 adapter 注册与心跳租约动态决定：未注册为 `enabled=false`、`runtime_status=unregistered`，租约有效为 `enabled=true`、`runtime_status=ready`，超时为 `enabled=false`、`runtime_status=expired`；override=true 不能绕过租约。quotes capability 的 `delivery` 同时声明公共交付形式：支持快照流的 Provider 包含 `rest` 与 `sse`，声明 `sse` 必须具有对应流实现。capability `fields` 仅包含标准输出字段，Provider 特有的 `extensions` 白名单独立维护。catalog v1 的 capability 可选声明 `exchanges: {MARKET: [...]}` 收窄指定市场的交易所范围；未声明时继承 `instrument_rules.yaml` 的公共命名空间，auto 与显式请求都在执行前应用该约束。远程 Provider 另有 `contract_status`：`verified` 表示注册 digest 与 Gateway manifest 一致，`unverified` 表示缺失 digest，`mismatch` 表示不一致；缺失或不匹配均不能执行。
+只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。直连 Provider 缺凭据时 `enabled=false`，`runtime_status=unknown`。AkShare/Baostock/TqSdk 由 adapter 注册与心跳租约动态决定：未注册为 `enabled=false`、`runtime_status=unregistered`，租约有效为 `enabled=true`、`runtime_status=ready`，超时为 `enabled=false`、`runtime_status=expired`；override=true 不能绕过租约。远程 Provider 的 `runtime_status` 只表示注册与租约状态，不表示 SDK 或上游会话健康；TqSdk 退避、重建和 FATAL 期间仍可能显示 `ready`，实际请求错误与 `retry_after` 才是该阶段的可重试依据。quotes capability 的 `delivery` 同时声明公共交付形式：支持快照流的 Provider 包含 `rest` 与 `sse`，声明 `sse` 必须具有对应流实现。capability `fields` 仅包含标准输出字段，Provider 特有的 `extensions` 白名单独立维护。catalog v1 的 capability 可选声明 `exchanges: {MARKET: [...]}` 收窄指定市场的交易所范围；未声明时继承 `instrument_rules.yaml` 的公共命名空间，auto 与显式请求都在执行前应用该约束。远程 Provider 另有 `contract_status`：`verified` 表示注册 digest 与 Gateway manifest 一致，`unverified` 表示缺失 digest，`mismatch` 表示不一致；缺失或不匹配均不能执行。
 
 ## 历史 K 线
 
@@ -93,13 +93,15 @@ Tiingo 与 Twelve Data 支持 GLOBAL forex/crypto；TqSdk shared 模式支持 CN
 
 | event | data | 语义 |
 | --- | --- | --- |
-| status | `{status,instrument,asset_type,provider}` | `subscribed`（首个业务事件及恢复确认）、`upstream_disconnected`、`recycling`（TqSdk 代际重建）、`idle_unsubscribed` |
+| status | `{status,instrument,asset_type,provider,reason}` | `subscribed`（首个业务事件及恢复确认）、`upstream_disconnected`（过渡态）、`recycling`（TqSdk 代际重建）、`idle_unsubscribed`（终态）、`stream_closed`（终态，可含 reason） |
 | quote | `{instrument,asset_type,quote,provider,variant,received_at}` | 与快照同构 |
 | heartbeat | `{type,request_id,ts}` | 空闲保活，含冷订阅等待期 |
 
-通用语义：默认 15 秒心跳、300 秒无行情后本地退订、最多 8 客户端；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
+`stream_closed` 是最后一个业务帧，reason 为受控枚举：`provider_disabled`、`subscription_failed`、`reconnect_exhausted`、`server_shutdown`、`quote_not_ready`、`upstream_error`。客户端收到 `stream_closed` 或 `idle_unsubscribed` 后应按终结处理，不应把过渡态 `upstream_disconnected` 当成 Provider 已禁用或订阅已失败；正常响应体 EOF 仍用于确认连接结束。
 
-TqSdk 还有 adapter ↔ gateway 内部 SSE 跳：TqApi 代际重建通过 `recycling → subscribed` 恢复，gateway 与 adapter 连接断开则发 `upstream_disconnected`，退避重连后重新收到 `subscribed`。adapter 内部 heartbeat 只作连接保活，不透传也不重置公共空闲计时；60 秒订阅 linger 仅由 adapter 管理。
+通用语义：冷流首个 `subscribed` 默认最多等待 30 秒（`TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS`），超时以 `stream_closed/quote_not_ready` 结束，心跳不延长该期限；首个 `subscribed` 后不再应用此期限。默认 15 秒心跳、300 秒无行情后本地退订、最多 8 客户端；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。上游软订阅上限错误的 details 只返回 `active_count`，不暴露其他客户端的 symbol 列表。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
+
+TqSdk 还有 adapter ↔ gateway 内部 SSE 跳：TqApi 代际重建通过 `recycling → subscribed` 恢复，gateway 与 adapter 连接断开则发 `upstream_disconnected`，退避重连后重新收到 `subscribed`。adapter 内部 heartbeat 只作连接保活，不透传也不重置公共空闲计时；60 秒订阅 linger 仅由 adapter 管理。首次未缓存的不存在合约可能在 HTTP 200 后以 `stream_closed/subscription_failed` 结束；已命中负缓存时则在响应头前直接返回 422 `INVALID_REQUEST` JSON。无存活代际的 non-existent 退避期间，新 TqSdk K 线、REST 快照和流均在入口立即返回 429 `CONCURRENCY_LIMIT`（reason=`recycling_backoff`），不会排队、自动等待或耗尽首状态超时；其他正常代际重建的 K 线仍保留既有有界等待。
 
 ## 标的解析
 
@@ -160,7 +162,8 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 - start/end 是闭区间 `[start,end]`，start 必须早于 end。
 - 必须是携带时区偏移的 ISO datetime；纯日期和裸时间拒绝。
 - 服务和全市场行情时间统一北京时间 `+08:00`，适配器负责上游时区转换。
-- 上游只按日期过滤时，标准化后再次做闭区间复核。
+- 证券 stock/index/etf 的 P1D/P1W/P1M 使用交易日周期键：保留上游交易日，公共 timestamp 统一为该日北京时间 00:00，不是盘中成交时刻；外汇、期货及分钟族仍按各自上游时间口径转换。
+- 上游只按日期过滤时，标准化后再次做闭区间复核；因此美股 end 当日 00:00 能包含该交易日日线。
 - offset ≥ 0，limit ≥ 1 且不超过 `TAPEHUB_MAX_LIMIT`；统一在内存分页，不落盘。
 
 ## 数值与扩展字段
@@ -200,4 +203,4 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 | NOT_FOUND | 404 | 未知路径 |
 | METHOD_NOT_ALLOWED | 405 | 已知路径但方法不匹配，响应携带 `Allow: GET` |
 
-SDK/上游原始异常和凭据不穿透 API。
+SDK/上游原始异常和凭据不穿透 API。`details.retry_after` 存在时为有限、非负的数值秒数，表示本地建议的最早重试间隔，不保证上游届时恢复；上游未提供可靠恢复时间时不伪造该字段。

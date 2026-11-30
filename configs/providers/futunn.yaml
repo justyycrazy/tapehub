@@ -120,6 +120,7 @@ capabilities:
   # 美股个股（OTC 不接入，exchange 白名单拒绝）
   - data_type: bars
     markets: [US]
+    exchanges: {US: [NYSE, NASDAQ]}
     asset_types: [stock]
     delivery: [rest]
     variants: [futunn]
@@ -144,6 +145,7 @@ capabilities:
   # 1993-01-01、分钟族 2015-04-01 系五周期互证
   - data_type: bars
     markets: [US]
+    exchanges: {US: [NYSE, NASDAQ]}
     asset_types: [etf]
     delivery: [rest]
     variants: [futunn]
@@ -204,6 +206,7 @@ capabilities:
     fields: [timestamp, last_price, volume, amount]
   - data_type: quotes
     markets: [US]
+    exchanges: {US: [NYSE, NASDAQ]}
     asset_types: [stock]
     delivery: [rest]
     variants: [futunn]
@@ -212,6 +215,7 @@ capabilities:
     fields: [timestamp, last_price, volume, amount]
   - data_type: quotes
     markets: [US]
+    exchanges: {US: [NYSE, NASDAQ]}
     asset_types: [etf]
     delivery: [rest]
     variants: [futunn]

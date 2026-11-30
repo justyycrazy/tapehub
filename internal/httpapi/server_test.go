@@ -2,14 +2,17 @@ package httpapi
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -156,7 +159,7 @@ func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCre
 			return
 		}
 		var payload map[string]any
-		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || payload["operation"] != "stock_zh_a_hist" || payload["variant"] != "eastmoney" {
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || payload["operation"] != "stock_zh_a_hist_em" || payload["variant"] != "eastmoney" {
 			writer.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -193,12 +196,19 @@ func newTestEnvironmentTuned(t *testing.T, overrides map[string]bool, missingCre
 		quote := map[string]any{"timestamp": "2026-11-04T10:14:46.5+08:00", "last_price": 848.24, "bid_price1": 848.26, "bid_volume1": 2.0, "ask_price1": 848.3, "ask_volume1": 2.0, "volume": 200250.0, "amount": 169906871060.0, "extensions": map[string]any{"open_interest": 160306.0}}
 		if request.URL.Path == "/internal/v1/quotes/stream" {
 			writer.Header().Set("Content-Type", "text/event-stream")
-			_, _ = io.WriteString(writer, "event: status\ndata: {\"status\":\"subscribed\"}\n\n")
-			content, _ := json.Marshal(map[string]any{"quote": quote})
-			_, _ = fmt.Fprintf(writer, "event: quote\ndata: %s\n\n", content)
-			if payload["instrument"] == "CN-SHFE-AU2612" {
-				_, _ = io.WriteString(writer, "event: status\ndata: {\"status\":\"recycling\"}\n\nevent: status\ndata: {\"status\":\"subscribed\"}\n\n")
+			if payload["instrument"] == "CN-DCE-M2705" {
+				_, _ = io.WriteString(writer, "event: status\ndata: {\"status\":\"subscription_failed\"}\n\n")
+				writer.(http.Flusher).Flush()
+				return
+			}
+			if payload["instrument"] != "CN-INE-SC2706" {
+				_, _ = io.WriteString(writer, "event: status\ndata: {\"status\":\"subscribed\"}\n\n")
+				content, _ := json.Marshal(map[string]any{"quote": quote})
 				_, _ = fmt.Fprintf(writer, "event: quote\ndata: %s\n\n", content)
+				if payload["instrument"] == "CN-SHFE-AU2612" {
+					_, _ = io.WriteString(writer, "event: status\ndata: {\"status\":\"recycling\"}\n\nevent: status\ndata: {\"status\":\"subscribed\"}\n\n")
+					_, _ = fmt.Fprintf(writer, "event: quote\ndata: %s\n\n", content)
+				}
 			}
 			writer.(http.Flusher).Flush()
 			ticker := time.NewTicker(10 * time.Millisecond)
@@ -408,6 +418,112 @@ func (e *testEnvironment) request(t *testing.T, path string, params url.Values) 
 		t.Fatal(err)
 	}
 	return response.StatusCode, content, response.Header
+}
+
+func TestAuthenticateRejectsMissingKeyWithEmptyConfiguredElement(t *testing.T) {
+	server := &Server{settings: config.Settings{APIKeys: []string{"client-key", ""}}}
+	request := httptest.NewRequest(http.MethodGet, "/v1/capabilities", nil)
+	if _, ok := server.authenticate(request); ok {
+		t.Fatal("missing X-Api-Key must not match an empty configured element")
+	}
+}
+
+func TestWriteErrorLogsSafeDiagnostics(t *testing.T) {
+	var logs bytes.Buffer
+	server := &Server{
+		settings: config.Settings{AlphafeedAPIKey: "upstream-secret"},
+		logger:   slog.New(slog.NewTextHandler(&logs, nil)),
+	}
+	request := httptest.NewRequest(http.MethodGet, "/v1/market/bars?provider=alphafeed&instrument=CN-SSE-600000", nil)
+	request = request.WithContext(context.WithValue(request.Context(), requestIDKey, "req_test"))
+	err := domain.WrapError(errors.New("upstream-secret appeared in transport error"), domain.CodeUpstreamError, "failed", 502, map[string]any{"provider": "alphafeed", "status_code": 500})
+	server.writeError(httptest.NewRecorder(), request, err)
+	text := logs.String()
+	if !strings.Contains(text, "provider=alphafeed") || !strings.Contains(text, "instrument=CN-SSE-600000") {
+		t.Fatalf("missing diagnostics %s", text)
+	}
+	if strings.Contains(text, "upstream-secret") {
+		t.Fatalf("credential leaked into logs %s", text)
+	}
+}
+
+func TestErrorAccessLogsIncludeDiagnostics(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		status int
+		code   string
+	}{
+		{name: "quote not ready", status: http.StatusRequestTimeout, code: domain.CodeQuoteNotReady},
+		{name: "upstream rate limited", status: http.StatusTooManyRequests, code: domain.CodeUpstreamRateLimited},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			server := &Server{logger: slog.New(slog.NewTextHandler(&logs, nil))}
+			server.mux = http.NewServeMux()
+			server.mux.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {
+				server.writeError(writer, request, domain.NewError(test.code, "failed", test.status, nil))
+			})
+			request := httptest.NewRequest(http.MethodGet, "/v1/market/bars?provider=alphafeed", nil)
+			response := httptest.NewRecorder()
+			server.ServeHTTP(response, request)
+			if response.Code != test.status {
+				t.Fatalf("status = %d, want %d", response.Code, test.status)
+			}
+			text := logs.String()
+			if !strings.Contains(text, "msg=\"http request\"") || !strings.Contains(text, "error_code="+test.code) || !strings.Contains(text, "provider=alphafeed") {
+				t.Fatalf("missing access diagnostics %s", text)
+			}
+			if strings.Contains(text, "upstream request failed") {
+				t.Fatalf("non-5xx error produced duplicate warning %s", text)
+			}
+		})
+	}
+}
+
+func TestUnauthorizedAccessLogDoesNotLeakKeys(t *testing.T) {
+	var logs bytes.Buffer
+	server := NewServer(config.Settings{APIKeys: []string{"configured-secret"}}, nil, nil, slog.New(slog.NewTextHandler(&logs, nil)))
+	request := httptest.NewRequest(http.MethodGet, "/v1/capabilities", nil)
+	request.Header.Set("X-Api-Key", "provided-secret")
+	server.ServeHTTP(httptest.NewRecorder(), request)
+	text := logs.String()
+	if !strings.Contains(text, "error_code="+domain.CodeUnauthorized) {
+		t.Fatalf("missing unauthorized diagnostics %s", text)
+	}
+	for _, secret := range []string{"configured-secret", "provided-secret"} {
+		if strings.Contains(text, secret) {
+			t.Fatalf("credential %q leaked into logs %s", secret, text)
+		}
+	}
+}
+
+func TestStreamFrameIncludesCloseReason(t *testing.T) {
+	instrument, err := domain.ParseInstrument("GLOBAL-OTC-EURUSD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream := application.QuoteStream{Query: domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: instrument}, Provider: "tiingo"}
+	name, value := streamFrame(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseQuoteNotReady}, stream, "req_test")
+	payload := value.(map[string]any)
+	if name != "status" || payload["status"] != domain.StatusStreamClosed || payload["reason"] != domain.StreamCloseQuoteNotReady {
+		t.Fatalf("unexpected terminal frame %s %+v", name, payload)
+	}
+}
+
+func TestHealthAccessLogOnlyRecordsFailures(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
+	server := NewServer(config.Settings{}, nil, nil, logger)
+	request := httptest.NewRequest(http.MethodGet, "/health", nil)
+	server.ServeHTTP(httptest.NewRecorder(), request)
+	if logs.Len() != 0 {
+		t.Fatalf("routine health check produced access log %s", logs.String())
+	}
+	request = httptest.NewRequest(http.MethodPost, "/health", nil)
+	server.ServeHTTP(httptest.NewRecorder(), request)
+	if !strings.Contains(logs.String(), "status=405") {
+		t.Fatalf("failed health request should be logged %s", logs.String())
+	}
 }
 
 func TestHTTPEndToEnd(t *testing.T) {
@@ -823,6 +939,70 @@ func TestInternalHeartbeatDoesNotDelayPublicIdleUnsubscribe(t *testing.T) {
 		if strings.Contains(frame, `"status":"idle_unsubscribed"`) {
 			return
 		}
+	}
+}
+
+func TestTqsdkSSETerminalEndToEnd(t *testing.T) {
+	environment := newTestEnvironment(t)
+	params := url.Values{"provider": {"tqsdk"}, "asset_type": {"contract"}, "instrument": {"CN-DCE-M2705"}}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
+	request.Header.Set("X-Api-Key", "client-key")
+	response, err := environment.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected response status %d", response.StatusCode)
+	}
+	reader := bufio.NewReader(response.Body)
+	frame := readSSEFrame(t, reader)
+	if !strings.Contains(frame, `"status":"stream_closed"`) || !strings.Contains(frame, `"reason":"subscription_failed"`) {
+		t.Fatalf("unexpected terminal frame:\n%s", frame)
+	}
+	if _, err := reader.ReadString('\n'); !errors.Is(err, io.EOF) {
+		t.Fatalf("terminal frame was not followed by EOF: %v", err)
+	}
+}
+
+func TestTqsdkSSEFirstStatusTimeoutEndToEnd(t *testing.T) {
+	environment := newTestEnvironmentTuned(t, nil, nil, func(settings *config.Settings, _ map[string]providers.Adapter) {
+		settings.StreamFirstStatusTimeout = 50 * time.Millisecond
+		settings.StreamHeartbeat = 10 * time.Millisecond
+	})
+	params := url.Values{"provider": {"tqsdk"}, "asset_type": {"contract"}, "instrument": {"CN-INE-SC2706"}}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
+	request.Header.Set("X-Api-Key", "client-key")
+	response, err := environment.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected response status %d", response.StatusCode)
+	}
+	reader := bufio.NewReader(response.Body)
+	heartbeats := 0
+	for {
+		frame := readSSEFrame(t, reader)
+		if strings.Contains(frame, "event: heartbeat") {
+			heartbeats++
+			continue
+		}
+		if !strings.Contains(frame, `"status":"stream_closed"`) || !strings.Contains(frame, `"reason":"quote_not_ready"`) {
+			t.Fatalf("unexpected first-status timeout frame:\n%s", frame)
+		}
+		break
+	}
+	if heartbeats == 0 {
+		t.Fatal("internal/public heartbeats incorrectly postponed the first-status timeout")
+	}
+	if _, err := reader.ReadString('\n'); !errors.Is(err, io.EOF) {
+		t.Fatalf("first-status timeout was not followed by EOF: %v", err)
 	}
 }
 

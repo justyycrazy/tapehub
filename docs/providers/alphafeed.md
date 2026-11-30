@@ -53,11 +53,11 @@ quotes 为快照能力：interval/adjust 维度无意义，capabilities 与 oper
 - 不声明的周期及原因：分钟族（1m~60m）需上游套餐单独开通「分钟K线权限」；季线 `1Q` 无法用 ISO 8601 Duration 表达；年线 `1Y` 超出项目「最大支持到月线」的周期上界；
 - 复权映射：`qfq→forward`（前复权）、`hfq→backward`（后复权）、`none→none`；上游另有 `forward_additive`/`backward_additive` 差值加法变体，不对外暴露。上游自身默认 forward、period 默认 1d、count 默认 100，均与网关声明默认值无关，适配器始终显式传参；
 - 复权生效结论（实证）：CN/HK/US 个股三复权生效、CN/US ETF 三复权生效（复权锚定为上游全序列端点而非查询窗口端点，hfq 与 qfq 差常数比例 ≈0.5476）、指数无复权仅声明 none；
-- 单位：无换算，上游 volume/amount 原值透出；CN 指数/ETF 口径 `vol` 手、`amount` 元（与 tushare 同窗互证）；HK/US 日线 `amount` 上游原值 0（无成交额数据，按原值透出、非缺失 null）。
+- 单位：无换算，上游 volume/amount 原值透出；CN 指数/ETF 口径 `vol` 手、`amount` 元（与 tushare 同窗互证）；HK/US 日线 `amount` 上游原值 0 表示无成交额数据，该已知哨兵映射为 null，不用 0 冒充真实成交额。
 
 ## 上游行为定案
 
-- 时间戳口径：K 线 `timestamp` 为毫秒；CN/HK 日线为北京时间零点，US 日线为美东零点（归一化北京时间随夏令时在 12:00/13:00 漂移）；输出统一北京时间 `+08:00`。周线根=周内最后交易日键位、月线根=月内最后交易日键位——与 futunn 的周首日/自然月首日口径不同，跨源周/月线根日期不可直比；
+- 时间戳口径：K 线 `timestamp` 为毫秒；CN/HK 日线为北京时间零点，US 日线先按美东零点确定交易日（中间值随夏令时落在北京时间 12:00/13:00），证券日/周/月线最终统一为该交易日北京时间零点。周线根=周内最后交易日、月线根=月内最后交易日——与 futunn 的周首日/自然月首日口径不同，跨源周/月线根日期不可直比；
 - K 线响应为列式结构（`{data: {timestamp[], open[], …}}` 各数组等长、同下标对应同一根 K 线）；缺失值与 NaN 统一映射 null（不用 0 冒充）；主字段列缺失或不等长 loud 失败（`UPSTREAM_ERROR`）；
 - CN 指数/ETF 与 US ETF 扩容（实证）：统一 klines 端点对指数/ETF 代码不做证券类型路由拒绝，代码映射与 stock 完全共用，映射层零分支；HK/US 指数无覆盖（10 个候选符号 instruments 未收录，防御性直测空），维持不声明；
 - 截断/分页：上游单次上限 10000 根，达到上限时无法确认是否被截断，诚实标记 `meta.partial=true`；统一分页由共享 `PaginateBars` 完成，闭区间 `[start, end]` 在标准化后精确复核；
@@ -70,7 +70,7 @@ quotes 为快照能力：interval/adjust 维度无意义，capabilities 与 oper
 ## 快照与流式
 
 - 快照（`GET /v1/quotes?symbols=…`）：网关为单标的快照语义、单元素 symbols 调用；
-- 快照扩容（实证）：统一 quotes 端点对 CN 指数/ETF（SSE/SZSE 两交易所段）与 US ETF（NYSE/NASDAQ 两交易所段）端到端放行，行结构与 stock 快照完全同形；`ext.type` 维持 `cn_equity`/`us_equity` 不区分证券类型（本就不在白名单）；CN 指数行 `ext` 无 `turnover_rate`；US ETF 快照 `amount` 为真实成交额（与 US bars 日线 `amount` 原值 0 口径不同）；快照时间戳为最近交易日收盘时刻（CN 15:00、US 美东 16:00，北京时间归一）；
+- 快照扩容（实证）：统一 quotes 端点对 CN 指数/ETF（SSE/SZSE 两交易所段）与 US ETF（NYSE/NASDAQ 两交易所段）端到端放行，行结构与 stock 快照完全同形；`ext.type` 维持 `cn_equity`/`us_equity` 不区分证券类型（本就不在白名单）；CN 指数行 `ext` 无 `turnover_rate`；US ETF 快照 `amount` 为真实成交额（与 US bars 日线 `amount` 缺失哨兵口径不同）；快照时间戳为最近交易日收盘时刻（CN 15:00、US 美东 16:00，北京时间归一）；
 - 标准字段：`timestamp`/`last_price`/`volume`/`amount`；五档盘口上游无源字段恒 null（不用 0 冒充）；比例类扩展字段为小数比例（1% = 0.01）；
 - 交付模型：纯 REST 单次调用语义——无推送接口，无首包超时/`QUOTE_NOT_READY`（调用失败统一 `UPSTREAM_ERROR`）；
 - 流式：不实现，`/v1/market/quotes/stream` 路由到 alphafeed 返回 `UNSUPPORTED_CAPABILITY`（与 tickflow 一致）。

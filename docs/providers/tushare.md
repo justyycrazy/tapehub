@@ -53,7 +53,7 @@ Tushare Pro 官方数据源接入：CN 个股日/周/月三复权 K 线 + CN 指
 1. 调用 `daily`/`weekly`/`monthly` 取原始 K 线；
 2. 调用 `adj_factor`（同 ts_code/日期窗口）取复权因子，按 `trade_date` 合并后 **bfill**（缺失因子取其后最近交易日因子）；
 3. **hfq**：OHLC × 因子；**qfq**：OHLC × 因子 ÷ 查询窗口内最新交易日因子（SDK 取上游最新在前行序的首行因子，本实现按最大 trade_date 求取，与该行序等价且不依赖行序）；
-4. 因子窗口为空时返回空批次（SDK 返回 None → 空批次，如实透传、不伪造复权价）；因子缺失处 OHLC 置 null；
+4. 有价格行但因子窗口为空时返回 `UPSTREAM_ERROR`，避免伪装成窗口内无交易；最新 qfq 因子非正同样 loud fail，个别历史因子缺失或非正处 OHLC 置 null；
 5. 周线 `trade_date` 为周内最后交易日，因子按该日期精确命中；月线同理。
 
 ## 上游行为定案
@@ -63,7 +63,7 @@ Tushare Pro 官方数据源接入：CN 个股日/周/月三复权 K 线 + CN 指
 - 空结果（items 空）统一映射为空列表，按空批次返回、不报错；
 - 错误指纹（官方 doc_id=130 核实 + 实证）：
   - HTTP 429 → `UPSTREAM_RATE_LIMITED`；
-  - 业务码 `code != 0` 统一 `UPSTREAM_ERROR`（官方核实 `code=2002` 为权限/积分问题；实测结论「40203 等积分错误码未在文档中核实」保持——不冒充分类，details 透传上游 code 与截断 msg）；
+  - 业务码 `code != 0` 默认 `UPSTREAM_ERROR`；仅当 `msg` 明确包含「每分钟最多访问该接口」时映射 `UPSTREAM_RATE_LIMITED`，该防御性指纹不表示 `40203` 等任何业务码单独等价于限频。权限/积分及其他业务码不冒充分类，`40002` 不映射为参数错误；details 只透传上游 code，不透传 msg，不虚构固定 `retry_after`；
   - 非 JSON / data 非 object / fields 与 items 失配 → `UPSTREAM_ERROR`；缺 `trade_date` 等身份字段 loud 失败。
 
 ## 快照与流式

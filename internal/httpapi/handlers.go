@@ -54,7 +54,7 @@ func (s *Server) capabilities(writer http.ResponseWriter, request *http.Request)
 func (s *Server) providerCapabilities(writer http.ResponseWriter, request *http.Request) {
 	record, ok := s.registry.Record(request.PathValue("provider"))
 	if !ok {
-		writeError(writer, request, domain.NewError(domain.CodeProviderNotFound, "Provider not found.", 404, map[string]any{"provider": request.PathValue("provider")}))
+		s.writeError(writer, request, domain.NewError(domain.CodeProviderNotFound, "Provider not found.", 404, map[string]any{"provider": request.PathValue("provider")}))
 		return
 	}
 	writeJSON(writer, http.StatusOK, map[string]any{"data": capabilityView(record), "meta": s.catalogMeta(request)})
@@ -82,12 +82,12 @@ func (s *Server) catalogMeta(request *http.Request) map[string]any {
 func (s *Server) bars(writer http.ResponseWriter, request *http.Request) {
 	query, err := parseBarsQuery(request, s.settings.MaxLimit, s.instruments, s.registry)
 	if err != nil {
-		writeError(writer, request, err)
+		s.writeError(writer, request, err)
 		return
 	}
 	batch, query, err := s.market.FetchBars(request.Context(), query)
 	if err != nil {
-		writeError(writer, request, err)
+		s.writeError(writer, request, err)
 		return
 	}
 	warnings := []string{}
@@ -106,12 +106,12 @@ func (s *Server) bars(writer http.ResponseWriter, request *http.Request) {
 func (s *Server) quotes(writer http.ResponseWriter, request *http.Request) {
 	query, err := parseQuoteQuery(request, s.instruments, s.registry)
 	if err != nil {
-		writeError(writer, request, err)
+		s.writeError(writer, request, err)
 		return
 	}
 	quote, query, err := s.market.FetchQuote(request.Context(), query)
 	if err != nil {
-		writeError(writer, request, err)
+		s.writeError(writer, request, err)
 		return
 	}
 	writeJSON(writer, http.StatusOK, map[string]any{
@@ -123,12 +123,12 @@ func (s *Server) quotes(writer http.ResponseWriter, request *http.Request) {
 func (s *Server) quoteStream(writer http.ResponseWriter, request *http.Request) {
 	query, err := parseQuoteQuery(request, s.instruments, s.registry)
 	if err != nil {
-		writeError(writer, request, err)
+		s.writeError(writer, request, err)
 		return
 	}
 	stream, err := s.streams.Open(request.Context(), query)
 	if err != nil {
-		writeError(writer, request, err)
+		s.writeError(writer, request, err)
 		return
 	}
 	writer.Header().Set("Content-Type", "text/event-stream")
@@ -137,10 +137,16 @@ func (s *Server) quoteStream(writer http.ResponseWriter, request *http.Request) 
 	writer.Header().Set("X-Accel-Buffering", "no")
 	writer.WriteHeader(http.StatusOK)
 	controller := http.NewResponseController(writer)
+	if err := controller.Flush(); err != nil {
+		return
+	}
 	for event := range stream.Events {
 		name, payload := streamFrame(event, stream, requestID(request))
 		content, err := json.Marshal(payload)
 		if err != nil {
+			return
+		}
+		if err := controller.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
 			return
 		}
 		if _, err := fmt.Fprintf(writer, "event: %s\ndata: %s\n\n", name, content); err != nil {
@@ -159,13 +165,17 @@ func streamFrame(event domain.StreamEvent, stream application.QuoteStream, id st
 	if event.Quote != nil {
 		return "quote", map[string]any{"instrument": stream.Query.Instrument.Code(), "asset_type": stream.Query.AssetType, "quote": event.Quote, "provider": event.Quote.Provider, "variant": stream.Query.Variant, "received_at": event.Quote.ReceivedAt}
 	}
-	return "status", map[string]any{"status": event.Kind, "instrument": stream.Query.Instrument.Code(), "asset_type": stream.Query.AssetType, "provider": stream.Provider}
+	payload := map[string]any{"status": event.Kind, "instrument": stream.Query.Instrument.Code(), "asset_type": stream.Query.AssetType, "provider": stream.Provider}
+	if event.Reason != "" {
+		payload["reason"] = event.Reason
+	}
+	return "status", payload
 }
 
 func (s *Server) resolveInstruments(writer http.ResponseWriter, request *http.Request) {
 	query := request.URL.Query().Get("q")
 	if query == "" {
-		writeError(writer, request, domain.InvalidRequest("q", "q is required"))
+		s.writeError(writer, request, domain.InvalidRequest("q", "q is required"))
 		return
 	}
 	result := s.instruments.Resolve(query, request.URL.Query().Get("asset_type"), request.URL.Query().Get("exchange"))

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/YYCrazy/tapehub/configs"
 	"github.com/YYCrazy/tapehub/internal/domain"
 	"github.com/YYCrazy/tapehub/internal/providers"
 )
@@ -47,6 +48,33 @@ func TestManifestExchangeScopeIsIndependentPerMarket(t *testing.T) {
 		if got := manifest.SupportsExchange(domain.MustDataType("quotes"), test.market, test.exchange, domain.MustAssetType("stock"), "test"); got != test.want {
 			t.Errorf("%s/%s = %v, want %v", test.market, test.exchange, got, test.want)
 		}
+	}
+}
+
+func TestBundledProviderExchangeScopes(t *testing.T) {
+	futunn, err := providers.LoadManifest(configs.FS, "providers/futunn.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	interval, adjust := "P1D", domain.MustAdjust("none")
+	if _, ok := providers.ResolveOperation(futunn, domain.MustDataType("bars"), "US", "CBOE", domain.MustAssetType("stock"), &interval, &adjust, "futunn"); ok {
+		t.Fatal("futunn must not claim US/CBOE bars")
+	}
+	if _, ok := providers.ResolveOperation(futunn, domain.MustDataType("quotes"), "US", "CBOE", domain.MustAssetType("etf"), nil, nil, "futunn"); ok {
+		t.Fatal("futunn must not claim US/CBOE quotes")
+	}
+	tqsdk, err := providers.LoadManifest(configs.FS, "providers/tqsdk.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := providers.ResolveOperation(tqsdk, domain.MustDataType("bars"), "CN", "BSE", domain.MustAssetType("stock"), &interval, &adjust, "tqsdk"); ok {
+		t.Fatal("tqsdk must not claim BSE bars")
+	}
+	if _, ok := providers.ResolveOperation(tqsdk, domain.MustDataType("quotes"), "CN", "BSE", domain.MustAssetType("stock"), nil, nil, "tqsdk"); ok {
+		t.Fatal("tqsdk must not claim BSE quotes")
+	}
+	if _, ok := providers.ResolveOperation(tqsdk, domain.MustDataType("quotes"), "CN", "SHFE", domain.MustAssetType("contract"), nil, nil, "tqsdk"); !ok {
+		t.Fatal("securities exchange scope must not remove futures quotes")
 	}
 }
 

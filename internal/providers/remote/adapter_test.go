@@ -65,7 +65,7 @@ func TestBarsRequestStandardizationAndPagination(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if received["operation"] != "stock_zh_a_hist" || received["variant"] != "eastmoney" {
+	if received["operation"] != "stock_zh_a_hist_em" || received["variant"] != "eastmoney" {
 		t.Fatalf("unexpected internal request %+v", received)
 	}
 	if _, exists := received["offset"]; exists {
@@ -74,7 +74,7 @@ func TestBarsRequestStandardizationAndPagination(t *testing.T) {
 	if _, exists := received["limit"]; exists {
 		t.Fatalf("limit must not be sent to adapter: %+v", received)
 	}
-	if len(batch.Bars) != 2 || batch.Bars[0].Timestamp.Format(time.RFC3339) != "2026-01-02T13:00:00+08:00" || batch.Bars[1].Timestamp.Format(time.RFC3339) != "2026-01-05T00:00:00+08:00" {
+	if len(batch.Bars) != 2 || batch.Bars[0].Timestamp.Format(time.RFC3339) != "2026-01-02T00:00:00+08:00" || batch.Bars[1].Timestamp.Format(time.RFC3339) != "2026-01-05T00:00:00+08:00" {
 		t.Fatalf("unexpected filtered page %+v", batch.Bars)
 	}
 	if batch.Provider != "akshare" || !batch.Partial || batch.Offset != 0 || batch.Limit != 2 {
@@ -152,7 +152,7 @@ func TestRemoteErrors(t *testing.T) {
 		t.Run(test.code, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 				writer.WriteHeader(test.status)
-				_ = json.NewEncoder(writer).Encode(map[string]any{"error": map[string]any{"code": test.code, "message": "sensitive raw text", "request_id": "req_internal", "details": map[string]any{"symbol": "SHFE.cu2701", "raw": "must not escape"}}})
+				_ = json.NewEncoder(writer).Encode(map[string]any{"error": map[string]any{"code": test.code, "message": "sensitive raw text", "request_id": "req_internal", "details": map[string]any{"symbol": "SHFE.cu2701", "retry_after": 12.5, "raw": "must not escape"}}})
 			}))
 			defer server.Close()
 			adapter := newBoundAdapter("akshare", akshareManifest(t), server.Client(), server.URL)
@@ -167,7 +167,19 @@ func TestRemoteErrors(t *testing.T) {
 			if _, exists := domainErr.Details["raw"]; exists {
 				t.Fatalf("unknown detail escaped %+v", domainErr.Details)
 			}
+			if test.code == domain.CodeUpstreamRateLimited && domainErr.Details["retry_after"] != json.Number("12.5") {
+				t.Fatalf("retry_after was not preserved %+v", domainErr.Details)
+			}
 		})
+	}
+}
+
+func TestSanitizeDetailsRejectsInvalidRetryAfter(t *testing.T) {
+	for _, value := range []any{json.Number("-1"), json.Number("NaN"), json.Number("+Inf"), "12.5", true} {
+		details := sanitizeDetails("akshare", map[string]any{"retry_after": value})
+		if _, exists := details["retry_after"]; exists {
+			t.Fatalf("invalid retry_after %v escaped: %+v", value, details)
+		}
 	}
 }
 

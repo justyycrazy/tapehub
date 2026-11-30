@@ -40,6 +40,7 @@ type Settings struct {
 	StreamMaxClients               int
 	StreamQueueSize                int
 	StreamHeartbeat                time.Duration
+	StreamFirstStatusTimeout       time.Duration
 	StreamIdleTimeout              time.Duration
 	UpstreamTimeout                time.Duration
 	ShutdownTimeout                time.Duration
@@ -74,7 +75,7 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 		UpstreamConcurrencyLimit:    40, ProviderConcurrencyLimits: map[string]int{},
 		TiingoFirstSnapshotTimeout: 5 * time.Second, TwelvedataFirstSnapshotTimeout: 5 * time.Second, StreamMaxClients: 8,
 		StreamQueueSize: 64, StreamHeartbeat: 15 * time.Second,
-		StreamIdleTimeout: 300 * time.Second, UpstreamTimeout: 30 * time.Second,
+		StreamFirstStatusTimeout: 30 * time.Second, StreamIdleTimeout: 300 * time.Second, UpstreamTimeout: 30 * time.Second,
 		AdapterHeartbeatInterval: 5 * time.Second, AdapterLease: 15 * time.Second,
 		ShutdownTimeout: 10 * time.Second,
 	}
@@ -128,6 +129,9 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 	if settings.StreamHeartbeat, err = envSeconds(get("STREAM_HEARTBEAT_SECONDS"), settings.StreamHeartbeat); err != nil {
 		return Settings{}, err
 	}
+	if settings.StreamFirstStatusTimeout, err = envSeconds(get("STREAM_FIRST_STATUS_TIMEOUT_SECONDS"), settings.StreamFirstStatusTimeout); err != nil {
+		return Settings{}, err
+	}
 	if settings.StreamIdleTimeout, err = envSeconds(get("STREAM_IDLE_TIMEOUT_SECONDS"), settings.StreamIdleTimeout); err != nil {
 		return Settings{}, err
 	}
@@ -146,6 +150,19 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 	if value := get("API_KEYS"); value != "" {
 		if err := json.Unmarshal([]byte(value), &settings.APIKeys); err != nil {
 			return Settings{}, fmt.Errorf("TAPEHUB_API_KEYS must be a JSON array: %w", err)
+		}
+		if settings.APIKeys == nil {
+			return Settings{}, fmt.Errorf("TAPEHUB_API_KEYS must be a JSON array, not null")
+		}
+		seen := map[string]struct{}{}
+		for index, key := range settings.APIKeys {
+			if strings.TrimSpace(key) == "" {
+				return Settings{}, fmt.Errorf("TAPEHUB_API_KEYS[%d] must not be blank", index)
+			}
+			if _, exists := seen[key]; exists {
+				return Settings{}, fmt.Errorf("TAPEHUB_API_KEYS[%d] must not be a duplicate", index)
+			}
+			seen[key] = struct{}{}
 		}
 	}
 	if value := get("PROVIDER_ENABLED_OVERRIDES"); value != "" {
