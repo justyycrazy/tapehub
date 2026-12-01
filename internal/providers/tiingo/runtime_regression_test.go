@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YYCrazy/tapehub/internal/config"
-	"github.com/YYCrazy/tapehub/internal/domain"
 	"github.com/coder/websocket"
+	"github.com/justyycrazy/tapehub/internal/config"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {

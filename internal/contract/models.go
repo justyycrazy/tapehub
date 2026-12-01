@@ -145,7 +145,7 @@ func generateGoModels() []byte {
 	var out strings.Builder
 	out.WriteString("// 由 internal/contract 生成，禁止手改。\n\n")
 	out.WriteString("package remote\n\n")
-	out.WriteString("import (\n\t\"time\"\n\n\t\"github.com/YYCrazy/tapehub/internal/domain\"\n)\n\n")
+	out.WriteString("import (\n\t\"time\"\n\n\t\"github.com/justyycrazy/tapehub/internal/domain\"\n)\n\n")
 	for _, model := range modelDefinitions() {
 		if strings.HasPrefix(model.GoName, "Generated") {
 			continue

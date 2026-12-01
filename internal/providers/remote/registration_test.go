@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YYCrazy/tapehub/internal/contract"
-	"github.com/YYCrazy/tapehub/internal/domain"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/internal/contract"
+	"github.com/justyycrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 func newRegistrationServer(t *testing.T, provider string) (*httptest.Server, *atomic.Bool) {

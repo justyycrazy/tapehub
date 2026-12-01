@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/YYCrazy/tapehub/internal/config"
-	"github.com/YYCrazy/tapehub/internal/domain"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/internal/config"
+	"github.com/justyycrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 type Adapter struct {

@@ -3,7 +3,7 @@ package application
 import (
 	"sync"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 // defaultProviderConcurrency 是分组模式下未列出 Provider 的默认容量。

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 const DefaultRESTBase = "https://api.tushare.pro"

@@ -3,7 +3,7 @@ package tickflow
 import (
 	"testing"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 func TestUSDailyZeroAmountMeansMissing(t *testing.T) {

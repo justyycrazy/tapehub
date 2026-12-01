@@ -6,8 +6,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/YYCrazy/tapehub/configs"
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/configs"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 func TestDefaultInstrumentRuleProducts(t *testing.T) {

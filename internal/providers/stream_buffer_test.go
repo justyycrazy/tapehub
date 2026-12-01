@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 func TestStreamBufferCoalescesOnlyQuotes(t *testing.T) {

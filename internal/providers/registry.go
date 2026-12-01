@@ -6,8 +6,8 @@ import (
 	"io/fs"
 	"sort"
 
-	"github.com/YYCrazy/tapehub/internal/config"
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/config"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 type Adapter interface {

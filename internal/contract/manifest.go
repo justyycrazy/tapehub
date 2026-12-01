@@ -7,8 +7,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 type CanonicalHistory struct {

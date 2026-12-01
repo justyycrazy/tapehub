@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YYCrazy/tapehub/configs"
-	"github.com/YYCrazy/tapehub/internal/application"
-	"github.com/YYCrazy/tapehub/internal/config"
+	"github.com/justyycrazy/tapehub/configs"
+	"github.com/justyycrazy/tapehub/internal/application"
+	"github.com/justyycrazy/tapehub/internal/config"
 )
 
 func TestProviderRegistrationsCoverEmbeddedManifests(t *testing.T) {

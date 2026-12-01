@@ -3,7 +3,7 @@ package providers
 import (
 	"fmt"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 var deliveries = map[string]struct{}{

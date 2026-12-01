@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 const (

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/YYCrazy/tapehub/configs"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/configs"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 func TestRoutingDocumentationMatchesEmbeddedConfig(t *testing.T) {

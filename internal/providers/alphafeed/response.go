@@ -3,8 +3,8 @@ package alphafeed
 import (
 	"time"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 // bars 扩展字段白名单：prev_close（前收盘价，上游可选字段，存在且非空时透出）。

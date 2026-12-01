@@ -5,8 +5,8 @@ import (
 	"time"
 	_ "time/tzdata" // 内嵌 IANA 时区库：Sydney/New_York 换算不依赖运行环境 tzdata
 
-	"github.com/YYCrazy/tapehub/internal/domain"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 // 上游 datetime 墙钟的显示时区（官方交易所页：外汇 All times are displayed

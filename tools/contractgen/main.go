@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/YYCrazy/tapehub/internal/contract"
+	"github.com/justyycrazy/tapehub/internal/contract"
 )
 
 func main() {

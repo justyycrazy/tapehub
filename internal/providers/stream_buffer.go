@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 type StreamBuffer struct {

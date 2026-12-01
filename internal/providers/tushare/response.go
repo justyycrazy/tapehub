@@ -5,8 +5,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 // pro_bar 量额换算按周期分支（同窗求和互证，

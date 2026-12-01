@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YYCrazy/tapehub/configs"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/configs"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 func loadTestManifest(t *testing.T, name string) providers.Manifest {

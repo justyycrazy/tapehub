@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/YYCrazy/tapehub/internal/application"
-	"github.com/YYCrazy/tapehub/internal/domain"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/internal/application"
+	"github.com/justyycrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 func (s *Server) health(writer http.ResponseWriter, request *http.Request) {

@@ -5,8 +5,8 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 const maxRegistrationBodyBytes = 64 << 10

@@ -3,8 +3,8 @@ package application
 import (
 	"testing"
 
-	"github.com/YYCrazy/tapehub/configs"
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/configs"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 func newTestInstrumentResolver(t *testing.T) *InstrumentResolver {

@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 type Candidate struct {

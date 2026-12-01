@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/YYCrazy/tapehub/internal/contract"
-	"github.com/YYCrazy/tapehub/internal/domain"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/internal/contract"
+	"github.com/justyycrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 const maxResponseBytes int64 = 64 << 20

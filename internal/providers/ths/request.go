@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 const DefaultRESTBase = "https://fuyao.aicubes.cn"

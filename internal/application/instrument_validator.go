@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 func (r *InstrumentResolver) ParseInstrument(value string, asset domain.AssetType) (domain.Instrument, error) {

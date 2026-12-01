@@ -1,4 +1,4 @@
-module github.com/YYCrazy/tapehub
+module github.com/justyycrazy/tapehub
 
 go 1.27.0
 

@@ -4,8 +4,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 var quoteExtensionFields = []string{"open_price", "high_price", "low_price", "prev_price", "price_change", "price_change_ratio_pct", "price_amplitude_ratio_pct", "turnover_ratio_pct"}

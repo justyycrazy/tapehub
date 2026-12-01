@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YYCrazy/tapehub/configs"
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/configs"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 type siblingInstrumentInput struct {

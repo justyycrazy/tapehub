@@ -4,8 +4,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
-	"github.com/YYCrazy/tapehub/internal/providers"
+	"github.com/justyycrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
 var quoteExtensionFields = []string{"open_price", "high_price", "low_price", "prev_close_price", "turnover_rate", "amplitude"}

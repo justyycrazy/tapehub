@@ -5,7 +5,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/domain"
 )
 
 func jsonFieldNames(model reflect.Type) []string {

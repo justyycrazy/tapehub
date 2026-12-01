@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/YYCrazy/tapehub/internal/domain"
+	"github.com/justyycrazy/tapehub/internal/domain"
 	"gopkg.in/yaml.v3"
 )
 
