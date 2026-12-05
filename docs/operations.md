@@ -16,7 +16,7 @@ docker compose down
 
 镜像采用多阶段构建：Go Alpine 编译静态二进制，运行阶段使用 Alpine、CA certificates 和 tzdata，以非 root 用户运行。`/health` 同时用于 Dockerfile 与 Compose 健康检查。
 
-Compose 默认发布 `${TAPEHUB_BIND_HOST:-127.0.0.1}:${TAPEHUB_PORT:-8000}`。对外暴露前必须配置入站 API Key 或置于可信网络。容器收到 SIGTERM 后先向 SSE 客户端发送 `stream_closed`（reason=`server_shutdown`），等待 `http.Server.Shutdown` 完成在途请求排空后才关闭 Provider Runtime；超过 `ShutdownTimeout` 则强制关闭剩余连接。`stop_grace_period` 为 15 秒。
+Compose 默认发布 `${TAPEHUB_BIND_HOST:-127.0.0.1}:${TAPEHUB_PORT:-8000}`。对外暴露前必须配置入站 API Key 或置于可信网络。容器收到 SIGTERM 后先向 SSE 客户端发送 `stream_closed`（reason=`server_shutdown`），等待 `http.Server.Shutdown` 完成在途请求排空后才关闭 Provider Runtime；超过 `ShutdownTimeout` 则强制关闭剩余连接；第一次信号后立即恢复后续信号的默认行为，第二次 Ctrl-C/SIGTERM 可强制退出。`stop_grace_period` 为 15 秒。
 
 ### 本机 Go
 

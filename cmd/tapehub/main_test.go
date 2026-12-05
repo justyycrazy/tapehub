@@ -66,7 +66,7 @@ func TestEmbeddedOperationsHaveAdapterMappings(t *testing.T) {
 	}
 }
 
-func startHTTPTestServer(t *testing.T, handler http.Handler, closeStreams func(), shutdownTimeout time.Duration) (context.CancelFunc, <-chan error, string) {
+func startHTTPTestServer(t *testing.T, handler http.Handler, closeStreams func(), shutdownTimeout time.Duration, stopOverrides ...context.CancelFunc) (context.CancelFunc, <-chan error, string) {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -74,9 +74,13 @@ func startHTTPTestServer(t *testing.T, handler http.Handler, closeStreams func()
 	}
 	server := &http.Server{Handler: handler}
 	ctx, cancel := context.WithCancel(context.Background())
+	stop := context.CancelFunc(cancel)
+	if len(stopOverrides) > 0 && stopOverrides[0] != nil {
+		stop = stopOverrides[0]
+	}
 	result := make(chan error, 1)
 	go func() {
-		result <- runHTTPServer(ctx, server, func() error { return server.Serve(listener) }, closeStreams, shutdownTimeout, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		result <- runHTTPServer(ctx, stop, server, func() error { return server.Serve(listener) }, closeStreams, shutdownTimeout, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -90,13 +94,14 @@ func TestRunHTTPServerWaitsForInflightRequest(t *testing.T) {
 	started := make(chan struct{})
 	finish := make(chan struct{})
 	streamsClosed := make(chan struct{})
+	signalStopped := make(chan struct{})
 	handler := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		close(started)
 		<-finish
 		writer.WriteHeader(http.StatusOK)
 		_, _ = writer.Write([]byte("complete"))
 	})
-	cancel, result, baseURL := startHTTPTestServer(t, handler, func() { close(streamsClosed) }, time.Second)
+	cancel, result, baseURL := startHTTPTestServer(t, handler, func() { close(streamsClosed) }, time.Second, func() { close(signalStopped) })
 	type responseResult struct {
 		response *http.Response
 		err      error
@@ -108,6 +113,11 @@ func TestRunHTTPServerWaitsForInflightRequest(t *testing.T) {
 	}()
 	<-started
 	cancel()
+	select {
+	case <-signalStopped:
+	case <-time.After(time.Second):
+		t.Fatal("signal notification was not stopped before draining")
+	}
 	select {
 	case <-streamsClosed:
 	case <-time.After(time.Second):

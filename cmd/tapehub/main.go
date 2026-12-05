@@ -51,7 +51,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	logger.Info("tapehub started", "address", settings.ListenAddress, "inbound_auth", len(settings.APIKeys) > 0)
-	if err := runHTTPServer(ctx, server, server.ListenAndServe, api.CloseStreams, settings.ShutdownTimeout, logger); err != nil {
+	if err := runHTTPServer(ctx, stop, server, server.ListenAndServe, api.CloseStreams, settings.ShutdownTimeout, logger); err != nil {
 		logger.Error("http server failed", "error", err)
 		os.Exit(1)
 	}
@@ -60,10 +60,11 @@ func main() {
 	}
 }
 
-func runHTTPServer(ctx context.Context, server *http.Server, serve func() error, closeStreams func(), shutdownTimeout time.Duration, logger *slog.Logger) error {
+func runHTTPServer(ctx context.Context, stop context.CancelFunc, server *http.Server, serve func() error, closeStreams func(), shutdownTimeout time.Duration, logger *slog.Logger) error {
 	shutdownDone := make(chan error, 1)
 	go func() {
 		<-ctx.Done()
+		stop()
 		closeStreams()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
