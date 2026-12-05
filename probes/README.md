@@ -1,6 +1,6 @@
-# tapehub-probes
+# probes
 
-TapeHub Provider 数据探针框架：一个**完全独立**的开发与取证工具，用来对目标 TapeHub
+TapeHub Provider 数据探针框架（命令 `tapehub-probes`）：一个**完全独立**的开发与取证工具，用来对目标 TapeHub
 的公共交付链路（chain）以及上游 SDK / HTTP 的声明外直测（raw / connection）做
 可重复、可留证的数据探针。
 

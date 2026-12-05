@@ -1,14 +1,10 @@
 package remote
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -17,72 +13,17 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/configs"
 	"github.com/justyycrazy/tapehub/gateway/internal/contract"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
+	"github.com/justyycrazy/tapehub/gateway/internal/golden"
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
-type remoteSiblingOperationCase struct {
+type contractOperationCase struct {
 	ID       string         `json:"id"`
 	Provider string         `json:"provider"`
 	Query    map[string]any `json:"query"`
 }
 
-type remoteSiblingOperationResult struct {
-	ID    string `json:"id"`
-	OK    bool   `json:"ok"`
-	Error string `json:"error"`
-}
-
-func remoteSiblingFailure(t *testing.T, format string, args ...any) {
-	t.Helper()
-	if os.Getenv("TAPEHUB_REQUIRE_SIBLING_CONTRACT") == "1" {
-		t.Fatalf(format, args...)
-	}
-	t.Skipf(format, args...)
-}
-
-func remoteSiblingRepository(t *testing.T) (string, string) {
-	t.Helper()
-	repository := os.Getenv("TAPEHUB_ADAPTER_REPO")
-	if repository == "" {
-		repository = filepath.Join("..", "..", "..", "..", "adapters")
-	}
-	if info, err := os.Stat(repository); err != nil || !info.IsDir() {
-		remoteSiblingFailure(t, "adapters workspace is unavailable")
-	}
-	uv, err := exec.LookPath("uv")
-	if err != nil {
-		remoteSiblingFailure(t, "uv is unavailable for the sibling contract test")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	probe := exec.CommandContext(ctx, uv, "run", "--no-sync", "python", "-c", "import tapehub_adapter_common.models")
-	probe.Dir = repository
-	if output, err := probe.CombinedOutput(); err != nil {
-		remoteSiblingFailure(t, "sibling Python environment is unavailable without sync: %v: %s", err, output)
-	}
-	return repository, uv
-}
-
-func runRemoteSiblingDriver(t *testing.T, mode string, payload any) []byte {
-	t.Helper()
-	repository, uv := remoteSiblingRepository(t)
-	encoded, err := json.Marshal(payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, uv, "run", "--no-sync", "python", "common/tests/sibling_driver.py", mode)
-	command.Dir = repository
-	command.Stdin = bytes.NewReader(encoded)
-	output, err := command.CombinedOutput()
-	if err != nil {
-		t.Fatalf("sibling %s driver failed: %v: %s", mode, err, output)
-	}
-	return output
-}
-
-func remoteSiblingExchangeDefaults(market string, asset domain.AssetType) []string {
+func contractExchangeDefaults(market string, asset domain.AssetType) []string {
 	if market == "HK" {
 		return []string{"HKEX"}
 	}
@@ -111,7 +52,7 @@ func remoteSiblingExchangeDefaults(market string, asset domain.AssetType) []stri
 	}
 }
 
-func remoteSiblingOperationExchanges(manifest providers.Manifest, operation providers.Operation) []string {
+func contractOperationExchanges(manifest providers.Manifest, operation providers.Operation) []string {
 	for _, capability := range manifest.Capabilities {
 		match := operation.Match
 		if capability.DataType != match.DataType || !slices.Contains(capability.Markets, match.Market) || !slices.Contains(capability.AssetTypes, match.AssetType) || !slices.Contains(capability.Variants, match.Variant) {
@@ -140,12 +81,12 @@ func remoteSiblingOperationExchanges(manifest providers.Manifest, operation prov
 		if exchanges, restricted := capability.Exchanges[match.Market]; restricted {
 			return exchanges
 		}
-		return remoteSiblingExchangeDefaults(match.Market, match.AssetType)
+		return contractExchangeDefaults(match.Market, match.AssetType)
 	}
 	return nil
 }
 
-func remoteSiblingInstrument(market, exchange string, asset domain.AssetType) string {
+func contractInstrument(market, exchange string, asset domain.AssetType) string {
 	if market == "HK" {
 		return "HK-HKEX-00700"
 	}
@@ -180,17 +121,18 @@ func remoteSiblingInstrument(market, exchange string, asset domain.AssetType) st
 	return ""
 }
 
-func remoteSiblingOperations(t *testing.T, manifest providers.Manifest) []remoteSiblingOperationCase {
+// contractOperationCases 为 manifest 中每个 operation 与可用的样本交易所生成一条上游请求样本。
+func contractOperationCases(t *testing.T, manifest providers.Manifest) []contractOperationCase {
 	t.Helper()
-	cases := []remoteSiblingOperationCase{}
+	cases := []contractOperationCase{}
 	for index, operation := range manifest.Operations {
-		exchanges := remoteSiblingOperationExchanges(manifest, operation)
+		exchanges := contractOperationExchanges(manifest, operation)
 		if len(exchanges) == 0 {
 			t.Fatalf("%s operation %d has no capability exchange scope", manifest.Provider, index)
 		}
 		for _, exchange := range exchanges {
 			match := operation.Match
-			instrument := remoteSiblingInstrument(match.Market, exchange, match.AssetType)
+			instrument := contractInstrument(match.Market, exchange, match.AssetType)
 			if instrument == "" {
 				t.Fatalf("%s operation %d has no sample instrument for %s/%s/%s", manifest.Provider, index, match.Market, exchange, match.AssetType)
 			}
@@ -204,7 +146,7 @@ func remoteSiblingOperations(t *testing.T, manifest providers.Manifest) []remote
 				query["end"] = "2026-01-31T00:00:00+08:00"
 				query["adjust"] = *match.Adjust
 			}
-			cases = append(cases, remoteSiblingOperationCase{
+			cases = append(cases, contractOperationCase{
 				ID: fmt.Sprintf("%s/%d/%s", manifest.Provider, index, exchange), Provider: manifest.Provider, Query: query,
 			})
 		}
@@ -212,55 +154,28 @@ func remoteSiblingOperations(t *testing.T, manifest providers.Manifest) []remote
 	return cases
 }
 
-func TestSiblingRemoteOperationMatrix(t *testing.T) {
-	cases := []remoteSiblingOperationCase{}
+// 每个 operation 组合样本都由 adapters 的 Python 测试验证能被请求 mapper 接受。
+func TestContractOperationMatrixGolden(t *testing.T) {
+	cases := []contractOperationCase{}
 	for _, name := range providers.RemoteProviderNames() {
 		manifest, err := providers.LoadManifest(configs.FS, "providers/"+name+".yaml")
 		if err != nil {
 			t.Fatal(err)
 		}
-		cases = append(cases, remoteSiblingOperations(t, manifest)...)
+		cases = append(cases, contractOperationCases(t, manifest)...)
 	}
-	output := runRemoteSiblingDriver(t, "operations", cases)
-	var results []remoteSiblingOperationResult
-	if err := json.Unmarshal(output, &results); err != nil {
-		t.Fatalf("invalid operation driver output %q: %v", output, err)
-	}
-	if len(results) != len(cases) {
-		t.Fatalf("operation result count = %d, want %d", len(results), len(cases))
-	}
-	for _, result := range results {
-		if !result.OK {
-			t.Errorf("%s: %s", result.ID, result.Error)
-		}
-	}
+	golden.Check(t, "operations", map[string]any{"cases": cases})
 }
 
-func TestSiblingRemoteOperationRejectsUnknown(t *testing.T) {
-	manifest, err := providers.LoadManifest(configs.FS, "providers/akshare.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cases := remoteSiblingOperations(t, manifest)
-	cases[0].Query["operation"] = "definitely_not_an_operation"
-	output := runRemoteSiblingDriver(t, "operations", cases[:1])
-	var results []remoteSiblingOperationResult
-	if err := json.Unmarshal(output, &results); err != nil {
-		t.Fatal(err)
-	}
-	if len(results) != 1 || results[0].OK {
-		t.Fatalf("unknown operation was accepted: %+v", results)
-	}
+// 注册响应的线上编码由 adapters 的 Python 测试按同一份样本做严格解码。
+func TestContractRegistrationSessionGolden(t *testing.T) {
+	golden.Check(t, "registration_session", map[string]any{"adapter_session": contractSampleSession(t)})
 }
 
-type remoteSiblingProtocolResult struct {
-	ProtocolVersion string         `json:"protocol_version"`
-	Health          healthResponse `json:"health"`
-	Registration    struct {
-		RegistrationID           string  `json:"registration_id"`
-		HeartbeatIntervalSeconds float64 `json:"heartbeat_interval_seconds"`
-		LeaseSeconds             float64 `json:"lease_seconds"`
-	} `json:"registration"`
+type contractProtocolResult struct {
+	ProtocolVersion     string          `json:"protocol_version"`
+	Health              healthResponse  `json:"health"`
+	Registration        json.RawMessage `json:"registration"`
 	RegistrationRequest struct {
 		Provider       string `json:"provider"`
 		ManifestDigest string `json:"manifest_digest"`
@@ -278,14 +193,11 @@ type remoteSiblingProtocolResult struct {
 	} `json:"frames"`
 }
 
-func TestSiblingAdapterProtocol(t *testing.T) {
-	session := providers.NewAdapterSessionResponse(providers.AdapterSession{
-		RegistrationID: "reg_go_contract", HeartbeatInterval: 5 * time.Second, Lease: 15 * time.Second,
-	})
-	output := runRemoteSiblingDriver(t, "protocol", map[string]any{"go_registration": session})
-	var result remoteSiblingProtocolResult
-	if err := json.Unmarshal(output, &result); err != nil {
-		t.Fatalf("invalid protocol driver output %q: %v", output, err)
+// 夹具是 adapters 产出的线上样本：Go 的严格解码、错误映射与流帧处理必须原样接受。
+func TestContractProtocolResult(t *testing.T) {
+	var result contractProtocolResult
+	if err := json.Unmarshal(golden.Raw(t, "protocol_result"), &result); err != nil {
+		t.Fatal(err)
 	}
 	if result.ProtocolVersion != AdapterProtocolVersion || result.Health.APIVersion != AdapterProtocolVersion {
 		t.Fatalf("protocol version mismatch: %+v", result)
@@ -293,8 +205,16 @@ func TestSiblingAdapterProtocol(t *testing.T) {
 	if result.Health.Status != "ok" || result.Health.Service != "tapehub-akshare-adapter" || result.Health.Version == "" || result.Health.Timestamp.IsZero() {
 		t.Fatalf("invalid health contract: %+v", result.Health)
 	}
-	if result.Registration.RegistrationID != "reg_contract" || result.Registration.HeartbeatIntervalSeconds != 5 || result.Registration.LeaseSeconds != 15 || !result.GoRegistrationAccepted {
-		t.Fatalf("registration contract mismatch: %+v", result.Registration)
+	var registration struct {
+		RegistrationID           string  `json:"registration_id"`
+		HeartbeatIntervalSeconds float64 `json:"heartbeat_interval_seconds"`
+		LeaseSeconds             float64 `json:"lease_seconds"`
+	}
+	if err := json.Unmarshal(result.Registration, &registration); err != nil {
+		t.Fatal(err)
+	}
+	if registration.RegistrationID != "reg_contract" || registration.HeartbeatIntervalSeconds != 5 || registration.LeaseSeconds != 15 || !result.GoRegistrationAccepted {
+		t.Fatalf("registration contract mismatch: %+v, %+v", registration, result.GoRegistrationAccepted)
 	}
 	if result.RegistrationRequest.Provider != "akshare" || result.RegistrationRequest.ManifestDigest != contract.ManifestDigest(akshareManifest(t)) {
 		t.Fatalf("registration request digest mismatch: %+v", result.RegistrationRequest)
@@ -344,42 +264,9 @@ func TestSiblingAdapterProtocol(t *testing.T) {
 	}
 }
 
-func TestSiblingCalendarWindowNormalization(t *testing.T) {
-	baseQuery := func(asset, instrument, interval, end string) map[string]any {
-		return map[string]any{
-			"operation": "test_window", "asset_type": asset, "instrument": instrument,
-			"interval": interval, "start": "2026-01-02T00:00:00+08:00", "end": end,
-			"adjust": "none", "variant": "eastmoney",
-		}
-	}
-	cases := []struct {
-		ID        string         `json:"id"`
-		Query     map[string]any `json:"query"`
-		Timestamp string         `json:"timestamp"`
-		Expected  bool           `json:"expected"`
-	}{
-		{ID: "us-daily-end-midnight", Query: baseQuery("stock", "US-NASDAQ-AAPL", "P1D", "2026-01-05T00:00:00+08:00"), Timestamp: "2026-01-05T13:00:00+08:00", Expected: true},
-		{ID: "us-daily-before-date", Query: baseQuery("stock", "US-NASDAQ-AAPL", "P1D", "2026-01-04T23:59:59+08:00"), Timestamp: "2026-01-05T13:00:00+08:00", Expected: false},
-		{ID: "cn-daily-end-midnight", Query: baseQuery("stock", "CN-SSE-600000", "P1D", "2026-01-05T00:00:00+08:00"), Timestamp: "2026-01-05T00:00:00+08:00", Expected: true},
-		{ID: "us-weekly", Query: baseQuery("stock", "US-NASDAQ-AAPL", "P1W", "2026-01-05T00:00:00+08:00"), Timestamp: "2026-01-05T13:00:00+08:00", Expected: true},
-		{ID: "us-monthly", Query: baseQuery("stock", "US-NASDAQ-AAPL", "P1M", "2026-01-05T00:00:00+08:00"), Timestamp: "2026-01-05T13:00:00+08:00", Expected: true},
-		{ID: "intraday-remains-instant", Query: baseQuery("stock", "US-NASDAQ-AAPL", "PT1H", "2026-01-05T00:00:00+08:00"), Timestamp: "2026-01-05T13:00:00+08:00", Expected: false},
-		{ID: "forex-remains-instant", Query: baseQuery("forex", "GLOBAL-OTC-EURUSD", "P1D", "2026-01-05T00:00:00+08:00"), Timestamp: "2026-01-05T13:00:00+08:00", Expected: false},
-	}
-	output := runRemoteSiblingDriver(t, "window", cases)
-	var results []struct {
-		ID       string `json:"id"`
-		Accepted bool   `json:"accepted"`
-	}
-	if err := json.Unmarshal(output, &results); err != nil {
-		t.Fatalf("invalid window driver output %q: %v", output, err)
-	}
-	if len(results) != len(cases) {
-		t.Fatalf("window result count = %d, want %d", len(results), len(cases))
-	}
-	for index, result := range results {
-		if result.ID != cases[index].ID || result.Accepted != cases[index].Expected {
-			t.Errorf("%s accepted = %v, want %v", result.ID, result.Accepted, cases[index].Expected)
-		}
-	}
+func contractSampleSession(t *testing.T) providers.AdapterSessionResponse {
+	t.Helper()
+	return providers.NewAdapterSessionResponse(providers.AdapterSession{
+		RegistrationID: "reg_go_contract", HeartbeatInterval: 5 * time.Second, Lease: 15 * time.Second,
+	})
 }

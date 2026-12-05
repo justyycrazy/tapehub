@@ -117,9 +117,9 @@ Registry 调用每个 adapter 的 `ValidateOperation` 核对完整 operation 及
 
 HTTP variant 白名单由 Registry 从 default variant、按资产覆盖、capability 和 operation 汇总，不单独维护。Provider 的上游周期、复权、交易所和 Symbol 映射仍封装在各自适配器中，由离线请求构造测试覆盖，不并入公共 Domain。HTTP 路由由 `routeDefinitions` 统一驱动注册、405 方法检查和内部 adapter 路由识别。
 
-`internal/config/deployment_test.go` 持续核对 Go 默认配置、Compose 注入及默认值、`.env.example` 和本文档，凭据与默认值必须同时通过这些检查。Go 与 Python 的模型契约测试使用 `uv run --no-sync` 启动同仓 `adapters/` 的离线环境，比较资产/复权枚举、由 YAML 派生的标的接受/拒绝矩阵、远程 operation 全组合及 `adapter_v1` DTO/SSE；本地缺少 uv 或未同步的 `adapters/` 环境时明确跳过，CI 设置 `TAPEHUB_REQUIRE_SIBLING_CONTRACT=1` 使缺失直接失败，不以跳过冒充通过。Probes 的目录夹具由 `test_manifest_fixture.py` 从 `gateway/configs/providers` 的 manifest 生成并在 CI 逐条比较。
+`internal/config/deployment_test.go` 持续核对 Go 默认配置、Compose 注入及默认值、`.env.example` 和本文档，凭据与默认值必须同时通过这些检查。Go 与 Python 的跨语言契约以 `contracts/adapter_v1/golden/` 下的共享夹具为准，两侧测试各自对照同一份文件、互不启动对方进程，覆盖资产/复权枚举与标的词法、由 YAML 派生的标的规则与入口判定、远程 operation 全组合、注册响应编码、`adapter_v1` DTO/错误/SSE 线上编码及交易日窗口归一；`go test` 因此不依赖 Python 环境。契约有意变更后，在负责的组件目录设置 `UPDATE_GOLDEN=1` 重新生成夹具，另一侧必须随之通过。Probes 的目录夹具由 `test_manifest_fixture.py` 从 `gateway/configs/providers` 的 manifest 生成并在 CI 逐条比较。
 
-CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行测试与静态检查，`cross-contract` 运行跨语言契约，`images` 从仓库根目录构建四个镜像。
+CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行测试与静态检查，`images` 从仓库根目录构建四个镜像。
 
 ## 自定义路由
 

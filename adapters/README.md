@@ -23,9 +23,9 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-测试全部使用 SDK 桩/假 Runtime，零外网、零真实凭据、零 `.env` 依赖。真实行情探针不属于测试门禁。`common/tests/sibling_driver.py` 供 gateway 的 Go 契约测试以 `uv run --no-sync` 调用，覆盖 manifest 全组合和 `adapter_v1` DTO/SSE；CI 为该测试设置 `TAPEHUB_REQUIRE_SIBLING_CONTRACT=1`，本目录的离线环境未同步时直接失败，不以跳过冒充通过。
+测试全部使用 SDK 桩/假 Runtime，零外网、零真实凭据、零 `.env` 依赖。真实行情探针不属于测试门禁。`common/tests/test_contract_*.py` 对照 gateway 的 `contracts/adapter_v1/golden/` 夹具核对词表、标的规则、operation 全组合与 `adapter_v1` 线上编码，两侧测试互不启动对方进程。
 
-`adapter_v1` 生成制品只保存在 `gateway/contracts/adapter_v1/`，由 gateway 的 `tools/contractgen` 统一生成并随镜像发布，注册时 `manifest_digest` 必填。更新契约需在 `gateway/` 中运行生成命令，它同时产出本目录的 `zz_generated_models.py`；不得手改 `zz_generated_*` 或独立编写第二份协议清单；格式检查不覆盖这些生成文件。
+`adapter_v1` 生成制品只保存在 `gateway/contracts/adapter_v1/`，由 gateway 的 `tools/contractgen` 统一生成并随镜像发布，注册时 `manifest_digest` 必填。更新契约需在 `gateway/` 中运行生成命令，它同时产出本目录的 `zz_generated_models.py`；线上编码有意变更后，在本目录设置 `UPDATE_GOLDEN=1 pytest common/tests/test_contract_protocol.py` 更新由本目录负责的 `protocol_result.json`。不得手改 `zz_generated_*` 或独立编写第二份协议清单；格式检查不覆盖这些生成文件。
 
 本机单服务示例（在本目录执行；向网关注册时默认读取 `../gateway/contracts/adapter_v1/manifest.json`）：
 
