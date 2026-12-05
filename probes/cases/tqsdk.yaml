@@ -1,0 +1,278 @@
+# TqSdk 数据探针：合约/主连/加权指数可用性、复权生效性、逐周期历史深度、公共链路
+# 截断观察、快照与 SSE 流可用性，以及本机连接生命周期计时（connection）。
+#
+# chain 部分是目标 TapeHub 公共交付链路的黑盒验证：TqSdk 账户凭据只注入
+# tapehub-tqsdk-adapter 容器，探针本机运行 chain 不需要任何凭据。
+# connection 部分是探针本机的独立上游实验，需要本机的 TqSdk 账户
+# （TAPEHUB_PROBES_TQSDK_AUTH_USER / _PASSWORD）——它们只是本地执行前提，
+# 缺失时 connection case 跳过，chain 不受影响。
+#
+# TqApi 实例创建较慢，pacing 显著放宽。
+probe: tqsdk
+version: 1
+
+pacing:
+  call_interval_s: 3.0
+  timeout_s: 120
+  # 运行时段建议：盘中运行——盘后复权数据服务可能无响应，股票/ETF 的 qfq/hfq
+  # case 会挂满 timeout；复权生效性判定以盘中运行为准。凌晨时段 K 线亦不稳定。
+  #
+  # 最坏构成：availability 176 + quote_availability 32 + stream_availability 32
+  # + adjust_diff 18 case × 2 调 + history_depth 30 case × 最坏 16
+  # + limit_truncation 1 + connection 7 实例 × 2 调 = 771；预算 800 留余量
+  # （深度按目标 × 周期 × variant 全量展开，声明抽验命中时每条只需 1 调）
+  max_calls: 800
+
+targets:
+  contract:
+    # 铜 2706（现活）。标准代码统一大写，上游小写由 adapter 还原。
+    # 合约会到期：运行前按上期所挂牌信息核对，失败如实记录，
+    # 到期轮换为当时的现活合约（先做目录外直测，再改本文件）
+    instrument: CN-SHFE-CU2706
+    expires: 2027-06-30
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 30
+  contract@CN-CZCE:
+    # 甲醇 2701：标准码 4 位年月，adapter 还原为上游 3 位月码，本目标即还原链路复验
+    instrument: CN-CZCE-MA2701
+    expires: 2027-01-31
+    window: {start: 2026-07-01, end: 2026-12-31}
+    min_bars: 30
+  contract@CN-DCE:
+    # 大商所合约（豆粕）
+    instrument: CN-DCE-M2705
+    expires: 2027-05-31
+    window: {start: 2026-07-01, end: 2026-12-31}
+    min_bars: 30
+  contract@CN-INE:
+    # 上期能源合约（原油）
+    instrument: CN-INE-SC2706
+    expires: 2027-06-30
+    window: {start: 2026-07-01, end: 2026-12-31}
+    min_bars: 30
+  contract@CN-GFEX:
+    # 广期所合约（碳酸锂）
+    instrument: CN-GFEX-LC2706
+    expires: 2027-06-30
+    window: {start: 2026-07-01, end: 2026-12-31}
+    min_bars: 30
+  contract@CN-CFFEX:
+    # 中金所合约（沪深300 股指期货季月；挂牌晚，min_bars 取 20）
+    instrument: CN-CFFEX-IF2706
+    expires: 2027-06-30
+    window: {start: 2026-07-01, end: 2026-12-31}
+    min_bars: 20
+  continuous:
+    # 铜主连：存续性目标，承载期货族历史深度
+    instrument: CN-SHFE-CU
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  continuous@CN-CZCE:
+    # 甲醇主连
+    instrument: CN-CZCE-MA
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  continuous@CN-DCE:
+    # 豆粕主连
+    instrument: CN-DCE-M
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  continuous@CN-INE:
+    # 原油主连
+    instrument: CN-INE-SC
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  continuous@CN-GFEX:
+    # 碳酸锂主连
+    instrument: CN-GFEX-LC
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  continuous@CN-CFFEX:
+    # 沪深300 主连
+    instrument: CN-CFFEX-IF
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  weighted-index:
+    # 铜加权指数（与主连同品种）
+    instrument: CN-SHFE-CU
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  weighted-index@CN-CZCE:
+    # 甲醇加权指数
+    instrument: CN-CZCE-MA
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  weighted-index@CN-DCE:
+    # 豆粕加权指数
+    instrument: CN-DCE-M
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  weighted-index@CN-INE:
+    # 原油加权指数
+    instrument: CN-INE-SC
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  weighted-index@CN-GFEX:
+    # 碳酸锂加权指数
+    instrument: CN-GFEX-LC
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  weighted-index@CN-CFFEX:
+    # 沪深300 加权指数
+    instrument: CN-CFFEX-IF
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  stock:
+    # 云赛智联（老八股）：证券基准统一
+    instrument: CN-SSE-600602
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  stock@CN-SZSE:
+    # 平安银行：交易所限定追加目标。北交所不上 chain 目标
+    # （该上游不支持 BSE 前缀，属 Provider 专属事实，仅记录于此）
+    instrument: CN-SZSE-000001
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  index:
+    # 上证指数
+    instrument: CN-SSE-000001
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  index@CN-SZSE:
+    # 深证成指：交易所限定追加目标
+    instrument: CN-SZSE-399001
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  etf:
+    # 华夏上证 50ETF
+    instrument: CN-SSE-510050
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  etf@CN-SZSE:
+    # 易方达创业板 ETF：交易所限定追加目标
+    instrument: CN-SZSE-159915
+    window: {start: 2026-07-01, end: 2026-11-30}
+    min_bars: 60
+  etf-option:
+    # 50ETF 购 12 月（数字合约码）：与 ths/tushare 同码对照
+    instrument: CN-SSE-10011427
+    expires: 2026-12-23
+    window: {start: 2026-11-01, end: 2026-11-30}
+    min_bars: 3
+  etf-option@CN-SZSE:
+    # 沪深300ETF 购 12 月（数字合约码）：与 ths/tushare 同码对照
+    instrument: CN-SZSE-90008043
+    expires: 2026-12-23
+    window: {start: 2026-11-01, end: 2026-11-30}
+    min_bars: 3
+  index-option:
+    # 沪深300 期权：与 ths/tushare 同码对照；月度合约到期轮换
+    instrument: CN-CFFEX-IO2612C4000
+    expires: 2026-12-31
+    window: {start: 2026-11-01, end: 2026-11-30}
+    min_bars: 3
+  commodity-option@CN-SHFE:
+    # 铜期权（ATM 档）：与 ths/tushare 同码对照
+    instrument: CN-SHFE-CU2701C102000
+    expires: 2026-12-31
+    window: {start: 2026-11-01, end: 2026-11-30}
+    min_bars: 3
+  commodity-option@CN-INE:
+    # 原油期权：三家（ths/tqsdk/tushare）统一取 580
+    instrument: CN-INE-SC2701C580
+    expires: 2026-12-31
+    window: {start: 2026-11-01, end: 2026-11-30}
+    min_bars: 3
+  commodity-option@CN-DCE:
+    # 豆粕期权（ATM 档）：与 ths/tushare 同码对照
+    instrument: CN-DCE-M2701C3150
+    expires: 2026-12-31
+    window: {start: 2026-11-01, end: 2026-11-30}
+    min_bars: 3
+  commodity-option@CN-CZCE:
+    # 甲醇期权：与 ths/tushare 同码对照
+    instrument: CN-CZCE-MA2701C3200
+    expires: 2026-12-31
+    window: {start: 2026-11-01, end: 2026-11-30}
+    min_bars: 3
+  commodity-option@CN-GFEX:
+    # 碳酸锂期权：三家（ths/tqsdk/tushare）统一取 93000
+    instrument: CN-GFEX-LC2701C93000
+    expires: 2026-12-31
+    window: {start: 2026-11-01, end: 2026-11-30}
+    min_bars: 3
+
+chain:
+  include_declared: true
+  skip: []
+  # ⚠ 目录声明 tqsdk 的 quotes 交付包含 sse，因此每个快照目标同时展开一条
+  #   stream_availability case；若目标部署以 per_request 回滚模式运行 adapter，
+  #   这些 case 会如实 failed（该模式不支持流）。
+  adjust_diff:
+    # 股票/ETF 的前/后复权序列应与不复权存在差异（分红除权期）。
+    # 窗口须与各目标各周期的序列基点之间跨过至少一个除权事件
+    targets: [stock, stock@CN-SZSE, etf]
+    window: {start: 2025-01-01, end: 2026-11-30}
+    pairs: [[none, qfq], [none, hfq]]
+    fields: [close]
+  # 合约与期权类目标不承载资产类历史深度。分钟族一并探测，用于测量各类资产的滚动
+  # 保留深度；目录声明为 retention_days，按「今天 − 保留天数」做声明抽验。
+  # era 5 年 + 网格月粒度二分：最坏 6 纪元 + ~6 网格调 = 12 ≤ 16
+  history_depth:
+    targets: [continuous, stock, index, etf, weighted-index]
+    earliest: 2000-01-01
+    era_step_years: 5
+    max_calls: 16
+    intervals: [P1D, PT1M, PT5M, PT15M, PT30M, PT1H]
+  # 公共链路截断观察：主连 40 年窗口。只描述 count / partial / 窗口覆盖，
+  # 不从聚合响应反推上游单次请求上限
+  limit_truncation:
+    targets: [continuous]
+    interval: P1D
+    max_range: P40Y
+
+connection:
+  # ── 本机连接生命周期实验（需要探针本机的 TqSdk 账户，与 chain 无关）──
+  # 凭据只经环境变量注入（$ctor 构造认证对象）；close 必填，所有路径都会释放
+  - id: tqsdk-connect-latency
+    purpose: 建连 + 鉴权 + 首数据耗时，单实例 3 轮重复计时
+    requires:
+      extras: [tqsdk]
+      env: [TAPEHUB_PROBES_TQSDK_AUTH_USER, TAPEHUB_PROBES_TQSDK_AUTH_PASSWORD]
+    module: tqsdk
+    client:
+      attr: TqApi
+      kwargs:
+        auth:
+          $ctor:
+            attr: TqAuth
+            kwargs:
+              user_name: "$TAPEHUB_PROBES_TQSDK_AUTH_USER"
+              password: "$TAPEHUB_PROBES_TQSDK_AUTH_PASSWORD"
+        disable_print: true
+    first_call: {method: get_kline_serial, kwargs: {symbol: "SHFE.cu2706", duration_seconds: 86400, data_length: 2}}
+    close: {method: close}
+    rounds: 3
+  - id: tqsdk-concurrent-instances-4
+    purpose: 并发 4 实例同时创建 + 首数据 + 释放，验证账户并发连接上限
+    requires:
+      extras: [tqsdk]
+      env: [TAPEHUB_PROBES_TQSDK_AUTH_USER, TAPEHUB_PROBES_TQSDK_AUTH_PASSWORD]
+    module: tqsdk
+    client:
+      attr: TqApi
+      kwargs:
+        auth:
+          $ctor:
+            attr: TqAuth
+            kwargs:
+              user_name: "$TAPEHUB_PROBES_TQSDK_AUTH_USER"
+              password: "$TAPEHUB_PROBES_TQSDK_AUTH_PASSWORD"
+        disable_print: true
+    first_call: {method: get_kline_serial, kwargs: {symbol: "SHFE.cu2706", duration_seconds: 86400, data_length: 2}}
+    close: {method: close}
+    rounds: 1
+    concurrent: 4
+
+raw: []
+notes: 探针框架规范见 docs/probes.md；结论回填由人工确认后单独提交，探针不自动修改任何 manifest。

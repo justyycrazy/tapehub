@@ -1,0 +1,69 @@
+# Tiingo（tiingo）能力声明与内部操作映射。
+# 映射细则与上游行为见 docs/providers/tiingo.md。
+# 官方文档：
+#   https://www.tiingo.com/documentation/general/connecting
+#   https://www.tiingo.com/documentation/crypto
+#   https://www.tiingo.com/documentation/forex
+#   https://www.tiingo.com/documentation/websockets/crypto
+#   https://www.tiingo.com/documentation/websockets/forex
+provider: tiingo
+default_variant: tiingo
+
+capabilities:
+  # 外汇（聚合 top-of-book 报价）：仅 OHLC，无 volume/成交额
+  - data_type: bars
+    markets: [GLOBAL]
+    asset_types: [forex]
+    delivery: [rest]
+    variants: [tiingo]
+    intervals:
+      - {code: PT1H, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT4H, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: P1D, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close]
+
+  # 加密货币（聚合对）：volume 有值（base 币计）
+  - data_type: bars
+    markets: [GLOBAL]
+    asset_types: [crypto]
+    delivery: [rest]
+    variants: [tiingo]
+    intervals:
+      - {code: PT1H, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT4H, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: P1D, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume]
+
+  # 实时快照与快照流（WS 订阅缓存，快照与 SSE 同源）：无周期/复权维度，显式空
+  - data_type: quotes
+    markets: [GLOBAL]
+    asset_types: [forex, crypto]
+    delivery: [rest, sse]
+    variants: [tiingo]
+    intervals: []
+    adjustments: []
+    fields: [timestamp, last_price, bid_price1, ask_price1, bid_volume1, ask_volume1]
+
+operations:
+  # 外汇历史K线：显式枚举全部声明组合，同一上游端点 GET /tiingo/fx/<ticker>/prices
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: PT1H, adjust: none, variant: tiingo}
+    operation: fx_prices
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: PT4H, adjust: none, variant: tiingo}
+    operation: fx_prices
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: P1D, adjust: none, variant: tiingo}
+    operation: fx_prices
+  # 加密货币历史K线：GET /tiingo/crypto/prices
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: PT1H, adjust: none, variant: tiingo}
+    operation: crypto_prices
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: PT4H, adjust: none, variant: tiingo}
+    operation: crypto_prices
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: P1D, adjust: none, variant: tiingo}
+    operation: crypto_prices
+  # 实时快照：外汇/加密货币走各自 WS 端点（runtime 分流）；
+  # 周期/复权对快照无意义，显式声明 null（只与无该维度的 quote 查询匹配）
+  - match: {data_type: quotes, market: GLOBAL, asset_type: forex, interval: null, adjust: null, variant: tiingo}
+    operation: quote
+  - match: {data_type: quotes, market: GLOBAL, asset_type: crypto, interval: null, adjust: null, variant: tiingo}
+    operation: quote

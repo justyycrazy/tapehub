@@ -1,0 +1,34 @@
+# 所有镜像都以仓库根目录为构建上下文，由各自的 Dockerfile 显式 COPY 所需目录。
+# 本文件只用于缩小上下文；镜像内容由 Dockerfile 的 COPY 决定。
+
+# 版本库、本机配置与凭据
+.git
+.github
+.zcode
+.env
+.env.*
+**/.env
+**/.env.*
+secrets
+*.pem
+*.log
+
+# probes 不参与任何镜像
+probes
+
+# 各组件的本地环境、缓存、测试与文档
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/tests
+**/*_test.go
+**/docs
+
+# Go 本地构建产物与网关镜像不需要的工具目录（adapter 镜像仍需 gateway/contracts）
+gateway/bin
+gateway/coverage.out
+gateway/tapehub
+gateway/tapehub.exe
+gateway/tools

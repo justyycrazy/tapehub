@@ -1,0 +1,198 @@
+# AkShare 数据探针：三数据源（eastmoney/sina/tencent）可用性与同标的一致性、
+# CN 证券逐所复验（SZSE/BSE）、HK/US 证券、CN 期货六所、
+# 复权生效性、证券类历史深度，及北交所收录监测（负闸门）。
+#
+# chain 部分是目标 TapeHub 公共交付链路的黑盒验证：AkShare 无上游凭据，
+# 探针本机同样不需要任何凭据。当前目录只声明 bars，不展开 quote / stream case。
+#
+# ⚠ 东方财富 push2 对高频断连限流：首次约 5 分钟恢复，反复触发需 40 分钟以上
+# 封禁期内每轮失败调用都会延长封禁（越试越封）。
+# 重试规程：数小时零调用长冷却 → 单次预检 → 通过后立即启动探针；若仍秒封，
+# 拉大 call_interval_s 或更换网络出口。新浪/腾讯源不受东财限流影响。
+probe: akshare
+version: 1
+
+pacing:
+  call_interval_s: 5.0
+  timeout_s: 60
+  # 最坏构成：availability 103 + adjust_diff 24（4 目标 × P1D，合计 3 variant 组合
+  # × 2 pair × 2 调）+ history_depth 12 case × 最坏 24 + variant_consistency 2 case
+  # × 3 调 + raw 1 调 = 422；预算 480 留余量
+  # （声明抽验命中时深度 case 只需 1 调，典型约 180）
+  max_calls: 480
+
+targets:
+  stock:
+    instrument: CN-SSE-600602
+    # 云赛智联（原真空电子，1990-12-19 上市老八股）：证券基准统一
+    window: {start: 2025-01-01, end: 2025-12-31}
+    # 跨周期下限（日 ≈243 / 周 ≈53 / 月 ≈12 根），只用于拦截空结果
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  stock@CN-SZSE:
+    instrument: CN-SZSE-000001
+    # 平安银行：交易所限定追加目标，三数据源共用
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  stock@CN-BSE:
+    instrument: CN-BSE-920000
+    # 北交所个股（920 段）：东财/新浪支持，腾讯变体的支持性由 raw 用例
+    # bse-tencent-fingerprint 持续监测
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  index:
+    # 不设 required_fields：新浪/腾讯指数变体的字段集少于东财（无 amount）
+    instrument: CN-SSE-000001
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+  index@CN-SZSE:
+    instrument: CN-SZSE-399001
+    # 深证成指：交易所限定追加目标
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+  index@CN-BSE:
+    instrument: CN-BSE-899050
+    # 北证 50：仅东财变体接受 BSE 指数，新浪/腾讯变体由在线目录 exchanges 过滤
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+  etf:
+    instrument: CN-SSE-510050
+    # 华夏上证 50ETF
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  etf@CN-SZSE:
+    instrument: CN-SZSE-159915
+    # 易方达创业板 ETF：交易所限定追加目标
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  stock@HK:
+    instrument: HK-HKEX-00002
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]   # amount 币种/单位待核实，不预设必填
+  stock@US:
+    instrument: US-NYSE-GE
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  contract:
+    # 铜期货合约（现活）。合约会到期：运行前按上期所挂牌信息核对，失败如实记录，
+    # 到期轮换为当时的现活合约（先做目录外直测，再改本文件）
+    instrument: CN-SHFE-CU2706
+    expires: 2027-06-30
+    window: {start: 2026-07-01, end: 2026-12-31}
+    min_bars: 20
+  contract@CN-CZCE:
+    # 甲醇 2701：标准代码统一 4 位年月
+    instrument: CN-CZCE-MA2701
+    expires: 2027-01-31
+    window: {start: 2026-07-01, end: 2026-12-31}
+    min_bars: 20
+  contract@CN-DCE:
+    # 大商所合约（豆粕）
+    instrument: CN-DCE-M2705
+    expires: 2027-05-31
+    window: {start: 2026-07-01, end: 2026-12-31}
+    min_bars: 20
+  contract@CN-INE:
+    # 上期能源合约（原油）
+    instrument: CN-INE-SC2706
+    expires: 2027-06-30
+    window: {start: 2026-07-01, end: 2026-12-31}
+    min_bars: 20
+  contract@CN-GFEX:
+    # 广期所合约（碳酸锂）
+    instrument: CN-GFEX-LC2706
+    expires: 2027-06-30
+    window: {start: 2026-07-01, end: 2026-12-31}
+    min_bars: 20
+  contract@CN-CFFEX:
+    # 中金所合约（沪深300 股指期货季月）
+    instrument: CN-CFFEX-IF2706
+    expires: 2027-06-30
+    window: {start: 2026-07-01, end: 2026-12-31}
+    min_bars: 20
+  continuous:
+    # 铜主连：存续性目标
+    instrument: CN-SHFE-CU
+    window: {start: 2025-01-01, end: 2025-06-30}
+    min_bars: 60
+  continuous@CN-CZCE:
+    # 甲醇主连
+    instrument: CN-CZCE-MA
+    window: {start: 2025-01-01, end: 2025-06-30}
+    min_bars: 60
+  continuous@CN-DCE:
+    # 豆粕主连
+    instrument: CN-DCE-M
+    window: {start: 2025-01-01, end: 2025-06-30}
+    min_bars: 60
+  continuous@CN-INE:
+    # 原油主连
+    instrument: CN-INE-SC
+    window: {start: 2025-01-01, end: 2025-06-30}
+    min_bars: 60
+  continuous@CN-GFEX:
+    # 碳酸锂主连
+    instrument: CN-GFEX-LC
+    window: {start: 2025-01-01, end: 2025-06-30}
+    min_bars: 60
+  continuous@CN-CFFEX:
+    # 沪深300 主连
+    instrument: CN-CFFEX-IF
+    window: {start: 2025-01-01, end: 2025-06-30}
+    min_bars: 60
+
+chain:
+  include_declared: true
+  # 变体与交易所的窄能力由在线目录 exchanges 直接过滤，无需手工维护 skip。
+  skip: []
+  adjust_diff:
+    # 周/月线与日线同端点同复权参数，收敛到 P1D 控制预算
+    targets: [stock, etf, stock@HK, stock@US]
+    intervals: [P1D]
+    window: {start: 2024-06-01, end: 2024-08-31}   # 分红除权高发窗口
+    pairs: [[none, qfq], [none, hfq]]
+    fields: [close]
+  # 合约类有时限标的不入列——深度是资产类级结论，由存续性目标承载。
+  # earliest 1930-01-01：HK/US 库底可能深于 1991，避免下限触底误报。
+  # 周/月线与日线同端点同数据区间，收敛到 P1D 控制预算。
+  # 历史深度只探测基准目标：深度是资产类级结论
+  history_depth:
+    targets: [stock, stock@CN-BSE, index, etf, continuous, stock@HK, stock@US]
+    intervals: [P1D]
+    earliest: 1930-01-01
+    era_step_years: 10
+    max_calls: 24
+  variant_consistency:
+    # 跨源只比较不复权的收盘价和成交量；各源复权基准不同，qfq/hfq 由 adjust_diff 独立验证。
+    # 只有日线由三个数据源共同声明，显式收敛到 P1D（周/月线仅东财单源，无可比）
+    # 个股成交量每轮必判存疑，属预期：东财、腾讯按整手计（100 的整数倍），新浪精确到股，相差不超过 50 股；收盘价与指数不受影响。
+    targets: [stock, index]
+    window: {start: 2025-06-01, end: 2025-12-31}
+    intervals: [P1D]
+    adjust: none
+    fields: [close, volume]
+    tolerance: 0.01      # 指数新浪源多一位小数（±0.005）属表示层精度差，不是口径不一致
+
+raw:
+  # ── 北交所个股在腾讯 A 股接口的支持性负闸门（仅观察不判定）──
+  # 调用成功返回数据（期望命中）即说明腾讯接口支持该标的；错误/异常则留档指纹。
+  # extras 是探针本机的执行前提，与 chain 是否可运行无关。
+  - id: bse-tencent-fingerprint
+    purpose: >-
+      北交所个股（920000）在腾讯 A 股接口的支持性负闸门（观察不判定）：
+      bj 前缀符号直测，行数即支持证据；调用成功返回数据说明该接口支持此标的
+    requires:
+      extras: [akshare]
+    assert: false
+    module: akshare
+    call:
+      - {module_func: stock_zh_a_hist_tx, kwargs: {symbol: "bj920000", start_date: "20251101", end_date: "20251112", adjust: ""}}
+    expect: {status: ok, min_rows: 0}
+
+notes: 探针框架规范见 docs/probes.md；结论回填由人工确认后单独提交，探针不自动修改任何 manifest。

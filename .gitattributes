@@ -1,2 +1,2 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# 全仓库文本文件统一 LF：契约制品（contractgen -check）与跨语言夹具按字节比对，行尾不能随检出平台变化。
+* text=auto eol=lf

@@ -1,0 +1,206 @@
+# API 与数据约定
+
+本文是 TapeHub 对外 API 与跨 Provider 数据约定的唯一出处。运行配置见 [operations.md](operations.md)，各上游映射见 [providers/](providers/)。
+
+## 健康检查
+
+```http
+GET /health
+```
+
+返回 HTTP 200，不鉴权、不访问上游：
+
+```json
+{
+  "status": "ok",
+  "service": "tapehub",
+  "version": "0.2.0",
+  "api_version": "v1",
+  "timestamp": "2026-01-01T00:00:00+08:00"
+}
+```
+
+## 认证与限流
+
+`TAPEHUB_API_KEYS` 留空时公共业务端点无入站鉴权；配置 JSON 数组后，公共业务端点要求 `X-Api-Key` 命中白名单，失败返回 401 `UNAUTHORIZED`。数组元素必须是非空白且不重复的字符串，`null`、空元素和重复元素均在启动时拒绝。`/health` 始终豁免；`/internal/v1/adapters/register|heartbeat|unregister` 属于内部协议，使用独立的 `X-Adapter-Token`，不复用公共 API Key 或客户端限流。
+
+`TAPEHUB_CLIENT_RATE_LIMIT_PER_MINUTE` 大于 0 时启用每身份 60 秒固定窗口限流。身份为命中的 API Key，未配置白名单时为 anonymous；超限返回 429 `CLIENT_RATE_LIMITED` 和 `Retry-After`。`/health` 豁免。
+
+未知路径与方法不匹配同样返回统一错误包络：鉴权开启时未知路径先做鉴权（无有效 key 返回 401），通过后返回 404 `NOT_FOUND`；已知路径但方法不匹配返回 405 `METHOD_NOT_ALLOWED` 并携带 `Allow: GET`。已知路径带多余尾斜杠同样 404；双斜杠等非规范路径仍由 mux 重定向清洗。
+
+## 能力目录
+
+```http
+GET /v1/capabilities?asset_type=stock&interval=P1D
+GET /v1/providers/ths/capabilities
+```
+
+只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。直连 Provider 缺凭据时 `enabled=false`，`runtime_status=unknown`。AkShare/Baostock/TqSdk 由 adapter 注册与心跳租约动态决定：未注册为 `enabled=false`、`runtime_status=unregistered`，租约有效为 `enabled=true`、`runtime_status=ready`，超时为 `enabled=false`、`runtime_status=expired`；override=true 不能绕过租约。远程 Provider 的 `runtime_status` 只表示注册与租约状态，不表示 SDK 或上游会话健康；TqSdk 退避、重建和 FATAL 期间仍可能显示 `ready`，实际请求错误与 `retry_after` 才是该阶段的可重试依据。quotes capability 的 `delivery` 同时声明公共交付形式：支持快照流的 Provider 包含 `rest` 与 `sse`，声明 `sse` 必须具有对应流实现。capability `fields` 仅包含标准输出字段，Provider 特有的 `extensions` 白名单独立维护。catalog v1 的 capability 可选声明 `exchanges: {MARKET: [...]}` 收窄指定市场的交易所范围；未声明时继承 `instrument_rules.yaml` 的公共命名空间，auto 与显式请求都在执行前应用该约束。远程 Provider 另有 `contract_status`：`verified` 表示注册 digest 与 Gateway manifest 一致，`unverified` 表示缺失 digest，`mismatch` 表示不一致；缺失或不匹配均不能执行。
+
+## 历史 K 线
+
+```http
+GET /v1/market/bars?provider=ths&asset_type=stock&instrument=CN-SSE-600000&interval=P1D&start=2026-01-01T00:00:00+08:00&end=2026-01-31T00:00:00+08:00&offset=0&limit=100
+```
+
+参数：`provider`（默认 auto）、`asset_type`/`instrument`/`interval`/`start`/`end` 必填，`adjust`/`variant` 可选，`offset` 默认 0，`limit` 默认 500。
+
+```json
+{
+  "data": {
+    "instrument": "CN-SSE-600000",
+    "asset_type": "stock",
+    "interval": "P1D",
+    "bars": [{
+      "timestamp": "2026-01-05T00:00:00+08:00",
+      "open": 10.0, "high": 10.1, "low": 9.9, "close": 10.05,
+      "volume": 1000000.0, "amount": 10050000.0,
+      "extensions": null
+    }]
+  },
+  "meta": {
+    "request_id": "req_...",
+    "provider": "ths",
+    "variant": "ths",
+    "source_time": null,
+    "received_at": "2026-01-01T00:00:00+08:00",
+    "offset": 0, "limit": 100, "count": 20, "partial": false
+  },
+  "warnings": []
+}
+```
+
+结果按 timestamp 升序后切片；`partial=true` 表示已识别或达到上游上限的疑似截断，同时返回 warning。不返回 total。
+
+## 实时快照
+
+```http
+GET /v1/market/quotes?provider=futunn&asset_type=stock&instrument=US-NASDAQ-AAPL
+```
+
+参数只有 `provider`、`asset_type`、`instrument`、`variant`。快照无 interval、adjust、时间范围或分页。THS/Futu/AlphaFeed/TickFlow 是无状态 REST 单次调用；Tushare/AkShare/Baostock 未声明快照能力；Tiingo 与 Twelve Data 使用 WS 订阅缓存，TqSdk shared 模式由 Python adapter 使用共享订阅 Runtime，三者的快照均与 SSE 流同源。冷订阅首包超时均返回 408 `QUOTE_NOT_READY`；TqSdk `per_request` 回滚模式不支持流。
+
+响应 `data` 包含 instrument、asset_type、quote；`meta` 包含 request_id、实际 provider/variant 和 received_at。五档盘口无数据时为 null，不编造。
+
+## 实时快照流（SSE）
+
+```http
+GET /v1/market/quotes/stream?provider=tiingo&asset_type=forex&instrument=GLOBAL-OTC-EURUSD
+Accept: text/event-stream
+```
+
+Tiingo 与 Twelve Data 支持 GLOBAL forex/crypto；TqSdk shared 模式支持 CN contract/continuous/weighted-index/stock/index/etf 及三类期权。其余 Provider 返回 422 `UNSUPPORTED_CAPABILITY`。`provider=auto` 时 GLOBAL forex/crypto 按回退链命中 Twelve Data，Tiingo 需显式指定；TqSdk 居首的 CN 期货、主连、加权指数和三类期权可直接命中 TqSdk。CN stock/index/etf 可显式指定 TqSdk，auto 路由不因流能力重排。参数与快照一致。每帧为 `event:` + `data:` JSON + 空行：
+
+| event | data | 语义 |
+| --- | --- | --- |
+| status | `{status,instrument,asset_type,provider,reason}` | `subscribed`（首个业务事件及恢复确认）、`upstream_disconnected`（过渡态）、`recycling`（TqSdk 代际重建）、`idle_unsubscribed`（终态）、`stream_closed`（终态，可含 reason） |
+| quote | `{instrument,asset_type,quote,provider,variant,received_at}` | 与快照同构 |
+| heartbeat | `{type,request_id,ts}` | 空闲保活，含冷订阅等待期 |
+
+`stream_closed` 是最后一个业务帧，reason 为受控枚举：`provider_disabled`、`subscription_failed`、`reconnect_exhausted`、`server_shutdown`、`quote_not_ready`、`upstream_error`。客户端收到 `stream_closed` 或 `idle_unsubscribed` 后应按终结处理，不应把过渡态 `upstream_disconnected` 当成 Provider 已禁用或订阅已失败；正常响应体 EOF 仍用于确认连接结束。
+
+通用语义：冷流首个 `subscribed` 默认最多等待 30 秒（`TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS`），超时以 `stream_closed/quote_not_ready` 结束，心跳不延长该期限；首个 `subscribed` 之后该期限失效。默认 15 秒心跳、300 秒无行情后本地退订、最多 8 客户端；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。上游软订阅上限错误的 details 只返回 `active_count`，不暴露其他客户端的 symbol 列表。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
+
+TqSdk 还有 adapter ↔ gateway 内部 SSE 跳：TqApi 代际重建通过 `recycling → subscribed` 恢复，gateway 与 adapter 连接断开则发 `upstream_disconnected`，退避重连后重新收到 `subscribed`。adapter 内部 heartbeat 只作连接保活，不透传也不重置公共空闲计时；60 秒订阅 linger 仅由 adapter 管理。首次未缓存的不存在合约可能在 HTTP 200 后以 `stream_closed/subscription_failed` 结束；已命中负缓存时则在响应头前直接返回 422 `INVALID_REQUEST` JSON。无存活代际的 non-existent 退避期间，新 TqSdk K 线、REST 快照和流均在入口立即返回 429 `CONCURRENCY_LIMIT`（reason=`recycling_backoff`），不会排队、自动等待或耗尽首状态超时；其他代际重建期间的 K 线仍为有界等待。
+
+## 标的解析
+
+```http
+GET /v1/instruments/resolve?q=000001&asset_type=index
+GET /v1/instruments/resolve?q=AAPL&exchange=NASDAQ
+GET /v1/instruments/resolve?q=CU
+GET /v1/instruments/resolve?q=CU2701
+```
+
+`q` 必填，`asset_type`/`exchange` 可选。响应恒为 200（含空候选），多候选时 `ambiguous=true`。规则：
+
+- 标准代码：大写归一回显并标记可确定的 asset_type；US/HK 为 `stock`，CN 六位证券代码按代码段标记，GLOBAL 按下方 Forex/Crypto 规则校验并标记。所有标准候选还必须通过 `standard_instruments` 组合及符号校验；无法确定合法 asset_type 时返回空候选。
+- 六位 CN 证券代码：按 6/5/159/0/3/399/4/899/8/92 等代码段生成候选；`000xxx` 为上证指数/深证个股双候选，`159xxx` 为深交所 ETF，`899xxx` 为北交所指数。
+- CN 衍生品标准代码：1~2 位字母为 `continuous`（可显式传 `weighted-index` 区分），1~2 位字母加两位年份和两位月份为 `contract`，月份只允许 `01~12`。contract/continuous/weighted-index 必须命中 `configs/instrument_rules.yaml` 的品种表且交易所一致，未收录或不匹配均返回空候选；两位年份不用于判断合约是否挂牌或过期。
+- 裸 CN 期货代码：已收录品种可生成主连和合约候选，如 `CU` → `CN-SHFE-CU`（continuous）、`CU2701` → `CN-SHFE-CU2701`（contract）；主连可显式传 `asset_type=weighted-index`。未收录品种不生成候选，月份约束与标准代码相同。
+- CN 期权标准代码：品种和月份后加 C/P 和多位行权价。商品期权复用 `cn_futures.products` 校验品种归属；期权专属品种（当前为 IO/MO/HO）使用 `cn_options.products`。品种必须已收录且交易所一致，再由 `standard_instruments` 中该交易所声明的期权类型区分 `commodity-option` 与 `index-option`，未收录或不匹配均返回空候选。SSE 1 开头、SZSE 9 开头的八位数字为 `etf-option`。这些规则不证明实际期权合约存在，也不生成裸期权候选。
+- 1~5 位数字：港股补零至五位，asset_type 为 `stock`。
+- 美股只经显式入口生成：完整 US 标准码直接回显（symbol 为 1~5 位字母，可带单字母 class-share 后缀，如 `BRK.B`）；`AAPL.US` 生成 NYSE/NASDAQ/CBOE 三候选；裸 ticker 仅在 `exchange=NYSE/NASDAQ/CBOE` 时生成该交易所的单候选，如 `AAPL&exchange=NASDAQ`。无美国交易所参数的裸 `AAPL`、`BRK.B` 不生成美股候选；单独传 `asset_type=stock` 或 `exchange=AMEX/OTC/IEX` 不开启裸 ticker 解析，AMEX/OTC/IEX 完整标准码也因不在 `standard_instruments` 中而返回空候选。
+- Forex/Crypto 的识别正则、候选市场/交易所/资产类型均由 `configs/instrument_rules.yaml` 声明，裸代码和标准代码共用同一套配置，如 `USDJPY` → `GLOBAL-OTC-USDJPY`、`BTCUSD` → `GLOBAL-CRYPTO-BTCUSD`、`1000SHIBUSD` → `GLOBAL-CRYPTO-1000SHIBUSD`；币种约束见下方请求规范。
+- 同一裸代码同时符合多类规则时生成多候选，可用 asset_type/exchange 收窄；例如 `AUDUSD` 同时符合 Forex 与 Crypto 的结构规则。
+- 支持 `600000.SH`、`sh600000` 等常见前后缀。
+
+解析只做格式推导、清单归属检查和候选类型标注，不验证标的存在；行情请求仍须显式携带 asset_type。合法月份不证明具体合约已经挂牌或仍然有效，品种清单也不代表任一 Provider 的支持范围。品种清单、月份检查和货币对识别配置同时用于本接口与 bars/quotes/stream 的标准码入口校验；Provider 的能力与映射白名单仍独立生效，组合合法不代表任一 Provider 都支持。
+
+## 请求规范
+
+### instrument
+
+格式 `{market}-{exchange}-{symbol}`，大小写不敏感，响应统一大写，如 `CN-SSE-600000`、`US-NASDAQ-AAPL`、`GLOBAL-OTC-EURUSD`。不接受裸代码或点分三段。
+
+三段结构以外的统一编码语义均以 `configs/instrument_rules.yaml` 为唯一事实来源，Domain 不维护市场、交易所或品种白名单。resolve 和三条行情入口按 `standard_instruments` 验证 market + exchange + asset_type 组合；Forex/Crypto 组合由各自配置段声明。CN 六位证券代码同时按号段复核交易所与资产类型，CN 期货复核品种、交易所和月份，期权及货币对复核各自符号规则。验证失败返回 422 `INVALID_REQUEST`，不会进入 Provider 路由或调用。组合合法不等于具体标的存在，也不等于任一 Provider 支持。
+
+Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex symbol 为无 `/` 的六字母组合，前 3 位为 base、后 3 位为 quote；二者必须不同，且均属于 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF`，如 `GLOBAL-OTC-AUDUSD`。默认 Crypto symbol 为非空字母或数字 base 加 `USD`，如 `GLOBAL-CRYPTO-BTCUSD`、`GLOBAL-CRYPTO-1000SHIBUSD`。base/quote 由 YAML 正则的命名捕获组提取并传递给 Provider，不在代码中另设拆码规则。默认规则下 symbol 不含 `/`，Crypto quote 只允许 `USD`；Provider 可使用更窄的独立白名单。品种段总长仍不得超过 32 字符。
+
+公共接口可用的 market/exchange 以 `standard_instruments` 为准：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/GFEX/CFFEX）、HK（HKEX）、US（NYSE/NASDAQ/CBOE）、GLOBAL（OTC/CRYPTO）。CN 的 CSI 与 US 的 AMEX/OTC/IEX 不声明任何合法资产组合，三段结构可解析也会被统一验证拒绝。Provider 接入范围可以是更窄子集，由其能力/映射白名单拒绝。
+
+`commodity-option` 仅 SHFE/INE/DCE/CZCE/GFEX，`index-option` 仅 CFFEX，`etf-option` 仅 SSE/SZSE。结构期权 symbol 为 `{品种}{YYMM}{C/P}{行权价}`，如 `CU2701C102000`；带连字符的写法与 CZCE 三位月码不合法。`contract` × CZCE 必须四位年月，如 `CN-CZCE-MA2701`，由 THS 适配器还原上游三位月码。
+
+### asset_type
+
+必填，不根据代码推断。合法值：`stock`、`index`、`etf`、`contract`、`continuous`、`weighted-index`、`commodity-option`、`index-option`、`etf-option`、`forex`、`crypto`。合法标准类型不等于任一 Provider 都支持。
+
+### variant
+
+当前除 AkShare 外均为单数据源体系，variant 与 Provider 同名：`ths`、`futunn`、`tiingo`、`alphafeed`、`tickflow`、`tushare`、`twelvedata`、`baostock`、`tqsdk`。AkShare 支持 `eastmoney`、`sina`、`tencent`，证券/ETF 默认 eastmoney，期货合约与主连默认 sina。合法 variant 集合由各 Provider manifest 汇总生成，以能力目录为准。缺省时使用 manifest 的按资产默认 variant，响应 meta 回显；显式 variant 严格匹配，不静默降级。
+
+### adjust
+
+合法值为 `none`、`qfq`、`hfq`。缺省时 stock/ETF 为 `qfq`，其他资产为 `none`。实际支持子集以能力目录为准，例如 THS ETF 只有 qfq，Tiingo 只有 none。
+
+### interval
+
+使用单分量 ISO 8601 Duration，如 `PT1S`、`PT1M`、`PT1H`、`P1D`、`P1W`、`P1M`。各分量上限：秒与分钟 60、小时 24、日 31、周 4、月 1。`PT1M` 与 `P1M` 不同，`PT1H` 与 `PT60M` 是不同代码；不支持组合周期、P1Y 或超过月线的声明。各 Provider 只接受自身 manifest 声明的子集。
+
+### 时间、时区与分页
+
+- start/end 是闭区间 `[start,end]`，start 必须早于 end。
+- 必须是携带时区偏移的 ISO datetime；纯日期和裸时间拒绝。
+- 服务和全市场行情时间统一北京时间 `+08:00`，适配器负责上游时区转换。
+- 证券 stock/index/etf 的 P1D/P1W/P1M 使用交易日周期键：保留上游交易日，公共 timestamp 统一为该日北京时间 00:00，不是盘中成交时刻；外汇、期货及分钟族仍按各自上游时间口径转换。
+- 上游只按日期过滤时，标准化后再次做闭区间复核；因此美股 end 当日 00:00 能包含该交易日日线。
+- offset ≥ 0，limit ≥ 1 且不超过 `TAPEHUB_MAX_LIMIT`；统一在内存分页，不落盘。
+
+## 数值与扩展字段
+
+价格原值按各 Provider 文档透出；股票 volume 单位为股，amount 为对应市场原币成交额，不做汇率换算。缺失、NaN、Inf 统一为 JSON `null`，不用 0 冒充。Provider 特有字段只经 `extensions` 白名单：THS/AlphaFeed/TickFlow/Tushare/AkShare/Baostock/TqSdk 按能力带出前收盘、涨跌幅、持仓量等白名单字段，Tiingo/Twelve Data bars 无扩展字段；逐家白名单见 [providers/](providers/) 文档。Python adapter 不透传原始 DataFrame 或未白名单字段。
+
+## 错误处理
+
+```json
+{
+  "error": {
+    "code": "UNSUPPORTED_CAPABILITY",
+    "message": "Requested capability is not supported by the provider.",
+    "request_id": "req_...",
+    "details": {}
+  }
+}
+```
+
+| 错误码 | HTTP | 含义 |
+| --- | --- | --- |
+| INVALID_REQUEST | 422 | 参数或标准代码校验失败 |
+| UNAUTHORIZED | 401 | 入站 API Key 缺失/错误 |
+| PROVIDER_NOT_FOUND | 404 | Provider 不存在 |
+| PROVIDER_DISABLED | 409 | Provider 被禁用、凭据不完整，或远程 adapter 未注册/租约过期（details.reason 区分后两者） |
+| PROVIDER_NOT_IMPLEMENTED | 501 | 显式启用后运行前提仍缺失，如私钥不可读 |
+| UNSUPPORTED_CAPABILITY | 422 | 能力/operation/流不支持 |
+| NO_PROVIDER_AVAILABLE | 409 | auto 无可用候选 |
+| UPSTREAM_TIMEOUT | 504 | 上游整体超时 |
+| UPSTREAM_RATE_LIMITED | 429 | 上游限频 |
+| UPSTREAM_ERROR | 502 | 上游其他错误或契约违背 |
+| QUOTE_NOT_READY | 408 | Tiingo/Twelve Data/TqSdk 冷订阅首包未就绪 |
+| CONCURRENCY_LIMIT | 429 | 网关侧在飞上游调用达到上限（可按 Provider 分组），或 Python adapter/TqSdk Runtime 侧在飞请求达到上限 |
+| STREAM_LIMIT_REACHED | 429 | SSE 客户端达到上限 |
+| CLIENT_RATE_LIMITED | 429 | 入站固定窗口限流 |
+| UPSTREAM_SUBSCRIPTION_LIMIT | 429 | Tiingo/Twelve Data 并发订阅 symbol 达到软上限 |
+| NOT_FOUND | 404 | 未知路径 |
+| METHOD_NOT_ALLOWED | 405 | 已知路径但方法不匹配，响应携带 `Allow: GET` |
+
+SDK/上游原始异常和凭据不穿透 API。`details.retry_after` 存在时为有限、非负的数值秒数，表示本地建议的最早重试间隔，不保证上游届时恢复；上游未提供可靠恢复时间时不伪造该字段。
