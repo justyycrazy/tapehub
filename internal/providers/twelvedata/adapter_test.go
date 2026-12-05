@@ -47,7 +47,7 @@ func mustInstrument(code string) domain.Instrument {
 	return instrument
 }
 
-// valuesRows 官方文档核实形态：values 行字段均为字符串；forex 无 volume。
+// valuesRows 上游 values 行形态：行字段均为字符串；forex 无 volume。
 func valuesRows(datetimes []string) []any {
 	rows := make([]any, 0, len(datetimes))
 	for _, day := range datetimes {
@@ -383,7 +383,7 @@ func TestNoDataWindowAndErrors(t *testing.T) {
 		}
 	}
 	t.Run("no-data fingerprint normalized to empty", func(t *testing.T) {
-		// 实测核实的空窗指纹（区间无数据 → 400）归一化为空结果，不作为错误上抛
+		// 空窗指纹（区间无数据 → 400）归一化为空结果，不作为错误上抛
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			writer.WriteHeader(http.StatusBadRequest)
 			_, _ = writer.Write([]byte(`{"code":400,"message":"No data is available on the specified dates. Try setting different start/end dates.","status":"error"}`))
@@ -505,7 +505,7 @@ func TestQuoteAndStreamOverWebSocket(t *testing.T) {
 }
 
 func TestCryptoPriceEventMapping(t *testing.T) {
-	// 加密货币 price 事件实测 exchange 为聚合源交易所名
+	// 加密货币 price 事件的 exchange 为聚合源交易所名
 	upstream := &fakeTDWS{pushQueue: []map[string]any{wsPriceEvent("BTC/USD", "43120.75", map[string]any{"exchange": "Binance", "currency_base": "Bitcoin", "currency_quote": "US Dollar", "type": "Digital Currency"})}}
 	server := httptest.NewServer(upstream.handler())
 	defer server.Close()

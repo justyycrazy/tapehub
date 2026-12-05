@@ -14,21 +14,16 @@ import (
 	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
+// 连接治理参数，取值依据见 docs/providers/twelvedata.md。
 const (
-	// 上游约 10s 无应答即断开，客户端主动心跳保持活性
-	wsHeartbeat = 10 * time.Second
-	// 建连失败与断线重连固定退避
+	wsHeartbeat      = 10 * time.Second
 	reconnectBackoff = 2 * time.Second
-	// 引用归零后延迟真退订，窗口内重订免上游 churn
-	snapshotLinger = 60 * time.Second
-	// 任何报文（含心跳应答）都刷新静默窗口；上游约 10s 心跳应答，
-	// 45s 静默即判定僵死重连
-	silenceWatchdog = 45 * time.Second
-	openTimeout     = 20 * time.Second
+	snapshotLinger   = 60 * time.Second
+	silenceWatchdog  = 45 * time.Second
+	openTimeout      = 20 * time.Second
 )
 
-// WSPriceEndpoint 上游 WS 端点；认证 apikey 走 URL 查询参数，因此
-// 错误日志必须 Scrub。
+// WSPriceEndpoint 上游 WS 端点；apikey 经查询参数传递，相关日志必须脱敏。
 const WSPriceEndpoint = "wss://ws.twelvedata.com/v1/quotes/price"
 
 var errNotConnected = errors.New("twelvedata websocket is not connected")
@@ -336,7 +331,7 @@ func (r *Runtime) run() {
 	}
 }
 
-// heartbeat 连接存续期间按间隔发送应用层心跳（上游约 10s 无应答即断开）。
+// heartbeat 在连接存续期间按间隔发送应用层心跳。
 func (r *Runtime) heartbeat(conn *websocket.Conn, done <-chan struct{}) {
 	ticker := time.NewTicker(r.heartbeatInterval)
 	defer ticker.Stop()

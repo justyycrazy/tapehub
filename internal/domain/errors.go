@@ -18,10 +18,10 @@ const (
 	CodeStreamLimitReached        = "STREAM_LIMIT_REACHED"
 	CodeClientRateLimited         = "CLIENT_RATE_LIMITED"
 	CodeUpstreamSubscriptionLimit = "UPSTREAM_SUBSCRIPTION_LIMIT"
-	// 框架层补充错误码（非业务链路产生）：未知路径与方法不匹配的统一包络。
+	// 框架层错误码：未知路径与方法不匹配。
 	CodeNotFound         = "NOT_FOUND"
 	CodeMethodNotAllowed = "METHOD_NOT_ALLOWED"
-	// 内部 adapter 注册协议错误，不由公共行情链路产生。
+	// 内部 adapter 注册协议错误。
 	CodeAdapterRegistrationDisabled = "ADAPTER_REGISTRATION_DISABLED"
 	CodeAdapterNotRegistered        = "ADAPTER_NOT_REGISTERED"
 	CodeAdapterInstanceConflict     = "ADAPTER_INSTANCE_CONFLICT"

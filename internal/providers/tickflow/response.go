@@ -7,20 +7,17 @@ import (
 	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
-// bars 扩展字段白名单（均为上游可选字段，存在且非空时透出；个股场景通常
-// 仅 prev_close 出现）。
+// barExtensionFields 是 bars 的 extensions 白名单。
 var barExtensionFields = []string{"prev_close", "open_interest", "settlement_price"}
 
-// 快照顶层字段的 extensions 白名单：region/session（交易时段，官方文档
-// 枚举；实测未观察到时缺失不透出）与数值字段（前收/开高低）。
+// 快照 extensions 白名单：顶层与 ext 块各分字符串、数值两类。
 var quoteTopStrings = []string{"region", "session"}
 var quoteTopNumeric = []string{"prev_close", "open", "high", "low"}
 var quoteExtString = []string{"name"}
 var quoteExtNumeric = []string{"amplitude", "change_amount", "change_pct", "turnover_rate"}
 
-// dataColumns 提取列式 K 线数据（官方 KlinesResponse：{data: CompactKlineData}）。
-// 非 {data: 列式} 形态（含无效标的 200 空数组指纹，实测）属契约违背，
-// 显式拒绝；多 key 批量包装无法判定唯一标的，同样拒绝。
+// dataColumns 提取列式 K 线数据，兼容 data 包装与直接列式；
+// 多 key 批量包装无法判定唯一标的，显式拒绝。
 func dataColumns(payload any) (map[string]any, error) {
 	if payloadMap, ok := payload.(map[string]any); ok {
 		if data, ok := payloadMap["data"].(map[string]any); ok {
@@ -119,7 +116,7 @@ func quoteEntries(payload any) ([]any, error) {
 		return nil, domain.Upstream("tickflow", "tickflow quotes payload has no data array.", nil)
 	}
 	if items, ok := payload.([]any); ok {
-		// 官方文档为 {data: [...]} 包装；实测曾见裸数组，防御兼容
+		// 兼容 {data: [...]} 包装与裸数组
 		return items, nil
 	}
 	return nil, domain.Upstream("tickflow", "tickflow quotes payload has no data array.", nil)

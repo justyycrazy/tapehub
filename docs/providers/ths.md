@@ -42,7 +42,7 @@ CZCE 期货统一四位年月转上游三位：`CN-CZCE-MA2701` → `MA701.CZC`�
 - 上游毫秒 Unix 统一转北京时间；标准化后按闭区间复核、升序分页。
 - A 股 volume=股、turnover→amount=元；ETF/期货/期权单位未明示时原值透出，不编造换算。
 
-## 上游行为定案
+## 上游行为
 
 - 业务结果通常 HTTP 200，以信封 `code` 表达：0 成功，4001→`UPSTREAM_RATE_LIMITED`，其他非零→`UPSTREAM_ERROR`（携截断 upstream_code/message）。非 2xx、非 JSON、data/item 形态错误同样 loud 失败。
 - bars 行兼容 `date_ms` 和 `timestamp` 时间键；缺时间字段为契约违背，合法 `item=[]` 返回空批。

@@ -31,19 +31,19 @@ Docker 私钥路径为 `/run/secrets/futunn_private_key.pem`，只读挂载，�
 
 ktype：PT1M→1、PT5M→6、PT15M→7、PT30M→8、PT1H→9、P1D→2、P1W→3、P1M→4；autype：none→0、qfq→1、hfq→2。均显式传参。
 
-标准代码映射：CN stock/index 支持 SH/SZ/BJ，CN ETF 仅 SH/SZ；HK 数字代码补零五位；US 仅 NYSE/NASDAQ，前缀统一 US。美股 class-share 使用点记法直通，如 `US-NYSE-BRK.A` → `US.BRK.A`；含 `/` 拒绝。HK/US 指数、AMEX/OTC/IEX 和其他资产类型不声明。
+标准代码映射：CN stock/index 支持 SH/SZ/BJ，CN ETF 仅 SH/SZ，CN/HK symbol 必须为纯数字；HK 数字代码补零五位；US 仅 NYSE/NASDAQ，前缀统一 US。美股 class-share 使用点记法直通，如 `US-NYSE-BRK.A` → `US.BRK.A`；含 `/` 拒绝。HK/US 指数、AMEX/OTC/IEX 和其他资产类型不声明。
 
 ## 时间、分页与单位
 
 - start/end 按标的市场时区日历日期传递：CN/HK 为 UTC+8，US 为 America/New_York。
 - 分钟族上游 end 不含当日，适配器 end +1 天；日/周/月不补偿。标准化后按原闭区间复核。
 - time_key/data_time 为毫秒 Unix，统一北京时间；周/月线键位是上游周首/月首口径。
-- 请求显式 `num=370`，保留 page_token 防御续页，最多 15 页；达到 5550 行时标 partial。实测日/周/分钟族上游会在 999/1000 行停止且不返回续页标记；所有周期达到该区间即保守标记 `partial=true`，不再根据 start/end 或节假日容忍度猜测完整性。窗口恰好达到上限但内容完整时也可能标记 partial，属于为避免静默截断而接受的保守取舍。
+- 请求显式 `num=370`，保留 page_token 防御续页，最多 15 页；仍有续页或行数达到 999 时标 partial。上游单次响应至多约 1000 行且可能不返回续页标记，因此不按请求窗口推断完整性；窗口恰好达到上限但内容完整时也可能标记 partial。
 - `volume_precision=n` 时逐行 volume 除以 10^n；turnover→amount，各市场原币不换算。缺失/NaN/Inf 为 null。
 
-## 上游行为定案
+## 上游行为
 
-- 新旧信封兼容 `ret_code/ret_msg` 与 `code/message`。0 成功；-11→`UPSTREAM_RATE_LIMITED`（保留 Retry-After）；其他非零、HTTP≥400、非 JSON、结构畸形→`UPSTREAM_ERROR`。
+- 信封兼容 `ret_code/ret_msg` 与 `code/message` 两种形态。0 成功；-11 或 HTTP 429→`UPSTREAM_RATE_LIMITED`（-11 保留 Retry-After）；其他非零、HTTP≥400、非 JSON、结构畸形→`UPSTREAM_ERROR`。
 - 历史 K 线首次成功可能占用独立标的额度；续页必须使用 page_token。行情权限/额度错误不吞掉。
 - 合法 `kline_list=[]` 返回空批；行缺 time_key 是契约违背。
 - 快照 body 为紧凑 JSON `{"code_list":["..."]}`，上游可能静默丢弃非法 code；匹配行缺失、data_time≤0 或 last_price 缺失均 loud 失败。
@@ -54,4 +54,4 @@ ktype：PT1M→1、PT5M→6、PT15M→7、PT30M→8、PT1H→9、P1D→2、P1W�
 
 快照白名单：`open_price`、`high_price`、`low_price`、`prev_close_price`、`turnover_rate`、`amplitude`、`suspension`；bars 无扩展字段。
 
-auto 参与范围与回退顺序统一见[运维文档的内置回退链](../operations.md#内置回退链)，执行失败后不会改投其他 Provider。
+auto 参与范围与回退顺序统一见[运维文档的内置回退链](../operations.md#内置回退链)，执行失败不换源。

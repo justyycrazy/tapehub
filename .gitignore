@@ -13,7 +13,7 @@
 coverage.out
 *.test
 
-# 本地工具与代理缓存（ZCode 会话计划等）
+# 本地工具缓存
 /.zcode/
 
 # 编辑器与操作系统

@@ -674,7 +674,7 @@ func TestHTTPEndToEnd(t *testing.T) {
 		}
 	})
 	t.Run("minute bars auto route to futunn", func(t *testing.T) {
-		// US stock PT1M 缺省链首位为 futunn，不再等待能力过滤落到 twelvedata
+		// US stock PT1M 缺省链首位为 futunn
 		params := url.Values{"asset_type": {"stock"}, "instrument": {"US-NASDAQ-AAPL"}, "interval": {"PT1M"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-02T00:00:00+08:00"}}
 		status, content, _ := environment.request(t, "/v1/market/bars", params)
 		if status != 200 || !strings.Contains(string(content), `"provider":"futunn"`) {
@@ -1132,7 +1132,7 @@ func TestRouteErrorsUnified(t *testing.T) {
 		}
 	})
 	t.Run("trailing slash falls through to 404", func(t *testing.T) {
-		// Go 1.22+ mux 保留尾斜杠：已知路径带多余尾斜杠历来 404，现在为结构化包络。
+		// mux 保留尾斜杠：已知路径带多余尾斜杠不匹配路由，返回结构化 404。
 		status, content, _ := environment.request(t, "/v1/market/bars/", nil)
 		if status != 404 || !strings.Contains(string(content), domain.CodeNotFound) {
 			t.Fatalf("expected structured 404, got %d %s", status, content)

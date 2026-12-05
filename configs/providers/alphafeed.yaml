@@ -1,8 +1,7 @@
 # AlphaFeed（alphafeed）能力声明与内部操作映射。
-# 映射细则、上游行为定案与历史覆盖依据：docs/providers/alphafeed.md（唯一出处，本文不复述）。
+# 映射细则与上游行为见 docs/providers/alphafeed.md。
 # 官方文档：https://docs.alphafeed.org/zh-hans/
-# REST 契约（官方文档核实）：GET /v1/klines、GET /v1/quotes，
-# 认证经 X-API-Key 请求头（或 api_key 查询参数，网关只使用请求头）。
+# REST 契约：GET /v1/klines、GET /v1/quotes，认证经 X-API-Key 请求头。
 provider: alphafeed
 default_variant: alphafeed
 
@@ -18,9 +17,7 @@ capabilities:
       - {code: P1M, history: {start: 1990-12-19T00:00:00+08:00, end: null}}
     adjustments: [none, qfq, hfq]
     fields: [open, high, low, close, volume, amount]
-  # 指数：与 stock 共用统一 klines 端点（直测
-  # 000001.SH 日/周/月均有数）；复权对指数无意义仅声明 none（与 tushare
-  # 同口径）；history 未核实保持 null（实测后回填）
+  # 指数：与 stock 共用统一 klines 端点；无复权，仅声明 none；history 未声明
   - data_type: bars
     markets: [CN]
     asset_types: [index]
@@ -32,10 +29,7 @@ capabilities:
       - {code: P1M, history: {start: null, end: null}}
     adjustments: [none]
     fields: [open, high, low, close, volume, amount]
-  # ETF：与 stock 共用统一 klines 端点（实测 510050.SH 日/周/月均有数）；
-  # 复权生效经实证（forward vs none 全窗差异，与 tickflow 侧互证）；
-  # 量额与股票日线同口径原值透出（与 tushare 同窗互证：vol 手/amount 元）；
-  # history 未核实保持 null
+  # ETF：与 stock 共用统一 klines 端点；量额与股票日线同口径；history 未声明
   - data_type: bars
     markets: [CN]
     asset_types: [etf]
@@ -58,8 +52,7 @@ capabilities:
       - {code: P1M, history: {start: 2000-01-01T00:00:00+08:00, end: null}}
     adjustments: [none, qfq, hfq]
     fields: [open, high, low, close, volume, amount]
-  # US history.start 按实测首根日精度精化（实测
-  # history_depth：首根 1962-01-02T13:00+08:00 美东零点）
+  # US 个股
   - data_type: bars
     markets: [US]
     asset_types: [stock]
@@ -71,10 +64,7 @@ capabilities:
       - {code: P1M, history: {start: 2000-01-01T00:00:00+08:00, end: null}}
     adjustments: [none, qfq, hfq]
     fields: [open, high, low, close, volume, amount]
-  # ETF：与 stock 共用统一 klines 端点（直测 SPY.US/QQQ.US 日线
-  # 均有数，与 tickflow 侧逐位互证）；三复权生效（hfq vs none vs qfq 全窗
-  # 差异，锚定语义见 docs/providers/alphafeed.md）；量额同 US stock 日线
-  # 口径（amount 上游原值 0）；history 未核实保持 null
+  # ETF：与 stock 共用统一 klines 端点；量额同 US stock 日线口径；history 未声明
   - data_type: bars
     markets: [US]
     asset_types: [etf]
@@ -87,7 +77,7 @@ capabilities:
     adjustments: [none, qfq, hfq]
     fields: [open, high, low, close, volume, amount]
 
-  # 实时快照：快照是当前时点订阅数据，interval/adjust 维度无意义，显式空。
+  # 实时快照：interval/adjust 维度无意义，显式空。
   - data_type: quotes
     markets: [CN, HK, US]
     asset_types: [stock]
@@ -97,11 +87,7 @@ capabilities:
     adjustments: []
     fields: [timestamp, last_price, volume, amount]
 
-  # 快照扩容（实测：CN ETF 两交易所段/CN 指数/
-  # US ETF 两交易所段六标的端到端实证，与 stock 快照同形结构、与 tickflow
-  # 侧逐位互证）；与 stock 快照共用统一 quotes 端点，映射层零分支。
-  # 指数行 ext 无 turnover_rate（指数无换手）；ext.type 不区分证券类型，
-  # 不在白名单、不透出。
+  # 指数/ETF 快照：与 stock 快照共用统一 quotes 端点。
   - data_type: quotes
     markets: [CN]
     asset_types: [index]
@@ -155,7 +141,7 @@ operations:
     operation: klines
   - match: {data_type: bars, market: CN, asset_type: index, interval: P1M, adjust: none, variant: alphafeed}
     operation: klines
-  # —— CN ETF：三周期 × 三复权（复权生效经实证）——
+  # —— CN ETF：三周期 × 三复权——
   - match: {data_type: bars, market: CN, asset_type: etf, interval: P1D, adjust: none, variant: alphafeed}
     operation: klines
   - match: {data_type: bars, market: CN, asset_type: etf, interval: P1D, adjust: qfq, variant: alphafeed}
@@ -212,7 +198,7 @@ operations:
     operation: klines
   - match: {data_type: bars, market: US, asset_type: stock, interval: P1M, adjust: hfq, variant: alphafeed}
     operation: klines
-  # —— US ETF：三周期 × 三复权（复权生效经实证）——
+  # —— US ETF：三周期 × 三复权——
   - match: {data_type: bars, market: US, asset_type: etf, interval: P1D, adjust: none, variant: alphafeed}
     operation: klines
   - match: {data_type: bars, market: US, asset_type: etf, interval: P1D, adjust: qfq, variant: alphafeed}
@@ -238,8 +224,7 @@ operations:
     operation: quotes
   - match: {data_type: quotes, market: US, asset_type: stock, interval: null, adjust: null, variant: alphafeed}
     operation: quotes
-  # —— quotes 扩容（实证）：CN 指数/ETF 与
-  #    US ETF 与 stock 快照共用同一端点与响应结构 ——
+  # —— quotes：CN 指数/ETF 与 US ETF 同 stock 快照 ——
   - match: {data_type: quotes, market: CN, asset_type: index, interval: null, adjust: null, variant: alphafeed}
     operation: quotes
   - match: {data_type: quotes, market: CN, asset_type: etf, interval: null, adjust: null, variant: alphafeed}

@@ -2,7 +2,7 @@
 
 TapeHub 是使用 Go 编写的统一行情数据网关：对外提供 REST/SSE API，通过适配器接入行情数据源。当前内置 **THS（同花顺）、Futu（富途，Provider 名 `futunn`）、Tiingo、AlphaFeed、TickFlow、Tushare 和 Twelve Data** 七家直连 Provider，并通过 sibling 项目 `tapehub-adapter` 接入 **AkShare、Baostock、TqSdk** 三家 Python Provider。
 
-当前版本实现历史 K 线、实时快照、Tiingo/Twelve Data/TqSdk 实时快照流、能力目录与本地标的解析；不建设数据库、行情落盘、定时任务或多进程分布式系统。
+TapeHub 实现历史 K 线、实时快照、Tiingo/Twelve Data/TqSdk 实时快照流、能力目录与本地标的解析；不建设数据库、行情落盘、定时任务或多进程分布式系统。
 
 ```text
 统一请求 → 参数校验 → 能力与 auto 路由 → Provider 请求映射
@@ -13,12 +13,12 @@ TapeHub 是使用 Go 编写的统一行情数据网关：对外提供 REST/SSE A
 
 - [docs/api.md](docs/api.md)：端点、参数、时间/分页约定、SSE 与错误码。
 - [docs/operations.md](docs/operations.md)：Go/Docker 运行、环境变量和安全边界。
-- [docs/providers/](docs/providers/)：十家上游的能力、代码映射和行为定案（含 akshare/baostock/tqsdk）。
+- [docs/providers/](docs/providers/)：十家上游的能力、代码映射与上游行为（含 akshare/baostock/tqsdk）。
 - [AGENTS.md](AGENTS.md)：开发边界与测试命令。
 
 ## Docker 快速开始
 
-要求 Docker 与 Docker Compose。复制配置模板，按需填写凭据；七家直连 Provider 的凭据都可以留空，服务仍会启动，对应 Provider 在能力目录中显示 `enabled=false`。三家 Python Provider 由 adapter 注册和心跳租约动态启用，不再需要 TapeHub 配置 adapter 地址。
+要求 Docker 与 Docker Compose。复制配置模板，按需填写凭据；七家直连 Provider 的凭据都可以留空，服务仍会启动，对应 Provider 在能力目录中显示 `enabled=false`。三家 Python Provider 由 adapter 注册和心跳租约动态启用，TapeHub 不配置 adapter 地址。
 
 ```bash
 cp .env.example .env
@@ -44,7 +44,7 @@ docker compose down
 
 ## 本机 Go 开发
 
-要求 Go 1.27 工具链。程序只读取环境变量，不自动加载 `.env`；Git Bash 可这样启动：
+要求 Go 1.27 工具链。程序只读取环境变量，不自动加载 `.env`；POSIX shell 可这样启动：
 
 ```bash
 cp .env.example .env
@@ -138,4 +138,4 @@ curl --get 'http://127.0.0.1:8000/v1/market/bars' \
 - AkShare/Baostock/TqSdk 各运行一个独立 Python 容器；Python 负责 SDK 方言转换，Go 保留公共路由、闭区间复核、排序分页和响应。TqSdk shared 模式通过内部 SSE 提供 CN 九类资产的公共实时流。
 - 全市场行情时间统一输出北京时间（`+08:00`）；缺失数值为 `null`，不以 0 冒充。
 - Tiingo 快照和 SSE 共用每资产类型一个 WS Runtime，Twelve Data 快照和 SSE 共用单一 WS Runtime；TqSdk 快照与流共用 adapter 内 Runtime，经内部 SSE 接入公共流。三者均支持引用计数、首包处理、延迟退订/休眠、断连重订和慢客户端 quote 丢旧保新；TqSdk 代际回收额外输出 `recycling` 状态。
-- AlphaFeed/TickFlow/Tushare 均为直连 REST 适配器；Twelve Data bars 走 REST、快照与流走 WS，全部按官方文档核实（不依赖任何上游 SDK）；逐家行为定案记录在 `docs/providers/<name>.md`。
+- AlphaFeed/TickFlow/Tushare 均为直连 REST 适配器；Twelve Data bars 走 REST、快照与流走 WS，均不依赖上游 SDK；逐家行为见 `docs/providers/<name>.md`。

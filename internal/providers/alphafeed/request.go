@@ -10,22 +10,18 @@ import (
 
 const DefaultRESTBase = "https://api.alphafeed.org"
 
-// 上游单次上限（官方文档：count 最大 10000）
+// UpstreamMaxCount 是上游单次请求的 count 上限。
 const UpstreamMaxCount = 10000
 
-// 周期映射：仅声明日/周/月（分钟族无套餐权限、1Q/1Y 超出项目周期上界，
-// 见 docs/providers/alphafeed.md）；月线为 1M，区别于分钟 PT1M。
+// periodCodes 周期映射；月线 1M 区别于分钟 1m。
 var periodCodes = map[string]string{"P1D": "1d", "P1W": "1w", "P1M": "1M"}
 
-// 复权映射：qfq→forward（前复权）、hfq→backward（后复权）；上游另有
-// forward_additive/backward_additive 差值加法变体，不对外暴露。
+// adjustCodes 复权映射，仅暴露比例复权变体。
 var adjustCodes = map[domain.Adjust]string{
 	domain.MustAdjust("none"): "none", domain.MustAdjust("qfq"): "forward", domain.MustAdjust("hfq"): "backward",
 }
 
-// 市场级后缀（HK/US 后缀与 exchange 段无关，市场段即后缀）；CN 按交易所
-// 消歧（SH/SZ/BJ）。market/exchange 一致性由域层词汇表校验，此处只按
-// 接入范围收窄（docs/providers/alphafeed.md「标的代码映射」）。
+// 上游后缀：HK/US 为市场级，CN 按交易所消歧。
 var marketSuffixes = map[string]string{"HK": "HK", "US": "US"}
 var cnExchangeSuffixes = map[string]string{"SSE": "SH", "SZSE": "SZ", "BSE": "BJ"}
 
@@ -58,8 +54,7 @@ func adjustCode(adjust domain.Adjust) (string, error) {
 	return code, nil
 }
 
-// BuildRequest 构造 GET /v1/klines 请求；所有参数显式传递，不依赖上游默认值
-// （period 默认 1d、adjust 默认 forward、count 默认 100，均显式指定）。
+// BuildRequest 构造 GET /v1/klines 请求，参数全部显式传递。
 func BuildRequest(baseURL string, query domain.BarQuery) (string, error) {
 	symbol, err := symbolCode(query.Instrument)
 	if err != nil {
@@ -84,8 +79,7 @@ func BuildRequest(baseURL string, query domain.BarQuery) (string, error) {
 	return baseURL + "/v1/klines?" + params.Encode(), nil
 }
 
-// BuildQuoteRequest 构造 GET /v1/quotes 请求；网关快照为单标的语义，
-// symbols 单元素（上游支持逗号分隔批量，容量闲置）。
+// BuildQuoteRequest 构造单标的 GET /v1/quotes 请求。
 func BuildQuoteRequest(baseURL string, query domain.QuoteQuery) (string, error) {
 	symbol, err := symbolCode(query.Instrument)
 	if err != nil {

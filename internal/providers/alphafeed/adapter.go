@@ -92,8 +92,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	if err != nil {
 		return domain.BarBatch{}, err
 	}
-	// 上游按毫秒时间过滤（含端点），这里按闭区间 [start, end] 精确复核；
-	// 达到上游单次上限时无法确认是否被截断，诚实标记 partial
+	// 达到上游单次上限时无法确认是否被截断，标记 partial
 	partial := false
 	if columns, ok := payloadColumnCount(payload); ok {
 		partial = columns >= UpstreamMaxCount
@@ -126,8 +125,7 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 	return result, nil
 }
 
-// call 执行上游 GET；429 映射 UPSTREAM_RATE_LIMITED（retry_after_ms 可得时
-// 透传 details），其余非 2xx 与解析失败统一 UPSTREAM_ERROR。
+// call 执行上游 GET；错误映射见 docs/providers/alphafeed.md。
 func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {

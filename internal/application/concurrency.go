@@ -9,11 +9,10 @@ import (
 // defaultProviderConcurrency 是分组模式下未列出 Provider 的默认容量。
 const defaultProviderConcurrency = 4
 
-// upstreamGate 限制网关侧在飞上游调用数：分组 map 为空时为全局模式（单信号量，
-// 容量 UpstreamConcurrencyLimit）；非空时切换为按 provider 隔离（已列用配置容量、
-// 未列用默认容量），两种模式互斥，与 Python 版线程池语义对齐。满时快速拒绝不排队，
-// 排队兜底由 UpstreamTimeout 承担；流订阅不经过此闸门（流侧已有 STREAM_LIMIT_REACHED
-// 槽位闸门）。limit<=0 且无分组时闸门关闭。
+// upstreamGate 限制网关侧在飞上游调用数：分组 map 为空时为全局信号量（容量
+// UpstreamConcurrencyLimit），非空时按 provider 隔离（未列出的用默认容量）。
+// 满时快速拒绝不排队；流订阅不经过此闸门，由 STREAM_LIMIT_REACHED 约束。
+// limit<=0 且无分组时闸门关闭。
 type upstreamGate struct {
 	mu          sync.Mutex
 	global      chan struct{}

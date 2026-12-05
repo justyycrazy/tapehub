@@ -123,8 +123,7 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 	return result, nil
 }
 
-// call 执行上游 GET；限频按 429 单独映射，其余非 2xx 与解析失败统一
-// UPSTREAM_ERROR（官方 ApiError {code, message} 中的字符串业务码不穿透 API）。
+// call 执行上游 GET；错误映射见 docs/providers/tickflow.md。
 func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {

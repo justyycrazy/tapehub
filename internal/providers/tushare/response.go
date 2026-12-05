@@ -9,11 +9,7 @@ import (
 	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
-// pro_bar 量额换算按周期分支（同窗求和互证，
-// 股票与指数共用）：
-//   - 日线：上游 vol 手、amount 千元 → 换算股（×100）、元（×1000）；
-//   - 周/月线：上游实数据已是股/元 → 如实透传（官方文档对周月线声明
-//     「手/千元」与实数据矛盾，同窗求和互证比率精确 ×100/×1000，见 docs）。
+// 量额换算系数：仅日线的 vol/amount 需要换算，周/月线上游已是股/元。
 const (
 	dailyVolumeScale      = 100.0
 	dailyAmountScale      = 1000.0
@@ -80,17 +76,10 @@ func extensions(row map[string]any, whitelist []string) map[string]any {
 	return result
 }
 
-// proBar 映射股票/指数行（ETF fund_daily 同构复用：仅日线，量额口径与股票
-// 日线相同，doc_id=127）。factors 为 adj_factor 行（none 或指数时为空）。
-//
-// 复权公式与官方 SDK pro_bar 语义一致（源码语义，仅作参考）：
-//   - 按 trade_date 合并因子后 bfill（缺失因子取其后最近交易日因子）；
-//   - hfq：价 × 因子；qfq：价 × 因子 ÷ 查询窗口内最新交易日因子
-//     （SDK 取上游最新在前行序的首行因子，此处按最大 trade_date 求取，
-//     与该行序等价且不依赖行序）；因子缺失处价格置 null，不伪造。
-//   - extensions 恒基于原始价：上游原生列（daily/fund_daily 自带
-//     pre_close/change/pct_chg）直接透传；周/月线无原生列时按升序前一根
-//     原始收盘价计算，窗口首根无前收不冒充。
+// proBar 映射股票/指数/ETF 行（fund_daily 同构复用）。factors 为 adj_factor 行；
+// 复权与量额换算规则见 docs/providers/tushare.md。
+// extensions 恒基于原始价：周/月线无原生 pre_close 等列时按前一根原始收盘价推导，
+// 窗口首根不透出。
 func proBar(rows []map[string]any, factors []map[string]any, query domain.BarQuery) ([]domain.Bar, error) {
 	type entry struct {
 		row       map[string]any
@@ -211,8 +200,7 @@ func proBar(rows []map[string]any, factors []map[string]any, query domain.BarQue
 	return bars, nil
 }
 
-// derivativeBar 期货/期权共用行映射：vol 保持手（期权为张），amount
-// 万元→元，extensions 白名单 pre_close/settle/oi（两上游字段集同构）。
+// derivativeBar 期货/期权共用的行映射。
 func derivativeBar(rows []map[string]any) ([]domain.Bar, error) {
 	bars := make([]domain.Bar, 0, len(rows))
 	for _, row := range rows {

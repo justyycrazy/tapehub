@@ -178,7 +178,7 @@ func TestStockRequestAndResponseMapping(t *testing.T) {
 }
 
 func TestBSEStockSuffix(t *testing.T) {
-	// 北交所 BSE→BJ 后缀映射（920000.BJ daily 可用）
+	// 北交所 BSE→BJ 后缀映射
 	tsCode, err := TSCode(query(domain.MustAssetType("stock"), "CN-BSE-920000", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
 	if err != nil || tsCode != "920000.BJ" {
 		t.Fatalf("unexpected ts_code %s err %v", tsCode, err)
@@ -229,9 +229,8 @@ func closeTo(actual, expected float64) bool {
 }
 
 func TestWeeklyMonthlyUnitsPassthrough(t *testing.T) {
-	// 周/月线上游实数据已是股/元（同窗求和互证：官方文档声明「手/千元」
-	// 与实数据矛盾，比率精确 ×100/×1000），如实透传不再换算；
-	// 周/月线无原生 pre_close 列：按升序前一根原始收盘价计算，窗口首根为 null
+	// 周/月线上游已是股/元，不换算；无原生 pre_close 列时按前一根原始收盘价计算，
+	// 窗口首根为 null
 	var seen []callRecord
 	server := newUpstream(t, map[string][]map[string]any{"weekly": weeklyRows([]string{"2026-01-05", "2026-01-12"}), "monthly": weeklyRows([]string{"2026-01-05"})}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "k"}, server.URL, server.Client())
@@ -296,7 +295,7 @@ func TestIndexMapping(t *testing.T) {
 }
 
 func TestETFMapping(t *testing.T) {
-	// ETF 经 fund_daily（仅日线）：量额口径与股票日线同（doc_id=127 口径）
+	// ETF 经 fund_daily（仅日线）：量额口径与股票日线相同
 	rows := []map[string]any{{
 		"ts_code": "510050.SH", "trade_date": "20260105", "pre_close": 2.79, "open": 2.80, "high": 2.81,
 		"low": 2.78, "close": 2.795, "change": 0.005, "pct_chg": 0.179, "vol": 7351361.18, "amount": 2068149.774,

@@ -9,14 +9,10 @@ import (
 	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
-// 上游 datetime 墙钟的显示时区（官方交易所页：外汇 All times are displayed
-// in the Australia/Sydney timezone、美股 America/New_York；ZoneInfo 自动
-// 处理 AEDT/AEST 与 EST/EDT 夏令时切换）；加密货币按 UTC。
 var sydneyZone, sydneyErr = time.LoadLocation("Australia/Sydney")
 var newYorkZone, newYorkErr = time.LoadLocation("America/New_York")
 
-// WS price 事件扩展字段白名单：稳定字符串元数据（外汇 EUR/USD 无
-// exchange、加密货币实测有聚合源交易所名）；数值与嵌套字段不透出。
+// wsExtensionFields 是 WS price 事件 extensions 的字符串白名单。
 var wsExtensionFields = []string{"currency_base", "currency_quote", "exchange", "type"}
 
 // DisplayZone 上游 datetime 墙钟的显示时区：外汇 Sydney、加密货币 UTC、
@@ -85,14 +81,8 @@ func standardBars(payload map[string]any, asset domain.AssetType) ([]domain.Bar,
 	return result, nil
 }
 
-// wsPriceToQuote WS price 事件快照 → 标准 Quote。
-//
-//   - timestamp 为分钟桶 Unix 秒，按 UTC 解释 → 北京时间；缺失/非法属
-//     上游契约违背，抛 UPSTREAM_ERROR（不伪造时间）；
-//   - last_price 取 price；缺失/非法同理 loud 失败；
-//   - 五档盘口/volume/amount 上游无源字段，恒 null（不得用 0 冒充）；
-//   - extensions 走白名单，runtime 注入的 _arrival 换算为 snapshot_age_ms
-//     （linger 窗口内缓存命中时如实反映快照年龄）。
+// wsPriceToQuote 把 WS price 事件映射为标准 Quote；
+// Runtime 注入的 _arrival 换算为 snapshot_age_ms。
 func wsPriceToQuote(payload map[string]any) (domain.Quote, error) {
 	seconds, ok := providers.Int64(payload["timestamp"])
 	if !ok {

@@ -9,11 +9,11 @@ Go 实现 GLOBAL 外汇/加密货币历史 K 线（REST）与实时快照/SSE（
 | forex | `GET /tiingo/fx/<ticker>/prices` | PT1H/PT4H/P1D | OHLC |
 | crypto | `GET /tiingo/crypto/prices` | PT1H/PT4H/P1D | OHLC/volume |
 
-`GLOBAL-OTC-EURUSD` → `eurusd`，`GLOBAL-CRYPTO-BTCUSD` → `btcusd`；标准品种段统一为大写无 `/` 形式，Tiingo 适配器转小写，market/exchange/asset 白名单外拒绝。默认 Forex 的 base/quote 仅允许 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF` 且二者不同；默认 Crypto 仅接受非空字母或数字 base 加 `USD`。货币对由统一 YAML 规则校验并捕获 base/quote，适配器不另设固定币种或 quote 规则。resampleFreq 映射 `1hour/4hour/1day`，startDate/endDate/resampleFreq 全部显式传，UTC 墙钟格式无时区后缀。
+`GLOBAL-OTC-EURUSD` → `eurusd`，`GLOBAL-CRYPTO-BTCUSD` → `btcusd`；标准品种段统一为大写无 `/` 形式，Tiingo 适配器转小写，market/exchange/asset 白名单外拒绝。货币对由统一 YAML 规则校验并捕获 base/quote（币种约束见 [../api.md](../api.md#instrument)），适配器不另设币种或 quote 规则。resampleFreq 映射 `1hour/4hour/1day`，startDate/endDate/resampleFreq 全部显式传，UTC 墙钟格式无时区后缀。
 
 上游 date 按 ISO 8601 解析，裸时间按 UTC，输出统一北京时间并做闭区间复核。forex 扁平行与 crypto `priceData` 嵌套行统一拍平；crypto volume 为 base 币计，amount 恒 null，forex volume/amount 恒 null。
 
-forex 档案硬边界为 UTC 2020-01-01：start 提前时钳到起点，end 完全早于起点直接空批不发请求；特定 400 边界指纹防御归一为空。crypto 历史外窗口正常返回空批。
+forex 档案硬边界为 UTC 2020-01-01：start 提前时钳到起点，end 完全早于起点直接空批不发请求；命中档案边界指纹的 400 响应归一为空批。crypto 历史外窗口正常返回空批。
 
 crypto 返回达到 5001 行时标 partial；上游分段保头截尾，不做多段聚合。HTTP 429→`UPSTREAM_RATE_LIMITED`，其他 HTTP≥400、非 JSON/非数组、缺 date→`UPSTREAM_ERROR`。HTTP 客户端超时 20 秒，应用层默认 30 秒；不跟随重定向，响应上限 64 MiB，超限显式报错。
 
@@ -32,7 +32,7 @@ crypto 返回达到 5001 行时标 partial；上游分段保头截尾，不做�
 - 建连超时 20 秒、静默看门狗 180 秒、失败/断连固定 2 秒退避；重连后自动重订活跃 symbol。
 - 断连广播过渡态 `upstream_disconnected`，停机以 `stream_closed/server_shutdown` 终结；停机取消全部任务。
 
-下行 Q/T 位置数组按实测格式解析：fx Q 为 8 元素，crypto Q 多 exchange 为 9 元素，T 为 5/6 元素；对象形态防御兼容。按 ticker 过滤非订阅报文，H 心跳仅用于连接活性，E 错误帧脱敏记录；仅当 response 含明确 ticker 或单元素 tickers 时将该 symbol 以 `stream_closed/subscription_failed` 终结，无法归属时只记录日志。
+下行 Q/T 位置数组按固定格式解析：fx Q 为 8 元素，crypto Q 多 exchange 为 9 元素，T 为 5/6 元素；对象形态防御兼容。按 ticker 过滤非订阅报文，H 心跳仅用于连接活性，E 错误帧脱敏记录；仅当 response 含明确 ticker 或单元素 tickers 时将该 symbol 以 `stream_closed/subscription_failed` 终结，无法归属时只记录日志。
 
 快照 last_price 取 lastPrice，缺失回退 midPrice；两者都缺失或 date 无效为契约违背。映射单档 bid/ask price/size，其他档位 null；lastSize 不冒充累计 volume，标准 volume/amount 恒 null。extensions 可含 exchange 和 `snapshot_age_ms`（Runtime 到达时刻距响应的毫秒数）。
 

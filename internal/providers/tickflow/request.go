@@ -10,14 +10,13 @@ import (
 
 const DefaultRESTBase = "https://api.tickflow.org"
 
-// 上游单次上限（官方文档：count 默认 100，最大 10000）
+// UpstreamMaxCount 是上游单次请求的 count 上限。
 const UpstreamMaxCount = 10000
 
-// 周期映射：仅声明日/周/月（分钟族免费档无权限不声明，见 docs/providers/tickflow.md）
+// periodCodes 周期映射；月线 1M 区别于分钟 1m。
 var periodCodes = map[string]string{"P1D": "1d", "P1W": "1w", "P1M": "1M"}
 
-// 复权映射：qfq→forward（比例前复权）、hfq→backward；上游另有
-// forward_additive/backward_additive 差值加法变体，不对外暴露。
+// adjustCodes 复权映射，仅暴露比例复权变体。
 var adjustCodes = map[domain.Adjust]string{
 	domain.MustAdjust("none"): "none", domain.MustAdjust("qfq"): "forward", domain.MustAdjust("hfq"): "backward",
 }
@@ -54,8 +53,7 @@ func adjustCode(adjust domain.Adjust) (string, error) {
 	return code, nil
 }
 
-// BuildRequest 构造 GET /v1/klines 请求；所有参数显式传递（count 上游默认
-// 100，恒显式传单次上限）。
+// BuildRequest 构造 GET /v1/klines 请求，参数全部显式传递。
 func BuildRequest(baseURL string, query domain.BarQuery) (string, error) {
 	symbol, err := symbolCode(query.Instrument)
 	if err != nil {
@@ -80,7 +78,7 @@ func BuildRequest(baseURL string, query domain.BarQuery) (string, error) {
 	return baseURL + "/v1/klines?" + params.Encode(), nil
 }
 
-// BuildQuoteRequest 构造 GET /v1/quotes 请求；单标的快照，symbols 单元素。
+// BuildQuoteRequest 构造单标的 GET /v1/quotes 请求。
 func BuildQuoteRequest(baseURL string, query domain.QuoteQuery) (string, error) {
 	symbol, err := symbolCode(query.Instrument)
 	if err != nil {

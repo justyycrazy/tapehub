@@ -1,6 +1,6 @@
 # API 与数据约定
 
-本文是当前 Go 版 TapeHub 对外 API 与跨 Provider 数据约定的唯一出处。运行配置见 [operations.md](operations.md)，各上游映射见 [providers/](providers/)。
+本文是 TapeHub 对外 API 与跨 Provider 数据约定的唯一出处。运行配置见 [operations.md](operations.md)，各上游映射见 [providers/](providers/)。
 
 ## 健康检查
 
@@ -99,9 +99,9 @@ Tiingo 与 Twelve Data 支持 GLOBAL forex/crypto；TqSdk shared 模式支持 CN
 
 `stream_closed` 是最后一个业务帧，reason 为受控枚举：`provider_disabled`、`subscription_failed`、`reconnect_exhausted`、`server_shutdown`、`quote_not_ready`、`upstream_error`。客户端收到 `stream_closed` 或 `idle_unsubscribed` 后应按终结处理，不应把过渡态 `upstream_disconnected` 当成 Provider 已禁用或订阅已失败；正常响应体 EOF 仍用于确认连接结束。
 
-通用语义：冷流首个 `subscribed` 默认最多等待 30 秒（`TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS`），超时以 `stream_closed/quote_not_ready` 结束，心跳不延长该期限；首个 `subscribed` 后不再应用此期限。默认 15 秒心跳、300 秒无行情后本地退订、最多 8 客户端；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。上游软订阅上限错误的 details 只返回 `active_count`，不暴露其他客户端的 symbol 列表。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
+通用语义：冷流首个 `subscribed` 默认最多等待 30 秒（`TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS`），超时以 `stream_closed/quote_not_ready` 结束，心跳不延长该期限；首个 `subscribed` 之后该期限失效。默认 15 秒心跳、300 秒无行情后本地退订、最多 8 客户端；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。上游软订阅上限错误的 details 只返回 `active_count`，不暴露其他客户端的 symbol 列表。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
 
-TqSdk 还有 adapter ↔ gateway 内部 SSE 跳：TqApi 代际重建通过 `recycling → subscribed` 恢复，gateway 与 adapter 连接断开则发 `upstream_disconnected`，退避重连后重新收到 `subscribed`。adapter 内部 heartbeat 只作连接保活，不透传也不重置公共空闲计时；60 秒订阅 linger 仅由 adapter 管理。首次未缓存的不存在合约可能在 HTTP 200 后以 `stream_closed/subscription_failed` 结束；已命中负缓存时则在响应头前直接返回 422 `INVALID_REQUEST` JSON。无存活代际的 non-existent 退避期间，新 TqSdk K 线、REST 快照和流均在入口立即返回 429 `CONCURRENCY_LIMIT`（reason=`recycling_backoff`），不会排队、自动等待或耗尽首状态超时；其他正常代际重建的 K 线仍保留既有有界等待。
+TqSdk 还有 adapter ↔ gateway 内部 SSE 跳：TqApi 代际重建通过 `recycling → subscribed` 恢复，gateway 与 adapter 连接断开则发 `upstream_disconnected`，退避重连后重新收到 `subscribed`。adapter 内部 heartbeat 只作连接保活，不透传也不重置公共空闲计时；60 秒订阅 linger 仅由 adapter 管理。首次未缓存的不存在合约可能在 HTTP 200 后以 `stream_closed/subscription_failed` 结束；已命中负缓存时则在响应头前直接返回 422 `INVALID_REQUEST` JSON。无存活代际的 non-existent 退避期间，新 TqSdk K 线、REST 快照和流均在入口立即返回 429 `CONCURRENCY_LIMIT`（reason=`recycling_backoff`），不会排队、自动等待或耗尽首状态超时；其他代际重建期间的 K 线仍为有界等待。
 
 ## 标的解析
 
@@ -114,18 +114,18 @@ GET /v1/instruments/resolve?q=CU2701
 
 `q` 必填，`asset_type`/`exchange` 可选。响应恒为 200（含空候选），多候选时 `ambiguous=true`。规则：
 
-- 标准代码：大写归一回显并标记可确定的 asset_type；US/HK 为 `stock`，CN 六位证券代码按代码段标记，GLOBAL 按下方 Forex/Crypto 规则校验并标记。所有标准候选还必须通过 `standard_instruments` 组合及符号校验；无法确定合法 asset_type 时返回空候选，不再使用 `null` 类型兜底。
+- 标准代码：大写归一回显并标记可确定的 asset_type；US/HK 为 `stock`，CN 六位证券代码按代码段标记，GLOBAL 按下方 Forex/Crypto 规则校验并标记。所有标准候选还必须通过 `standard_instruments` 组合及符号校验；无法确定合法 asset_type 时返回空候选。
 - 六位 CN 证券代码：按 6/5/159/0/3/399/4/899/8/92 等代码段生成候选；`000xxx` 为上证指数/深证个股双候选，`159xxx` 为深交所 ETF，`899xxx` 为北交所指数。
-- CN 衍生品标准代码：1~2 位字母为 `continuous`（可显式传 `weighted-index` 区分），1~2 位字母加两位年份和两位月份为 `contract`，月份只允许 `01~12`。contract/continuous/weighted-index 必须命中 `configs/instrument_rules.yaml` 的品种表且交易所一致，未收录或不匹配均返回空候选，不能通过 asset_type 或 `null` 类型回退放行；两位年份不用于判断合约是否挂牌或过期。
+- CN 衍生品标准代码：1~2 位字母为 `continuous`（可显式传 `weighted-index` 区分），1~2 位字母加两位年份和两位月份为 `contract`，月份只允许 `01~12`。contract/continuous/weighted-index 必须命中 `configs/instrument_rules.yaml` 的品种表且交易所一致，未收录或不匹配均返回空候选；两位年份不用于判断合约是否挂牌或过期。
 - 裸 CN 期货代码：已收录品种可生成主连和合约候选，如 `CU` → `CN-SHFE-CU`（continuous）、`CU2701` → `CN-SHFE-CU2701`（contract）；主连可显式传 `asset_type=weighted-index`。未收录品种不生成候选，月份约束与标准代码相同。
-- CN 期权标准代码：品种和月份后加 C/P 和多位行权价。商品期权复用 `cn_futures.products` 校验品种归属；期权专属品种（当前为 IO/MO/HO）使用 `cn_options.products`。品种必须已收录且交易所一致，再由 `standard_instruments` 中该交易所声明的期权类型区分 `commodity-option` 与 `index-option`，未收录或不匹配均返回空候选。SSE 1 开头、SZSE 9 开头的八位数字为 `etf-option`。这些规则不证明实际期权合约存在，也不新增裸期权候选。
+- CN 期权标准代码：品种和月份后加 C/P 和多位行权价。商品期权复用 `cn_futures.products` 校验品种归属；期权专属品种（当前为 IO/MO/HO）使用 `cn_options.products`。品种必须已收录且交易所一致，再由 `standard_instruments` 中该交易所声明的期权类型区分 `commodity-option` 与 `index-option`，未收录或不匹配均返回空候选。SSE 1 开头、SZSE 9 开头的八位数字为 `etf-option`。这些规则不证明实际期权合约存在，也不生成裸期权候选。
 - 1~5 位数字：港股补零至五位，asset_type 为 `stock`。
-- 美股只经显式入口生成：完整 US 标准码直接回显；`AAPL.US` 生成 NYSE/NASDAQ/CBOE 三候选；裸 ticker 仅在 `exchange=NYSE/NASDAQ/CBOE` 时生成该交易所的单候选，如 `AAPL&exchange=NASDAQ`。无美国交易所参数的裸 `AAPL`、`BRK.B` 不生成美股候选；单独传 `asset_type=stock` 或 `exchange=AMEX/OTC/IEX` 不开启裸 ticker 解析，AMEX/OTC/IEX 完整标准码也因不在 `standard_instruments` 中而返回空候选。
-- Forex/Crypto 的识别正则、候选市场/交易所/资产类型均由 `configs/instrument_rules.yaml` 声明，裸代码和标准代码共用同一套配置。Forex 默认要求 base/quote 均属于 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF` 且不同，如 `USDJPY` → `GLOBAL-OTC-USDJPY`；Crypto 默认要求非空字母或数字 base 加 `USD`，如 `BTCUSD` → `GLOBAL-CRYPTO-BTCUSD`、`1000SHIBUSD` → `GLOBAL-CRYPTO-1000SHIBUSD`。
+- 美股只经显式入口生成：完整 US 标准码直接回显（symbol 为 1~5 位字母，可带单字母 class-share 后缀，如 `BRK.B`）；`AAPL.US` 生成 NYSE/NASDAQ/CBOE 三候选；裸 ticker 仅在 `exchange=NYSE/NASDAQ/CBOE` 时生成该交易所的单候选，如 `AAPL&exchange=NASDAQ`。无美国交易所参数的裸 `AAPL`、`BRK.B` 不生成美股候选；单独传 `asset_type=stock` 或 `exchange=AMEX/OTC/IEX` 不开启裸 ticker 解析，AMEX/OTC/IEX 完整标准码也因不在 `standard_instruments` 中而返回空候选。
+- Forex/Crypto 的识别正则、候选市场/交易所/资产类型均由 `configs/instrument_rules.yaml` 声明，裸代码和标准代码共用同一套配置，如 `USDJPY` → `GLOBAL-OTC-USDJPY`、`BTCUSD` → `GLOBAL-CRYPTO-BTCUSD`、`1000SHIBUSD` → `GLOBAL-CRYPTO-1000SHIBUSD`；币种约束见下方请求规范。
 - 同一裸代码同时符合多类规则时生成多候选，可用 asset_type/exchange 收窄；例如 `AUDUSD` 同时符合 Forex 与 Crypto 的结构规则。
 - 支持 `600000.SH`、`sh600000` 等常见前后缀。
 
-解析只做格式推导、清单归属检查和候选类型标注，不验证标的存在，也不会为后续行情请求省略 asset_type。合法月份不证明具体合约已经挂牌或仍然有效，品种清单也不代表任一 Provider 的支持范围。品种清单、月份检查和货币对识别配置同时用于本接口与 bars/quotes/stream 的标准码入口校验；Provider 的能力与映射白名单仍独立生效，组合合法不代表任一 Provider 都支持。
+解析只做格式推导、清单归属检查和候选类型标注，不验证标的存在；行情请求仍须显式携带 asset_type。合法月份不证明具体合约已经挂牌或仍然有效，品种清单也不代表任一 Provider 的支持范围。品种清单、月份检查和货币对识别配置同时用于本接口与 bars/quotes/stream 的标准码入口校验；Provider 的能力与映射白名单仍独立生效，组合合法不代表任一 Provider 都支持。
 
 ## 请求规范
 
@@ -135,11 +135,11 @@ GET /v1/instruments/resolve?q=CU2701
 
 三段结构以外的统一编码语义均以 `configs/instrument_rules.yaml` 为唯一事实来源，Domain 不维护市场、交易所或品种白名单。resolve 和三条行情入口按 `standard_instruments` 验证 market + exchange + asset_type 组合；Forex/Crypto 组合由各自配置段声明。CN 六位证券代码同时按号段复核交易所与资产类型，CN 期货复核品种、交易所和月份，期权及货币对复核各自符号规则。验证失败返回 422 `INVALID_REQUEST`，不会进入 Provider 路由或调用。组合合法不等于具体标的存在，也不等于任一 Provider 支持。
 
-Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex symbol 为无 `/` 的六字母组合，前 3 位为 base、后 3 位为 quote；二者必须不同，且均属于 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF`，如 `GLOBAL-OTC-AUDUSD`。默认 Crypto symbol 为非空字母或数字 base 加 `USD`，如 `GLOBAL-CRYPTO-BTCUSD`、`GLOBAL-CRYPTO-1000SHIBUSD`。base/quote 由 YAML 正则的命名捕获组提取并传递给 Provider，不在代码中另设拆码规则。默认不接受带 `/` 的旧写法，也不接受 `USDT`、`USDC` 或其他 Crypto quote；Provider 可继续使用更窄的独立白名单。品种段总长仍不得超过 32 字符。
+Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex symbol 为无 `/` 的六字母组合，前 3 位为 base、后 3 位为 quote；二者必须不同，且均属于 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF`，如 `GLOBAL-OTC-AUDUSD`。默认 Crypto symbol 为非空字母或数字 base 加 `USD`，如 `GLOBAL-CRYPTO-BTCUSD`、`GLOBAL-CRYPTO-1000SHIBUSD`。base/quote 由 YAML 正则的命名捕获组提取并传递给 Provider，不在代码中另设拆码规则。默认规则下 symbol 不含 `/`，Crypto quote 只允许 `USD`；Provider 可使用更窄的独立白名单。品种段总长仍不得超过 32 字符。
 
-公共接口可用的 market/exchange 以 `standard_instruments` 为准：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/GFEX/CFFEX）、HK（HKEX）、US（NYSE/NASDAQ/CBOE）、GLOBAL（OTC/CRYPTO）。CSI、AMEX、OTC、IEX 当前不声明任何合法资产组合，即使三段结构可解析也会被统一验证拒绝。Provider 接入范围可以是更窄子集，由其能力/映射白名单拒绝。
+公共接口可用的 market/exchange 以 `standard_instruments` 为准：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/GFEX/CFFEX）、HK（HKEX）、US（NYSE/NASDAQ/CBOE）、GLOBAL（OTC/CRYPTO）。CN 的 CSI 与 US 的 AMEX/OTC/IEX 不声明任何合法资产组合，三段结构可解析也会被统一验证拒绝。Provider 接入范围可以是更窄子集，由其能力/映射白名单拒绝。
 
-`commodity-option` 仅 SHFE/INE/DCE/CZCE/GFEX，`index-option` 仅 CFFEX，`etf-option` 仅 SSE/SZSE。结构期权 symbol 为 `{品种}{YYMM}{C/P}{行权价}`，如 `CU2701C102000`；旧连字符和 CZCE 三位月码不合法。`contract` × CZCE 必须四位年月，如 `CN-CZCE-MA2701`，由 THS 适配器还原上游三位月码。
+`commodity-option` 仅 SHFE/INE/DCE/CZCE/GFEX，`index-option` 仅 CFFEX，`etf-option` 仅 SSE/SZSE。结构期权 symbol 为 `{品种}{YYMM}{C/P}{行权价}`，如 `CU2701C102000`；带连字符的写法与 CZCE 三位月码不合法。`contract` × CZCE 必须四位年月，如 `CN-CZCE-MA2701`，由 THS 适配器还原上游三位月码。
 
 ### asset_type
 
@@ -147,7 +147,7 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 
 ### variant
 
-当前除 AkShare 外均为单数据源体系，variant 与 Provider 同名：`ths`、`futunn`、`tiingo`、`alphafeed`、`tickflow`、`tushare`、`twelvedata`、`baostock`、`tqsdk`。AkShare 支持 `eastmoney`、`sina`、`tencent`，证券/ETF 默认 eastmoney，期货合约与主连默认 sina。合法 variant 集合由各 Provider manifest 汇总生成，新增值以能力目录为准。缺省时使用 manifest 的按资产默认 variant，响应 meta 回显；显式 variant 严格匹配，不静默降级。
+当前除 AkShare 外均为单数据源体系，variant 与 Provider 同名：`ths`、`futunn`、`tiingo`、`alphafeed`、`tickflow`、`tushare`、`twelvedata`、`baostock`、`tqsdk`。AkShare 支持 `eastmoney`、`sina`、`tencent`，证券/ETF 默认 eastmoney，期货合约与主连默认 sina。合法 variant 集合由各 Provider manifest 汇总生成，以能力目录为准。缺省时使用 manifest 的按资产默认 variant，响应 meta 回显；显式 variant 严格匹配，不静默降级。
 
 ### adjust
 
@@ -155,7 +155,7 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 
 ### interval
 
-使用单分量 ISO 8601 Duration，如 `PT1S`、`PT1M`、`PT1H`、`P1D`、`P1W`、`P1M`。`PT1M` 与 `P1M` 不同，`PT1H` 与 `PT60M` 是不同代码；不支持组合周期、P1Y 或超过月线的声明。各 Provider 只接受自身 manifest 声明的子集。
+使用单分量 ISO 8601 Duration，如 `PT1S`、`PT1M`、`PT1H`、`P1D`、`P1W`、`P1M`。各分量上限：秒与分钟 60、小时 24、日 31、周 4、月 1。`PT1M` 与 `P1M` 不同，`PT1H` 与 `PT60M` 是不同代码；不支持组合周期、P1Y 或超过月线的声明。各 Provider 只接受自身 manifest 声明的子集。
 
 ### 时间、时区与分页
 

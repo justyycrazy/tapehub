@@ -7,21 +7,16 @@ import (
 	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
-// bars 扩展字段白名单：prev_close（前收盘价，上游可选字段，存在且非空时透出）。
+// barExtensionFields 是 bars 的 extensions 白名单。
 var barExtensionFields = []string{"prev_close"}
 
-// 快照顶层字段的 extensions 白名单；ext 块内 name 原样、比例/涨跌额转数值
-// （官方文档：change_pct 等比例为小数，0.01 表示 1%）。ext.type 不区分
-// 证券类型，不在白名单、不透出。
+// 快照 extensions 白名单：顶层与 ext 块各分字符串、数值两类。
 var quoteTopNumeric = []string{"prev_close", "open", "high", "low"}
 var quoteExtString = []string{"name"}
 var quoteExtNumeric = []string{"amplitude", "change_amount", "change_pct", "turnover_rate"}
 
-// dataColumns 提取列式 K 线数据：data 包装、直接列式均可。
-//
-// 防御：批量包装 {symbol: CompactKlineData} 形态时多 key 无法判定唯一标的，
-// 静默取第一个会无声错配数据——显式拒绝；200 空 data（无效标的指纹，实测
-// 实测）同样属契约违背，映射为 UPSTREAM_ERROR 而非静默空结果。
+// dataColumns 提取列式 K 线数据，兼容 data 包装与直接列式；
+// 多 key 批量包装无法判定唯一标的，显式拒绝。
 func dataColumns(payload any) (map[string]any, error) {
 	if payloadMap, ok := payload.(map[string]any); ok {
 		if data, ok := payloadMap["data"].(map[string]any); ok {
@@ -55,7 +50,7 @@ func milliseconds(value any) (time.Time, error) {
 	if !ok {
 		return time.Time{}, domain.Upstream("alphafeed", "alphafeed row has no valid timestamp.", map[string]any{"field": "timestamp"})
 	}
-	// 纪元毫秒直接换算，支持 1970 前负毫秒时间戳（实证上游有更早数据）
+	// 支持纪元前的负毫秒时间戳
 	return time.UnixMilli(ms).In(domain.Beijing), nil
 }
 
@@ -133,7 +128,7 @@ func standardQuote(payload any) (domain.Quote, error) {
 		return domain.Quote{}, err
 	}
 	if len(entries) == 0 {
-		// 无效标的上游返回 200 空 data（实测）：契约违背，不静默返回
+		// 空 data 属契约违背，不静默返回空快照
 		return domain.Quote{}, domain.Upstream("alphafeed", "alphafeed quotes payload has an empty data array.", nil)
 	}
 	entry, ok := entries[0].(map[string]any)

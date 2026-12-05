@@ -114,9 +114,7 @@ func (a *Adapter) FetchQuote(_ context.Context, _ domain.QuoteQuery) (domain.Quo
 	return domain.Quote{}, domain.Unsupported("tushare", "Requested capability is not supported by tushare.")
 }
 
-// call 提交一次 POST {api_name, token, params}（官方 doc_id=130 REST 通用
-// 形态；不传 fields，响应列集由白名单收敛）。业务码 code!=0 仅对明确的
-// 每分钟限频文案映射 429，不孤立猜测业务码含义；其余统一 UPSTREAM_ERROR。
+// call 提交 POST {api_name, token, params}；错误映射见 docs/providers/tushare.md。
 func (a *Adapter) call(ctx context.Context, call Call) (map[string]any, error) {
 	body, err := json.Marshal(map[string]any{"api_name": call.APIName, "token": a.settings.TushareToken, "params": call.Params})
 	if err != nil {

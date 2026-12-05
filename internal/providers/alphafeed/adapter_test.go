@@ -36,7 +36,7 @@ func beijing(value string) time.Time {
 	return parsed
 }
 
-// klinesPayload 官方文档核实形态：{data: 紧凑列式}，含可选 prev_close。
+// klinesPayload 上游列式响应形态：{data: 紧凑列式}，含可选 prev_close。
 func klinesPayload(days []string, prevClose bool) map[string]any {
 	stamps := make([]any, 0, len(days))
 	for _, day := range days {

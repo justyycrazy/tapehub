@@ -119,8 +119,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	if err != nil {
 		return domain.BarBatch{}, err
 	}
-	// 上游按日期范围过滤，这里按闭区间 [start, end] 复核统一时间语义；
-	// 覆盖不足：返回数量达到上限且最早一根仍晚于请求 start，更早数据取不到
+	// 返回数量达到上限且最早一根仍晚于 start 时更早数据取不到，标记 partial
 	partial := false
 	if len(barList) >= UpstreamMaxBars {
 		earliest := barList[0].Timestamp
@@ -135,8 +134,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	return domain.BarBatch{Instrument: query.Instrument, Interval: query.Interval, Bars: providers.PaginateBars(barList, query.Offset, query.Limit), Provider: "twelvedata", ReceivedAt: time.Now().In(domain.Beijing), Offset: query.Offset, Limit: query.Limit, Partial: partial}, nil
 }
 
-// FetchQuote 快照与流同源：经共享 Runtime 订阅读 WS 缓存（linger 窗口内
-// 命中免重订）；冷订阅在首包超时内等待，超时返回 408 QUOTE_NOT_READY。
+// FetchQuote 经共享 Runtime 订阅读 WS 缓存。
 func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (domain.Quote, error) {
 	if err := a.ready(); err != nil {
 		return domain.Quote{}, err
@@ -176,8 +174,7 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 	return result, nil
 }
 
-// StreamQuote 实现 providers.QuoteStreamer：受理校验急切（错误在响应头前
-// 抛出），订阅与缓冲在受理后建立；上游事件经映射进入丢旧保新缓冲。
+// StreamQuote 实现 providers.QuoteStreamer；受理错误在响应头前返回。
 func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-chan domain.StreamEvent, error) {
 	if err := a.ready(); err != nil {
 		return nil, err
@@ -263,8 +260,7 @@ func (a *Adapter) runtimeFor() (*Runtime, error) {
 		a.runtime.Start()
 		return a.runtime, nil
 	}
-	// 认证经连接 URI 查询参数（上游 WS 约定），日志中的错误文本由
-	// Runtime 以 Scrub 脱敏
+	// apikey 经连接 URI 传递，是 Runtime 日志必须脱敏的原因
 	dial := a.endpoint + "?apikey=" + url.QueryEscape(a.settings.TwelvedataAPIKey)
 	runtime := NewRuntime(a.settings.TwelvedataAPIKey, dial, a.settings.TwelvedataSubscriptionLimit)
 	a.runtime = runtime
@@ -272,10 +268,7 @@ func (a *Adapter) runtimeFor() (*Runtime, error) {
 	return runtime, nil
 }
 
-// call 执行上游 GET；认证经 Authorization: apikey <key> 请求头（官方推荐
-// 形态，Key 不进入 URL 与日志）。错误 JSON {code, message, status}：
-// 429 → UPSTREAM_RATE_LIMITED；400 且命中空窗指纹 → 归一化空结果（实测
-// 实测）；其余非 2xx 与解析失败统一 UPSTREAM_ERROR。
+// call 执行上游 GET，以 Authorization 请求头认证；错误映射见 docs/providers/twelvedata.md。
 func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {

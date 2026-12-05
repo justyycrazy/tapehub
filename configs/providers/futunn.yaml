@@ -1,5 +1,5 @@
 # 富途 OpenAPI（futunn）能力声明与内部操作映射。
-# 映射细则、上游行为定案与历史覆盖依据：docs/providers/futunn.md（唯一出处，本文不复述）。
+# 映射细则与上游行为见 docs/providers/futunn.md。
 # 官方文档：
 #   https://open.futunn.com/zh-cn/api/overview/getting-started
 #   https://open.futunn.com/zh-cn/api/overview/api-authority
@@ -12,10 +12,6 @@ default_variant: futunn
 capabilities:
   # —— 历史 K 线（8 核心周期）——
   # A 股个股：唯一有复权语义的 CN 资产类型（autype 0/1/2 直映）。
-  # D/W/M 逐周期实测键位回填（实测：上游日线库缺
-  # 1990 年 12 月——[1990-12] 月窗 count=0、P1D 首根 1991-01-02；P1W
-  # 首根键位 1990-12-31 跨周根、P1M 首根键位 1991-01-01 自然月首日，
-  # 见 docs time_key 口径）
   - data_type: bars
     markets: [CN]
     asset_types: [stock]
@@ -34,9 +30,6 @@ capabilities:
     fields: [open, high, low, close, volume, amount]
 
   # 指数（沪深北交易所标准指数）：无复权语义。
-  # D/W/M 开业日锚回填（实测：P1D 首根 1990-12-19
-  # 精确吻合——「与 CN stock 同库界」旧假设被推翻，index 库深于 stock
-  # 日线库）；分钟族 上界维持（实测首根 2015-04-01，相容）
   - data_type: bars
     markets: [CN]
     asset_types: [index]
@@ -55,9 +48,6 @@ capabilities:
     fields: [open, high, low, close, volume, amount]
 
   # 场内基金（仅 ETF）：autype 三值复权生效。
-  # D/W/M 上市日锚换基准随实测目标更新（实测 depth
-  # 复探：510050 P1D 首根 2005-02-23 上市日精确吻合，替代旧锚 510300
-  # →2012-05-28）；分钟族 上界维持（实测首根 2015-05-20，相容）
   - data_type: bars
     markets: [CN]
     asset_types: [etf]
@@ -75,8 +65,7 @@ capabilities:
     adjustments: [none, qfq, hfq]
     fields: [open, high, low, close, volume, amount]
 
-  # 港股个股（正股）：分钟族 2010-09-01 回填（五周期互证收敛）；
-  # P1D 首根 1991-01-02，上界 1991-01-18
+  # 港股个股（正股）
   - data_type: bars
     markets: [HK]
     asset_types: [stock]
@@ -94,12 +83,7 @@ capabilities:
     adjustments: [none, qfq, hfq]
     fields: [open, high, low, close, volume, amount]
 
-  # 港股 ETF：与 stock 共用统一端点（实测：
-  # HK-HKEX-02800 P1D 三复权两两 246/246 根差异、W/M/分钟直测放行、快照
-  # 完整）；量额上游真实成交额（非 alphafeed/tickflow HK 口径原值 0）。
-  # history 全 8 周期回填（实测收敛）：
-  # P1D 首根 1999-11-12（02800 上市日精确吻合）、W 1999-11-08、M
-  # 1999-11-01、分钟族 2015-04-01 系五周期互证
+  # 港股 ETF：与 stock 共用统一端点；量额为上游真实成交额
   - data_type: bars
     markets: [HK]
     asset_types: [etf]
@@ -136,13 +120,7 @@ capabilities:
     adjustments: [none, qfq, hfq]
     fields: [open, high, low, close, volume, amount]
 
-  # 美股 ETF：与 stock 共用统一端点（实测：
-  # SPY.US/QQQ.US P1D 三复权生效、W/M/分钟直测放行，raw 与 alphafeed 侧
-  # 逐位互证；hfq 锚定基准与 alphafeed 不同——各家语义自洽、不可跨源直
-  # 比）；量额同 US stock（amount 上游真实成交额，非原值 0）。
-  # history 全 8 周期回填（实测收敛）：
-  # P1D 首根 1993-01-29（SPY 上市日精确吻合）、W 1993-01-25、M
-  # 1993-01-01、分钟族 2015-04-01 系五周期互证
+  # 美股 ETF：与 stock 共用统一端点；量额同 US stock（amount 为上游真实成交额）
   - data_type: bars
     markets: [US]
     exchanges: {US: [NYSE, NASDAQ]}
@@ -194,8 +172,7 @@ capabilities:
     intervals: []
     adjustments: []
     fields: [timestamp, last_price, volume, amount]
-  # 港股 ETF 快照（实测：HK.02800 端到端放行，
-  # 行结构与 stock 快照同形）
+  # 港股 ETF 快照：行结构与 stock 快照同形
   - data_type: quotes
     markets: [HK]
     asset_types: [etf]
@@ -393,7 +370,7 @@ operations:
   - match: {data_type: bars, market: HK, asset_type: stock, interval: P1M, adjust: hfq, variant: futunn}
     operation: history_kline
 
-  # HK etf：8 周期 × 3 复权（实证）
+  # HK etf：8 周期 × 3 复权
   - match: {data_type: bars, market: HK, asset_type: etf, interval: PT1M, adjust: none, variant: futunn}
     operation: history_kline
   - match: {data_type: bars, market: HK, asset_type: etf, interval: PT1M, adjust: qfq, variant: futunn}

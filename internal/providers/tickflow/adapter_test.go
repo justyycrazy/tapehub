@@ -36,7 +36,7 @@ func beijing(value string) time.Time {
 	return parsed
 }
 
-// klinesPayload 官方文档核实形态：{data: 紧凑列式}，含可选扩展列。
+// klinesPayload 上游列式响应形态：{data: 紧凑列式}，含可选扩展列。
 func klinesPayload(days []string, ext bool) map[string]any {
 	stamps := make([]any, 0, len(days))
 	for _, day := range days {
@@ -141,7 +141,7 @@ func TestResponseMappingWithExtensions(t *testing.T) {
 }
 
 func TestPre1970TimestampMapping(t *testing.T) {
-	// 1970 前负毫秒时间戳映射（纪元算术；实证上游有 GE 1960 年代日线）
+	// 1970 前负毫秒时间戳映射
 	server := newUpstream(t, map[string]any{"/v1/klines": klinesPayload([]string{"1960-06-15", "1960-06-16"}, false)}, nil)
 	adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "k"}, server.URL, server.Client())
 	batch, err := adapter.FetchBars(context.Background(), query("US-NASDAQ-GE", "P1D", domain.MustAdjust("none"), beijing("1960-01-01T00:00:00+08:00"), beijing("1961-01-01T00:00:00+08:00"), 0, 500))
@@ -155,7 +155,7 @@ func TestPre1970TimestampMapping(t *testing.T) {
 
 func TestMinutePeriodsAndUnlistedIntervalsRejected(t *testing.T) {
 	adapter := NewWithClient(testManifest(t), config.Settings{TickflowAPIKey: "k"}, "http://unused", http.DefaultClient)
-	// 分钟族不声明（免费档无权限，与 alphafeed 同口径收敛）+ P3D 未声明
+	// 分钟族未声明（免费档无权限），P3D 未声明
 	for _, interval := range []string{"PT1M", "PT5M", "PT10M", "PT15M", "PT30M", "PT1H", "P3D", "P1Y"} {
 		parsed, _ := domain.ParseInstrument("CN-SSE-600000")
 		_, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.MustAssetType("stock"), Instrument: parsed, Interval: interval, Start: beijing("2026-01-01T00:00:00+08:00"), End: beijing("2026-01-10T00:00:00+08:00"), Adjust: domain.MustAdjust("qfq"), Variant: "tickflow", Limit: 500})
