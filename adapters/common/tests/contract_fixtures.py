@@ -15,7 +15,7 @@ def load(name: str) -> Any:
     path = GOLDEN / f"{name}.json"
     if not path.is_file():
         raise AssertionError(
-            f"缺少契约夹具 {path.name}：先运行 UPDATE_GOLDEN=1 uv run pytest common/tests"
+            f"缺少契约夹具 {path.name}：夹具随仓库提交，归属与再生成方式见 AGENTS.md"
         )
     return json.loads(path.read_text(encoding="utf-8"))
 

@@ -49,6 +49,7 @@ func Raw(t testing.TB, name string) []byte {
 	return content
 }
 
+// dir 相对本文件定位：夹具被不同目录深度的包共用，不能依赖工作目录；代价是 go test -trimpath 下不可用。
 func dir() string {
 	_, file, _, _ := runtime.Caller(0)
 	return filepath.Join(filepath.Dir(file), "..", "..", "contracts", "adapter_v1", "golden")

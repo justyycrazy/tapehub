@@ -133,7 +133,6 @@ TapeHub；唯一放行的是 asyncio 创建事件循环自管道时的内部 soc
 `test_manifest_fixture.py` 分别从 `gateway/configs` 的标的规则与 manifest 派生语义样例并
 校验离线目录。这些文件与本目录同仓，缺失即失败。
 
-
 ## 文档
 
 完整的探针文件格式、case 展开规则、判定语义、历史深度纪律、安全规则与真实运行手册见
