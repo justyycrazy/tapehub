@@ -38,7 +38,7 @@ ktype：PT1M→1、PT5M→6、PT15M→7、PT30M→8、PT1H→9、P1D→2、P1W�
 - start/end 按标的市场时区日历日期传递：CN/HK 为 UTC+8，US 为 America/New_York。
 - 分钟族上游 end 不含当日，适配器 end +1 天；日/周/月不补偿。标准化后按原闭区间复核。
 - time_key/data_time 为毫秒 Unix，统一北京时间；周/月线键位是上游周首/月首口径。
-- 请求显式 `num=370`，保留 page_token 防御续页，最多 15 页；达到 5550 行时标 partial。实测日/周线上游会在 999/1000 行停止且不返回续页标记；P1D/P1W 达到该区间即保守标记 `partial=true`，不再根据 start 或节假日容忍度猜测终点完整性。其他周期尚不能据此推断相同上限，过长分钟窗仍应避免。
+- 请求显式 `num=370`，保留 page_token 防御续页，最多 15 页；达到 5550 行时标 partial。实测日/周/分钟族上游会在 999/1000 行停止且不返回续页标记；所有周期达到该区间即保守标记 `partial=true`，不再根据 start/end 或节假日容忍度猜测完整性。窗口恰好达到上限但内容完整时也可能标记 partial，属于为避免静默截断而接受的保守取舍。
 - `volume_precision=n` 时逐行 volume 除以 10^n；turnover→amount，各市场原币不换算。缺失/NaN/Inf 为 null。
 
 ## 上游行为定案

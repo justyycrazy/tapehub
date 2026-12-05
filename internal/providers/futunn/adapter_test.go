@@ -173,31 +173,23 @@ func TestCNExchangeMappings(t *testing.T) {
 	}
 }
 
-func TestPartialResultDetectsObservedCalendarLimit(t *testing.T) {
+func TestPartialResultUsesObservedLimitForAllIntervals(t *testing.T) {
 	tests := []struct {
 		name      string
 		rawCount  int
-		interval  string
 		pageToken string
 		want      bool
 	}{
 		{name: "page token", pageToken: "next", want: true},
-		{name: "daily 1000", rawCount: 1000, interval: "P1D", want: true},
-		{name: "daily 999", rawCount: 999, interval: "P1D", want: true},
-		{name: "daily 998", rawCount: 998, interval: "P1D", want: false},
-		{name: "daily cap starts on trading day", rawCount: 1000, interval: "P1D", want: true},
-		{name: "weekly 1000", rawCount: 1000, interval: "P1W", want: true},
-		{name: "weekly 999", rawCount: 999, interval: "P1W", want: true},
-		{name: "weekly 998", rawCount: 998, interval: "P1W", want: false},
-		{name: "minute cap not inferred", rawCount: 1000, interval: "PT1M", want: false},
-		{name: "generic page limit", rawCount: PageSize * maxPages, interval: "PT1M", want: true},
-		{name: "empty", interval: "P1D", want: false},
-		{name: "empty filtered result at cap", rawCount: 1000, interval: "P1D", want: true},
+		{name: "all intervals 999", rawCount: 999, want: true},
+		{name: "all intervals 1000", rawCount: 1000, want: true},
+		{name: "below observed limit", rawCount: 998, want: false},
+		{name: "above observed limit", rawCount: 1500, want: true},
+		{name: "empty", rawCount: 0, want: false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			query := domain.BarQuery{Interval: test.interval}
-			if got := partialResult(query, test.rawCount, test.pageToken); got != test.want {
+			if got := partialResult(test.rawCount, test.pageToken); got != test.want {
 				t.Fatalf("partialResult() = %v, want %v", got, test.want)
 			}
 		})
