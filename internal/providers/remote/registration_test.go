@@ -225,3 +225,15 @@ func TestRegistrationManifestDigestRequiredAndVerified(t *testing.T) {
 		t.Fatalf("failed replacement damaged valid session %+v", availability)
 	}
 }
+
+func TestRegistrationRejectsNonPositiveHeartbeatWithCorrectParameter(t *testing.T) {
+	adapter := newRegistrationAdapter(t, "akshare", &http.Client{})
+	_, err := adapter.Register(context.Background(), providers.AdapterRegistration{
+		InstanceID: "instance-a", ProtocolVersion: AdapterProtocolVersion,
+		ManifestDigest: contract.ManifestDigest(akshareManifest(t)),
+	}, 0, time.Second)
+	var domainErr *domain.Error
+	if !errors.As(err, &domainErr) || domainErr.Details["param"] != "heartbeat_interval_seconds" {
+		t.Fatalf("unexpected registration error %+v", err)
+	}
+}

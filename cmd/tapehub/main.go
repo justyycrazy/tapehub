@@ -50,23 +50,35 @@ func main() {
 	server := &http.Server{Addr: settings.ListenAddress, Handler: api, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go func() {
-		<-ctx.Done()
-		api.CloseStreams()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), settings.ShutdownTimeout)
-		defer cancel()
-		if err := server.Shutdown(shutdownCtx); err != nil {
-			logger.Error("http shutdown failed", "error", err)
-		}
-	}()
 	logger.Info("tapehub started", "address", settings.ListenAddress, "inbound_auth", len(settings.APIKeys) > 0)
-	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := runHTTPServer(ctx, server, server.ListenAndServe, api.CloseStreams, settings.ShutdownTimeout, logger); err != nil {
 		logger.Error("http server failed", "error", err)
 		os.Exit(1)
 	}
 	if err := registry.Close(); err != nil {
 		logger.Error("provider shutdown failed", "error", err)
 	}
+}
+
+func runHTTPServer(ctx context.Context, server *http.Server, serve func() error, closeStreams func(), shutdownTimeout time.Duration, logger *slog.Logger) error {
+	shutdownDone := make(chan error, 1)
+	go func() {
+		<-ctx.Done()
+		closeStreams()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		shutdownDone <- server.Shutdown(shutdownCtx)
+	}()
+	if err := serve(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	if err := <-shutdownDone; err != nil {
+		logger.Error("http shutdown failed", "error", err)
+		if closeErr := server.Close(); closeErr != nil && !errors.Is(closeErr, http.ErrServerClosed) {
+			logger.Error("http force close failed", "error", closeErr)
+		}
+	}
+	return nil
 }
 
 type providerFactory func(string, config.Settings, providers.Manifest) providers.Adapter

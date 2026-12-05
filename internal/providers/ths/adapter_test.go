@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -116,5 +117,28 @@ func TestRateLimitedEnvelope(t *testing.T) {
 	_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: instrument, Variant: "ths"})
 	if domainErr, ok := err.(*domain.Error); !ok || domainErr.Code != domain.CodeUpstreamRateLimited {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestCallDoesNotForwardAPIKeyAcrossRedirect(t *testing.T) {
+	var targetCalls atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		targetCalls.Add(1)
+		if request.Header.Get("X-api-key") != "" {
+			t.Error("API key was forwarded to the redirect target")
+		}
+	}))
+	defer target.Close()
+	source := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Location", target.URL)
+		writer.WriteHeader(http.StatusTemporaryRedirect)
+	}))
+	defer source.Close()
+	adapter := NewWithClient(testManifest(t), config.Settings{THSAPIKey: "test-secret"}, source.URL, source.Client())
+	if _, err := adapter.call(context.Background(), source.URL); err == nil {
+		t.Fatal("redirect response unexpectedly succeeded")
+	}
+	if targetCalls.Load() != 0 {
+		t.Fatalf("redirect target received %d requests", targetCalls.Load())
 	}
 }

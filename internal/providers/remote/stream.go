@@ -21,6 +21,7 @@ import (
 const (
 	defaultStreamQueueSize        = 64
 	defaultStreamReconnectBackoff = 2 * time.Second
+	maxStreamReconnectBackoff     = 30 * time.Second
 	defaultStreamReadTimeout      = 45 * time.Second
 	maxStreamFrameBytes           = 1 << 20
 	maxColdStreamFailures         = 3
@@ -161,6 +162,13 @@ func (a *Adapter) driveQuoteStream(
 	pumpDone <-chan struct{},
 ) {
 	coldFailures := 0
+	reconnectBackoff := a.streamReconnectBackoff
+	if reconnectBackoff <= 0 {
+		reconnectBackoff = defaultStreamReconnectBackoff
+	}
+	if maximum := a.streamMaxReconnectBackoff; maximum > 0 && reconnectBackoff > maximum {
+		reconnectBackoff = maximum
+	}
 	defer func() {
 		buffer.Close()
 		timer := time.NewTimer(2 * time.Second)
@@ -174,7 +182,8 @@ func (a *Adapter) driveQuoteStream(
 	}()
 	for {
 		subscribed := false
-		err := a.consumeQuoteStream(ctx, response, buffer, &subscribed)
+		quoteReceived := false
+		err := a.consumeQuoteStream(ctx, response, buffer, &subscribed, &quoteReceived)
 		if ctx.Err() == nil {
 			if errors.Is(err, errRemoteStreamTerminated) {
 				slog.Info("remote adapter quote stream terminated", "provider", a.provider, "reason", "subscription_failed")
@@ -194,15 +203,19 @@ func (a *Adapter) driveQuoteStream(
 		} else if subscribed {
 			coldFailures = 0
 		}
+		if quoteReceived {
+			reconnectBackoff = a.streamReconnectBackoff
+		}
 		buffer.Put(domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected})
 		if coldFailures >= maxColdStreamFailures {
 			slog.Warn("remote adapter quote stream stopped after repeated cold EOF", "provider", a.provider, "attempts", coldFailures)
 			buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseReconnectExhausted})
 			return
 		}
-		if !sleepStream(ctx, a.streamReconnectBackoff) {
+		if !a.sleepStream(ctx, reconnectBackoff) {
 			return
 		}
+		reconnectBackoff = nextStreamReconnectBackoff(reconnectBackoff, a.streamMaxReconnectBackoff)
 		for {
 			next, nextCancel, err := a.openQuoteStream(ctx, payload)
 			if err == nil {
@@ -218,9 +231,10 @@ func (a *Adapter) driveQuoteStream(
 				buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseProviderDisabled})
 				return
 			}
-			if ctx.Err() != nil || !sleepStream(ctx, a.streamReconnectBackoff) {
+			if ctx.Err() != nil || !a.sleepStream(ctx, reconnectBackoff) {
 				return
 			}
+			reconnectBackoff = nextStreamReconnectBackoff(reconnectBackoff, a.streamMaxReconnectBackoff)
 		}
 	}
 }
@@ -241,11 +255,11 @@ func (a *Adapter) pumpQuoteStream(ctx context.Context, buffer *providers.StreamB
 	}
 }
 
-func (a *Adapter) consumeQuoteStream(ctx context.Context, response *http.Response, buffer *providers.StreamBuffer, subscribed *bool) error {
+func (a *Adapter) consumeQuoteStream(ctx context.Context, response *http.Response, buffer *providers.StreamBuffer, subscribed, quoteReceived *bool) error {
 	activity := make(chan struct{}, 1)
 	done := make(chan error, 1)
 	go func() {
-		done <- a.readQuoteStream(response.Body, buffer, activity, subscribed)
+		done <- a.readQuoteStream(response.Body, buffer, activity, subscribed, quoteReceived)
 	}()
 	timer := time.NewTimer(a.streamReadTimeout)
 	defer timer.Stop()
@@ -273,7 +287,7 @@ func (a *Adapter) consumeQuoteStream(ctx context.Context, response *http.Respons
 	}
 }
 
-func (a *Adapter) readQuoteStream(body io.Reader, buffer *providers.StreamBuffer, activity chan<- struct{}, subscribed *bool) error {
+func (a *Adapter) readQuoteStream(body io.Reader, buffer *providers.StreamBuffer, activity chan<- struct{}, subscribed, quoteReceived *bool) error {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 4096), maxStreamFrameBytes+1)
 	eventName, data := "", ""
@@ -296,6 +310,9 @@ func (a *Adapter) readQuoteStream(body io.Reader, buffer *providers.StreamBuffer
 			nextSubscribed, err := a.handleStreamFrame(eventName, data, currentSubscribed, buffer)
 			if err != nil {
 				return err
+			}
+			if eventName == "quote" {
+				*quoteReceived = true
 			}
 			currentSubscribed = nextSubscribed
 			*subscribed = currentSubscribed
@@ -375,6 +392,26 @@ func (a *Adapter) handleStreamFrame(eventName, data string, subscribed bool, buf
 	default:
 		return subscribed, fmt.Errorf("remote adapter stream returned an unknown event")
 	}
+}
+
+func nextStreamReconnectBackoff(current, maximum time.Duration) time.Duration {
+	if maximum <= 0 {
+		maximum = maxStreamReconnectBackoff
+	}
+	if current <= 0 {
+		current = defaultStreamReconnectBackoff
+	}
+	if current >= maximum || current > maximum/2 {
+		return maximum
+	}
+	return current * 2
+}
+
+func (a *Adapter) sleepStream(ctx context.Context, duration time.Duration) bool {
+	if a.streamSleep != nil {
+		return a.streamSleep(ctx, duration)
+	}
+	return sleepStream(ctx, duration)
 }
 
 func sleepStream(ctx context.Context, duration time.Duration) bool {

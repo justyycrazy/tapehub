@@ -61,6 +61,7 @@
   - 无效标的 → 404（实测指纹 "symbol or figi parameter is missing or invalid"）；其余统一 `UPSTREAM_ERROR`；
 - 免费档配额（官方 Introduction 页）：REST credits 每分钟计数，Basic 计划另有每日 800 credits 上限（UTC 零点重置）；
 - 显式传参原则：`interval`/`outputsize`/`order`/`start_date`/`end_date`（及美股 `exchange`/`adjust`）全部显式传递，不依赖上游默认值。
+- 传输不跟随重定向，响应上限 64 MiB，超限显式报错而非按非 JSON 处理。
 
 ## 实时快照与 SSE 流（WS 订阅缓存）
 

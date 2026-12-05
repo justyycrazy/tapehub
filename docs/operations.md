@@ -16,7 +16,7 @@ docker compose down
 
 镜像采用多阶段构建：Go Alpine 编译静态二进制，运行阶段使用 Alpine、CA certificates 和 tzdata，以非 root 用户运行。`/health` 同时用于 Dockerfile 与 Compose 健康检查。
 
-Compose 默认发布 `${TAPEHUB_BIND_HOST:-127.0.0.1}:${TAPEHUB_PORT:-8000}`。对外暴露前必须配置入站 API Key 或置于可信网络。容器收到 SIGTERM 后先向 SSE 客户端发送 `stream_closed`（reason=`server_shutdown`），再优雅停止 HTTP 与 Provider Runtime，`stop_grace_period` 为 15 秒。
+Compose 默认发布 `${TAPEHUB_BIND_HOST:-127.0.0.1}:${TAPEHUB_PORT:-8000}`。对外暴露前必须配置入站 API Key 或置于可信网络。容器收到 SIGTERM 后先向 SSE 客户端发送 `stream_closed`（reason=`server_shutdown`），等待 `http.Server.Shutdown` 完成在途请求排空后才关闭 Provider Runtime；超过 `ShutdownTimeout` 则强制关闭剩余连接。`stop_grace_period` 为 15 秒。
 
 ### 本机 Go
 
@@ -67,7 +67,7 @@ adapter 配置 `TAPEHUB_GATEWAY_URL` 后，会在后台向 TapeHub 注册并上�
 
 `TAPEHUB_TQSDK_AUTH_USER`、`TAPEHUB_TQSDK_AUTH_PASSWORD` 及 TqSdk Runtime 参数只注入 `tapehub-tqsdk-adapter`，TapeHub 不读取或保存这些凭据。已注册 adapter 缺 TqSdk 凭据时仍显示 ready，数据请求由 adapter 返回 409 `PROVIDER_DISABLED`，执行失败不触发换源。
 
-TqSdk shared 模式额外提供 `POST /internal/v1/quotes/stream` 内部 SSE。内部协议、linger、队列和保活参数以 sibling 项目的 `docs/protocol.md`、`docs/providers/tqsdk.md` 与 `.env.example` 为准；部署按 dev 配对分支或 main 固定兼容 SHA 协调验证，不承诺新旧 Gateway/Adapter 混用；digest 未验证期间对应 Provider 保持禁用。内部 SSE 不使用 REST 客户端总超时，首次建连/响应头仍受上游超时边界约束，运行期由 45 秒读看门狗和 2 秒退避重连保护。内部 SSE heartbeat 与注册心跳是两套独立机制：前者只维持数据流，不透传到公共流，也不重置公共空闲计时。
+TqSdk shared 模式额外提供 `POST /internal/v1/quotes/stream` 内部 SSE。内部协议、linger、队列和保活参数以 sibling 项目的 `docs/protocol.md`、`docs/providers/tqsdk.md` 与 `.env.example` 为准；部署按 dev 配对分支或 main 固定兼容 SHA 协调验证，不承诺新旧 Gateway/Adapter 混用；digest 未验证期间对应 Provider 保持禁用。内部 SSE 不使用 REST 客户端总超时，首次建连/响应头仍受上游超时边界约束，运行期由 45 秒读看门狗和 2 秒起步、30 秒封顶的指数退避重连保护，收到有效 quote 后重置退避。内部 SSE heartbeat 与注册心跳是两套独立机制：前者只维持数据流，不透传到公共流，也不重置公共空闲计时。
 
 Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、PKCS#1/PKCS#8 RSA。Docker 将宿主机 `secrets/futunn_private_key.pem` 映射为容器内 `/run/secrets/futunn_private_key.pem`，Compose 自动使用后者。禁止把私钥提交到仓库、写入镜像或日志。
 
@@ -100,6 +100,8 @@ Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、P
 | `TAPEHUB_STREAM_HEARTBEAT_SECONDS` | `15` | SSE 心跳间隔 |
 | `TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS` | `30` | `StreamService` 统一约束 Tiingo/Twelve Data/TqSdk 公共冷流首个 `subscribed`，超时以 `stream_closed/quote_not_ready` 结束；心跳不延期，不影响已建立流的 idle 规则 |
 | `TAPEHUB_STREAM_IDLE_TIMEOUT_SECONDS` | `300` | 无行情事件后的本地退订时间 |
+
+所有秒数配置必须是有限正数，并能转换为正的 `time.Duration`；NaN、Inf、下溢为 0 或超出 Duration 范围均会在启动时拒绝。
 
 Compose 另识别 `TAPEHUB_BIND_HOST` 和 `TAPEHUB_PORT`，它们只控制宿主机发布地址。Go 镜像构建参数 `GOPROXY` 默认 `https://proxy.golang.org,direct`，网络环境需要时可覆盖，例如 `GOPROXY=https://goproxy.cn,direct docker compose build tapehub`。
 

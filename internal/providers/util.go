@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net"
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -132,4 +134,43 @@ func Scrub(text string, secrets []string) string {
 		}
 	}
 	return text
+}
+
+func HTTPClientWithoutRedirects(client *http.Client) *http.Client {
+	if client == nil {
+		client = &http.Client{}
+	}
+	cloned := *client
+	cloned.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &cloned
+}
+
+func ReadResponseBody(provider string, body io.Reader, limit int64) ([]byte, error) {
+	content, err := io.ReadAll(io.LimitReader(body, limit+1))
+	if err != nil {
+		return nil, UpstreamTransportError(provider, "Failed to read upstream response.", err)
+	}
+	if int64(len(content)) > limit {
+		return nil, domain.Upstream(provider, "Upstream response exceeded the size limit.", map[string]any{"limit_bytes": limit})
+	}
+	return content, nil
+}
+
+func SanitizeMessage(value any, secrets []string) string {
+	if value == nil {
+		return ""
+	}
+	return TruncateMessage(Scrub(fmt.Sprint(value), secrets))
+}
+
+func SafeUpstreamCode(value any) any {
+	switch typed := value.(type) {
+	case string:
+		return TruncateMessage(typed)
+	case json.Number:
+		if len(typed.String()) <= 128 {
+			return typed
+		}
+	}
+	return nil
 }

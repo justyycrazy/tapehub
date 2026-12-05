@@ -3,7 +3,6 @@ package ths
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 
@@ -23,7 +22,7 @@ func New(manifest providers.Manifest, settings config.Settings) *Adapter {
 	return NewWithClient(manifest, settings, DefaultRESTBase, &http.Client{Timeout: 20 * time.Second})
 }
 func NewWithClient(manifest providers.Manifest, settings config.Settings, baseURL string, client *http.Client) *Adapter {
-	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client}
+	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: providers.HTTPClientWithoutRedirects(client)}
 }
 
 func (a *Adapter) ValidateOperation(match providers.Operation) error {
@@ -145,7 +144,7 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (map[string]any, 
 		return nil, providers.UpstreamTransportError("ths", "ths upstream request failed.", err)
 	}
 	defer response.Body.Close()
-	content, err := io.ReadAll(io.LimitReader(response.Body, 16<<20))
+	content, err := providers.ReadResponseBody("ths", response.Body, 16<<20)
 	if err != nil {
 		return nil, providers.UpstreamTransportError("ths", "failed to read ths response.", err)
 	}
@@ -161,7 +160,10 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (map[string]any, 
 	}
 	code, ok := providers.Int64(payload["code"])
 	if !ok || code != 0 {
-		details := map[string]any{"upstream_code": payload["code"], "upstream_message": providers.Scrub(providers.TruncateMessage(payload["message"]), a.settings.CredentialValues())}
+		details := map[string]any{"upstream_message": providers.SanitizeMessage(payload["message"], a.settings.CredentialValues())}
+		if upstreamCode := providers.SafeUpstreamCode(payload["code"]); upstreamCode != nil {
+			details["upstream_code"] = upstreamCode
+		}
 		if code == 4001 {
 			return nil, domain.NewError(domain.CodeUpstreamRateLimited, "ths upstream rate limit exceeded.", 429, details)
 		}

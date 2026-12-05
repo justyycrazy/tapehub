@@ -158,6 +158,11 @@ func (r *Runtime) release(symbol string, send bool) {
 
 func (r *Runtime) activeSymbolsLocked() []string {
 	set := map[string]bool{}
+	for symbol, refs := range r.refs {
+		if refs > 0 {
+			set[symbol] = true
+		}
+	}
 	for symbol := range r.snapshots {
 		set[symbol] = true
 	}
@@ -388,7 +393,7 @@ func (r *Runtime) handleMessage(message map[string]any) {
 	}
 	if messageType == "E" {
 		detail := message["response"]
-		slog.Warn("tiingo ws upstream error", "asset_type", r.asset, "error", providers.Scrub(providers.TruncateMessage(detail), []string{r.apiKey}))
+		slog.Warn("tiingo ws upstream error", "asset_type", r.asset, "error", providers.SanitizeMessage(detail, []string{r.apiKey}))
 		if ticker := tiingoErrorTicker(message); ticker != "" {
 			r.failSubscription(ticker)
 		}

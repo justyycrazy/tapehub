@@ -3,7 +3,6 @@ package tickflow
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 
@@ -23,7 +22,7 @@ func New(manifest providers.Manifest, settings config.Settings) *Adapter {
 	return NewWithClient(manifest, settings, DefaultRESTBase, &http.Client{Timeout: 20 * time.Second})
 }
 func NewWithClient(manifest providers.Manifest, settings config.Settings, baseURL string, client *http.Client) *Adapter {
-	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client}
+	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: providers.HTTPClientWithoutRedirects(client)}
 }
 
 func (a *Adapter) ValidateOperation(match providers.Operation) error {
@@ -137,7 +136,7 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 		return nil, providers.UpstreamTransportError("tickflow", "tickflow upstream request failed.", err)
 	}
 	defer response.Body.Close()
-	content, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
+	content, err := providers.ReadResponseBody("tickflow", response.Body, 64<<20)
 	if err != nil {
 		return nil, providers.UpstreamTransportError("tickflow", "failed to read tickflow response.", err)
 	}

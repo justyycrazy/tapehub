@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -26,7 +25,7 @@ func New(manifest providers.Manifest, settings config.Settings) *Adapter {
 	return NewWithClient(manifest, settings, DefaultRESTBase, &http.Client{Timeout: 20 * time.Second})
 }
 func NewWithClient(manifest providers.Manifest, settings config.Settings, baseURL string, client *http.Client) *Adapter {
-	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client}
+	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: providers.HTTPClientWithoutRedirects(client)}
 }
 
 func (a *Adapter) ValidateOperation(match providers.Operation) error {
@@ -133,7 +132,7 @@ func (a *Adapter) call(ctx context.Context, call Call) (map[string]any, error) {
 		return nil, providers.UpstreamTransportError("tushare", "tushare upstream request failed.", err)
 	}
 	defer response.Body.Close()
-	content, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
+	content, err := providers.ReadResponseBody("tushare", response.Body, 64<<20)
 	if err != nil {
 		return nil, providers.UpstreamTransportError("tushare", "failed to read tushare response.", err)
 	}
@@ -149,7 +148,10 @@ func (a *Adapter) call(ctx context.Context, call Call) (map[string]any, error) {
 	}
 	code, ok := providers.Int64(payload["code"])
 	if !ok || code != 0 {
-		details := map[string]any{"upstream_code": payload["code"]}
+		details := map[string]any{}
+		if upstreamCode := providers.SafeUpstreamCode(payload["code"]); upstreamCode != nil {
+			details["upstream_code"] = upstreamCode
+		}
 		message, _ := payload["msg"].(string)
 		if ok && strings.Contains(message, "每分钟最多访问该接口") {
 			return nil, domain.NewError(domain.CodeUpstreamRateLimited, "tushare upstream rate limit exceeded.", 429, details)

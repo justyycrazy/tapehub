@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -30,7 +29,7 @@ func New(manifest providers.Manifest, settings config.Settings) *Adapter {
 	return NewWithClient(manifest, settings, DefaultRESTBase, &http.Client{Timeout: 20 * time.Second})
 }
 func NewWithClient(manifest providers.Manifest, settings config.Settings, baseURL string, client *http.Client) *Adapter {
-	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client, endpoint: WSPriceEndpoint}
+	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: providers.HTTPClientWithoutRedirects(client), endpoint: WSPriceEndpoint}
 }
 
 // SetWSEndpoint 供测试注入假上游；须在首次 quote/流调用前设置。
@@ -288,7 +287,7 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 		return nil, providers.UpstreamTransportError("twelvedata", "twelvedata upstream request failed.", err)
 	}
 	defer response.Body.Close()
-	content, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
+	content, err := providers.ReadResponseBody("twelvedata", response.Body, 64<<20)
 	if err != nil {
 		return nil, providers.UpstreamTransportError("twelvedata", "failed to read twelvedata response.", err)
 	}

@@ -31,6 +31,8 @@ type Adapter struct {
 	streamQueueSize               int
 	streamOpenTimeout             time.Duration
 	streamReconnectBackoff        time.Duration
+	streamMaxReconnectBackoff     time.Duration
+	streamSleep                   func(context.Context, time.Duration) bool
 	streamReadTimeout             time.Duration
 	ctx                           context.Context
 	cancel                        context.CancelFunc
@@ -49,6 +51,7 @@ func New(provider string, manifest providers.Manifest, timeout time.Duration, st
 }
 
 func NewWithClient(provider string, manifest providers.Manifest, client *http.Client, streamQueueSize ...int) *Adapter {
+	client = providers.HTTPClientWithoutRedirects(client)
 	queueSize := defaultStreamQueueSize
 	if len(streamQueueSize) > 0 && streamQueueSize[0] > 0 {
 		queueSize = streamQueueSize[0]
@@ -68,7 +71,7 @@ func NewWithClient(provider string, manifest providers.Manifest, client *http.Cl
 		streamClient: &streamClient, registrationClient: &registrationClient, registrationValidationTimeout: 3 * time.Second,
 		expectedManifestDigest: contract.ManifestDigest(manifest), contractStatus: providers.RemoteContractUnverified,
 		streamQueueSize: queueSize, streamOpenTimeout: openTimeout,
-		streamReconnectBackoff: defaultStreamReconnectBackoff, streamReadTimeout: defaultStreamReadTimeout,
+		streamReconnectBackoff: defaultStreamReconnectBackoff, streamMaxReconnectBackoff: maxStreamReconnectBackoff, streamReadTimeout: defaultStreamReadTimeout,
 		ctx: ctx, cancel: cancel,
 	}
 }

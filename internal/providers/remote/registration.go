@@ -36,7 +36,10 @@ func (a *Adapter) Register(ctx context.Context, registration providers.AdapterRe
 		a.setContractFailure(providers.RemoteContractMismatch, "adapter_manifest_mismatch")
 		return providers.AdapterSession{}, domain.NewError(domain.CodeAdapterManifestMismatch, "Adapter manifest digest does not match the gateway contract.", 409, map[string]any{"provider": a.provider, "reason": "adapter_manifest_mismatch"})
 	}
-	if heartbeat <= 0 || lease <= heartbeat {
+	if heartbeat <= 0 {
+		return providers.AdapterSession{}, domain.InvalidRequest("heartbeat_interval_seconds", "must be greater than zero")
+	}
+	if lease <= heartbeat {
 		return providers.AdapterSession{}, domain.InvalidRequest("lease_seconds", "must be greater than heartbeat_interval_seconds")
 	}
 	baseURL, err := normalizeAdapterBaseURL(registration.BaseURL)

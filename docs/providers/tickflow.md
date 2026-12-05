@@ -55,6 +55,7 @@ history.start（北京时间零点，实测）：CN `1990-12-19`（上交所开�
   - 无效标的：官方文档 klines 定义 404「标的不存在」（错误码示例含 SYMBOL_NOT_FOUND）；实测 200 空数组不报错——两种形态均映射 `UPSTREAM_ERROR`，不静默返回空结果；
 - 快照响应：官方文档为 `{data: [...]}` 包装（Quote 条目 required 全字段、`session` 交易时段枚举 pre_market/regular/after_hours/closed/halted/lunch_break、`ext` 按 `type` 判别式 cn_equity/us_equity/hk_equity）；实测返回裸 `list[dict]` 与文档不符——按官方 REST 文档解析 `{data: [...]}` 包装，防御兼容裸数组；
 - 快照契约违背：`timestamp`（毫秒）缺失/非法、`last_price` 不可解析、data 数组为空抛 `UPSTREAM_ERROR`（不伪造时间或价格，不静默返回）。
+- 传输不跟随重定向，响应上限 64 MiB，超限显式报错而非按非 JSON 处理。
 
 ## 快照与流式
 

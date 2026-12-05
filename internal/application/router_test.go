@@ -4,17 +4,21 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/justyycrazy/tapehub/internal/config"
 	"github.com/justyycrazy/tapehub/internal/domain"
 	"github.com/justyycrazy/tapehub/internal/providers"
 )
 
-type routerTestAdapter struct{ barsCalls int }
+type routerTestAdapter struct {
+	barsCalls int
+	err       error
+}
 
 func (a *routerTestAdapter) FetchBars(context.Context, domain.BarQuery) (domain.BarBatch, error) {
 	a.barsCalls++
-	return domain.BarBatch{}, nil
+	return domain.BarBatch{}, a.err
 }
 func (a *routerTestAdapter) FetchQuote(context.Context, domain.QuoteQuery) (domain.Quote, error) {
 	return domain.Quote{}, nil
@@ -114,5 +118,23 @@ func TestAutoSkipsNarrowIndexProvider(t *testing.T) {
 	}
 	if selection.Record.Name != "futunn" {
 		t.Fatalf("selected %s, want futunn", selection.Record.Name)
+	}
+}
+
+func TestMarketServiceAddsSelectedProviderToAdapterErrors(t *testing.T) {
+	registry, adapters := routerTestRegistry(t, domain.MustAssetType("stock"), domain.MustAdjust("qfq"), []string{"ths"}, "")
+	adapters["ths"].err = domain.NewError(domain.CodeUpstreamRateLimited, "limited", 429, map[string]any{"status_code": 429})
+	service := NewMarketService(NewProviderRouter(registry), time.Second, 0, nil)
+	for _, requested := range []string{"auto", "ths"} {
+		t.Run(requested, func(t *testing.T) {
+			_, _, err := service.FetchBars(context.Background(), routerTestQuery(requested, "CN-SSE-600000", domain.MustAssetType("stock"), domain.MustAdjust("qfq")))
+			var domainErr *domain.Error
+			if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamRateLimited {
+				t.Fatalf("unexpected error %v", err)
+			}
+			if domainErr.Details["provider"] != "ths" {
+				t.Fatalf("provider = %v", domainErr.Details["provider"])
+			}
+		})
 	}
 }

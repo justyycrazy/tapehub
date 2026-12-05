@@ -48,7 +48,7 @@ ktype：PT1M→1、PT5M→6、PT15M→7、PT30M→8、PT1H→9、P1D→2、P1W�
 - 合法 `kline_list=[]` 返回空批；行缺 time_key 是契约违背。
 - 快照 body 为紧凑 JSON `{"code_list":["..."]}`，上游可能静默丢弃非法 code；匹配行缺失、data_time≤0 或 last_price 缺失均 loud 失败。
 - 无盘口五档；盘前/盘后数据不透出。
-- HTTP 客户端超时 20 秒，应用层默认 30 秒兜底。
+- HTTP 客户端超时 20 秒，应用层默认 30 秒兜底；不跟随重定向，响应上限 32 MiB，超限显式报错。
 
 ## extensions 与路由
 

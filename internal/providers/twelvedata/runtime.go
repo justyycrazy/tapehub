@@ -170,6 +170,11 @@ func (r *Runtime) release(symbol string, send bool) {
 
 func (r *Runtime) activeSymbolsLocked() []string {
 	set := map[string]bool{}
+	for symbol, refs := range r.refs {
+		if refs > 0 {
+			set[symbol] = true
+		}
+	}
 	for symbol := range r.snapshots {
 		set[symbol] = true
 	}

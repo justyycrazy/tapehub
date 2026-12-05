@@ -126,3 +126,22 @@ func TestStreamStatusDoesNotRefreshIdleTimer(t *testing.T) {
 		}
 	}
 }
+
+func TestDriveReplacesNonPositiveHeartbeat(t *testing.T) {
+	service := NewStreamService(nil, 1, 0, time.Hour, time.Hour)
+	if service.heartbeat != 15*time.Second {
+		t.Fatalf("heartbeat = %v", service.heartbeat)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		service.drive(ctx, cancel, &streamSlot{done: make(chan struct{})}, nil, make(chan domain.StreamEvent))
+	}()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("drive did not stop")
+	}
+}

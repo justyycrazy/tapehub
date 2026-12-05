@@ -41,6 +41,7 @@ type siblingContractResult struct {
 	OptionProducts map[string]string                  `json:"option_products"`
 	Standard       map[string][]string                `json:"standard"`
 	Security       []siblingSecurityRule              `json:"security"`
+	Currencies     []string                           `json:"currencies"`
 	Inputs         map[string]siblingInstrumentResult `json:"inputs"`
 }
 
@@ -102,6 +103,25 @@ func siblingInstrumentInputs(resolver *InstrumentResolver) []siblingInstrumentIn
 		siblingInput("GLOBAL-CRYPTO-1000SHIBUSD", domain.MustAssetType("crypto")),
 		siblingInput("GLOBAL-CRYPTO-BTCUSDT", domain.MustAssetType("crypto")),
 		siblingInput("GLOBAL-OTC-AUDUSD", domain.MustAssetType("crypto")),
+		siblingInput("GLOBAL-OTC-EURUSD", domain.MustAssetType("forex")),
+		siblingInput("GLOBAL-OTC-EURUS", domain.MustAssetType("forex")),
+		siblingInput("GLOBAL-CRYPTO-AUSD", domain.MustAssetType("crypto")),
+		siblingInput("GLOBAL-CRYPTO-USD", domain.MustAssetType("crypto")),
+		siblingInput("GLOBAL-CRYPTO-BTC-USD", domain.MustAssetType("crypto")),
+		siblingInput("US-NYSE-BRK.B", domain.MustAssetType("stock")),
+		siblingInput("US-NYSE-BRK.AB", domain.MustAssetType("stock")),
+		siblingInput("US-NYSE-TOOLONG", domain.MustAssetType("stock")),
+		siblingInput("US-NASDAQ-TOOLONG", domain.MustAssetType("etf")),
+		siblingInput("HK-HKEX-700", domain.MustAssetType("stock")),
+		siblingInput("HK-HKEX-123456", domain.MustAssetType("stock")),
+		siblingInput("HK-HKEX-0070A", domain.MustAssetType("stock")),
+		siblingInput("CN-SSE-1000001", domain.MustAssetType("etf-option")),
+		siblingInput("CN-SZSE-10000001", domain.MustAssetType("etf-option")),
+		siblingInput("CN-SSE-60000", domain.MustAssetType("stock")),
+		siblingInput("CN-SSE-6000000", domain.MustAssetType("stock")),
+		siblingInput("CN-CFFEX-IO2701C3500", domain.MustAssetType("index-option")),
+		siblingInput("CN-CFFEX-IO270C3500", domain.MustAssetType("index-option")),
+		siblingInput("CN-CFFEX-IO2701X3500", domain.MustAssetType("index-option")),
 	}
 	for _, rule := range resolver.rules.cnSecurity.prefixes {
 		symbol := (rule.prefix + "000000")[:6]
@@ -192,6 +212,7 @@ from pydantic import ValidationError
 from tapehub_adapter_common.models import (
     CN_FUTURES_PRODUCTS,
     QuoteQuery,
+    _FOREX_CURRENCIES,
     _CN_OPTION_PRODUCTS,
     _CN_SECURITY_RULES,
     _STANDARD_INSTRUMENTS,
@@ -214,6 +235,7 @@ print(json.dumps({
         market + "-" + exchange: sorted(assets)
         for (market, exchange), assets in _STANDARD_INSTRUMENTS.items()
     },
+    "currencies": sorted(_FOREX_CURRENCIES),
     "security": [
         {
             "prefix": prefix,
@@ -252,6 +274,14 @@ print(json.dumps({
 	}
 	if !reflect.DeepEqual(siblingSecurity(resolver), result.Security) {
 		t.Errorf("security rules differ: Go %v, Python %v", siblingSecurity(resolver), result.Security)
+	}
+	currencies := make([]string, 0, len(resolver.rules.forex.currencies))
+	for currency := range resolver.rules.forex.currencies {
+		currencies = append(currencies, currency)
+	}
+	sort.Strings(currencies)
+	if !reflect.DeepEqual(currencies, result.Currencies) {
+		t.Errorf("forex currencies differ: Go %v, Python %v", currencies, result.Currencies)
 	}
 	for index, input := range inputs {
 		instrument, goErr := resolver.ParseInstrument(input.Code, domain.MustAssetType(input.Asset))

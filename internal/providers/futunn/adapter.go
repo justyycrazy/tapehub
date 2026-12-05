@@ -3,7 +3,6 @@ package futunn
 import (
 	"bytes"
 	"context"
-	"io"
 	"net/http"
 	"sync"
 	"time"
@@ -29,7 +28,7 @@ func New(manifest providers.Manifest, settings config.Settings) *Adapter {
 	return NewWithClient(manifest, settings, DefaultRESTBase, &http.Client{Timeout: 20 * time.Second})
 }
 func NewWithClient(manifest providers.Manifest, settings config.Settings, baseURL string, client *http.Client) *Adapter {
-	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client}
+	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: providers.HTTPClientWithoutRedirects(client)}
 }
 
 func (a *Adapter) ValidateOperation(match providers.Operation) error {
@@ -172,7 +171,7 @@ func (a *Adapter) call(ctx context.Context, key any, upstream UpstreamRequest) (
 		return nil, providers.UpstreamTransportError("futunn", "futunn upstream request failed.", err)
 	}
 	defer response.Body.Close()
-	content, err := io.ReadAll(io.LimitReader(response.Body, 32<<20))
+	content, err := providers.ReadResponseBody("futunn", response.Body, 32<<20)
 	if err != nil {
 		return nil, providers.UpstreamTransportError("futunn", "failed to read futunn response.", err)
 	}
@@ -199,7 +198,7 @@ func (a *Adapter) call(ctx context.Context, key any, upstream UpstreamRequest) (
 		if message == nil || message == "" {
 			message = payload["message"]
 		}
-		details := map[string]any{"upstream_code": code, "upstream_message": providers.Scrub(providers.TruncateMessage(message), a.settings.CredentialValues())}
+		details := map[string]any{"upstream_code": code, "upstream_message": providers.SanitizeMessage(message, a.settings.CredentialValues())}
 		if code == -11 {
 			if retry := response.Header.Get("Retry-After"); retry != "" {
 				details["retry_after"] = retry

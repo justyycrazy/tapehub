@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -199,10 +200,14 @@ func envSeconds(value string, fallback time.Duration) (time.Duration, error) {
 		return fallback, nil
 	}
 	seconds, err := strconv.ParseFloat(value, 64)
-	if err != nil || seconds <= 0 {
+	if err != nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) || seconds <= 0 || seconds >= float64(math.MaxInt64)/float64(time.Second) {
 		return 0, fmt.Errorf("invalid duration environment value %q", value)
 	}
-	return time.Duration(seconds * float64(time.Second)), nil
+	duration := time.Duration(seconds * float64(time.Second))
+	if duration <= 0 {
+		return 0, fmt.Errorf("invalid duration environment value %q", value)
+	}
+	return duration, nil
 }
 
 func (s Settings) MissingCredentials(provider string) []string {

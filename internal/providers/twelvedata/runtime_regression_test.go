@@ -192,3 +192,30 @@ func TestAddListenerObservesExistingSubscriptionFailure(t *testing.T) {
 	}
 	runtime.Unsubscribe("BTC/USD")
 }
+
+func TestSubscriptionLimitIncludesRefsDuringReconnect(t *testing.T) {
+	runtime := NewRuntime("k", "ws://unused", 1)
+	runtime.startOnce.Do(func() {})
+	defer runtime.Close()
+	if err := runtime.Subscribe("EUR/USD"); err != nil {
+		t.Fatal(err)
+	}
+	runtime.mu.Lock()
+	runtime.snapshots = map[string]map[string]any{}
+	runtime.pending = map[string]bool{}
+	runtime.mu.Unlock()
+	if err := runtime.Subscribe("BTC/USD"); err == nil {
+		t.Fatal("new symbol bypassed the limit while references were still active")
+	}
+	if err := runtime.Subscribe("EUR/USD"); err != nil {
+		t.Fatalf("existing symbol must remain reusable: %v", err)
+	}
+	runtime.Unsubscribe("EUR/USD")
+	runtime.UnsubscribeNow("EUR/USD")
+	if active := runtime.ActiveSymbols(); len(active) != 0 {
+		t.Fatalf("released symbols = %v", active)
+	}
+	if err := runtime.Subscribe("BTC/USD"); err != nil {
+		t.Fatalf("capacity was not restored: %v", err)
+	}
+}

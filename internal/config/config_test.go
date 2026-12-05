@@ -157,3 +157,46 @@ func TestCredentialDefinitionsDriveLoadingAndRedaction(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvSecondsRejectsNonFiniteUnderflowAndOverflow(t *testing.T) {
+	for _, value := range []string{"NaN", "Inf", "+Inf", "-Inf", "1e100", "1e-300", "0", "-1"} {
+		t.Run(value, func(t *testing.T) {
+			if _, err := envSeconds(value, time.Second); err == nil {
+				t.Fatalf("envSeconds(%q) unexpectedly succeeded", value)
+			}
+		})
+	}
+	for _, value := range []string{"0.000000001", "0.5", "9223372036"} {
+		t.Run("valid_"+value, func(t *testing.T) {
+			if _, err := envSeconds(value, time.Second); err != nil {
+				t.Fatalf("envSeconds(%q) failed: %v", value, err)
+			}
+		})
+	}
+}
+
+func TestDurationEnvironmentRejectsNaN(t *testing.T) {
+	names := []string{
+		"TAPEHUB_TIINGO_FIRST_SNAPSHOT_TIMEOUT",
+		"TAPEHUB_TWELVEDATA_FIRST_SNAPSHOT_TIMEOUT",
+		"TAPEHUB_STREAM_HEARTBEAT_SECONDS",
+		"TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS",
+		"TAPEHUB_STREAM_IDLE_TIMEOUT_SECONDS",
+		"TAPEHUB_UPSTREAM_TIMEOUT_SECONDS",
+		"TAPEHUB_ADAPTER_HEARTBEAT_INTERVAL_SECONDS",
+		"TAPEHUB_ADAPTER_LEASE_SECONDS",
+	}
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			_, err := LoadFromLookup(func(key string) (string, bool) {
+				if key == name {
+					return "NaN", true
+				}
+				return "", false
+			})
+			if err == nil {
+				t.Fatalf("%s=NaN unexpectedly succeeded", name)
+			}
+		})
+	}
+}

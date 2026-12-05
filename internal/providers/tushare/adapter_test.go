@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -532,5 +533,30 @@ func TestQuoteIsUnsupported(t *testing.T) {
 	_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: mustInstrument("CN-SSE-600000"), Variant: "tushare"})
 	if err == nil || !strings.Contains(err.Error(), domain.CodeUnsupportedCapability) {
 		t.Fatalf("expected UNSUPPORTED_CAPABILITY, got %v", err)
+	}
+}
+
+func TestCallDoesNotForwardTokenBodyAcrossRedirect(t *testing.T) {
+	var targetCalls atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		targetCalls.Add(1)
+		body, _ := io.ReadAll(request.Body)
+		if strings.Contains(string(body), "test-token") {
+			t.Error("token body was forwarded to the redirect target")
+		}
+		writer.WriteHeader(http.StatusBadGateway)
+	}))
+	defer target.Close()
+	source := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Location", target.URL)
+		writer.WriteHeader(http.StatusTemporaryRedirect)
+	}))
+	defer source.Close()
+	adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "test-token"}, source.URL, source.Client())
+	if _, err := adapter.call(context.Background(), Call{APIName: "daily", Params: map[string]any{}}); err == nil {
+		t.Fatal("redirect response unexpectedly succeeded")
+	}
+	if targetCalls.Load() != 0 {
+		t.Fatalf("redirect target received %d requests", targetCalls.Load())
 	}
 }

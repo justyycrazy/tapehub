@@ -565,3 +565,33 @@ func TestStreamQuoteSilenceWatchdogReconnects(t *testing.T) {
 	adapter.Close()
 	server.Close()
 }
+
+func TestRemoteDataAndStreamDoNotFollowRedirects(t *testing.T) {
+	var targetCalls atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		targetCalls.Add(1)
+	}))
+	defer target.Close()
+	source := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Location", target.URL)
+		writer.WriteHeader(http.StatusTemporaryRedirect)
+	}))
+	defer source.Close()
+	t.Run("bars", func(t *testing.T) {
+		adapter := newBoundAdapter("akshare", akshareManifest(t), source.Client(), source.URL)
+		defer adapter.Close()
+		if _, err := adapter.FetchBars(context.Background(), barQuery()); err == nil {
+			t.Fatal("redirect response unexpectedly succeeded")
+		}
+	})
+	t.Run("stream", func(t *testing.T) {
+		adapter := newBoundAdapter("tqsdk", remoteStreamManifest("sse"), source.Client(), source.URL)
+		defer adapter.Close()
+		if _, err := adapter.StreamQuote(context.Background(), remoteStreamQuery()); err == nil {
+			t.Fatal("redirect response unexpectedly succeeded")
+		}
+	})
+	if targetCalls.Load() != 0 {
+		t.Fatalf("redirect target received %d requests", targetCalls.Load())
+	}
+}

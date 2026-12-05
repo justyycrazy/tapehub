@@ -66,6 +66,7 @@ quotes 为快照能力：interval/adjust 维度无意义，capabilities 与 oper
   - 401（API Key 无效或缺失）/403（套餐无权限）等其余上游异常统一 `UPSTREAM_ERROR`（原始错误体不穿透 API）；
   - 无效标的上游返回 200 空 data（实测）：适配器按契约违背抛 `UPSTREAM_ERROR`（不静默返回空结果）；
 - 批量包装防御：`{symbol: 列式数据}` 多 key 形态无法判定唯一标的，显式拒绝（不静默取第一个）。
+- 传输不跟随重定向，响应上限 64 MiB，超限显式报错而非按非 JSON 处理。
 
 ## 快照与流式
 

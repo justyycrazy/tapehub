@@ -65,6 +65,7 @@ Tushare Pro 官方数据源接入：CN 个股日/周/月三复权 K 线 + CN 指
   - HTTP 429 → `UPSTREAM_RATE_LIMITED`；
   - 业务码 `code != 0` 默认 `UPSTREAM_ERROR`；仅当 `msg` 明确包含「每分钟最多访问该接口」时映射 `UPSTREAM_RATE_LIMITED`，该防御性指纹不表示 `40203` 等任何业务码单独等价于限频。权限/积分及其他业务码不冒充分类，`40002` 不映射为参数错误；details 只透传上游 code，不透传 msg，不虚构固定 `retry_after`；
   - 非 JSON / data 非 object / fields 与 items 失配 → `UPSTREAM_ERROR`；缺 `trade_date` 等身份字段 loud 失败。
+- 传输不跟随重定向，避免 307/308 重发含 token 的 POST 请求体；响应上限 64 MiB，超限显式报错；`upstream_code` 只保留有界标量。
 
 ## 快照与流式
 

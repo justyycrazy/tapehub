@@ -3,7 +3,6 @@ package tiingo
 import (
 	"context"
 	"errors"
-	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -32,7 +31,7 @@ func New(manifest providers.Manifest, settings config.Settings) *Adapter {
 func NewWithClient(manifest providers.Manifest, settings config.Settings, baseURL string, client *http.Client) *Adapter {
 	cryptoEndpoint, _, _ := WSRoute(domain.MustAssetType("crypto"))
 	fxEndpoint, _, _ := WSRoute(domain.MustAssetType("forex"))
-	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: client, runtimes: map[domain.AssetType]*Runtime{}, endpoints: map[domain.AssetType]string{domain.MustAssetType("crypto"): cryptoEndpoint, domain.MustAssetType("forex"): fxEndpoint}}
+	return &Adapter{manifest: manifest, settings: settings, baseURL: baseURL, client: providers.HTTPClientWithoutRedirects(client), runtimes: map[domain.AssetType]*Runtime{}, endpoints: map[domain.AssetType]string{domain.MustAssetType("crypto"): cryptoEndpoint, domain.MustAssetType("forex"): fxEndpoint}}
 }
 func (a *Adapter) SetWSEndpoint(asset domain.AssetType, endpoint string) {
 	a.mu.Lock()
@@ -119,7 +118,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 		return domain.BarBatch{}, providers.UpstreamTransportError("tiingo", "Tiingo upstream request failed.", err)
 	}
 	defer response.Body.Close()
-	content, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
+	content, err := providers.ReadResponseBody("tiingo", response.Body, 64<<20)
 	if err != nil {
 		return domain.BarBatch{}, providers.UpstreamTransportError("tiingo", "failed to read Tiingo response.", err)
 	}

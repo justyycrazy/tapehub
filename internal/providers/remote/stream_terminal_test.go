@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -129,4 +130,54 @@ func TestStreamQuoteReconnectProviderDisabledEmitsTerminalStatus(t *testing.T) {
 	}
 	adapter.Close()
 	server.Close()
+}
+
+func TestStreamQuoteReconnectBackoffCapsAndResetsAfterQuote(t *testing.T) {
+	var connections atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		connection := connections.Add(1)
+		writer.Header().Set("Content-Type", "text/event-stream")
+		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
+		if connection >= 5 {
+			writeRemoteStreamFrame(writer, "quote", `{"quote":`+remoteStreamQuote+`}`)
+		}
+	}))
+	defer server.Close()
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+	defer adapter.Close()
+	adapter.streamReconnectBackoff = time.Millisecond
+	adapter.streamMaxReconnectBackoff = 3 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	delays := []time.Duration{}
+	adapter.streamSleep = func(_ context.Context, delay time.Duration) bool {
+		delays = append(delays, delay)
+		if len(delays) == 5 {
+			cancel()
+			return false
+		}
+		return true
+	}
+	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		select {
+		case _, ok := <-events:
+			if !ok {
+				goto closed
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("stream did not stop")
+		}
+	}
+closed:
+	want := []time.Duration{time.Millisecond, 2 * time.Millisecond, 3 * time.Millisecond, 3 * time.Millisecond, time.Millisecond}
+	if !slices.Equal(delays, want) {
+		t.Fatalf("backoff sequence = %v, want %v", delays, want)
+	}
+	if connections.Load() != 5 {
+		t.Fatalf("connections = %d", connections.Load())
+	}
 }

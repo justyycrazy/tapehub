@@ -32,6 +32,9 @@ type StreamService struct {
 }
 
 func NewStreamService(router *ProviderRouter, maxClients int, heartbeat, firstStatusTimeout, idleTimeout time.Duration) *StreamService {
+	if heartbeat <= 0 {
+		heartbeat = 15 * time.Second
+	}
 	if firstStatusTimeout <= 0 {
 		firstStatusTimeout = 30 * time.Second
 	}
