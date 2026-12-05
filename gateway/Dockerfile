@@ -7,7 +7,10 @@ ARG GOPROXY=https://proxy.golang.org,direct
 ENV GOPROXY=$GOPROXY
 COPY gateway/go.mod gateway/go.sum ./
 RUN go mod download
-COPY gateway/configs gateway/internal gateway/cmd ./
+# 多源 COPY 会把各目录的内容平铺进目标目录，必须逐个写入对应子目录。
+COPY gateway/configs ./configs
+COPY gateway/internal ./internal
+COPY gateway/cmd ./cmd
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/tapehub ./cmd/tapehub
 
 # 运行阶段只保留静态二进制、CA 证书与时区数据，以非 root 用户运行。
