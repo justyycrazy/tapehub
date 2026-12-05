@@ -173,43 +173,31 @@ func TestCNExchangeMappings(t *testing.T) {
 	}
 }
 
-func TestPartialResultDetectsObservedDailyLimit(t *testing.T) {
-	start := time.Date(2024, 1, 1, 0, 0, 0, 0, domain.Beijing)
+func TestPartialResultDetectsObservedCalendarLimit(t *testing.T) {
 	tests := []struct {
-		name       string
-		count      int
-		interval   string
-		coverStart bool
-		rawCount   int
-		pageToken  string
-		want       bool
+		name      string
+		rawCount  int
+		interval  string
+		pageToken string
+		want      bool
 	}{
 		{name: "page token", pageToken: "next", want: true},
-		{name: "daily 1000 late", count: 1000, interval: "P1D", want: true},
-		{name: "daily 999 late", count: 999, interval: "P1D", want: true},
-		{name: "daily raw cap after filtering", count: 999, rawCount: 1000, interval: "P1D", want: true},
-		{name: "daily 998 late", count: 998, interval: "P1D", want: false},
-		{name: "daily cap covers start", count: 1000, interval: "P1D", coverStart: true, want: false},
-		{name: "minute cap not inferred", count: 1000, interval: "PT1M", want: false},
-		{name: "existing page limit", count: PageSize * maxPages, interval: "P1D", want: true},
+		{name: "daily 1000", rawCount: 1000, interval: "P1D", want: true},
+		{name: "daily 999", rawCount: 999, interval: "P1D", want: true},
+		{name: "daily 998", rawCount: 998, interval: "P1D", want: false},
+		{name: "daily cap starts on trading day", rawCount: 1000, interval: "P1D", want: true},
+		{name: "weekly 1000", rawCount: 1000, interval: "P1W", want: true},
+		{name: "weekly 999", rawCount: 999, interval: "P1W", want: true},
+		{name: "weekly 998", rawCount: 998, interval: "P1W", want: false},
+		{name: "minute cap not inferred", rawCount: 1000, interval: "PT1M", want: false},
+		{name: "generic page limit", rawCount: PageSize * maxPages, interval: "PT1M", want: true},
 		{name: "empty", interval: "P1D", want: false},
+		{name: "empty filtered result at cap", rawCount: 1000, interval: "P1D", want: true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			bars := make([]domain.Bar, test.count)
-			first := start.Add(24 * time.Hour)
-			if test.coverStart {
-				first = start
-			}
-			for index := range bars {
-				bars[index].Timestamp = first
-			}
-			query := domain.BarQuery{Start: start, Interval: test.interval}
-			rawCount := test.count
-			if test.rawCount != 0 {
-				rawCount = test.rawCount
-			}
-			if got := partialResult(query, bars, rawCount, test.pageToken); got != test.want {
+			query := domain.BarQuery{Interval: test.interval}
+			if got := partialResult(query, test.rawCount, test.pageToken); got != test.want {
 				t.Fatalf("partialResult() = %v, want %v", got, test.want)
 			}
 		})

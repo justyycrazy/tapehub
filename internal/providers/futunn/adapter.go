@@ -13,7 +13,7 @@ import (
 )
 
 const maxPages = 15
-const observedDailyBarLimit = 1000
+const observedCalendarBarLimit = 1000
 
 type Adapter struct {
 	manifest   providers.Manifest
@@ -103,7 +103,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 		return domain.BarBatch{}, err
 	}
 	barList = providers.FilterWindow(barList, query)
-	partial := partialResult(query, barList, len(rows), pageToken)
+	partial := partialResult(query, len(rows), pageToken)
 	return domain.BarBatch{Instrument: query.Instrument, Interval: query.Interval, Bars: providers.PaginateBars(barList, query.Offset, query.Limit), Provider: "futunn", ReceivedAt: time.Now().In(domain.Beijing), Offset: query.Offset, Limit: query.Limit, Partial: partial}, nil
 }
 
@@ -245,27 +245,11 @@ func klinePage(payload map[string]any) ([]map[string]any, int, string, error) {
 	return rows, precision, next, nil
 }
 
-func partialResult(query domain.BarQuery, bars []domain.Bar, rawCount int, pageToken string) bool {
-	if pageToken != "" {
+func partialResult(query domain.BarQuery, rawCount int, pageToken string) bool {
+	if pageToken != "" || rawCount >= PageSize*maxPages {
 		return true
 	}
-	if len(bars) == 0 || !earliest(bars).After(query.Start) {
-		return false
-	}
-	if rawCount >= PageSize*maxPages {
-		return true
-	}
-	// 实测日线上游会在 999/1000 行停止且不返回续页标记。
-	return query.Interval == "P1D" && rawCount >= observedDailyBarLimit-1
-}
-
-func earliest(bars []domain.Bar) time.Time {
-	result := bars[0].Timestamp
-	for _, bar := range bars[1:] {
-		if bar.Timestamp.Before(result) {
-			result = bar.Timestamp
-		}
-	}
-	return result
+	// 实测日/周线上游会在 999/1000 行停止且不返回续页标记。
+	return (query.Interval == "P1D" || query.Interval == "P1W") && rawCount >= observedCalendarBarLimit-1
 }
 func (a *Adapter) Close() error { a.client.CloseIdleConnections(); return nil }

@@ -70,7 +70,7 @@ GET /v1/market/bars?provider=ths&asset_type=stock&instrument=CN-SSE-600000&inter
 }
 ```
 
-结果按 timestamp 升序后切片；`partial=true` 表示已识别的上游截断，同时返回 warning。不返回 total。
+结果按 timestamp 升序后切片；`partial=true` 表示已识别或达到上游上限的疑似截断，同时返回 warning。不返回 total。
 
 ## 实时快照
 
