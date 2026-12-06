@@ -24,6 +24,8 @@ SDK 的 login/query 使用模块级全局 socket 且非线程安全。adapter �
 
 上游单次达 5000 行时 `partial=true`，该判断基于过滤/分页前原始行数。宽分钟窗口可能超过 30 秒；需要时将 TapeHub `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` 调至 120。common 路由监听客户端断开，已放弃且仍在等待全局锁的请求在登录和查询前退出，不发起上游调用；已经进入第三方同步 SDK 的调用不能强杀线程，服务以有界并发防止无限堆积。
 
+SDK 的会话 socket 自身没有超时：上游不应答时 `recv` 永久阻塞，对端关闭连接时 `recv` 空转，两者都不产生错误码。adapter 在登录后给 socket 设读写超时（`TAPEHUB_BAOSTOCK_SOCKET_TIMEOUT_SECONDS`，默认 90 秒），并以看门狗在单次请求超过 `TAPEHUB_BAOSTOCK_CALL_TIMEOUT_SECONDS`（默认 100 秒）后 `shutdown` 并关闭会话 socket；超时按网络类错误重登一次并重试一次，仍不通则返回 `UPSTREAM_TIMEOUT` 504。默认配置下网关先对客户端超时（30 秒），adapter 随后回收线程与并发名额，Provider 不会因一次不应答而持续拒绝服务。把 `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` 调到 120 时，adapter 的两个时限需同步调大并保持大于该值，否则 adapter 会先于网关中断正常的宽分钟查询。
+
 extensions 白名单：
 
 - 个股日线：`prev_close/turnover_rate/pct_change/trade_status/is_st/pe_ttm/pb_mrq/ps_ttm/pcf_ncf_ttm`；
