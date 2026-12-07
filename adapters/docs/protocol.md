@@ -25,7 +25,7 @@ POST /internal/v1/adapters/unregister
 
 ## 注册与心跳租约
 
-adapter 设置 `TAPEHUB_GATEWAY_URL` 后启动后台注册监督器，未设置则为纯独立模式。每次进程启动生成新的 `instance_id`，上报 TapeHub 可访问的 `TAPEHUB_ADVERTISE_URL`：
+adapter 设置 `TAPEHUB_GATEWAY_URL` 后启动后台注册监督器；未设置时不注册，只用于本机 `/health` 自检，不作为独立部署方式。每次进程启动生成新的 `instance_id`，上报 TapeHub 可访问的 `TAPEHUB_ADVERTISE_URL`：
 
 ```json
 {
