@@ -77,7 +77,7 @@ adapters: common（DTO、错误、注册生命周期）+ <name>/（SDK 调用与
 - `gateway/internal/contract/` 与 `gateway/tools/contractgen/`：定义并生成 `adapter_v1` 规范化 manifest、JSON Schema、协议样本与纯 DTO。生成制品只有 `gateway/contracts/adapter_v1/` 一份（Python 生成模型在 `adapters/common/`），必须经 `-check` 校验，注册时 `manifest_digest` 必填，不得手改生成文件或提供未验证服务通道。
 - `gateway/contracts/public_v1/golden/` 与 `gateway/internal/doctest/`：公共 API 词表夹具由 domain 测试从注册表、周期上限、流枚举和错误映射写出；响应样本夹具由 httpapi 的端到端测试按 `api.md` 的请求行写出，易变字段替换为固定值。`doctest` 从文档取出标题分节、代码块与表格；各包的 `apidoc_test.go` 用它把 `api.md` 的表格逐表对照实现，并按形状（键集合与 JSON 类型）把示例对照响应样本，不解析散文。
 - `adapters/`：`common/` 定义内部 DTO 和注册生命周期，`akshare/`、`baostock/`、`tqsdk/` 各自封装 SDK 调用、字段/单位/时间映射和运行态；Python 侧不维护公共路由、分页或 manifest。
-- `probes/`：只经公共 REST/SSE API 观察网关（黑盒），在本进程内按用例文件反射调用上游 SDK；只读取自身显式配置（进程环境 / `--env-file`），不读取任何 `.env` 或 `TAPEHUB_*` 部署凭据，不修改 gateway 与 adapters 的文件。其测试只经文件契约读取 `gateway/docs`、`gateway/configs` 与 `gateway/contracts/public_v1`。
+- `probes/`：只经公共 REST/SSE API 观察网关（黑盒），在本进程内按用例文件反射调用上游 SDK；只读取自身显式配置（进程环境 / `--env-file`），不读取任何 `.env` 或 `TAPEHUB_*` 部署凭据，不修改 gateway 与 adapters 的文件。其测试只经文件契约读取 `gateway/docs`、`gateway/configs` 与 `gateway/contracts/public_v1`，严格模型与假 TapeHub 的响应形状对照其中的真实响应样本。
 
 ## 能力与路由
 

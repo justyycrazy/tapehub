@@ -835,7 +835,7 @@ uv run pytest
 | 层 | 内容 |
 | --- | --- |
 | `tests/unit/` | schema、catalog、loader、analysis、redact、report、executor、runner、raw，以及对十份真实用例文件的离线冒烟 |
-| `tests/contract/` | 公共 API 契约（只解析 `gateway/docs/api.md` 的代码块与表格，词表对照 `gateway/contracts/public_v1` 夹具）、CLI 闸门 / 退出码 / 零网络 / 段隔离 / 配置来源 / 快照、零网络守卫自检、文档示例可解析 |
+| `tests/contract/` | 公共 API 契约（只解析 `gateway/docs/api.md` 的代码块与表格；词表与响应形状对照 `gateway/contracts/public_v1` 的词表与真实响应样本）、CLI 闸门 / 退出码 / 零网络 / 段隔离 / 配置来源 / 快照、零网络守卫自检、文档示例可解析 |
 
 - HTTP 一律经 `httpx.MockTransport` 走内存版 TapeHub（`tests/support.py`），SSE 用预置帧
   与无限心跳的假流，行情全部合成；可选 SDK 用注入 `sys.modules` 的假模块代替。

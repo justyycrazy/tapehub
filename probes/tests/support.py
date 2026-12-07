@@ -2,7 +2,7 @@
 
 全部为合成数据，不访问任何网络。``FakeTapeHub`` 经 ``httpx.MockTransport`` 接入
 真实的 ``TapeHubClient``，使执行器、runner 与 CLI 测试走完整的解析与校验路径。
-响应形态取自公共契约文档（api.md）中的示例。
+响应形状由 test_public_samples.py 对照 gateway 写出的 public_v1 响应样本校验。
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ def quote_payload(
     ask_price1: float | None = 10.01,
     volume: float | None = 100.0,
 ) -> dict[str, Any]:
-    """公共 Quote 的全部 23 个字段：未指定的盘口与量额为 null（不编造）。"""
+    """公共 Quote 的全部字段：未指定的盘口与量额为 null（不编造）。"""
     return {
         "timestamp": NOW.isoformat(),
         "last_price": last_price,
