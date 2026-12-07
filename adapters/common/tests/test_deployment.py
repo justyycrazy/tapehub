@@ -76,12 +76,45 @@ def test_tqsdk_constructor_defaults_match_environment_wiring() -> None:
     assert adapter._conn_mode == "shared"
 
 
+def markdown_tables(text: str) -> list[list[list[str]]]:
+    """文档里各 Markdown 表格的单元格（去掉分隔行与成对反引号，保留表头）。"""
+    tables: list[list[list[str]]] = []
+    rows: list[list[str]] = []
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            if rows:
+                tables.append(rows)
+                rows = []
+            continue
+        cells = [cell.strip().strip("`") for cell in line.strip("|").split("|")]
+        if all(set(cell) <= set("-: ") for cell in cells):
+            continue
+        rows.append(cells)
+    if rows:
+        tables.append(rows)
+    return tables
+
+
+# 变量表里不由 env_int / env_float 读取默认值的三项：凭据与连接模式不是数值配置。
+TQSDK_NON_NUMERIC_SETTINGS = frozenset(
+    {
+        "TAPEHUB_TQSDK_AUTH_USER",
+        "TAPEHUB_TQSDK_AUTH_PASSWORD",
+        "TAPEHUB_TQSDK_CONN_MODE",
+    }
+)
+
+
 def test_tqsdk_document_matches_runtime_defaults() -> None:
     document = (ROOT / "adapters" / "docs" / "providers" / "tqsdk.md").read_text(encoding="utf-8")
-    for name, expected in app_defaults(APPS["tqsdk"]).items():
-        line = next(line for line in document.splitlines() if f"`{name}`" in line)
-        value = str(expected).removesuffix(".0")
-        assert f"`{value}`" in line, (name, expected, line)
+    (table,) = [item for item in markdown_tables(document) if item[0] == ["变量", "默认", "说明"]]
+    documented = {name: default for name, default, _description in table[1:]}
+    expected = {
+        name: str(value).removesuffix(".0") for name, value in app_defaults(APPS["tqsdk"]).items()
+    }
+    for name, value in expected.items():
+        assert documented.get(name) == value, (name, value, documented.get(name))
+    assert set(documented) - set(expected) == TQSDK_NON_NUMERIC_SETTINGS
 
 
 def test_tqsdk_credentials_never_enter_gateway_environment() -> None:
