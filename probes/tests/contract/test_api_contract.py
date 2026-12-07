@@ -1,10 +1,11 @@
-"""公共 API 契约测试：探针的严格模型必须与 TapeHub 公共契约（api.md）逐项一致。
+"""公共 API 契约测试：探针的严格模型必须与 TapeHub 公共契约逐项一致。
 
 两层保障：
 
 - 字面基线：文档里的示例原样抄录为常量，任何检出环境下都执行；
 - 漂移检测：直接解析同仓 ``gateway/docs/api.md``（只读，不 import 任何 TapeHub 源码），
-  把词表、错误码表、SSE 帧表与示例 JSON 对照框架常量；文档缺失即失败。
+  只读取代码块与表格——请求行、示例 JSON、SSE 帧表与状态表、错误码表——不匹配散文；
+  文档缺失即失败。词表与枚举对照 public_v1 夹具，见 test_public_vocabulary.py。
 
 全部测试零外网：响应经 ``httpx.MockTransport`` 由内存版 TapeHub 提供。
 """
@@ -51,14 +52,7 @@ from tapehub_probes.executor import (
     decode_frame,
 )
 from tapehub_probes.redact import SecretMasker
-from tapehub_probes.schema import (
-    ADJUSTS,
-    ASSET_TYPES,
-    BEIJING,
-    MARKET_EXCHANGES,
-    OPTION_EXCHANGES,
-    validate_interval,
-)
+from tapehub_probes.schema import ASSET_TYPES, BEIJING, validate_interval
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT.parent / "gateway" / "docs" / "api.md"
@@ -134,7 +128,6 @@ ASSET_TYPE_VOCABULARY = [
     "forex",
     "crypto",
 ]
-INTERVAL_EXAMPLES = ["PT1S", "PT1M", "PT1H", "P1D", "P1W", "P1M"]
 
 
 # ---------------------------------------------------------------------------
@@ -149,10 +142,11 @@ def doc() -> str:
 
 
 def section(text: str, title: str) -> str:
-    """``## title`` 到下一个二级标题之间的正文。"""
-    match = re.search(rf"^## {re.escape(title)}[ \t]*$(.*?)(?=^## |\Z)", text, re.M | re.S)
-    assert match, f"契约文档缺少二级标题：{title}"
-    return match[1]
+    """``<title>`` 标题到下一个同级或更高级标题之间的正文。"""
+    start = re.search(rf"^(#{{2,6}})[ \t]+{re.escape(title)}[ \t]*$", text, re.M)
+    assert start, f"契约文档缺少标题：{title}"
+    end = re.search(rf"^#{{2,{len(start[1])}}} ", text[start.end() :], re.M)
+    return text[start.end() : start.end() + end.start()] if end else text[start.end() :]
 
 
 def fenced(text: str, language: str) -> list[str]:
@@ -168,35 +162,45 @@ def request_lines(text: str) -> list[str]:
     ]
 
 
-def table(text: str) -> list[list[str]]:
-    """章节里第一张 Markdown 表格的单元格（去掉分隔行，保留表头）。"""
+def tables(text: str) -> list[list[list[str]]]:
+    """章节内各 Markdown 表格的单元格（去掉分隔行，保留表头）。"""
+    result: list[list[list[str]]] = []
     rows: list[list[str]] = []
     for line in text.splitlines():
         if not line.startswith("|"):
             if rows:
-                break
+                result.append(rows)
+                rows = []
             continue
         cells = [cell.strip() for cell in line.strip("|").split("|")]
         if all(set(cell) <= set("-: ") for cell in cells):
             continue
         rows.append(cells)
-    assert rows, "契约文档中的表格不见了"
-    return rows
+    if rows:
+        result.append(rows)
+    assert result, "契约文档中的表格不见了"
+    return result
 
 
-def phrase(text: str, pattern: str) -> str:
-    """取文档中某个句子（锚定稳定措辞）；找不到说明文档结构已变，需要人工复核契约。"""
-    match = re.search(pattern, text, re.M)
-    assert match, f"契约文档中找不到：{pattern}"
-    return match[1]
+def table(text: str) -> list[list[str]]:
+    """章节里的第一张表格。"""
+    return tables(text)[0]
+
+
+def table_with_header(text: str, *header: str) -> list[list[str]]:
+    """表头与 ``header`` 一致的那张表格。"""
+    for rows in tables(text):
+        if rows[0] == list(header):
+            return rows
+    raise AssertionError(f"契约文档缺少表格：{' | '.join(header)}")
+
+
+def untick(cell: str) -> str:
+    return cell.strip().removeprefix("`").removesuffix("`")
 
 
 def backticks(text: str, pattern: str = r"`([A-Za-z0-9_-]+)`") -> list[str]:
     return re.findall(pattern, text)
-
-
-def as_sets(pairs: list[tuple[str, str]]) -> dict[str, set[str]]:
-    return {key: set(names.split("/")) for key, names in pairs}
 
 
 def query_of(line: str) -> dict[str, str]:
@@ -448,8 +452,13 @@ def test_sse_frame_table_matches_contract_models(doc: str) -> None:
     assert [row[0] for row in rows] == list(models)
     for event, cell, _meaning in rows:
         assert backticks(cell, r"`\{([a-z_,]+)\}`") == [",".join(models[event].model_fields)]
-    # 文档列出的 status 取值与框架接受的集合完全一致
-    assert backticks(rows[0][2], r"`([a-z_]+)`") == list(typing.get_args(StreamStatus))
+
+
+def test_sse_status_table_matches_stream_status(doc: str) -> None:
+    _header, *rows = table_with_header(
+        section(doc, "实时快照流（SSE）"), "status", "是否终态", "含义"
+    )
+    assert [untick(row[0]) for row in rows] == list(typing.get_args(StreamStatus))
 
 
 def test_frame_layout_is_event_data_json_and_a_blank_line() -> None:
@@ -562,7 +571,7 @@ def test_upstream_exception_text_and_credentials_do_not_pass_through() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 请求规范：词表与取值
+# 请求规范：文档给出的 interval 示例与取值规则
 # ---------------------------------------------------------------------------
 
 
@@ -571,32 +580,11 @@ def test_asset_type_vocabulary_baseline() -> None:
     assert len(ASSET_TYPE_VOCABULARY) == len(ASSET_TYPES)
 
 
-def test_asset_type_vocabulary_matches_contract_doc(doc: str) -> None:
-    found = backticks(phrase(doc, r"^(必填，不根据代码推断。合法值：.+)$"))
-    assert set(found) == set(ASSET_TYPES) and len(found) == len(ASSET_TYPES)
-
-
-def test_market_exchange_vocabulary_matches_contract_doc(doc: str) -> None:
-    listed = phrase(doc, r"^(公共接口可用的 market/exchange 以 `standard_instruments` 为准：.+?)。")
-    found = as_sets(re.findall(r"([A-Z]+)（([A-Z/]+)）", listed))
-    assert found == {market: set(names) for market, names in MARKET_EXCHANGES.items()}
-
-
-def test_option_exchange_rules_match_contract_doc(doc: str) -> None:
-    found = as_sets(re.findall(r"`([a-z-]+)` 仅 ([A-Z/]+)", doc))
-    assert found == {asset: set(names) for asset, names in OPTION_EXCHANGES.items()}
-
-
-def test_adjust_values_match_contract_doc(doc: str) -> None:
-    listed = phrase(doc, r"^合法值为 (.+?)。")
-    assert backticks(listed) == list(ADJUSTS)
-
-
-def test_interval_examples_accepted_and_unsupported_forms_rejected(doc: str) -> None:
-    listed = phrase(doc, r"^使用单分量 ISO 8601 Duration，如(.+?)。")
-    assert backticks(listed) == INTERVAL_EXAMPLES
-    for code in INTERVAL_EXAMPLES:
-        assert validate_interval(code) == code
+def test_documented_interval_examples_are_accepted(doc: str) -> None:
+    _header, *rows = table_with_header(section(doc, "interval"), "interval", "周期")
+    assert rows
+    for code, _period in rows:
+        assert validate_interval(untick(code)) == untick(code)
     # 文档：不支持组合周期、P1Y 或超过月线的声明
     for code in ("P1Y", "P1M2D", "PT1H30M", "P2M", "P3M"):
         with pytest.raises(ValueError):

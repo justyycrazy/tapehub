@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from support import merge, probe_document
 from tapehub_probes.errors import format_validation_error
 from tapehub_probes.schema import (
+    _INTERVAL_LIMITS,
     ADJUSTS,
     BEIJING,
     CONTRACT_ASSET_TYPES,
@@ -196,6 +197,19 @@ def test_single_component_intervals_accepted(code: str) -> None:
 def test_intervals_outside_public_contract_rejected(code: str) -> None:
     with pytest.raises(ValueError, match="interval"):
         validate_interval(code)
+
+
+def test_interval_limits_are_inclusive_at_both_ends() -> None:
+    templates = ["P{n}D", "P{n}W", "P{n}M", "PT{n}S", "PT{n}M", "PT{n}H"]
+    for (_unit, limit), template in zip(_INTERVAL_LIMITS.values(), templates, strict=True):
+        for number, accepted in ((1, True), (limit, True), (limit + 1, False), (0, False)):
+            code = template.format(n=number)
+            try:
+                validate_interval(code)
+            except ValueError:
+                assert not accepted, code
+            else:
+                assert accepted, code
 
 
 def test_pt1m_and_p1m_are_distinct_codes() -> None:

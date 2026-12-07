@@ -1,6 +1,6 @@
 # API 与数据约定
 
-本文是 TapeHub 对外 API 与跨 Provider 数据约定的唯一出处。运行配置见 [operations.md](operations.md)，各上游映射见 [providers/](providers/)。
+本文是 TapeHub 对外 API 与跨 Provider 数据约定的唯一出处。契约枚举与取值范围只以表格列出，表格与代码块由离线测试对照实现校验。运行配置见 [operations.md](operations.md)，各上游映射见 [providers/](providers/)。
 
 ## 健康检查
 
@@ -93,7 +93,7 @@ Tiingo 与 Twelve Data 支持 GLOBAL forex/crypto；TqSdk shared 模式支持 CN
 
 | event | data | 语义 |
 | --- | --- | --- |
-| status | `{status,instrument,asset_type,provider,reason}` | `subscribed`（首个业务事件及恢复确认）、`upstream_disconnected`（过渡态）、`recycling`（TqSdk 代际重建）、`idle_unsubscribed`（终态）、`stream_closed`（终态，可含 reason） |
+| status | `{status,instrument,asset_type,provider,reason}` | 状态通知，取值见下方状态表 |
 | quote | `{instrument,asset_type,quote,provider,variant,received_at}` | 与快照同构 |
 | heartbeat | `{type,request_id,ts}` | 空闲保活，含冷订阅等待期 |
 
@@ -118,7 +118,7 @@ status 帧的取值：
 | `quote_not_ready` | 冷流首个 `subscribed` 超时 |
 | `upstream_error` | 上游错误 |
 
-`stream_closed` 是最后一个业务帧，reason 为受控枚举：`provider_disabled`、`subscription_failed`、`reconnect_exhausted`、`server_shutdown`、`quote_not_ready`、`upstream_error`。客户端收到 `stream_closed` 或 `idle_unsubscribed` 后应按终结处理，不应把过渡态 `upstream_disconnected` 当成 Provider 已禁用或订阅已失败；正常响应体 EOF 仍用于确认连接结束。
+`stream_closed` 是最后一个业务帧，reason 见下方原因表。客户端收到 `stream_closed` 或 `idle_unsubscribed` 后应按终结处理，不应把过渡态 `upstream_disconnected` 当成 Provider 已禁用或订阅已失败；正常响应体 EOF 仍用于确认连接结束。
 
 通用语义：冷流首个 `subscribed` 默认最多等待 30 秒（`TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS`），超时以 `stream_closed/quote_not_ready` 结束，心跳不延长该期限；首个 `subscribed` 之后该期限失效。默认 15 秒心跳、300 秒无行情后本地退订、最多 8 客户端；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。上游软订阅上限错误的 details 只返回 `active_count`，不暴露其他客户端的 symbol 列表。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
 
@@ -158,7 +158,7 @@ GET /v1/instruments/resolve?q=CU2701
 
 Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex symbol 为无 `/` 的六字母组合，前 3 位为 base、后 3 位为 quote；二者必须不同，且均属于 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF`，如 `GLOBAL-OTC-AUDUSD`。默认 Crypto symbol 为非空字母或数字 base 加 `USD`，如 `GLOBAL-CRYPTO-BTCUSD`、`GLOBAL-CRYPTO-1000SHIBUSD`。base/quote 由 YAML 正则的命名捕获组提取并传递给 Provider，不在代码中另设拆码规则。默认规则下 symbol 不含 `/`，Crypto quote 只允许 `USD`；Provider 可使用更窄的独立白名单。品种段总长仍不得超过 32 字符。
 
-公共接口可用的 market/exchange 以 `standard_instruments` 为准：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/GFEX/CFFEX）、HK（HKEX）、US（NYSE/NASDAQ/CBOE）、GLOBAL（OTC/CRYPTO）。CN 的 CSI 与 US 的 AMEX/OTC/IEX 不声明任何合法资产组合，三段结构可解析也会被统一验证拒绝。Provider 接入范围可以是更窄子集，由其能力/映射白名单拒绝。
+公共接口可用的 market/exchange 以 `standard_instruments` 为准，见下表。CN 的 CSI 与 US 的 AMEX/OTC/IEX 不声明任何合法资产组合，三段结构可解析也会被统一验证拒绝。Provider 接入范围可以是更窄子集，由其能力/映射白名单拒绝。
 
 | market | exchanges |
 | --- | --- |
@@ -167,7 +167,7 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 | US | NYSE、NASDAQ、CBOE |
 | GLOBAL | OTC、CRYPTO |
 
-`commodity-option` 仅 SHFE/INE/DCE/CZCE/GFEX，`index-option` 仅 CFFEX，`etf-option` 仅 SSE/SZSE。结构期权 symbol 为 `{品种}{YYMM}{C/P}{行权价}`，如 `CU2701C102000`；带连字符的写法与 CZCE 三位月码不合法。`contract` × CZCE 必须四位年月，如 `CN-CZCE-MA2701`，由 THS 适配器还原上游三位月码。
+三类期权的交易所范围见下表。结构期权 symbol 为 `{品种}{YYMM}{C/P}{行权价}`，如 `CU2701C102000`；带连字符的写法与 CZCE 三位月码不合法。`contract` × CZCE 必须四位年月，如 `CN-CZCE-MA2701`，由 THS 适配器还原上游三位月码。
 
 | asset_type | exchanges |
 | --- | --- |
@@ -177,7 +177,7 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 
 ### asset_type
 
-必填，不根据代码推断。合法值：`stock`、`index`、`etf`、`contract`、`continuous`、`weighted-index`、`commodity-option`、`index-option`、`etf-option`、`forex`、`crypto`。合法标准类型不等于任一 Provider 都支持。
+必填，不根据代码推断。合法值见下表；合法标准类型不等于任一 Provider 都支持。
 
 | asset_type | 含义 |
 | --- | --- |
@@ -199,7 +199,7 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 
 ### adjust
 
-合法值为 `none`、`qfq`、`hfq`。缺省时 stock/ETF 为 `qfq`，其他资产为 `none`。实际支持子集以能力目录为准，例如 THS ETF 只有 qfq，Tiingo 只有 none。
+合法值见下表。缺省时 stock/ETF 为 `qfq`，其他资产为 `none`。实际支持子集以能力目录为准，例如 THS ETF 只有 qfq，Tiingo 只有 none。
 
 | adjust | 含义 |
 | --- | --- |
@@ -209,7 +209,7 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 
 ### interval
 
-使用单分量 ISO 8601 Duration，如 `PT1S`、`PT1M`、`PT1H`、`P1D`、`P1W`、`P1M`。各分量上限：秒与分钟 60、小时 24、日 31、周 4、月 1。`PT1M` 与 `P1M` 不同，`PT1H` 与 `PT60M` 是不同代码；不支持组合周期、P1Y 或超过月线的声明。各 Provider 只接受自身 manifest 声明的子集。
+使用单分量 ISO 8601 Duration，示例与各分量上限见下方两张表。`PT1M` 与 `P1M` 不同，`PT1H` 与 `PT60M` 是不同代码；不支持组合周期、P1Y 或超过月线的声明。各 Provider 只接受自身 manifest 声明的子集。
 
 | interval | 周期 |
 | --- | --- |
