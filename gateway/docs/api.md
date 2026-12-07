@@ -97,6 +97,27 @@ Tiingo 与 Twelve Data 支持 GLOBAL forex/crypto；TqSdk shared 模式支持 CN
 | quote | `{instrument,asset_type,quote,provider,variant,received_at}` | 与快照同构 |
 | heartbeat | `{type,request_id,ts}` | 空闲保活，含冷订阅等待期 |
 
+status 帧的取值：
+
+| status | 是否终态 | 含义 |
+| --- | --- | --- |
+| `subscribed` | 否 | 首个业务事件及恢复确认 |
+| `upstream_disconnected` | 否 | 过渡态 |
+| `recycling` | 否 | TqSdk 代际重建 |
+| `idle_unsubscribed` | 是 | 空闲退订 |
+| `stream_closed` | 是 | 可含 reason |
+
+`stream_closed` 携带的 reason：
+
+| reason | 含义 |
+| --- | --- |
+| `provider_disabled` | Provider 被禁用 |
+| `subscription_failed` | 标的权限、存在性等确定性订阅失败 |
+| `reconnect_exhausted` | 内部 SSE 冷流重连耗尽 |
+| `server_shutdown` | 服务停机 |
+| `quote_not_ready` | 冷流首个 `subscribed` 超时 |
+| `upstream_error` | 上游错误 |
+
 `stream_closed` 是最后一个业务帧，reason 为受控枚举：`provider_disabled`、`subscription_failed`、`reconnect_exhausted`、`server_shutdown`、`quote_not_ready`、`upstream_error`。客户端收到 `stream_closed` 或 `idle_unsubscribed` 后应按终结处理，不应把过渡态 `upstream_disconnected` 当成 Provider 已禁用或订阅已失败；正常响应体 EOF 仍用于确认连接结束。
 
 通用语义：冷流首个 `subscribed` 默认最多等待 30 秒（`TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS`），超时以 `stream_closed/quote_not_ready` 结束，心跳不延长该期限；首个 `subscribed` 之后该期限失效。默认 15 秒心跳、300 秒无行情后本地退订、最多 8 客户端；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。上游软订阅上限错误的 details 只返回 `active_count`，不暴露其他客户端的 symbol 列表。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
@@ -139,11 +160,38 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 
 公共接口可用的 market/exchange 以 `standard_instruments` 为准：CN（SSE/SZSE/BSE/SHFE/DCE/CZCE/INE/GFEX/CFFEX）、HK（HKEX）、US（NYSE/NASDAQ/CBOE）、GLOBAL（OTC/CRYPTO）。CN 的 CSI 与 US 的 AMEX/OTC/IEX 不声明任何合法资产组合，三段结构可解析也会被统一验证拒绝。Provider 接入范围可以是更窄子集，由其能力/映射白名单拒绝。
 
+| market | exchanges |
+| --- | --- |
+| CN | SSE、SZSE、BSE、SHFE、DCE、CZCE、INE、GFEX、CFFEX |
+| HK | HKEX |
+| US | NYSE、NASDAQ、CBOE |
+| GLOBAL | OTC、CRYPTO |
+
 `commodity-option` 仅 SHFE/INE/DCE/CZCE/GFEX，`index-option` 仅 CFFEX，`etf-option` 仅 SSE/SZSE。结构期权 symbol 为 `{品种}{YYMM}{C/P}{行权价}`，如 `CU2701C102000`；带连字符的写法与 CZCE 三位月码不合法。`contract` × CZCE 必须四位年月，如 `CN-CZCE-MA2701`，由 THS 适配器还原上游三位月码。
+
+| asset_type | exchanges |
+| --- | --- |
+| `commodity-option` | SHFE、INE、DCE、CZCE、GFEX |
+| `index-option` | CFFEX |
+| `etf-option` | SSE、SZSE |
 
 ### asset_type
 
 必填，不根据代码推断。合法值：`stock`、`index`、`etf`、`contract`、`continuous`、`weighted-index`、`commodity-option`、`index-option`、`etf-option`、`forex`、`crypto`。合法标准类型不等于任一 Provider 都支持。
+
+| asset_type | 含义 |
+| --- | --- |
+| `stock` | 股票 |
+| `index` | 指数 |
+| `etf` | ETF |
+| `contract` | 期货合约 |
+| `continuous` | 主连 |
+| `weighted-index` | 加权指数 |
+| `commodity-option` | 商品期权 |
+| `index-option` | 股指期权 |
+| `etf-option` | ETF 期权 |
+| `forex` | 外汇 |
+| `crypto` | 加密货币 |
 
 ### variant
 
@@ -153,9 +201,33 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 
 合法值为 `none`、`qfq`、`hfq`。缺省时 stock/ETF 为 `qfq`，其他资产为 `none`。实际支持子集以能力目录为准，例如 THS ETF 只有 qfq，Tiingo 只有 none。
 
+| adjust | 含义 |
+| --- | --- |
+| `none` | 不复权 |
+| `qfq` | 前复权 |
+| `hfq` | 后复权 |
+
 ### interval
 
 使用单分量 ISO 8601 Duration，如 `PT1S`、`PT1M`、`PT1H`、`P1D`、`P1W`、`P1M`。各分量上限：秒与分钟 60、小时 24、日 31、周 4、月 1。`PT1M` 与 `P1M` 不同，`PT1H` 与 `PT60M` 是不同代码；不支持组合周期、P1Y 或超过月线的声明。各 Provider 只接受自身 manifest 声明的子集。
+
+| interval | 周期 |
+| --- | --- |
+| `PT1S` | 秒 |
+| `PT1M` | 分钟 |
+| `PT1H` | 小时 |
+| `P1D` | 日 |
+| `P1W` | 周 |
+| `P1M` | 月 |
+
+| 分量 | 写法 | 上限 |
+| --- | --- | --- |
+| 秒 | `PT{n}S` | 60 |
+| 分钟 | `PT{n}M` | 60 |
+| 小时 | `PT{n}H` | 24 |
+| 日 | `P{n}D` | 31 |
+| 周 | `P{n}W` | 4 |
+| 月 | `P{n}M` | 1 |
 
 ### 时间、时区与分页
 

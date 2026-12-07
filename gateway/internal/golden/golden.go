@@ -1,5 +1,5 @@
 // Package golden 维护 Go 与 Python 测试共同对照的契约夹具，各夹具的写入方与更新流程见 AGENTS.md。
-// 夹具位于 contracts/adapter_v1/golden/<name>.json，按 JSON 值比较（忽略键序与数字写法）。
+// 夹具位于 contracts/<name>/golden/<file>.json，按 JSON 值比较（忽略键序与数字写法）。
 package golden
 
 import (
@@ -13,21 +13,46 @@ import (
 	"testing"
 )
 
-// Check 比较 v 与夹具；设置 UPDATE_GOLDEN=1 时改为把 v 写入夹具。
+// Check 比较 v 与 adapter_v1 夹具；设置 UPDATE_GOLDEN=1 时改为把 v 写入夹具。
 func Check(t testing.TB, name string, v any) {
 	t.Helper()
-	path := filepath.Join(dir(), name+".json")
+	check(t, adapterDir(), name, v)
+}
+
+// CheckPublic 与 Check 相同，夹具取自公共 API 的 public_v1 目录。
+func CheckPublic(t testing.TB, name string, v any) {
+	t.Helper()
+	check(t, publicDir(), name, v)
+}
+
+// Raw 返回 adapter_v1 夹具原文，供需要严格解码为具体类型的测试使用。
+func Raw(t testing.TB, name string) []byte {
+	t.Helper()
+	return raw(t, adapterDir(), name)
+}
+
+// RawPublic 与 Raw 相同，夹具取自公共 API 的 public_v1 目录。
+func RawPublic(t testing.TB, name string) []byte {
+	t.Helper()
+	return raw(t, publicDir(), name)
+}
+
+func check(t testing.TB, dir, name string, v any) {
+	t.Helper()
 	value, err := normalize(v)
 	if err != nil {
 		t.Fatalf("golden %s: %v", name, err)
 	}
 	if os.Getenv("UPDATE_GOLDEN") == "1" {
-		if err := os.WriteFile(path, encode(value), 0o644); err != nil {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatalf("golden %s: %v", name, err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name+".json"), encode(value), 0o644); err != nil {
 			t.Fatalf("golden %s: %v", name, err)
 		}
 		return
 	}
-	want, err := read(name)
+	want, err := read(dir, name)
 	if err != nil {
 		t.Fatalf("golden %s: %v", name, err)
 	}
@@ -36,24 +61,27 @@ func Check(t testing.TB, name string, v any) {
 	}
 }
 
-// Raw 返回夹具原文，供需要严格解码为具体类型的测试使用。
-func Raw(t testing.TB, name string) []byte {
+func raw(t testing.TB, dir, name string) []byte {
 	t.Helper()
-	content, err := os.ReadFile(filepath.Join(dir(), name+".json"))
+	content, err := os.ReadFile(filepath.Join(dir, name+".json"))
 	if err != nil {
 		t.Fatalf("golden %s: %v", name, err)
 	}
 	return content
 }
 
-// dir 相对本文件定位：夹具被不同目录深度的包共用，不能依赖工作目录；代价是 go test -trimpath 下不可用。
-func dir() string {
+func adapterDir() string { return contractsDir("adapter_v1", "golden") }
+
+func publicDir() string { return contractsDir("public_v1", "golden") }
+
+// contractsDir 相对本文件定位：夹具被不同目录深度的包共用，不能依赖工作目录；代价是 go test -trimpath 下不可用。
+func contractsDir(parts ...string) string {
 	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "..", "contracts", "adapter_v1", "golden")
+	return filepath.Join(append([]string{filepath.Dir(file), "..", "..", "contracts"}, parts...)...)
 }
 
-func read(name string) (any, error) {
-	content, err := os.ReadFile(filepath.Join(dir(), name+".json"))
+func read(dir, name string) (any, error) {
+	content, err := os.ReadFile(filepath.Join(dir, name+".json"))
 	if err != nil {
 		return nil, err
 	}

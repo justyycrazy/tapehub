@@ -1,0 +1,71 @@
+{
+  "adjustments": [
+    "hfq",
+    "none",
+    "qfq"
+  ],
+  "asset_types": [
+    "commodity-option",
+    "continuous",
+    "contract",
+    "crypto",
+    "etf",
+    "etf-option",
+    "forex",
+    "index",
+    "index-option",
+    "stock",
+    "weighted-index"
+  ],
+  "data_types": [
+    "bars",
+    "quotes"
+  ],
+  "error_status": {
+    "ADAPTER_INSTANCE_CONFLICT": 409,
+    "ADAPTER_MANIFEST_DIGEST_REQUIRED": 409,
+    "ADAPTER_MANIFEST_MISMATCH": 409,
+    "ADAPTER_NOT_REGISTERED": 404,
+    "ADAPTER_REGISTRATION_DISABLED": 503,
+    "CLIENT_RATE_LIMITED": 429,
+    "CONCURRENCY_LIMIT": 429,
+    "INVALID_REQUEST": 422,
+    "METHOD_NOT_ALLOWED": 405,
+    "NOT_FOUND": 404,
+    "NO_PROVIDER_AVAILABLE": 409,
+    "PROVIDER_DISABLED": 409,
+    "PROVIDER_NOT_FOUND": 404,
+    "PROVIDER_NOT_IMPLEMENTED": 501,
+    "QUOTE_NOT_READY": 408,
+    "STREAM_LIMIT_REACHED": 429,
+    "UNAUTHORIZED": 401,
+    "UNSUPPORTED_CAPABILITY": 422,
+    "UPSTREAM_ERROR": 502,
+    "UPSTREAM_RATE_LIMITED": 429,
+    "UPSTREAM_SUBSCRIPTION_LIMIT": 429,
+    "UPSTREAM_TIMEOUT": 504
+  },
+  "interval_limits": {
+    "day": 31,
+    "hour": 24,
+    "minute": 60,
+    "month": 1,
+    "second": 60,
+    "week": 4
+  },
+  "stream_close_reasons": [
+    "provider_disabled",
+    "subscription_failed",
+    "reconnect_exhausted",
+    "server_shutdown",
+    "quote_not_ready",
+    "upstream_error"
+  ],
+  "stream_statuses": [
+    "subscribed",
+    "upstream_disconnected",
+    "recycling",
+    "idle_unsubscribed",
+    "stream_closed"
+  ]
+}

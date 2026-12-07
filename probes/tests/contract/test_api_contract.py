@@ -169,10 +169,12 @@ def request_lines(text: str) -> list[str]:
 
 
 def table(text: str) -> list[list[str]]:
-    """Markdown 表格的单元格（去掉分隔行，保留表头）。"""
+    """章节里第一张 Markdown 表格的单元格（去掉分隔行，保留表头）。"""
     rows: list[list[str]] = []
     for line in text.splitlines():
         if not line.startswith("|"):
+            if rows:
+                break
             continue
         cells = [cell.strip() for cell in line.strip("|").split("|")]
         if all(set(cell) <= set("-: ") for cell in cells):

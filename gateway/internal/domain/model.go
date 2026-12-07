@@ -191,6 +191,11 @@ const (
 	StatusStreamClosed         StreamStatus = "stream_closed"
 )
 
+// AllStreamStatuses 按公共文档的顺序列出全部流状态。
+var AllStreamStatuses = []StreamStatus{
+	StatusSubscribed, StatusUpstreamDisconnected, StatusRecycling, StatusIdleUnsubscribed, StatusStreamClosed,
+}
+
 type StreamCloseReason string
 
 const (
@@ -201,6 +206,12 @@ const (
 	StreamCloseQuoteNotReady      StreamCloseReason = "quote_not_ready"
 	StreamCloseUpstreamError      StreamCloseReason = "upstream_error"
 )
+
+// AllStreamCloseReasons 按公共文档的顺序列出 stream_closed 的全部受控原因。
+var AllStreamCloseReasons = []StreamCloseReason{
+	StreamCloseProviderDisabled, StreamCloseSubscriptionFailed, StreamCloseReconnectExhausted,
+	StreamCloseServerShutdown, StreamCloseQuoteNotReady, StreamCloseUpstreamError,
+}
 
 type StreamEvent struct {
 	Kind      StreamStatus
