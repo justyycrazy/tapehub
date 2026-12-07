@@ -64,7 +64,7 @@ GET /v1/market/bars?provider=ths&asset_type=stock&instrument=CN-SSE-600000&inter
     "variant": "ths",
     "source_time": null,
     "received_at": "2026-01-01T00:00:00+08:00",
-    "offset": 0, "limit": 100, "count": 20, "partial": false
+    "offset": 0, "limit": 100, "count": 1, "partial": false
   },
   "warnings": []
 }

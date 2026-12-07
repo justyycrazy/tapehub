@@ -1,11 +1,9 @@
 """公共 API 契约测试：探针的严格模型必须与 TapeHub 公共契约逐项一致。
 
-两层保障：
-
-- 字面基线：文档里的示例原样抄录为常量，任何检出环境下都执行；
-- 漂移检测：直接解析同仓 ``gateway/docs/api.md``（只读，不 import 任何 TapeHub 源码），
-  只读取代码块与表格——请求行、示例 JSON、SSE 帧表与状态表、错误码表——不匹配散文；
-  文档缺失即失败。词表与枚举对照 public_v1 夹具，见 test_public_vocabulary.py。
+直接解析同仓 ``gateway/docs/api.md``（只读，不 import 任何 TapeHub 源码）；文档是示例与
+请求行的唯一一份拷贝。只读取代码块与表格——请求行、示例 JSON、SSE 帧表与状态表、
+错误码表——不匹配散文；文档缺失即失败。词表与枚举对照 public_v1 夹具，
+见 test_public_vocabulary.py。
 
 全部测试零外网：响应经 ``httpx.MockTransport`` 由内存版 TapeHub 提供。
 """
@@ -13,6 +11,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import dataclasses
 import json
 import re
@@ -58,87 +57,56 @@ ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT.parent / "gateway" / "docs" / "api.md"
 SAMPLE = ROOT / "tests" / "fixtures" / "catalog_sample.json"
 
-# ---------------------------------------------------------------------------
-# 字面基线：文档示例原样抄录
-# ---------------------------------------------------------------------------
-
-HEALTH_EXAMPLE = """{
-  "status": "ok",
-  "service": "tapehub",
-  "version": "0.2.0",
-  "api_version": "v1",
-  "timestamp": "2026-01-01T00:00:00+08:00"
-}"""
-
-BARS_EXAMPLE = """{
-  "data": {
-    "instrument": "CN-SSE-600000",
-    "asset_type": "stock",
-    "interval": "P1D",
-    "bars": [{
-      "timestamp": "2026-01-05T00:00:00+08:00",
-      "open": 10.0, "high": 10.1, "low": 9.9, "close": 10.05,
-      "volume": 1000000.0, "amount": 10050000.0,
-      "extensions": null
-    }]
-  },
-  "meta": {
-    "request_id": "req_...",
-    "provider": "ths",
-    "variant": "ths",
-    "source_time": null,
-    "received_at": "2026-01-01T00:00:00+08:00",
-    "offset": 0, "limit": 100, "count": 20, "partial": false
-  },
-  "warnings": []
-}"""
-
-ERROR_EXAMPLE = """{
-  "error": {
-    "code": "UNSUPPORTED_CAPABILITY",
-    "message": "Requested capability is not supported by the provider.",
-    "request_id": "req_...",
-    "details": {}
-  }
-}"""
-
-BARS_REQUEST_LINE = (
-    "GET /v1/market/bars?provider=ths&asset_type=stock&instrument=CN-SSE-600000"
-    "&interval=P1D&start=2026-01-01T00:00:00+08:00&end=2026-01-31T00:00:00+08:00"
-    "&offset=0&limit=100"
-)
-QUOTES_REQUEST_LINE = (
-    "GET /v1/market/quotes?provider=futunn&asset_type=stock&instrument=US-NASDAQ-AAPL"
-)
-STREAM_REQUEST_LINE = (
-    "GET /v1/market/quotes/stream?provider=tiingo&asset_type=forex&instrument=GLOBAL-OTC-EURUSD"
-)
-STREAM_ACCEPT = "Accept: text/event-stream"
-
-ASSET_TYPE_VOCABULARY = [
-    "stock",
-    "index",
-    "etf",
-    "contract",
-    "continuous",
-    "weighted-index",
-    "commodity-option",
-    "index-option",
-    "etf-option",
-    "forex",
-    "crypto",
-]
-
 
 # ---------------------------------------------------------------------------
 # 文档解析（只读）与调用辅助
 # ---------------------------------------------------------------------------
 
 
+@dataclasses.dataclass(frozen=True)
+class Documented:
+    """文档给出的示例与请求行；文档是它们唯一的一份拷贝。"""
+
+    health: dict[str, Any]
+    bars: dict[str, Any]
+    error: dict[str, Any]
+    bars_request: str
+    quotes_request: str
+    stream_request: str
+    stream_headers: list[str]
+
+
 @pytest.fixture(scope="module")
 def doc() -> str:
     assert DOC.is_file(), f"缺少公共 API 契约文档：{DOC}"
     return DOC.read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def examples(doc: str) -> Documented:
+    def json_example(title: str) -> dict[str, Any]:
+        (block,) = fenced(section(doc, title), "json")
+        return json.loads(block)
+
+    def request_line(title: str) -> str:
+        (line,) = request_lines(section(doc, title))
+        return line
+
+    stream_lines = [
+        line.strip()
+        for block in fenced(section(doc, "实时快照流（SSE）"), "http")
+        for line in block.splitlines()
+        if line.strip()
+    ]
+    return Documented(
+        health=json_example("健康检查"),
+        bars=json_example("历史 K 线"),
+        error=json_example("错误处理"),
+        bars_request=request_line("历史 K 线"),
+        quotes_request=request_line("实时快照"),
+        stream_request=next(line for line in stream_lines if line.startswith("GET ")),
+        stream_headers=[line for line in stream_lines if not line.startswith("GET ")],
+    )
 
 
 def section(text: str, title: str) -> str:
@@ -209,9 +177,9 @@ def query_of(line: str) -> dict[str, str]:
     return {key: values[0] for key, values in parse_qs(query).items()}
 
 
-def documented_bars_request() -> BarsRequest:
+def documented_bars_request(examples: Documented) -> BarsRequest:
     """文档示例请求：可选参数取文档给出的缺省（stock 缺省 qfq；variant 与 Provider 同名）。"""
-    params = query_of(BARS_REQUEST_LINE)
+    params = query_of(examples.bars_request)
     return BarsRequest(
         provider=params["provider"],
         asset_type=params["asset_type"],
@@ -226,8 +194,8 @@ def documented_bars_request() -> BarsRequest:
     )
 
 
-def stream_request() -> QuoteRequest:
-    params = query_of(STREAM_REQUEST_LINE)
+def stream_request(examples: Documented) -> QuoteRequest:
+    params = query_of(examples.stream_request)
     return QuoteRequest(
         provider=params["provider"],
         asset_type=params["asset_type"],
@@ -263,14 +231,9 @@ def rejecting(status: int, code: str, message: str) -> Callable[[httpx.Request],
 # ---------------------------------------------------------------------------
 
 
-def test_health_example_is_accepted_as_deployment_evidence() -> None:
-    parsed = HealthResponse.model_validate(json.loads(HEALTH_EXAMPLE))
+def test_document_health_example_matches_the_contract_model(examples: Documented) -> None:
+    parsed = HealthResponse.model_validate(examples.health)
     assert (parsed.status, parsed.service, parsed.api_version) == ("ok", "tapehub", "v1")
-
-
-def test_document_health_example_matches_the_contract_model(doc: str) -> None:
-    (block,) = fenced(section(doc, "健康检查"), "json")
-    assert HealthResponse.model_validate(json.loads(block)).service == "tapehub"
 
 
 def test_health_is_fetched_without_parameters_and_failure_is_not_fatal() -> None:
@@ -289,53 +252,47 @@ def test_health_is_fetched_without_parameters_and_failure_is_not_fatal() -> None
 # ---------------------------------------------------------------------------
 
 
-def test_bars_example_is_accepted_by_the_strict_response_model() -> None:
-    example = json.loads(BARS_EXAMPLE)
-    parsed = BarsResponse.model_validate(example)
+def test_document_bars_example_matches_the_strict_response_model(examples: Documented) -> None:
+    parsed = BarsResponse.model_validate(examples.bars)
     assert [bar.close for bar in parsed.data.bars] == [10.05]
     # 字段集与文档示例逐项一致：不多不少
-    assert set(example) == set(BarsResponse.model_fields)
-    assert set(example["data"]) == set(BarsData.model_fields)
-    assert set(example["meta"]) == set(BarsMeta.model_fields)
-    assert set(example["data"]["bars"][0]) == set(Bar.model_fields)
+    assert set(examples.bars) == set(BarsResponse.model_fields)
+    assert set(examples.bars["data"]) == set(BarsData.model_fields)
+    assert set(examples.bars["meta"]) == set(BarsMeta.model_fields)
+    assert set(examples.bars["data"]["bars"][0]) == set(Bar.model_fields)
 
 
-def test_document_bars_example_matches_the_contract_model(doc: str) -> None:
-    (block,) = fenced(section(doc, "历史 K 线"), "json")
-    BarsResponse.model_validate(json.loads(block))
+def test_document_bars_example_is_a_consistent_response(examples: Documented) -> None:
+    """示例必须是一份自洽的响应：归属与计数校验对它不报违背。"""
+    parsed = BarsResponse.model_validate(examples.bars)
+    assert bars_violations(parsed, documented_bars_request(examples)) == []
 
 
-def test_bars_contract_has_no_total_field() -> None:
+def test_bars_contract_has_no_total_field(examples: Documented) -> None:
     """文档：结果按 timestamp 升序后切片，「不返回 total」——出现即契约违背。"""
-    payload = json.loads(BARS_EXAMPLE)
+    payload = copy.deepcopy(examples.bars)
     payload["meta"]["total"] = 1000
     with pytest.raises(ValidationError):
         BarsResponse.model_validate(payload)
 
 
-def test_abbreviated_document_example_is_caught_by_count_check() -> None:
-    """文档示例只展示 1 根 bar 却写 ``count: 20``：结构合法，但归属校验必须指出计数不符。"""
-    parsed = BarsResponse.model_validate(json.loads(BARS_EXAMPLE))
-    violations = bars_violations(parsed, documented_bars_request())
-    assert len(violations) == 1 and "meta.count" in violations[0]
-
-
-def test_non_finite_numbers_are_rejected_not_coerced() -> None:
+def test_non_finite_numbers_are_rejected_not_coerced(examples: Documented) -> None:
     """文档：缺失、NaN、Inf 统一为 JSON null，不用 0 冒充——出现 NaN 即契约违背。"""
-    assert '"close": 10.05' in BARS_EXAMPLE
+    text = json.dumps(examples.bars)
+    assert text.count('"close": 10.05') == 1
     fake = FakeTapeHub()
     fake.bars_responder = lambda request: httpx.Response(
         200,
-        text=BARS_EXAMPLE.replace('"close": 10.05', '"close": NaN'),
+        text=text.replace('"close": 10.05', '"close": NaN'),
         headers={"content-type": "application/json"},
         request=request,
     )
     with pytest.raises(ContractViolation):
-        call(fake, lambda client: client.bars(documented_bars_request()))
+        call(fake, lambda client: client.bars(documented_bars_request(examples)))
 
 
-def test_documented_bars_request_maps_onto_an_explicit_probe_request() -> None:
-    params = query_of(BARS_REQUEST_LINE)
+def test_documented_bars_request_maps_onto_an_explicit_probe_request(examples: Documented) -> None:
+    params = query_of(examples.bars_request)
     assert set(params) == {
         "provider",
         "asset_type",
@@ -346,15 +303,15 @@ def test_documented_bars_request_maps_onto_an_explicit_probe_request() -> None:
         "offset",
         "limit",
     }
-    request = documented_bars_request()
+    request = documented_bars_request(examples)
     # 文档里 adjust / variant 可选且有缺省值；探针恒显式携带，永不依赖服务端缺省
     assert set(request.params()) == set(params) | {"adjust", "variant"}
     assert request.params()["adjust"] == "qfq" and request.params()["variant"] == "ths"
 
 
-def test_documented_bars_request_round_trips_through_the_public_api() -> None:
+def test_documented_bars_request_round_trips_through_the_public_api(examples: Documented) -> None:
     fake = FakeTapeHub()
-    request = documented_bars_request()
+    request = documented_bars_request(examples)
     response = call(fake, lambda client: client.bars(request))
     assert response.meta.provider == response.meta.variant == "ths"
     assert fake.bars_calls() == [request.params()]
@@ -372,9 +329,11 @@ def test_documented_bars_request_round_trips_through_the_public_api() -> None:
         {"offset": -1},  # offset ≥ 0
     ],
 )
-def test_bars_request_enforces_documented_parameter_rules(change: dict[str, Any]) -> None:
+def test_bars_request_enforces_documented_parameter_rules(
+    examples: Documented, change: dict[str, Any]
+) -> None:
     with pytest.raises(ValueError):
-        dataclasses.replace(documented_bars_request(), **change)
+        dataclasses.replace(documented_bars_request(examples), **change)
 
 
 # ---------------------------------------------------------------------------
@@ -382,8 +341,8 @@ def test_bars_request_enforces_documented_parameter_rules(change: dict[str, Any]
 # ---------------------------------------------------------------------------
 
 
-def test_quote_request_carries_only_the_documented_parameters() -> None:
-    assert set(query_of(QUOTES_REQUEST_LINE)) == {"provider", "asset_type", "instrument"}
+def test_quote_request_carries_only_the_documented_parameters(examples: Documented) -> None:
+    assert set(query_of(examples.quotes_request)) == {"provider", "asset_type", "instrument"}
     request = QuoteRequest(
         provider="futunn", asset_type="stock", instrument="US-NASDAQ-AAPL", variant="futunn"
     )
@@ -418,9 +377,10 @@ def test_stream_quote_frame_is_isomorphic_to_the_snapshot_quote() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_stream_request_matches_documented_path_and_accept_header() -> None:
-    parts = urlsplit(STREAM_REQUEST_LINE.removeprefix("GET "))
-    request = stream_request()
+def test_documented_stream_request_reaches_the_documented_path(examples: Documented) -> None:
+    assert examples.stream_headers == ["Accept: text/event-stream"]
+    params = query_of(examples.stream_request)
+    request = stream_request(examples)
     fake = FakeTapeHub()
 
     async def collect(client: TapeHubClient) -> list[str]:
@@ -429,16 +389,11 @@ def test_stream_request_matches_documented_path_and_accept_header() -> None:
 
     assert call(fake, collect) == ["status", "quote"]
     (sent,) = fake.requests
-    assert (sent.method, sent.url.path) == ("GET", parts.path)
+    path = urlsplit(examples.stream_request.removeprefix("GET ")).path
+    assert (sent.method, sent.url.path) == ("GET", path)
     assert dict(sent.url.params) == request.params()
-    assert set(request.params()) == set(query_of(STREAM_REQUEST_LINE)) | {"variant"}
+    assert set(request.params()) == set(params) | {"variant"}
     assert sent.headers["accept"] == "text/event-stream"
-
-
-def test_stream_request_in_document_carries_accept_header(doc: str) -> None:
-    (block,) = fenced(section(doc, "实时快照流（SSE）"), "http")
-    lines = [line.strip() for line in block.splitlines() if line.strip()]
-    assert lines == [STREAM_REQUEST_LINE, STREAM_ACCEPT]
 
 
 def test_sse_frame_table_matches_contract_models(doc: str) -> None:
@@ -503,11 +458,13 @@ def test_every_documented_status_value_decodes_as_a_status_frame(status: str) ->
 # ---------------------------------------------------------------------------
 
 
-def test_error_envelope_example_round_trips_as_an_api_error() -> None:
+def test_document_error_example_round_trips_as_an_api_error(examples: Documented) -> None:
+    envelope = ErrorEnvelope.model_validate(examples.error)
+    assert envelope.error.code == "UNSUPPORTED_CAPABILITY"
     fake = FakeTapeHub()
-    fake.bars_responder = lambda request: json_response(request, 422, json.loads(ERROR_EXAMPLE))
+    fake.bars_responder = lambda request: json_response(request, 422, examples.error)
     with pytest.raises(ApiError) as info:
-        call(fake, lambda client: client.bars(documented_bars_request()))
+        call(fake, lambda client: client.bars(documented_bars_request(examples)))
     error = info.value
     assert (error.code, error.http_status, error.request_id) == (
         "UNSUPPORTED_CAPABILITY",
@@ -525,35 +482,31 @@ def test_error_envelope_example_round_trips_as_an_api_error() -> None:
     }
 
 
-def test_document_error_example_matches_the_contract_model(doc: str) -> None:
-    (block,) = fenced(section(doc, "错误处理"), "json")
-    envelope = ErrorEnvelope.model_validate(json.loads(block))
-    assert envelope.error.code == "UNSUPPORTED_CAPABILITY"
-
-
-def test_every_documented_error_code_is_handled_uniformly(doc: str) -> None:
+def test_every_documented_error_code_is_handled_uniformly(doc: str, examples: Documented) -> None:
     _header, *rows = table(section(doc, "错误处理"))
     assert len(rows) >= 15
     for code, status, _meaning in rows:
         fake = FakeTapeHub()
         fake.bars_responder = rejecting(int(status), code, f"{code}（合成消息）")
         with pytest.raises(ApiError) as info:
-            call(fake, lambda client: client.bars(documented_bars_request()))
+            call(fake, lambda client: client.bars(documented_bars_request(examples)))
         # 统一处理：HTTP 状态与错误码原样保留并可入证据，不向上抛上游原始异常
         assert (info.value.code, info.value.http_status) == (code, int(status))
         assert info.value.observation()["error_type"] == "api"
 
 
-def test_non_envelope_error_body_is_a_contract_violation() -> None:
+def test_non_envelope_error_body_is_a_contract_violation(examples: Documented) -> None:
     fake = FakeTapeHub()
     fake.bars_responder = lambda request: httpx.Response(
         502, text="panic: upstream crashed", request=request
     )
     with pytest.raises(ContractViolation):
-        call(fake, lambda client: client.bars(documented_bars_request()))
+        call(fake, lambda client: client.bars(documented_bars_request(examples)))
 
 
-def test_upstream_exception_text_and_credentials_do_not_pass_through() -> None:
+def test_upstream_exception_text_and_credentials_do_not_pass_through(
+    examples: Documented,
+) -> None:
     """文档：SDK/上游原始异常和凭据不穿透 API；探针侧同样不得让它们进入证据。"""
     key = "sk-live-1234567890abcdef"
     fake = FakeTapeHub()
@@ -564,7 +517,7 @@ def test_upstream_exception_text_and_credentials_do_not_pass_through() -> None:
         "Authorization: Bearer qwertyuiop12345",
     )
     with pytest.raises(ApiError) as info:
-        call(fake, lambda client: client.bars(documented_bars_request()), api_key=key)
+        call(fake, lambda client: client.bars(documented_bars_request(examples)), api_key=key)
     text = json.dumps(info.value.observation(), ensure_ascii=False)
     for leaked in ("abcDEF0123456789", key, "qwertyuiop12345"):
         assert leaked not in text, leaked
@@ -573,11 +526,6 @@ def test_upstream_exception_text_and_credentials_do_not_pass_through() -> None:
 # ---------------------------------------------------------------------------
 # 请求规范：文档给出的 interval 示例与取值规则
 # ---------------------------------------------------------------------------
-
-
-def test_asset_type_vocabulary_baseline() -> None:
-    assert set(ASSET_TYPES) == set(ASSET_TYPE_VOCABULARY)
-    assert len(ASSET_TYPE_VOCABULARY) == len(ASSET_TYPES)
 
 
 def test_documented_interval_examples_are_accepted(doc: str) -> None:
@@ -635,14 +583,14 @@ def test_sample_catalog_honours_documented_delivery_semantics() -> None:
                 assert capability.delivery == ["rest"], view.provider
 
 
-def test_api_key_travels_only_in_the_x_api_key_header() -> None:
+def test_api_key_travels_only_in_the_x_api_key_header(examples: Documented) -> None:
     key = "sk-test-1234567890"
     fake = FakeTapeHub()
 
     async def sweep(client: TapeHubClient) -> None:
         await client.health()
         await client.capabilities()
-        await client.bars(documented_bars_request())
+        await client.bars(documented_bars_request(examples))
 
     call(fake, sweep, api_key=key)
     assert [request.url.path for request in fake.requests] == [
