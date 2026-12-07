@@ -32,8 +32,9 @@ go build ./cmd/tapehub
 go run ./tools/contractgen -out contracts/adapter_v1 -go-out internal/providers/remote/zz_generated_models.go -python-out ../adapters/common/src/tapehub_adapter_common/zz_generated_models.py
 go run ./tools/contractgen -out contracts/adapter_v1 -go-out internal/providers/remote/zz_generated_models.go -python-out ../adapters/common/src/tapehub_adapter_common/zz_generated_models.py -check
 
-# 重新生成公共 API 词表夹具（contracts/public_v1/golden）
+# 重新生成公共 API 词表与响应样本夹具（contracts/public_v1/golden）
 UPDATE_GOLDEN=1 go test ./internal/domain -run TestPublicVocabularyGolden
+UPDATE_GOLDEN=1 go test ./internal/httpapi -run TestPublicResponseSamplesGolden
 
 # adapters/ 与 probes/ 各自执行
 uv sync --locked
@@ -52,7 +53,7 @@ docker compose down
 
 测试必须零外网、零真实凭据、零 `.env` 依赖。上游使用 `httptest.Server` 与本地 WebSocket 模拟；不得为了测试调用付费真实接口。race 环境不可用时如实报告，不得声称已执行。
 
-Go 与 Python 的跨语言契约以 `gateway/contracts/adapter_v1/golden/` 下的共享夹具为准，两侧测试各自对照同一份文件、互不启动对方进程，`go test` 不依赖 Python 环境。`vocabulary`、`instrument_rules`、`operations`、`registration_session` 由 Go 测试写入，`protocol_result` 由 adapters 测试写入，`window` 是人工维护的真值表，`protocol.json` 由 contractgen 生成。确认契约变更无误后，在负责的组件目录设置 `UPDATE_GOLDEN=1` 重新生成，随后另一侧必须对同一夹具通过；不得手改夹具去迁就不一致。公共 API 词表夹具 `gateway/contracts/public_v1/golden/` 由 Go 测试写入，再生成方式相同。
+Go 与 Python 的跨语言契约以 `gateway/contracts/adapter_v1/golden/` 下的共享夹具为准，两侧测试各自对照同一份文件、互不启动对方进程，`go test` 不依赖 Python 环境。`vocabulary`、`instrument_rules`、`operations`、`registration_session` 由 Go 测试写入，`protocol_result` 由 adapters 测试写入，`window` 是人工维护的真值表，`protocol.json` 由 contractgen 生成。确认契约变更无误后，在负责的组件目录设置 `UPDATE_GOLDEN=1` 重新生成，随后另一侧必须对同一夹具通过；不得手改夹具去迁就不一致。公共 API 的词表与响应样本夹具 `gateway/contracts/public_v1/golden/` 均由 Go 测试写入，再生成方式相同。
 
 部署默认值与凭据注入由 `gateway/internal/config/deployment_test.go` 对照根 `compose.yaml`、`.env.example` 和运维文档复核；`adapters/common/tests/test_deployment.py` 以 adapter 运行时默认值复核同一组文件。
 
@@ -74,7 +75,7 @@ adapters: common（DTO、错误、注册生命周期）+ <name>/（SDK 调用与
 - `gateway/internal/config/`：Provider 凭据只在 `credentialDefinitions` 描述环境变量、Settings 字段和脱敏标记，加载、缺失检查与 `CredentialValues` 不得另建清单。
 - `gateway/cmd/tapehub/`：唯一服务依赖组装入口，负责 embed 配置、通过 `providerRegistrations` 的单一名称/构造器表构造十家适配器和优雅停机，不得用位置索引关联 manifest。
 - `gateway/internal/contract/` 与 `gateway/tools/contractgen/`：定义并生成 `adapter_v1` 规范化 manifest、JSON Schema、协议样本与纯 DTO。生成制品只有 `gateway/contracts/adapter_v1/` 一份（Python 生成模型在 `adapters/common/`），必须经 `-check` 校验，注册时 `manifest_digest` 必填，不得手改生成文件或提供未验证服务通道。
-- `gateway/contracts/public_v1/golden/` 与 `gateway/internal/doctest/`：公共 API 词表夹具由 domain 测试从注册表、周期上限、流枚举和错误映射写出；`doctest` 从文档取出标题分节、代码块与表格，各包的 `apidoc_test.go` 用它把 `api.md` 的表格逐表对照实现，不解析散文。
+- `gateway/contracts/public_v1/golden/` 与 `gateway/internal/doctest/`：公共 API 词表夹具由 domain 测试从注册表、周期上限、流枚举和错误映射写出；响应样本夹具由 httpapi 的端到端测试按 `api.md` 的请求行写出，易变字段替换为固定值。`doctest` 从文档取出标题分节、代码块与表格；各包的 `apidoc_test.go` 用它把 `api.md` 的表格逐表对照实现，并按形状（键集合与 JSON 类型）把示例对照响应样本，不解析散文。
 - `adapters/`：`common/` 定义内部 DTO 和注册生命周期，`akshare/`、`baostock/`、`tqsdk/` 各自封装 SDK 调用、字段/单位/时间映射和运行态；Python 侧不维护公共路由、分页或 manifest。
 - `probes/`：只经公共 REST/SSE API 观察网关（黑盒），在本进程内按用例文件反射调用上游 SDK；只读取自身显式配置（进程环境 / `--env-file`），不读取任何 `.env` 或 `TAPEHUB_*` 部署凭据，不修改 gateway 与 adapters 的文件。其测试只经文件契约读取 `gateway/docs`、`gateway/configs` 与 `gateway/contracts/public_v1`。
 

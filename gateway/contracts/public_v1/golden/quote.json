@@ -1,0 +1,39 @@
+{
+  "data": {
+    "asset_type": "stock",
+    "instrument": "US-NASDAQ-AAPL",
+    "quote": {
+      "amount": 4010,
+      "ask_price1": null,
+      "ask_price2": null,
+      "ask_price3": null,
+      "ask_price4": null,
+      "ask_price5": null,
+      "ask_volume1": null,
+      "ask_volume2": null,
+      "ask_volume3": null,
+      "ask_volume4": null,
+      "ask_volume5": null,
+      "bid_price1": null,
+      "bid_price2": null,
+      "bid_price3": null,
+      "bid_price4": null,
+      "bid_price5": null,
+      "bid_volume1": null,
+      "bid_volume2": null,
+      "bid_volume3": null,
+      "bid_volume4": null,
+      "bid_volume5": null,
+      "extensions": null,
+      "last_price": 200.5,
+      "timestamp": "2026-01-01T08:00:00+08:00",
+      "volume": 20
+    }
+  },
+  "meta": {
+    "provider": "futunn",
+    "received_at": "2026-01-01T00:00:00+08:00",
+    "request_id": "req_sample",
+    "variant": "futunn"
+  }
+}

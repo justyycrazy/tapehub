@@ -1,0 +1,12 @@
+[
+  {
+    "data": {
+      "asset_type": "contract",
+      "instrument": "CN-DCE-M2705",
+      "provider": "tqsdk",
+      "reason": "subscription_failed",
+      "status": "stream_closed"
+    },
+    "event": "status"
+  }
+]

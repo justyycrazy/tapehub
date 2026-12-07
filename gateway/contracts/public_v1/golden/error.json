@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "UNSUPPORTED_CAPABILITY",
+    "details": {
+      "provider": "futunn"
+    },
+    "message": "Provider does not declare quote streaming.",
+    "request_id": "req_sample"
+  }
+}
