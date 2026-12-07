@@ -118,6 +118,61 @@ def _network_error() -> StubResultData:
     return StubResultData(error_code="10002007", error_msg="网络接收错误。")
 
 
+class PagedStubResultData:
+    """复现真实 SDK ResultData 的翻页语义。
+
+    当前页读完后，只有恰好满页才经会话 socket 取下一页。取下一页时收发失败或应答报错，
+    SDK 都直接返回 False 且不更新当前页——从返回值上与“确实没有下一页”无法区分；adapter
+    靠“调用后仍握着已读完的满页”识别失败，替身必须保持这套状态语义。
+    """
+
+    def __init__(
+        self,
+        sdk: Any,
+        fields: list[str],
+        pages: list[list[list[Any]]],
+        *,
+        page_mode: str = "ok",
+        page_error_code: str = "0",
+    ) -> None:
+        self._sdk = sdk
+        self._pages = [list(page) for page in pages]
+        self.fields = list(fields)
+        self.data: list[Any] = self._pages.pop(0)
+        self.cur_row_num = 0
+        self.error_code = "0"
+        self.error_msg = "success"
+        self.page_mode = page_mode
+        self.page_error_code = page_error_code
+        self.page_requests = 0
+
+    def next(self) -> bool:
+        if len(self.data) == 0:
+            return False
+        if self.cur_row_num < len(self.data):
+            return True
+        if len(self.data) != self._sdk.page_size:
+            return False
+        sock = self._sdk.context.default_socket
+        assert sock is not None
+        sock.mode = self.page_mode
+        self.page_requests += 1
+        if _send_msg(sock, b"page") is None:
+            return False
+        if self.page_error_code != "0":
+            self.error_code = self.page_error_code
+            return False
+        # 与真实 SDK 的 setData 一致：应答成功就换成新的列表，没有数据时是新的空列表。
+        self.data = self._pages.pop(0) if self._pages else []
+        self.cur_row_num = 0
+        return len(self.data) > 0
+
+    def get_row_data(self) -> list[Any]:
+        row = self.data[self.cur_row_num]
+        self.cur_row_num += 1
+        return row
+
+
 class SocketStubBaostock(StubBaostock):
     """在 StubBaostock 之上提供 baostock.common.context 模块与基于 FakeSocket 的阻塞语义。"""
 
@@ -128,6 +183,11 @@ class SocketStubBaostock(StubBaostock):
         self.login_mode = "ok"
         self.context = types.ModuleType("baostock.common.context")
         self.context.default_socket = None  # type: ignore[attr-defined]
+        # 测试用的小页；adapter 从 SDK 的 contants 读取每页行数。
+        self.page_size = 2
+        self.contants = types.ModuleType("baostock.common.contants")
+        self.contants.BAOSTOCK_PER_PAGE_COUNT = self.page_size  # type: ignore[attr-defined]
+        self.paged: PagedStubResultData | None = None
         self._install_context()
 
     def _install_context(self) -> None:
@@ -135,6 +195,7 @@ class SocketStubBaostock(StubBaostock):
 
         common = types.ModuleType("baostock.common")
         common.context = self.context  # type: ignore[attr-defined]
+        common.contants = self.contants  # type: ignore[attr-defined]
         sys.modules["baostock.common"] = common
         sys.modules["baostock.common.context"] = self.context
 
@@ -170,6 +231,8 @@ class SocketStubBaostock(StubBaostock):
             return _network_error()
         if self.pending_errors:
             return self.pending_errors.pop(0)
+        if self.paged is not None:
+            return self.paged
         return StubResultData(self.result.rows)
 
 

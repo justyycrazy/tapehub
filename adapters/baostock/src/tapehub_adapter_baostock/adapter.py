@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 _UPSTREAM_ROW_LIMIT = 5000
 _NO_LOGIN_ERROR_CODE = "10001001"
 _NETWORK_ERROR_CODE_PREFIX = "10002"
+# SDK 的每页行数（baostock.common.contants.BAOSTOCK_PER_PAGE_COUNT），SDK 不可导入时的退路。
+_SDK_PAGE_SIZE = 2000
 _REQUEST_ERROR_REASONS = {
     "10004005": Reason.MISSING_PARAMETER,
     "10004006": Reason.INVALID_PARAMETER,
@@ -86,21 +88,36 @@ class _Stalled(Exception):
 
 
 class _Session:
-    """进程内唯一的上游会话：登录态、socket 超时与一次请求的总时限。
+    """进程内唯一的上游会话：登录态、空闲重登、socket 超时与一次请求的总时限。
 
     SDK 的会话 socket 没有任何超时：连接被黑洞时 recv 永久阻塞，对端关闭时 recv 立即
     返回空字节而空转。这里给 socket 设读写超时覆盖前者，用看门狗在总时限到期时关闭
     socket 覆盖后者。SDK 的 send_msg 会吞掉这两者引发的 socket 异常并返回 None，上层
     转成错误码 10002007，由调用方按“未在时限内应答”处理。
+
+    上游在会话空闲一段时间后不再应答该连接，且不通知客户端。为避免请求落到这样的
+    连接上再等满 socket 超时，会话空闲超过 idle_relogin 时主动重登录。
     """
 
-    def __init__(self, *, socket_timeout: float, call_timeout: float) -> None:
+    def __init__(
+        self,
+        *,
+        socket_timeout: float,
+        call_timeout: float,
+        idle_relogin: float = 0.0,
+        clock: Any = time.monotonic,
+    ) -> None:
         if not socket_timeout < call_timeout:
             raise ValueError("socket_timeout must be less than call_timeout")
+        if idle_relogin < 0:
+            raise ValueError("idle_relogin must not be negative")
         self.socket_timeout = socket_timeout
         self.call_timeout = call_timeout
+        self.idle_relogin = idle_relogin
+        self._clock = clock
         self.logged_in = False
         self.owner: Any = None
+        self._last_active: float | None = None
         # lock 在整个请求期间被工作线程持有；_state_lock 只保护看门狗要读的登记信息。
         self.lock = threading.Lock()
         self._state_lock = threading.Lock()
@@ -163,14 +180,30 @@ class _Session:
         """会话 socket 已不可用；持锁线程只在自己的登记区间内读写登录态。"""
         self.logged_in = False
         self.owner = None
+        self._last_active = None
+
+    def abandon(self) -> None:
+        """请求中途连接或登录态失效：关闭 socket 并作废会话，下一次请求重新登录。"""
+        self._close(self._socket())
+        self.invalidate()
+
+    def _idle_for(self) -> float:
+        return 0.0 if self._last_active is None else max(0.0, self._clock() - self._last_active)
 
     def ensure_login(self, bs: Any) -> None:
         if self.logged_in and self.owner is bs:
+            idle = self._idle_for()
+            if not self.idle_relogin or idle < self.idle_relogin:
+                return
+            # 连接空闲过久，上游可能已不再应答它：先关闭再重登录，避免两条连接并存。
+            logger.info("baostock session idle for %.0fs; relogging in", idle)
+            self.force_relogin(bs)
             return
         result = self._call(bs.login)
         if _error_code(result) != "0":
             self.logged_in = False
             self.owner = None
+            self._last_active = None
             # 登录失败时 SDK 仍可能留下已创建的 socket，关闭以免泄漏。
             self._close(self._socket())
             if _recoverable(_error_code(result)):
@@ -180,6 +213,7 @@ class _Session:
             raise _upstream_error("baostock login failed.", result)
         self.logged_in = True
         self.owner = bs
+        self._last_active = self._clock()
         sock = self._socket()
         if sock is not None:
             sock.settimeout(self.socket_timeout)
@@ -187,6 +221,7 @@ class _Session:
     def force_relogin(self, bs: Any) -> None:
         self.logged_in = False
         self.owner = None
+        self._last_active = None
         self._close(self._socket())
         self.ensure_login(bs)
 
@@ -197,9 +232,15 @@ class _Session:
             self._expired_logged = False
 
     def end(self) -> None:
-        """持锁线程走出请求：注销登记，看门狗不再关闭任何 socket。"""
+        """持锁线程走出请求：注销登记，看门狗不再关闭任何 socket。
+
+        会话仍在登录态，说明请求期间上游有应答或刚刚登录成功，刷新空闲计时；
+        超时与登录失败会把会话置为未登录并清空计时，这里不再刷新。
+        """
         with self._state_lock:
             self._deadline = None
+        if self.logged_in:
+            self._last_active = self._clock()
 
     def run(self, func: Any, *args: Any, **kwargs: Any) -> Any:
         """执行一次 SDK 调用；SDK 未吞掉的 socket 异常转成 _Stalled。"""
@@ -243,18 +284,46 @@ def _recoverable(code: str) -> bool:
     return code == _NO_LOGIN_ERROR_CODE or code.startswith(_NETWORK_ERROR_CODE_PREFIX)
 
 
-def _configure_timeouts(socket_timeout: float, call_timeout: float) -> None:
-    """按 adapter 构造参数更新会话时限；超时值变了，既有会话不再可信，下次请求重新登录。"""
+def _page_size() -> int:
+    """SDK 的每页行数：只有恰好满页时 SDK 才会向服务器取下一页。"""
+    try:
+        from baostock.common import contants
+    except ImportError:
+        return _SDK_PAGE_SIZE
+    return int(getattr(contants, "BAOSTOCK_PER_PAGE_COUNT", _SDK_PAGE_SIZE))
+
+
+def _page_fetch_failed(result: Any, page: list[Any]) -> bool:
+    """SDK 的 next() 取下一页失败时直接返回 False，且不更新当前页。
+
+    此时它握着的仍是调用前那一页：恰好满页且已读完。正常结束不会呈现这个状态：最后一页
+    不足一页时不取下一页；下一页应答成功但没有数据时，data 已被换成新的空列表。
+    """
+    if result.data is not page:
+        return False
+    return len(page) == _page_size() and getattr(result, "cur_row_num", 0) >= len(page)
+
+
+def _configure_timeouts(
+    socket_timeout: float, call_timeout: float, idle_relogin: float = 0.0
+) -> None:
+    """按 adapter 构造参数更新会话时限与空闲重登阈值。
+
+    超时值变了，既有会话不再可信，下次请求重新登录。
+    """
     if not socket_timeout < call_timeout:
         raise ValueError("socket_timeout must be less than call_timeout")
+    if idle_relogin < 0:
+        raise ValueError("idle_relogin must not be negative")
     _SESSION.socket_timeout = socket_timeout
     _SESSION.call_timeout = call_timeout
+    _SESSION.idle_relogin = idle_relogin
     _SESSION.logged_in = False
     _SESSION.owner = None
 
 
 # 进程内唯一的上游会话：SDK 的会话 socket 是模块级全局量，不能按 adapter 实例隔离。
-_SESSION = _Session(socket_timeout=90.0, call_timeout=100.0)
+_SESSION = _Session(socket_timeout=20.0, call_timeout=30.0)
 # 兼容既有测试与外部引用：会话锁一直是模块级名字。
 _SESSION_LOCK = _SESSION.lock
 
@@ -272,16 +341,26 @@ def _stalled_error(exc: _Stalled) -> UpstreamTimeoutError:
     )
 
 
+def _raise_page_fetch_error(result: Any) -> None:
+    """取下一页失败：显式的上游错误按错误码分类，其余按未在时限内应答处理并作废会话。"""
+    code = _error_code(result)
+    if code and code != "0" and not _recoverable(code):
+        raise _upstream_error("baostock query failed.", result)
+    _SESSION.abandon()
+    raise _Stalled(f"page fetch failed error_code={code}")
+
+
 class BaostockAdapter(BaseAdapter):
     def __init__(
         self,
         *,
         max_inflight: int = 4,
-        socket_timeout: float = 90.0,
-        call_timeout: float = 100.0,
+        socket_timeout: float = 20.0,
+        call_timeout: float = 30.0,
+        idle_relogin: float = 180.0,
     ) -> None:
         super().__init__("baostock", max_inflight=max_inflight)
-        _configure_timeouts(socket_timeout, call_timeout)
+        _configure_timeouts(socket_timeout, call_timeout, idle_relogin)
 
     async def fetch_bars(self, query: BarQuery, cancel_event: Any = None) -> BarsResult:
         return await self.call_in_thread(self._fetch_sync, query, cancel_event)
@@ -291,6 +370,7 @@ class BaostockAdapter(BaseAdapter):
         kwargs = build_request(query.operation, query)
         bs = _import_sdk()
         with _SESSION_LOCK:
+            # 等锁期间可能被取消。这次检查必须在 begin() 之前：没到达上游的请求不刷新空闲计时。
             _raise_if_cancelled(cancel_event)
             _ensure_watchdog()
             _SESSION.begin()
@@ -341,7 +421,13 @@ class BaostockAdapter(BaseAdapter):
         fields = list(getattr(result, "fields", None) or [])
         rows: list[dict[str, Any]] = []
         # next() 在数据满页时会向服务器请求下一页，同样受 socket 超时与看门狗保护。
-        while _SESSION.run(result.next):
+        # 取下一页失败时 SDK 只返回 False，必须识别出来，否则截断的结果会被当成完整结果。
+        while True:
+            page = getattr(result, "data", None)
+            if not _SESSION.run(result.next):
+                if isinstance(page, list) and _page_fetch_failed(result, page):
+                    _raise_page_fetch_error(result)
+                break
             _raise_if_cancelled(cancel_event)
             values = result.get_row_data()
             if len(fields) != len(values):
