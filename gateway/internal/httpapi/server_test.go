@@ -1271,3 +1271,70 @@ func TestInvalidInstrumentRejectedBeforeProvider(t *testing.T) {
 		}
 	}
 }
+
+func TestFixedWindowLimiterWindowAndIdentity(t *testing.T) {
+	limiter := newFixedWindowLimiter()
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for range 2 {
+		if retry, limited := limiter.hit("first", 2, now); limited || retry != 0 {
+			t.Fatalf("allowed request = (%d, %v)", retry, limited)
+		}
+	}
+	if retry, limited := limiter.hit("first", 2, now); !limited || retry != 60 {
+		t.Fatalf("limited request = (%d, %v)", retry, limited)
+	}
+	if _, limited := limiter.hit("second", 2, now); limited {
+		t.Fatal("one identity consumed another identity's window")
+	}
+	if retry, limited := limiter.hit("first", 2, now.Add(30*time.Second)); !limited || retry != 30 {
+		t.Fatalf("remaining retry = (%d, %v)", retry, limited)
+	}
+	if _, limited := limiter.hit("first", 2, now.Add(time.Minute)); limited {
+		t.Fatal("window did not reset after one minute")
+	}
+}
+
+func TestClientRateLimitResponseAndHealthExemption(t *testing.T) {
+	server := &Server{
+		settings: config.Settings{ClientRateLimitPerMinute: 1},
+		mux:      http.NewServeMux(),
+		logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		limiter:  newFixedWindowLimiter(),
+	}
+	server.mux.HandleFunc("GET /v1/capabilities", func(writer http.ResponseWriter, _ *http.Request) {
+		writeJSON(writer, http.StatusOK, map[string]any{"data": []any{}})
+	})
+	server.mux.HandleFunc("GET /health", func(writer http.ResponseWriter, _ *http.Request) {
+		writeJSON(writer, http.StatusOK, map[string]any{"status": "ok"})
+	})
+	request := func(path string) *httptest.ResponseRecorder {
+		response := httptest.NewRecorder()
+		server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		return response
+	}
+	if response := request("/v1/capabilities"); response.Code != http.StatusOK {
+		t.Fatalf("first request status = %d", response.Code)
+	}
+	limited := request("/v1/capabilities")
+	if limited.Code != http.StatusTooManyRequests || limited.Header().Get("Retry-After") == "" {
+		t.Fatalf("limited response = %d, headers %+v", limited.Code, limited.Header())
+	}
+	var payload struct {
+		Error struct {
+			Code    string         `json:"code"`
+			Details map[string]any `json:"details"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(limited.Body).Decode(&payload); err != nil {
+		t.Fatal(err)
+	}
+	retry, ok := payload.Error.Details["retry_after"].(float64)
+	if payload.Error.Code != domain.CodeClientRateLimited || !ok || retry < 0 {
+		t.Fatalf("unexpected limited payload %+v", payload)
+	}
+	for range 2 {
+		if response := request("/health"); response.Code != http.StatusOK {
+			t.Fatalf("health status = %d", response.Code)
+		}
+	}
+}

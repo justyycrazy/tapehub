@@ -47,6 +47,10 @@ class RegistrationError(Exception):
     pass
 
 
+class RegistrationTransportError(RegistrationError):
+    pass
+
+
 class RegistrationHTTPError(RegistrationError):
     def __init__(self, status: int) -> None:
         super().__init__(f"gateway returned HTTP {status}")
@@ -151,12 +155,24 @@ class RegistrationSupervisor:
                 {"provider": self._config.provider, "registration_id": registration_id},
                 StatusResponse,
             )
-        except Exception as exc:
+        except RegistrationTransportError as exc:
+            logger.info(
+                "adapter unregister failed: provider=%s error=%s http_status=",
+                self._config.provider,
+                str(exc),
+            )
+        except RegistrationError as exc:
             logger.warning(
                 "adapter unregister failed: provider=%s error=%s http_status=%s",
                 self._config.provider,
-                type(exc).__name__,
+                str(exc),
                 getattr(exc, "status", ""),
+            )
+        except Exception as exc:
+            logger.warning(
+                "adapter unregister failed: provider=%s error=%s http_status=",
+                self._config.provider,
+                type(exc).__name__,
             )
 
     async def _run(self) -> None:
@@ -256,7 +272,7 @@ class RegistrationSupervisor:
                 raise UnknownRegistrationError(status) from exc
             raise RegistrationHTTPError(status) from exc
         except (urllib.error.URLError, OSError, socket.timeout, http.client.HTTPException) as exc:
-            raise RegistrationError("gateway request failed") from exc
+            raise RegistrationTransportError("gateway request failed") from exc
         if len(content) > _MAX_RESPONSE_BYTES:
             raise RegistrationError("gateway response exceeded the size limit")
         try:

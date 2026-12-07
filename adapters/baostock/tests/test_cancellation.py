@@ -1,3 +1,4 @@
+import asyncio
 import sys
 import threading
 
@@ -5,7 +6,6 @@ import pytest
 from stub_baostock import StubBaostock
 
 from tapehub_adapter_baostock.adapter import _SESSION_LOCK, BaostockAdapter
-from tapehub_adapter_common.errors import UpstreamError
 from tapehub_adapter_common.models import BarQuery
 
 
@@ -47,5 +47,5 @@ def test_cancelled_waiter_never_calls_sdk_after_lock(
         _SESSION_LOCK.release()
     thread.join(timeout=2)
     assert not thread.is_alive()
-    assert len(errors) == 1 and isinstance(errors[0], UpstreamError)
+    assert len(errors) == 1 and isinstance(errors[0], asyncio.CancelledError)
     assert stub.calls == []

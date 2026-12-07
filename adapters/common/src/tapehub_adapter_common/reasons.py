@@ -28,6 +28,7 @@ class Reason(StrEnum):
     UNSUPPORTED_INSTRUMENT_TYPE = "unsupported_instrument_type"
     DUPLICATE_INDICATOR = "duplicate_indicator"
     REQUEST_SCHEMA_VALIDATION_FAILED = "request_schema_validation_failed"
+    REQUEST_BODY_TOO_LARGE = "request_body_too_large"
 
 
 LOG_SAFE_REASONS = frozenset(Reason)

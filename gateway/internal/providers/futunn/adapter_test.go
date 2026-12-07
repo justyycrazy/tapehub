@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -191,6 +192,47 @@ func TestPartialResultUsesObservedLimitForAllIntervals(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			if got := partialResult(test.rawCount, test.pageToken); got != test.want {
 				t.Fatalf("partialResult() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestRateLimitRetryAfterIsNumericAndValidated(t *testing.T) {
+	for _, test := range []struct {
+		header string
+		want   any
+	}{
+		{header: "30", want: 30.0},
+		{header: "12.5", want: 12.5},
+		{header: "-3"},
+		{header: "Wed, 21 Oct 2015 07:28:00 GMT"},
+	} {
+		t.Run(test.header, func(t *testing.T) {
+			keyPath, _ := writeEd25519Key(t)
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+				writer.Header().Set("Retry-After", test.header)
+				_ = json.NewEncoder(writer).Encode(map[string]any{"ret_code": -11, "ret_msg": "limited"})
+			}))
+			defer server.Close()
+			adapter := NewWithClient(testManifest(t), config.Settings{FutunnAppKey: "app", FutunnPrivateKeyPath: keyPath}, server.URL, server.Client())
+			key, err := adapter.ready()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = adapter.call(context.Background(), key, UpstreamRequest{Method: http.MethodGet, Path: "/rate"})
+			var domainErr *domain.Error
+			if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamRateLimited {
+				t.Fatalf("unexpected error %+v", err)
+			}
+			value, exists := domainErr.Details["retry_after"]
+			if test.want == nil {
+				if exists {
+					t.Fatalf("invalid retry_after escaped: %+v", domainErr.Details)
+				}
+				return
+			}
+			if !exists || value != test.want {
+				t.Fatalf("retry_after = %#v (%T), want %#v", value, value, test.want)
 			}
 		})
 	}

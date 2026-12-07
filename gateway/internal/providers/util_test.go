@@ -3,11 +3,13 @@ package providers
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 )
@@ -79,5 +81,43 @@ func TestSafeUpstreamCodeRejectsStructuredValues(t *testing.T) {
 	}
 	if value := SafeUpstreamCode("bad-request"); value != "bad-request" {
 		t.Fatalf("string code = %#v", value)
+	}
+}
+
+func TestRetryAfterSeconds(t *testing.T) {
+	tests := []struct {
+		value any
+		want  float64
+		ok    bool
+	}{
+		{value: "30", want: 30, ok: true},
+		{value: json.Number("12.5"), want: 12.5, ok: true},
+		{value: 0, want: 0, ok: true},
+		{value: "-3"},
+		{value: json.Number("-1")},
+		{value: math.NaN()},
+		{value: math.Inf(1)},
+		{value: "Wed, 21 Oct 2015 07:28:00 GMT"},
+		{value: true},
+	}
+	for _, test := range tests {
+		seconds, ok := RetryAfterSeconds(test.value)
+		if ok != test.ok || seconds != test.want {
+			t.Errorf("RetryAfterSeconds(%v) = (%v, %v), want (%v, %v)", test.value, seconds, ok, test.want, test.ok)
+		}
+	}
+}
+
+func TestTruncateMessagePreservesUTF8(t *testing.T) {
+	exact := strings.Repeat("x", 509) + "界"
+	if result := TruncateMessage(exact); result != exact {
+		t.Fatalf("exact-boundary text changed: %q", result)
+	}
+	result := TruncateMessage(strings.Repeat("x", 511) + "界tail")
+	if !utf8.ValidString(result) {
+		t.Fatalf("truncated text is invalid UTF-8: %q", result)
+	}
+	if result != strings.Repeat("x", 511)+"..." {
+		t.Fatalf("unexpected truncation result: %q", result)
 	}
 }

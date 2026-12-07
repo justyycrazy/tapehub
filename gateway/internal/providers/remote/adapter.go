@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"sync"
 	"time"
@@ -248,8 +247,8 @@ func sanitizeDetails(provider string, input map[string]any) map[string]any {
 		}
 	}
 	if value, ok := input["retry_after"].(json.Number); ok {
-		if seconds, err := value.Float64(); err == nil && seconds >= 0 && !math.IsNaN(seconds) && !math.IsInf(seconds, 0) {
-			result["retry_after"] = value
+		if seconds, ok := providers.RetryAfterSeconds(value); ok {
+			result["retry_after"] = seconds
 		}
 	}
 	if missing, ok := input["missing_credentials"].([]any); ok {

@@ -99,7 +99,7 @@ func wsPriceToQuote(payload map[string]any) (domain.Quote, error) {
 		}
 	}
 	if arrival, ok := payload["_arrival"].(time.Time); ok {
-		extensions["snapshot_age_ms"] = time.Since(arrival).Milliseconds()
+		extensions["snapshot_age_ms"] = max(0, time.Since(arrival).Milliseconds())
 	}
 	if len(extensions) == 0 {
 		extensions = nil

@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import threading
 import time
 from collections.abc import Iterator
@@ -14,7 +15,10 @@ from tapehub_adapter_common.app import create_app
 from tapehub_adapter_common.contract import load_manifest_digest
 from tapehub_adapter_common.registration import (
     RegistrationConfig,
+    RegistrationError,
+    RegistrationHTTPError,
     RegistrationSupervisor,
+    RegistrationTransportError,
     registration_from_env,
 )
 
@@ -153,6 +157,40 @@ def test_registration_heartbeat_and_unregister(fake_gateway: tuple[GatewayState,
     assert all(item["registration_id"] == "reg_1" for item in state.heartbeats)
     assert state.unregistrations == [{"provider": "akshare", "registration_id": "reg_1"}]
     assert set(state.tokens) == {"test-registration-token"}
+
+
+@pytest.mark.parametrize(
+    ("error", "level"),
+    [
+        (RegistrationTransportError("gateway request failed"), logging.INFO),
+        (RegistrationHTTPError(503), logging.WARNING),
+        (RegistrationError("gateway returned an invalid response"), logging.WARNING),
+    ],
+)
+def test_unregister_logs_safe_message_at_appropriate_level(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    error: RegistrationError,
+    level: int,
+) -> None:
+    caplog.set_level(logging.INFO, logger="tapehub_adapter.registration")
+    service = supervisor("http://gateway.invalid")
+
+    async def scenario() -> None:
+        service._task = asyncio.create_task(asyncio.sleep(60))
+        service._registration_id = "reg_test"
+
+        async def fail(*args: Any, **kwargs: Any) -> Any:
+            raise error
+
+        monkeypatch.setattr(service, "_post", fail)
+        await service.stop()
+
+    asyncio.run(scenario())
+    records = [record for record in caplog.records if "adapter unregister failed" in record.message]
+    assert len(records) == 1 and records[0].levelno == level
+    assert str(error) in caplog.text
+    assert "test-registration-token" not in caplog.text
 
 
 def test_registration_retries_disconnect_and_conflict(

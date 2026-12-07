@@ -201,8 +201,8 @@ func (a *Adapter) call(ctx context.Context, key any, upstream UpstreamRequest) (
 		}
 		details := map[string]any{"upstream_code": code, "upstream_message": providers.SanitizeMessage(message, a.settings.CredentialValues())}
 		if code == -11 {
-			if retry := response.Header.Get("Retry-After"); retry != "" {
-				details["retry_after"] = retry
+			if seconds, ok := providers.RetryAfterSeconds(response.Header.Get("Retry-After")); ok {
+				details["retry_after"] = seconds
 			}
 			return nil, domain.NewError(domain.CodeUpstreamRateLimited, "futunn upstream rate limit exceeded.", 429, details)
 		}

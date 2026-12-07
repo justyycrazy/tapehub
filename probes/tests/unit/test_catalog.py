@@ -100,6 +100,7 @@ def test_unknown_fields_are_rejected() -> None:
         {"variants": []},
         {"variants": ["Bad Variant"]},
         {"markets": [""]},
+        {"markets": ["XX"]},
         {"data_type": "trades"},
         {"asset_types": ["bond"]},
         {"intervals": [{"code": "P1Y", "history": {}}]},

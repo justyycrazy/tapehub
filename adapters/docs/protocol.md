@@ -54,12 +54,14 @@ adapter 以响应中的间隔串行心跳，请求只含 `provider` 和 `registr
 - 同一 `instance_id` 的重复注册允许重试并轮换 `registration_id`；旧会话随后失效。不同实例在现有租约有效时返回 409 `ADAPTER_INSTANCE_CONFLICT`，旧实例注销或过期后才能接管。
 - 未知心跳或注销返回 404 `ADAPTER_NOT_REGISTERED`。adapter 心跳收到 404 后经有界退避再注册；TapeHub 因重启丢失内存状态时无需重启 adapter。
 - 注册失败、网络错误、401/409/503 及心跳 404 均以 0.2～5 秒有界指数退避加 jitter 重试，成功心跳后重置，不阻塞 FastAPI 启动，也不使 adapter 退出。TapeHub 未配置注册令牌时返回 503 `ADAPTER_REGISTRATION_DISABLED`。
-- adapter 正常停机先停止心跳，再 best-effort 调用 unregister，最后关闭自身 Runtime。共享 uvicorn runner 在等待活跃连接排空前执行该幂等清理，清理使用同一个 9 秒绝对期限，lifespan finally 只等待剩余时间，随后连接排空预算为 5 秒，总计小于 Docker 15 秒宽限期。注销失败或进程消失由租约到期兜底；旧会话的迟到心跳/注销不得影响新会话。
+- adapter 正常停机先停止心跳，再 best-effort 调用 unregister，最后关闭自身 Runtime。共享 uvicorn runner 在等待活跃连接排空前执行该幂等清理，清理使用同一个 9 秒绝对期限，lifespan finally 只等待剩余时间，随后连接排空预算为 5 秒，总计小于 Docker 15 秒宽限期。注销失败或进程消失由租约到期兜底；旧会话的迟到心跳/注销不得影响新会话。注销传输失败以 INFO 记录固定安全消息，HTTP 或响应协议错误仍以 WARNING 记录。
 - 回调 URL 只允许 HTTP(S) 根地址，不含 userinfo、path、query 或 fragment，健康验证、数据 REST 和内部 SSE 均不跟随重定向。注册请求严格 JSON 解码并限制大小；日志不得记录令牌、完整注册请求体或健康响应。
 
 未注册、注销或租约过期的 Provider 不参与 TapeHub 新请求选源；失效不强制取消在飞请求，执行失败不换源。该心跳与下文 SSE heartbeat 无关，也不表示 SDK 工作线程或真实行情上游可用。
 
 ## 数据端点
+
+数据端点请求体上限为 64 KiB，同时校验 `Content-Length` 和分块接收的累计字节数；超限返回 422 `INVALID_REQUEST`，`details.reason=request_body_too_large`，不执行数据操作。
 
 bars 请求：
 
@@ -178,7 +180,7 @@ TapeHub 负责：严格 JSON 解码、缺 timestamp loud fail、北京时间归�
 
 允许的代码/HTTP 组合：`INVALID_REQUEST` 422、`UNSUPPORTED_CAPABILITY` 422、`PROVIDER_DISABLED` 409、`PROVIDER_NOT_IMPLEMENTED` 501、`QUOTE_NOT_READY` 408、`UPSTREAM_RATE_LIMITED` 429、`CONCURRENCY_LIMIT` 429、`UPSTREAM_TIMEOUT` 504、`UPSTREAM_ERROR` 502。Go 只映射白名单组合，其他状态、非 JSON、网络失败统一转成公共 `UPSTREAM_ERROR`；上游原始异常和凭据不得穿透。
 
-`details.retry_after` 使用有限、非负的数值秒数，表示本地建议的最早重试间隔，不保证上游届时恢复；非法类型、负数、NaN/Inf 由 Go 丢弃。`details.reason` 只使用 adapter 定义的受控标识，例如 Baostock 的 `login_count_limit`、`authentication_failed`、`permission_denied`、`blacklisted` 和请求错误原因。TqSdk 权限错误使用 502 `UPSTREAM_ERROR` 加 `permission_denied`，并立即失败同一标的的在途快照和 K 线请求；不将权限问题伪装成请求参数错误或不存在合约。重复权限 WARNING 每 60 秒最多记录一次，窗口内抑制计数随下一条输出；每次请求的受控 `permission_denied` 记录降为 INFO，响应与重试不受限频影响。请求校验失败的 reason 固定为 `request_schema_validation_failed`。
+`details.retry_after` 使用有限、非负的数值秒数，表示本地建议的最早重试间隔，不保证上游届时恢复；非法类型、负数、NaN/Inf 由 Go 丢弃。`details.reason` 只使用 adapter 定义的受控标识，例如 Baostock 的 `login_count_limit`、`authentication_failed`、`permission_denied`、`blacklisted` 和请求错误原因。TqSdk 权限错误使用 502 `UPSTREAM_ERROR` 加 `permission_denied`，并立即失败同一标的的在途快照和 K 线请求；不将权限问题伪装成请求参数错误或不存在合约。重复权限 WARNING 每 60 秒最多记录一次，窗口内抑制计数随下一条输出；每次请求的受控 `permission_denied` 记录降为 INFO，响应与重试不受限频影响。请求校验失败的 reason 固定为 `request_schema_validation_failed`，请求体超限固定为 `request_body_too_large`。
 
 `INVALID_REQUEST` 与 `CONCURRENCY_LIMIT` 属预期控制流，adapter 以 INFO 记录；409、408 和 5xx 继续以 WARNING 记录，避免 429 重试风暴淹没配置及上游告警。日志级别不改变错误响应体。错误日志仅额外输出 `common/reasons.py` 统一注册的 reason 和有限非负数值 `retry_after`，未注册 reason、异常正文、URL、完整行情响应和凭据不进入日志；未预期异常在请求边界转换为受控 502，只记录异常类型名，不向 uvicorn stderr 重抛 traceback。TqSdk 进入 FATAL 时公共 details.reason 固定为 `runtime_fatal`，异常摘要只在 adapter 内部脱敏日志中出现，且状态首次进入 FATAL 时记录一次。
 

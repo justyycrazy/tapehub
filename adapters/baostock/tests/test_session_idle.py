@@ -5,6 +5,7 @@
 用可拨动的假时钟控制空闲时长，测试不需要真实等待。
 """
 
+import asyncio
 import sys
 import threading
 from typing import Any
@@ -14,7 +15,7 @@ from socket_stub_baostock import SocketStubBaostock, StubResultData
 
 from tapehub_adapter_baostock import adapter as module
 from tapehub_adapter_baostock.adapter import BaostockAdapter
-from tapehub_adapter_common.errors import UpstreamError, UpstreamTimeoutError
+from tapehub_adapter_common.errors import UpstreamTimeoutError
 from tapehub_adapter_common.models import BarQuery
 
 SOCKET_TIMEOUT = 0.2
@@ -177,11 +178,38 @@ def test_request_cancelled_while_waiting_for_the_lock_does_not_refresh_the_timer
     thread.join(THREAD_GRACE)
     assert not thread.is_alive()
     assert len(outcome) == 1 and outcome[0][0] == "error"
-    assert isinstance(outcome[0][1], UpstreamError)
+    assert isinstance(outcome[0][1], asyncio.CancelledError)
     assert len(sdk.calls) == 2  # login + query，被取消的请求没有调用 SDK
     clock.advance(1.0)
     assert [bar.timestamp.day for bar in fetch().bars] == [5]
     assert sdk.login_count == 2, "the cancelled request must not keep the stale session alive"
+
+
+def test_cancel_after_begin_does_not_touch_sdk_or_refresh_idle_timer(
+    stub: tuple[SocketStubBaostock, FakeClock],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    sdk, clock = stub
+    fetch()
+    clock.advance(IDLE_THRESHOLD - 1.0)
+    previous_active = module._SESSION._last_active
+    cancel_event = threading.Event()
+    original_begin = module._SESSION.begin
+
+    def begin_and_cancel() -> None:
+        original_begin()
+        cancel_event.set()
+
+    monkeypatch.setattr(module._SESSION, "begin", begin_and_cancel)
+    with pytest.raises(asyncio.CancelledError):
+        BaostockAdapter()._fetch_sync(query(), cancel_event)
+    assert len(sdk.calls) == 2
+    assert module._SESSION._last_active == previous_active
+    assert not caplog.records
+    clock.advance(1.0)
+    fetch()
+    assert sdk.login_count == 2
 
 
 def test_freshly_logged_in_session_is_not_relogged_in(

@@ -136,7 +136,7 @@ func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 		if s.settings.ClientRateLimitPerMinute > 0 {
 			retry, limited := s.limiter.hit(identity, s.settings.ClientRateLimitPerMinute, time.Now())
 			if limited {
-				tracked.Header().Set("Retry-After", retry)
+				tracked.Header().Set("Retry-After", strconv.Itoa(retry))
 				s.writeError(tracked, request, domain.NewError(domain.CodeClientRateLimited, "Client rate limit exceeded.", 429, map[string]any{"retry_after": retry}))
 				return
 			}
@@ -259,7 +259,7 @@ type fixedWindowLimiter struct {
 func newFixedWindowLimiter() *fixedWindowLimiter {
 	return &fixedWindowLimiter{windows: map[string]window{}}
 }
-func (l *fixedWindowLimiter) hit(identity string, limit int, now time.Time) (string, bool) {
+func (l *fixedWindowLimiter) hit(identity string, limit int, now time.Time) (int, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	current := l.windows[identity]
@@ -269,8 +269,8 @@ func (l *fixedWindowLimiter) hit(identity string, limit int, now time.Time) (str
 	current.count++
 	l.windows[identity] = current
 	if current.count <= limit {
-		return "", false
+		return 0, false
 	}
 	retry := max(1, int((time.Minute-now.Sub(current.started)).Seconds()+0.5))
-	return strconv.Itoa(retry), true
+	return retry, true
 }

@@ -13,8 +13,9 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from tapehub_adapter_common.errors import AdapterError
+from tapehub_adapter_common.errors import AdapterError, InvalidRequestError
 from tapehub_adapter_common.models import (
     ADAPTER_PROTOCOL_VERSION,
     CN_TIMEZONE,
@@ -31,6 +32,7 @@ logger = logging.getLogger("tapehub_adapter")
 
 _SAFE_LOG_REASONS = LOG_SAFE_REASONS
 _PREPARE_SHUTDOWN_TIMEOUT = 9.0
+_MAX_REQUEST_BODY_BYTES = 64 * 1024
 
 
 def _safe_log_reason(value: Any) -> str:
@@ -56,6 +58,89 @@ def _error_body(
             "details": details,
         }
     }
+
+
+def _adapter_error_response(request: Request, exc: AdapterError) -> JSONResponse:
+    reason = _safe_log_reason(exc.details.get("reason"))
+    level = (
+        logging.INFO
+        if exc.code in ("INVALID_REQUEST", "CONCURRENCY_LIMIT")
+        or reason == Reason.PERMISSION_DENIED.value
+        else logging.WARNING
+    )
+    logger.log(
+        level,
+        "adapter request failed: request_id=%s operation=%s instrument=%s "
+        "code=%s status=%d provider=%s upstream_code=%s reason=%s retry_after=%s",
+        getattr(request.state, "request_id", ""),
+        getattr(request.state, "operation", ""),
+        getattr(request.state, "instrument", ""),
+        exc.code,
+        exc.status,
+        exc.details.get("provider", ""),
+        exc.details.get("upstream_error_code", exc.details.get("status_code", "")),
+        reason,
+        _safe_retry_after(exc.details.get("retry_after")),
+    )
+    return JSONResponse(
+        status_code=exc.status,
+        content=_error_body(request, exc.code, exc.message, exc.details),
+    )
+
+
+class _RequestBodyLimitMiddleware:
+    def __init__(self, app: ASGIApp, *, limit: int) -> None:
+        self.app = app
+        self.limit = limit
+
+    def _error(self) -> InvalidRequestError:
+        return InvalidRequestError(
+            "Adapter request body exceeded the size limit.",
+            details={
+                "reason": Reason.REQUEST_BODY_TOO_LARGE.value,
+                "limit": self.limit,
+            },
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        request = Request(scope)
+        content_length = request.headers.get("content-length")
+        if content_length is not None:
+            try:
+                too_large = int(content_length) > self.limit
+            except ValueError:
+                too_large = False
+            if too_large:
+                response = _adapter_error_response(request, self._error())
+                await response(scope, receive, send)
+                return
+        messages: list[Message] = []
+        received = 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.limit:
+                    response = _adapter_error_response(request, self._error())
+                    await response(scope, receive, send)
+                    return
+            messages.append(message)
+            if message["type"] != "http.request" or not message.get("more_body", False):
+                break
+        index = 0
+
+        async def replay_receive() -> Message:
+            nonlocal index
+            if index < len(messages):
+                message = messages[index]
+                index += 1
+                return message
+            return await receive()
+
+        await self.app(scope, replay_receive, send)
 
 
 def create_app(
@@ -103,6 +188,7 @@ def create_app(
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.prepare_shutdown = prepare_shutdown
+    app.add_middleware(_RequestBodyLimitMiddleware, limit=_MAX_REQUEST_BODY_BYTES)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next: Any) -> Any:
@@ -116,31 +202,7 @@ def create_app(
 
     @app.exception_handler(AdapterError)
     async def adapter_error(request: Request, exc: AdapterError) -> JSONResponse:
-        reason = _safe_log_reason(exc.details.get("reason"))
-        level = (
-            logging.INFO
-            if exc.code in ("INVALID_REQUEST", "CONCURRENCY_LIMIT")
-            or reason == Reason.PERMISSION_DENIED.value
-            else logging.WARNING
-        )
-        logger.log(
-            level,
-            "adapter request failed: request_id=%s operation=%s instrument=%s "
-            "code=%s status=%d provider=%s upstream_code=%s reason=%s retry_after=%s",
-            getattr(request.state, "request_id", ""),
-            getattr(request.state, "operation", ""),
-            getattr(request.state, "instrument", ""),
-            exc.code,
-            exc.status,
-            exc.details.get("provider", ""),
-            exc.details.get("upstream_error_code", exc.details.get("status_code", "")),
-            reason,
-            _safe_retry_after(exc.details.get("retry_after")),
-        )
-        return JSONResponse(
-            status_code=exc.status,
-            content=_error_body(request, exc.code, exc.message, exc.details),
-        )
+        return _adapter_error_response(request, exc)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, _: RequestValidationError) -> JSONResponse:

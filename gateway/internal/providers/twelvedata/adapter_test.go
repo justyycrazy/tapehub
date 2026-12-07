@@ -544,6 +544,10 @@ func TestQuoteContractViolationsAndRouting(t *testing.T) {
 	if err != nil || !quote.Timestamp.Equal(time.Unix(-1, 0).UTC().In(domain.Beijing)) {
 		t.Fatalf("negative epoch must map honestly: %+v %v", quote, err)
 	}
+	quote, err = wsPriceToQuote(map[string]any{"timestamp": 1793887260, "price": "1.0", "_arrival": time.Now().Add(time.Hour)})
+	if err != nil || quote.Extensions["snapshot_age_ms"] != int64(0) {
+		t.Fatalf("snapshot age must be non-negative: %+v %v", quote, err)
+	}
 	// quotes 能力仅声明 forex/crypto：股票快照请求在二级路由拒绝
 	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k"}, "http://unused", http.DefaultClient)
 	_, err = adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: mustInstrument("CN-SSE-600000"), Variant: "twelvedata"})

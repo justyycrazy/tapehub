@@ -176,6 +176,23 @@ class SecondCatalogFails(FakeTapeHub):
         return await super().handle(request)
 
 
+class SecondCatalogUnknownMarket(FakeTapeHub):
+    """第二段在线目录携带词表外 market。"""
+
+    def __init__(self, invalid_catalog: dict[str, Any], **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.invalid_catalog = invalid_catalog
+        self.catalog_calls = 0
+
+    async def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/capabilities":
+            self.catalog_calls += 1
+            if self.catalog_calls == 2:
+                self.requests.append(request)
+                return json_response(request, 200, self.invalid_catalog)
+        return await super().handle(request)
+
+
 @pytest.fixture(autouse=True)
 def clean_logging() -> Iterator[None]:
     """CLI 每次运行都会重装 root handler 与级别：测试结束后复原，不串到别的测试。"""
@@ -524,6 +541,24 @@ def test_disabled_provider_keeps_local_cases_in_the_plan(
     assert chain and all("将跳过：provider disabled" in line for line in chain)
     # 原始探针不受 Provider 启用状态影响，照常进入计划
     assert any(line for line in out.splitlines() if "[dry-run" in line and RAW_CASE_ID in line)
+
+
+def test_dry_run_rejects_unknown_catalog_market(
+    workspace: Path, sealed_network: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_probe(workspace / "cases", probe_document())
+    path = snapshot_file(workspace / "snapshots/capabilities.json", DEMO_VIEW)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    capability = next(
+        item for item in document["providers"][0]["capabilities"] if item["data_type"] == "bars"
+    )
+    capability["markets"].append("XX")
+    path.write_text(json.dumps(document), encoding="utf-8")
+    assert cli.main(["run", "--dry-run"]) == cli.EXIT_CONFIG
+    captured = capsys.readouterr()
+    assert "unknown market 'XX'" in captured.err
+    assert "探针框架异常" not in captured.err
+    assert not (workspace / "results").exists()
 
 
 # ---------------------------------------------------------------------------
@@ -880,6 +915,37 @@ def test_config_error_mid_run_exits_2_with_partial_evidence(
     first, failed = evidence["providers"]
     assert first["cases"] and first["aborted"] is None  # 已跑完的段保留
     assert failed["aborted"].startswith("配置错误") and failed["cases"] == []
+
+
+def test_unknown_market_mid_run_preserves_partial_evidence(
+    workspace: Path,
+    install_hub: Callable[..., list[TapeHubClient]],
+) -> None:
+    for provider in ("demo", "demo2", "demo3"):
+        write_probe(workspace / "cases", probe_document(probe=provider))
+    second = merge(DEMO_VIEW, {"provider": "demo2"})
+    third = merge(DEMO_VIEW, {"provider": "demo3"})
+    invalid_second = merge(second, {})
+    capability = next(
+        item for item in invalid_second["capabilities"] if item["data_type"] == "bars"
+    )
+    capability["markets"].append("XX")
+    hub = SecondCatalogUnknownMarket(
+        catalog_payload(DEMO_VIEW, invalid_second, third),
+        catalog=catalog_payload(DEMO_VIEW, second, third),
+    )
+    clients = install_hub(hub)
+    assert cli.main(["run", "--yes"]) == cli.EXIT_CONFIG
+    evidence, markdown = read_evidence(workspace)
+    assert evidence["exit_code"] == 2
+    first, failed, pending = evidence["providers"]
+    assert first["cases"] and first["aborted"] is None
+    assert failed["aborted"].startswith("配置错误") and failed["cases"] == []
+    assert "前序 Provider 段配置错误" in pending["aborted"]
+    assert pending["cases"] == []
+    assert "配置错误" in markdown
+    assert hub.bars_calls() and all(call["provider"] == "demo" for call in hub.bars_calls())
+    assert len(clients) == 2 and all(client.is_closed for client in clients)
 
 
 def test_unreachable_target_exits_2_with_evidence(

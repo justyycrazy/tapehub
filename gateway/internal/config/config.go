@@ -170,10 +170,16 @@ func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 		if err := json.Unmarshal([]byte(value), &settings.ProviderEnabledOverrides); err != nil {
 			return Settings{}, fmt.Errorf("TAPEHUB_PROVIDER_ENABLED_OVERRIDES must be a JSON object: %w", err)
 		}
+		if settings.ProviderEnabledOverrides == nil {
+			return Settings{}, fmt.Errorf("TAPEHUB_PROVIDER_ENABLED_OVERRIDES must be a JSON object, not null")
+		}
 	}
 	if value := get("PROVIDER_CONCURRENCY_LIMITS"); value != "" {
 		if err := json.Unmarshal([]byte(value), &settings.ProviderConcurrencyLimits); err != nil {
 			return Settings{}, fmt.Errorf("TAPEHUB_PROVIDER_CONCURRENCY_LIMITS must be a JSON object: %w", err)
+		}
+		if settings.ProviderConcurrencyLimits == nil {
+			return Settings{}, fmt.Errorf("TAPEHUB_PROVIDER_CONCURRENCY_LIMITS must be a JSON object, not null")
 		}
 		for name, limit := range settings.ProviderConcurrencyLimits {
 			if limit < 1 {

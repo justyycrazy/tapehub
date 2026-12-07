@@ -33,6 +33,7 @@ from pydantic import (
 
 from tapehub_probes.errors import CatalogError
 from tapehub_probes.schema import (
+    MARKET_EXCHANGES,
     PROVIDER_NAME_RE,
     Adjust,
     AssetType,
@@ -100,6 +101,14 @@ class Capability(_Strict):
     @classmethod
     def _entries(cls, value: list[str], info: Any) -> list[str]:
         return _unique_non_blank(value, info.field_name)
+
+    @field_validator("markets")
+    @classmethod
+    def _markets(cls, value: list[str]) -> list[str]:
+        for market in value:
+            if market not in MARKET_EXCHANGES:
+                raise ValueError(f"unknown market {market!r} in capability declaration")
+        return value
 
     @field_validator("variants")
     @classmethod

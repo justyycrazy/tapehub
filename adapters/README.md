@@ -27,7 +27,7 @@ uv run pytest
 
 `adapter_v1` 生成制品只保存在 `gateway/contracts/adapter_v1/`，由 gateway 的 `tools/contractgen` 统一生成并随镜像发布，注册时 `manifest_digest` 必填。更新契约需在 `gateway/` 中运行生成命令，它同时产出本目录的 `zz_generated_models.py`；线上编码有意变更后，在本目录设置 `UPDATE_GOLDEN=1 pytest common/tests/test_contract_protocol.py` 更新由本目录负责的 `protocol_result.json`。不得手改 `zz_generated_*` 或独立编写第二份协议清单；格式检查不覆盖这些生成文件。
 
-本机单服务示例（在本目录执行；向网关注册时默认读取 `../gateway/contracts/adapter_v1/manifest.json`）：
+本机 `/health` 自检示例（在本目录执行；不设置 `TAPEHUB_GATEWAY_URL`，不作为独立部署方式）：
 
 ```bash
 uv run python -m tapehub_adapter_common.server tapehub_adapter_akshare.app:app --host 127.0.0.1 --port 8101

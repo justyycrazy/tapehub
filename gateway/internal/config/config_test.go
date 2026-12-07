@@ -158,6 +158,27 @@ func TestCredentialDefinitionsDriveLoadingAndRedaction(t *testing.T) {
 	}
 }
 
+func TestJSONObjectSettingsRejectNull(t *testing.T) {
+	for _, name := range []string{"TAPEHUB_PROVIDER_ENABLED_OVERRIDES", "TAPEHUB_PROVIDER_CONCURRENCY_LIMITS"} {
+		t.Run(name, func(t *testing.T) {
+			lookup := func(value string) func(string) (string, bool) {
+				return func(key string) (string, bool) {
+					if key == name {
+						return value, true
+					}
+					return "", false
+				}
+			}
+			if _, err := LoadFromLookup(lookup("null")); err == nil || !strings.Contains(err.Error(), "not null") {
+				t.Fatalf("expected null rejection, got %v", err)
+			}
+			if _, err := LoadFromLookup(lookup("{}")); err != nil {
+				t.Fatalf("empty object rejected: %v", err)
+			}
+		})
+	}
+}
+
 func TestEnvSecondsRejectsNonFiniteUnderflowAndOverflow(t *testing.T) {
 	for _, value := range []string{"NaN", "Inf", "+Inf", "-Inf", "1e100", "1e-300", "0", "-1"} {
 		t.Run(value, func(t *testing.T) {

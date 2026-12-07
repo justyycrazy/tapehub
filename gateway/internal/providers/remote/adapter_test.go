@@ -167,7 +167,7 @@ func TestRemoteErrors(t *testing.T) {
 			if _, exists := domainErr.Details["raw"]; exists {
 				t.Fatalf("unknown detail escaped %+v", domainErr.Details)
 			}
-			if test.code == domain.CodeUpstreamRateLimited && domainErr.Details["retry_after"] != json.Number("12.5") {
+			if test.code == domain.CodeUpstreamRateLimited && domainErr.Details["retry_after"] != 12.5 {
 				t.Fatalf("retry_after was not preserved %+v", domainErr.Details)
 			}
 		})

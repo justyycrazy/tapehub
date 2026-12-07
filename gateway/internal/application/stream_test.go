@@ -2,10 +2,13 @@ package application
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/justyycrazy/tapehub/gateway/internal/config"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
+	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
 func TestDriveFirstStatusTimeoutIgnoresHeartbeats(t *testing.T) {
@@ -143,5 +146,83 @@ func TestDriveReplacesNonPositiveHeartbeat(t *testing.T) {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("drive did not stop")
+	}
+}
+
+type streamTestAdapter struct {
+	routerTestAdapter
+	events chan domain.StreamEvent
+	calls  int
+}
+
+func (a *streamTestAdapter) StreamQuote(context.Context, domain.QuoteQuery) (<-chan domain.StreamEvent, error) {
+	a.calls++
+	return a.events, nil
+}
+
+func TestStreamClientLimitAndCancellationRelease(t *testing.T) {
+	adapter := &streamTestAdapter{events: make(chan domain.StreamEvent)}
+	asset := domain.MustAssetType("stock")
+	manifest := providers.Manifest{
+		Provider: "demo", DefaultVariant: "demo",
+		Capabilities: []providers.Capability{{
+			DataType: domain.MustDataType("quotes"), Markets: []string{"CN"}, AssetTypes: []domain.AssetType{asset},
+			Delivery: []string{"rest", "sse"}, Variants: []string{"demo"},
+		}},
+		Operations: []providers.Operation{{
+			Match:     providers.OperationMatch{DataType: domain.MustDataType("quotes"), Market: "CN", AssetType: asset, Variant: "demo"},
+			Operation: "quote",
+		}},
+	}
+	routing := providers.RoutingConfig{Version: 1}
+	entry := providers.RoutingEntry{}
+	entry.Match.DataType = domain.MustDataType("quotes")
+	entry.Match.Market = "CN"
+	entry.Match.AssetType = asset
+	entry.Order = []string{"demo"}
+	routing.Defaults = []providers.RoutingEntry{entry}
+	registry, err := providers.NewRegistry(
+		config.Settings{ProviderEnabledOverrides: map[string]bool{"demo": true}, ProviderConcurrencyLimits: map[string]int{}},
+		[]providers.Manifest{manifest}, map[string]providers.Adapter{"demo": adapter}, routing,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = registry.Close() })
+	service := NewStreamService(NewProviderRouter(registry), 1, time.Hour, time.Hour, time.Hour)
+	instrument, err := domain.ParseInstrument("CN-SSE-600000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := domain.QuoteQuery{Provider: "demo", AssetType: asset, Instrument: instrument, Variant: "demo"}
+	ctx, cancel := context.WithCancel(context.Background())
+	stream, err := service.Open(ctx, query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Open(context.Background(), query); err != nil {
+		var domainErr *domain.Error
+		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeStreamLimitReached || domainErr.HTTPStatus != 429 {
+			t.Fatalf("second stream error = %+v", err)
+		}
+	} else {
+		t.Fatal("second stream exceeded the client limit")
+	}
+	if adapter.calls != 1 {
+		t.Fatalf("limited stream reached upstream %d times", adapter.calls)
+	}
+	cancel()
+	for range stream.Events {
+	}
+	if count := service.ClientCount(); count != 0 {
+		t.Fatalf("client count after cancellation = %d", count)
+	}
+	reopenedCtx, reopenedCancel := context.WithCancel(context.Background())
+	reopened, err := service.Open(reopenedCtx, query)
+	if err != nil {
+		t.Fatalf("slot was not reusable: %v", err)
+	}
+	reopenedCancel()
+	for range reopened.Events {
 	}
 }

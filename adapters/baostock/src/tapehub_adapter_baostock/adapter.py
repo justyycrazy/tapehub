@@ -1,5 +1,6 @@
 """Baostock 全局会话与历史 K 线调用。"""
 
+import asyncio
 import logging
 import socket
 import threading
@@ -123,6 +124,7 @@ class _Session:
         self._state_lock = threading.Lock()
         self._deadline: float | None = None
         self._expired_logged = False
+        self._upstream_touched = False
 
     @staticmethod
     def _socket() -> Any:
@@ -199,6 +201,7 @@ class _Session:
             logger.info("baostock session idle for %.0fs; relogging in", idle)
             self.force_relogin(bs)
             return
+        self._mark_upstream()
         result = self._call(bs.login)
         if _error_code(result) != "0":
             self.logged_in = False
@@ -230,20 +233,23 @@ class _Session:
         with self._state_lock:
             self._deadline = time.monotonic() + self.call_timeout
             self._expired_logged = False
+            self._upstream_touched = False
+
+    def _mark_upstream(self) -> None:
+        with self._state_lock:
+            self._upstream_touched = True
 
     def end(self) -> None:
-        """持锁线程走出请求：注销登记，看门狗不再关闭任何 socket。
-
-        会话仍在登录态，说明请求期间上游有应答或刚刚登录成功，刷新空闲计时；
-        超时与登录失败会把会话置为未登录并清空计时，这里不再刷新。
-        """
+        """注销总时限；只有实际调用过上游且会话仍有效时才刷新空闲计时。"""
         with self._state_lock:
             self._deadline = None
-        if self.logged_in:
+            touched = self._upstream_touched
+        if self.logged_in and touched:
             self._last_active = self._clock()
 
     def run(self, func: Any, *args: Any, **kwargs: Any) -> Any:
         """执行一次 SDK 调用；SDK 未吞掉的 socket 异常转成 _Stalled。"""
+        self._mark_upstream()
         return self._call(func, *args, **kwargs)
 
 
@@ -330,7 +336,7 @@ _SESSION_LOCK = _SESSION.lock
 
 def _raise_if_cancelled(cancel_event: Any) -> None:
     if cancel_event is not None and cancel_event.is_set():
-        raise UpstreamError("baostock request was cancelled before upstream execution.")
+        raise asyncio.CancelledError
 
 
 def _stalled_error(exc: _Stalled) -> UpstreamTimeoutError:

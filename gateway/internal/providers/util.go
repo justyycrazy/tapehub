@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 )
@@ -56,6 +57,14 @@ func Float(value any) *float64 {
 		return nil
 	}
 	return &number
+}
+
+func RetryAfterSeconds(value any) (float64, bool) {
+	seconds := Float(value)
+	if seconds == nil || *seconds < 0 {
+		return 0, false
+	}
+	return *seconds, true
 }
 
 func Int64(value any) (int64, bool) {
@@ -122,7 +131,11 @@ func TruncateMessage(value any) string {
 	}
 	text := fmt.Sprint(value)
 	if len(text) > 512 {
-		return text[:512] + "..."
+		end := 512
+		for end > 0 && !utf8.ValidString(text[:end]) {
+			end--
+		}
+		return text[:end] + "..."
 	}
 	return text
 }
