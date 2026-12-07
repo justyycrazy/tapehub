@@ -89,7 +89,7 @@ Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、P
 | `TAPEHUB_UPSTREAM_CONCURRENCY_LIMIT` | `40` | 网关侧在飞上游调用全局上限，满时快速返回 429 `CONCURRENCY_LIMIT` 不排队 |
 | `TAPEHUB_PROVIDER_CONCURRENCY_LIMITS` | `{}` | 按 Provider 分组上限 JSON 对象；非空时全局上限失效，未列出的 Provider 默认 4 |
 | `TAPEHUB_ROUTING_CONFIG_PATH` | 空 | 外部路由 YAML 路径，整体替换内置路由 |
-| `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` | `30` | bars/quotes 应用层及远程 REST 总超时、内部 SSE 首次建连/响应头上限；Baostock 宽分钟窗口可调到 120，并同步调大 baostock adapter 的 `TAPEHUB_BAOSTOCK_CALL_TIMEOUT_SECONDS` |
+| `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` | `30` | bars/quotes 应用层总超时，同时是直连 Provider HTTP 客户端与远程 REST 的单请求超时、内部 SSE 首次建连/响应头上限；Baostock 宽分钟窗口可调到 120，并同步调大 baostock adapter 的 `TAPEHUB_BAOSTOCK_CALL_TIMEOUT_SECONDS` |
 | `TAPEHUB_ADAPTER_REGISTRATION_TOKEN` | 空 | adapter 注册共享令牌；空时禁止注册 |
 | `TAPEHUB_ADAPTER_HEARTBEAT_INTERVAL_SECONDS` | `5` | 注册响应下发的心跳间隔 |
 | `TAPEHUB_ADAPTER_LEASE_SECONDS` | `15` | 心跳租约时长，必须大于心跳间隔 |

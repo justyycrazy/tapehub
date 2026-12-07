@@ -15,7 +15,7 @@ Go 实现 GLOBAL 外汇/加密货币历史 K 线（REST）与实时快照/SSE（
 
 forex 档案硬边界为 UTC 2020-01-01：start 提前时钳到起点，end 完全早于起点直接空批不发请求；命中档案边界指纹的 400 响应归一为空批。crypto 历史外窗口正常返回空批。
 
-crypto 返回达到 5001 行时标 partial；上游分段保头截尾，不做多段聚合。HTTP 429→`UPSTREAM_RATE_LIMITED`，其他 HTTP≥400、非 JSON/非数组、缺 date→`UPSTREAM_ERROR`。HTTP 客户端超时 20 秒，应用层默认 30 秒；不跟随重定向，响应上限 64 MiB，超限显式报错。
+crypto 返回达到 5001 行时标 partial；上游分段保头截尾，不做多段聚合。HTTP 429→`UPSTREAM_RATE_LIMITED`，其他 HTTP≥400、非 JSON/非数组、缺 date→`UPSTREAM_ERROR`。HTTP 客户端超时与应用层总超时同为 `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS`（默认 30 秒）；不跟随重定向，响应上限 64 MiB，超限显式报错。
 
 ## WS 快照与 Runtime
 

@@ -26,7 +26,7 @@ type Adapter struct {
 }
 
 func New(manifest providers.Manifest, settings config.Settings) *Adapter {
-	return NewWithClient(manifest, settings, DefaultRESTBase, &http.Client{Timeout: 20 * time.Second})
+	return NewWithClient(manifest, settings, DefaultRESTBase, &http.Client{Timeout: settings.UpstreamTimeout})
 }
 func NewWithClient(manifest providers.Manifest, settings config.Settings, baseURL string, client *http.Client) *Adapter {
 	cryptoEndpoint, _, _ := WSRoute(domain.MustAssetType("crypto"))
