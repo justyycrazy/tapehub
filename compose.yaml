@@ -54,9 +54,8 @@ services:
       retries: 3
       start_period: 5s
 
-  # 以下三个 adapter 默认接入同栈网关。TAPEHUB_GATEWAY_URL 未设置时取 http://tapehub:8000；
-  # 在 .env 中显式置空即独立运行、不发起注册；填写其他根地址则接入外部 TapeHub，
-  # 并用 TAPEHUB_<NAME>_ADVERTISE_URL 指向该 TapeHub 可访问的地址。
+  # 以下三个 adapter 仅支持随栈部署：随 Compose 栈启动并固定接入同栈网关 http://tapehub:8000；
+  # 网关地址与各自的上报地址在此写死，不独立运行，也不接入外部 TapeHub。
   tapehub-akshare-adapter:
     build:
       context: .
@@ -64,8 +63,8 @@ services:
     image: tapehub-akshare-adapter:dev
     profiles: [akshare]
     environment:
-      TAPEHUB_GATEWAY_URL: "${TAPEHUB_GATEWAY_URL-http://tapehub:8000}"
-      TAPEHUB_ADVERTISE_URL: "${TAPEHUB_AKSHARE_ADVERTISE_URL:-http://tapehub-akshare-adapter:8000}"
+      TAPEHUB_GATEWAY_URL: "http://tapehub:8000"
+      TAPEHUB_ADVERTISE_URL: "http://tapehub-akshare-adapter:8000"
       TAPEHUB_ADAPTER_REGISTRATION_TOKEN: "${TAPEHUB_ADAPTER_REGISTRATION_TOKEN:-}"
       TAPEHUB_AKSHARE_MAX_INFLIGHT: "${TAPEHUB_AKSHARE_MAX_INFLIGHT:-4}"
       TAPEHUB_AKSHARE_EASTMONEY_FAILURE_THRESHOLD: "${TAPEHUB_AKSHARE_EASTMONEY_FAILURE_THRESHOLD:-3}"
@@ -88,8 +87,8 @@ services:
     image: tapehub-baostock-adapter:dev
     profiles: [baostock]
     environment:
-      TAPEHUB_GATEWAY_URL: "${TAPEHUB_GATEWAY_URL-http://tapehub:8000}"
-      TAPEHUB_ADVERTISE_URL: "${TAPEHUB_BAOSTOCK_ADVERTISE_URL:-http://tapehub-baostock-adapter:8000}"
+      TAPEHUB_GATEWAY_URL: "http://tapehub:8000"
+      TAPEHUB_ADVERTISE_URL: "http://tapehub-baostock-adapter:8000"
       TAPEHUB_ADAPTER_REGISTRATION_TOKEN: "${TAPEHUB_ADAPTER_REGISTRATION_TOKEN:-}"
       TAPEHUB_BAOSTOCK_MAX_INFLIGHT: "${TAPEHUB_BAOSTOCK_MAX_INFLIGHT:-4}"
       TAPEHUB_BAOSTOCK_SOCKET_TIMEOUT_SECONDS: "${TAPEHUB_BAOSTOCK_SOCKET_TIMEOUT_SECONDS:-20}"
@@ -111,8 +110,8 @@ services:
     image: tapehub-tqsdk-adapter:dev
     profiles: [tqsdk]
     environment:
-      TAPEHUB_GATEWAY_URL: "${TAPEHUB_GATEWAY_URL-http://tapehub:8000}"
-      TAPEHUB_ADVERTISE_URL: "${TAPEHUB_TQSDK_ADVERTISE_URL:-http://tapehub-tqsdk-adapter:8000}"
+      TAPEHUB_GATEWAY_URL: "http://tapehub:8000"
+      TAPEHUB_ADVERTISE_URL: "http://tapehub-tqsdk-adapter:8000"
       TAPEHUB_ADAPTER_REGISTRATION_TOKEN: "${TAPEHUB_ADAPTER_REGISTRATION_TOKEN:-}"
       TAPEHUB_TQSDK_AUTH_USER: "${TAPEHUB_TQSDK_AUTH_USER:-}"
       TAPEHUB_TQSDK_AUTH_PASSWORD: "${TAPEHUB_TQSDK_AUTH_PASSWORD:-}"

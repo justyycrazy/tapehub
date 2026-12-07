@@ -44,7 +44,7 @@ cp .env.example .env
 docker compose --profile akshare up --build -d
 ```
 
-`TAPEHUB_GATEWAY_URL` 默认接入同栈网关。只启动 adapter 时在 `.env` 中把它显式置空，adapter 独立运行、不发起注册；接入其他 TapeHub 时改填其根地址，并设置该 TapeHub 可访问的 `TAPEHUB_<NAME>_ADVERTISE_URL` 和共享 `TAPEHUB_ADAPTER_REGISTRATION_TOKEN`。注册在后台执行，TapeHub 未启动不会阻塞或退出 adapter。
+adapter 仅支持随栈部署：随 Compose 栈启动并固定接入同栈网关（地址由 Compose 写死，不能经 `.env` 覆盖），不独立运行，也不接入其他 TapeHub。注册在后台执行，TapeHub 未启动不会阻塞或退出 adapter。
 
 连同网关启动完整栈时，只需在仓库根目录的 `.env` 设置：
 

@@ -63,9 +63,9 @@ adapter 配置 `TAPEHUB_GATEWAY_URL` 后，会在后台向 TapeHub 注册并上�
 - 每个 Provider 同时只允许一个有效实例；不同实例在旧租约有效时收到 409，旧实例注销或过期后可接管。TapeHub 重启会清空内存注册，adapter 心跳收到未知会话后立即重注册。
 - `/health` 只验证 HTTP 进程活性，不登录 SDK、不访问上游，不能证明同步 SDK 线程或行情上游正常；REST/SSE 超时、有界并发及 Runtime 恢复机制仍保留。
 
-Compose 从仓库根目录构建网关与三个 adapter 镜像，adapter 镜像随包携带 `gateway/contracts/adapter_v1` 的生成制品。adapter 的 `TAPEHUB_GATEWAY_URL` 默认 `http://tapehub:8000`，advertise 地址为 `http://tapehub-<name>-adapter:8000`。使用 adapter 时需在 `.env` 启用同名 profile，例如 `COMPOSE_PROFILES=akshare,baostock,tqsdk`，并为 TapeHub 和 adapter 配置同一个注册令牌。adapter 不发布宿主机端口，TapeHub 不对可选 adapter 设置硬启动依赖。
+Compose 从仓库根目录构建网关与三个 adapter 镜像，adapter 镜像随包携带 `gateway/contracts/adapter_v1` 的生成制品。adapter 的 `TAPEHUB_GATEWAY_URL` 由 Compose 固定为 `http://tapehub:8000`，上报地址固定为 `http://tapehub-<name>-adapter:8000`，均不能经 `.env` 覆盖。使用 adapter 时需在 `.env` 启用同名 profile，例如 `COMPOSE_PROFILES=akshare,baostock,tqsdk`，并为 TapeHub 和 adapter 配置同一个注册令牌。adapter 不发布宿主机端口，TapeHub 不对可选 adapter 设置硬启动依赖。
 
-只启动 adapter 时，在 `.env` 中把 `TAPEHUB_GATEWAY_URL` 显式置空即独立运行、不发起注册；接入其他 TapeHub 时改填其根地址，并用 `TAPEHUB_<NAME>_ADVERTISE_URL` 指向该 TapeHub 可访问的地址。详细配置和协议见 `adapters/docs/protocol.md`。
+adapter 仅支持随栈部署：随 Compose 栈启动并接入同栈网关，不独立运行，也不接入其他 TapeHub。详细配置和协议见 `adapters/docs/protocol.md`。
 
 `TAPEHUB_TQSDK_AUTH_USER`、`TAPEHUB_TQSDK_AUTH_PASSWORD` 及 TqSdk Runtime 参数只注入 `tapehub-tqsdk-adapter`，TapeHub 不读取或保存这些凭据。已注册 adapter 缺 TqSdk 凭据时仍显示 ready，数据请求由 adapter 返回 409 `PROVIDER_DISABLED`，执行失败不触发换源。
 
