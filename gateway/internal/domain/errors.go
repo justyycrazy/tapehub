@@ -46,27 +46,64 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error { return e.Cause }
 
-func NewError(code, message string, status int, details map[string]any) *Error {
+// errorHTTPStatus 是错误码到 HTTP 状态的唯一映射。
+var errorHTTPStatus = map[string]int{
+	CodeInvalidRequest:              422,
+	CodeUnauthorized:                401,
+	CodeProviderNotFound:            404,
+	CodeProviderDisabled:            409,
+	CodeProviderNotImplemented:      501,
+	CodeUnsupportedCapability:       422,
+	CodeNoProviderAvailable:         409,
+	CodeConcurrencyLimit:            429,
+	CodeUpstreamTimeout:             504,
+	CodeUpstreamRateLimited:         429,
+	CodeUpstreamError:               502,
+	CodeQuoteNotReady:               408,
+	CodeStreamLimitReached:          429,
+	CodeClientRateLimited:           429,
+	CodeUpstreamSubscriptionLimit:   429,
+	CodeNotFound:                    404,
+	CodeMethodNotAllowed:            405,
+	CodeAdapterRegistrationDisabled: 503,
+	CodeAdapterNotRegistered:        404,
+	CodeAdapterInstanceConflict:     409,
+	CodeAdapterManifestRequired:     409,
+	CodeAdapterManifestMismatch:     409,
+}
+
+// ErrorHTTPStatus 返回错误码对应的 HTTP 状态；未登记的错误码返回 false。
+func ErrorHTTPStatus(code string) (int, bool) {
+	status, ok := errorHTTPStatus[code]
+	return status, ok
+}
+
+// NewError 的 HTTP 状态由错误码决定；错误码属于程序内固定引用，未登记即 panic。
+func NewError(code, message string, details map[string]any) *Error {
+	status, ok := errorHTTPStatus[code]
+	if !ok {
+		panic("unregistered error code " + code)
+	}
 	if details == nil {
 		details = map[string]any{}
 	}
 	return &Error{Code: code, Message: message, HTTPStatus: status, Details: details}
 }
 
-func WrapError(err error, code, message string, status int, details map[string]any) *Error {
-	e := NewError(code, message, status, details)
+func WrapError(err error, code, message string, details map[string]any) *Error {
+	e := NewError(code, message, details)
 	e.Cause = err
 	return e
 }
 
 func InvalidRequest(param, reason string) *Error {
-	return NewError(CodeInvalidRequest, "Invalid request parameters.", 422, map[string]any{
+	return NewError(CodeInvalidRequest, "Invalid request parameters.", map[string]any{
 		"param": param, "reason": reason,
 	})
 }
 
 func Unsupported(provider, message string) *Error {
-	return NewError(CodeUnsupportedCapability, message, 422, map[string]any{"provider": provider})
+	return NewError(CodeUnsupportedCapability, message, map[string]any{"provider": provider})
 }
 
 func Upstream(provider, message string, details map[string]any) *Error {
@@ -74,17 +111,17 @@ func Upstream(provider, message string, details map[string]any) *Error {
 		details = map[string]any{}
 	}
 	details["provider"] = provider
-	return NewError(CodeUpstreamError, message, 502, details)
+	return NewError(CodeUpstreamError, message, details)
 }
 
 func NotFound() *Error {
-	return NewError(CodeNotFound, "Resource not found.", 404, nil)
+	return NewError(CodeNotFound, "Resource not found.", nil)
 }
 
 func MethodNotAllowed() *Error {
-	return NewError(CodeMethodNotAllowed, "Method not allowed.", 405, nil)
+	return NewError(CodeMethodNotAllowed, "Method not allowed.", nil)
 }
 
 func ConcurrencyLimit(provider string, limit int) *Error {
-	return NewError(CodeConcurrencyLimit, "Provider concurrency limit reached, retry later.", 429, map[string]any{"provider": provider, "limit": limit})
+	return NewError(CodeConcurrencyLimit, "Provider concurrency limit reached, retry later.", map[string]any{"provider": provider, "limit": limit})
 }

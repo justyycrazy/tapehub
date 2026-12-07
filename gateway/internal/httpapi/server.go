@@ -120,24 +120,24 @@ func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	}()
 	if adapterInternalRoute(request.URL.Path) {
 		if s.settings.AdapterRegistrationToken == "" {
-			s.writeError(tracked, request, domain.NewError(domain.CodeAdapterRegistrationDisabled, "Adapter registration is disabled.", 503, nil))
+			s.writeError(tracked, request, domain.NewError(domain.CodeAdapterRegistrationDisabled, "Adapter registration is disabled.", nil))
 			return
 		}
 		if !s.authenticateAdapter(request) {
-			s.writeError(tracked, request, domain.NewError(domain.CodeUnauthorized, "Adapter token is missing or invalid.", 401, nil))
+			s.writeError(tracked, request, domain.NewError(domain.CodeUnauthorized, "Adapter token is missing or invalid.", nil))
 			return
 		}
 	} else if request.URL.Path != "/health" {
 		identity, ok := s.authenticate(request)
 		if !ok {
-			s.writeError(tracked, request, domain.NewError(domain.CodeUnauthorized, "API key is missing or invalid.", 401, nil))
+			s.writeError(tracked, request, domain.NewError(domain.CodeUnauthorized, "API key is missing or invalid.", nil))
 			return
 		}
 		if s.settings.ClientRateLimitPerMinute > 0 {
 			retry, limited := s.limiter.hit(identity, s.settings.ClientRateLimitPerMinute, time.Now())
 			if limited {
 				tracked.Header().Set("Retry-After", strconv.Itoa(retry))
-				s.writeError(tracked, request, domain.NewError(domain.CodeClientRateLimited, "Client rate limit exceeded.", 429, map[string]any{"retry_after": retry}))
+				s.writeError(tracked, request, domain.NewError(domain.CodeClientRateLimited, "Client rate limit exceeded.", map[string]any{"retry_after": retry}))
 				return
 			}
 		}
@@ -209,7 +209,7 @@ func (s *Server) writeError(writer http.ResponseWriter, request *http.Request, e
 	}
 	var domainErr *domain.Error
 	if !errors.As(err, &domainErr) {
-		domainErr = domain.NewError(domain.CodeUpstreamError, "Upstream request failed.", 502, nil)
+		domainErr = domain.NewError(domain.CodeUpstreamError, "Upstream request failed.", nil)
 	}
 	provider, _ := domainErr.Details["provider"].(string)
 	if provider == "" {

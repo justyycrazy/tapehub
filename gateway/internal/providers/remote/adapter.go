@@ -198,38 +198,36 @@ func decodeStrict(content []byte, target any) error {
 func remoteError(provider string, status int, content []byte) error {
 	var envelope errorEnvelope
 	if err := decodeStrict(content, &envelope); err == nil {
-		if mapped, ok := remoteErrorContract(envelope.Error.Code); ok && mapped.status == status {
-			return domain.NewError(envelope.Error.Code, mapped.message, status, sanitizeDetails(provider, envelope.Error.Details))
+		if message, ok := remoteErrorMessage(envelope.Error.Code); ok {
+			if expected, _ := domain.ErrorHTTPStatus(envelope.Error.Code); expected == status {
+				return domain.NewError(envelope.Error.Code, message, sanitizeDetails(provider, envelope.Error.Details))
+			}
 		}
 	}
 	if status == http.StatusTooManyRequests {
-		return domain.NewError(domain.CodeUpstreamRateLimited, "Remote adapter rate limit exceeded.", 429, map[string]any{"provider": provider, "status_code": status})
+		return domain.NewError(domain.CodeUpstreamRateLimited, "Remote adapter rate limit exceeded.", map[string]any{"provider": provider, "status_code": status})
 	}
 	if status == http.StatusGatewayTimeout {
-		return domain.NewError(domain.CodeUpstreamTimeout, "Remote adapter request timed out.", 504, map[string]any{"provider": provider, "status_code": status})
+		return domain.NewError(domain.CodeUpstreamTimeout, "Remote adapter request timed out.", map[string]any{"provider": provider, "status_code": status})
 	}
 	return domain.Upstream(provider, "Remote adapter returned an error response.", map[string]any{"status_code": status})
 }
 
-type errorContract struct {
-	status  int
-	message string
-}
-
-func remoteErrorContract(code string) (errorContract, bool) {
-	contracts := map[string]errorContract{
-		domain.CodeInvalidRequest:         {422, "Invalid remote adapter request."},
-		domain.CodeProviderDisabled:       {409, "Remote provider is disabled."},
-		domain.CodeProviderNotImplemented: {501, "Remote provider runtime prerequisite is missing."},
-		domain.CodeUnsupportedCapability:  {422, "Requested capability is not supported by the provider."},
-		domain.CodeUpstreamTimeout:        {504, "Remote adapter upstream request timed out."},
-		domain.CodeUpstreamRateLimited:    {429, "Remote adapter upstream rate limit exceeded."},
-		domain.CodeUpstreamError:          {502, "Remote adapter upstream request failed."},
-		domain.CodeQuoteNotReady:          {408, "Quote snapshot not ready within the first-packet timeout."},
-		domain.CodeConcurrencyLimit:       {429, "Remote adapter execution capacity reached."},
+// remoteErrorMessage 只接受受控的远程错误码；HTTP 状态不在此重复，统一查 domain 的映射。
+func remoteErrorMessage(code string) (string, bool) {
+	messages := map[string]string{
+		domain.CodeInvalidRequest:         "Invalid remote adapter request.",
+		domain.CodeProviderDisabled:       "Remote provider is disabled.",
+		domain.CodeProviderNotImplemented: "Remote provider runtime prerequisite is missing.",
+		domain.CodeUnsupportedCapability:  "Requested capability is not supported by the provider.",
+		domain.CodeUpstreamTimeout:        "Remote adapter upstream request timed out.",
+		domain.CodeUpstreamRateLimited:    "Remote adapter upstream rate limit exceeded.",
+		domain.CodeUpstreamError:          "Remote adapter upstream request failed.",
+		domain.CodeQuoteNotReady:          "Quote snapshot not ready within the first-packet timeout.",
+		domain.CodeConcurrencyLimit:       "Remote adapter execution capacity reached.",
 	}
-	contract, ok := contracts[code]
-	return contract, ok
+	message, ok := messages[code]
+	return message, ok
 }
 
 func sanitizeDetails(provider string, input map[string]any) map[string]any {

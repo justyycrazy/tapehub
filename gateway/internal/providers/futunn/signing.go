@@ -47,7 +47,7 @@ func loadSigningKey(path string) (any, error) {
 }
 
 func keyConfigError() error {
-	return domain.NewError(domain.CodeProviderNotImplemented, "futunn private key is missing, unreadable, encrypted, or unsupported.", 501, map[string]any{"provider": "futunn", "setting": "TAPEHUB_FUTUNN_PRIVATE_KEY_PATH"})
+	return domain.NewError(domain.CodeProviderNotImplemented, "futunn private key is missing, unreadable, encrypted, or unsupported.", map[string]any{"provider": "futunn", "setting": "TAPEHUB_FUTUNN_PRIVATE_KEY_PATH"})
 }
 
 func sign(message []byte, key any) ([]byte, error) {

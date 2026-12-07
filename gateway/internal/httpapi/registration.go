@@ -80,7 +80,7 @@ func (s *Server) unregisterAdapter(writer http.ResponseWriter, request *http.Req
 		return
 	}
 	if !remote.Unregister(payload.RegistrationID) {
-		s.writeError(writer, request, domain.NewError(domain.CodeAdapterNotRegistered, "Adapter registration is unknown.", 404, map[string]any{"provider": payload.Provider}))
+		s.writeError(writer, request, domain.NewError(domain.CodeAdapterNotRegistered, "Adapter registration is unknown.", map[string]any{"provider": payload.Provider}))
 		return
 	}
 	s.logger.Info("adapter unregistered", "provider", payload.Provider)
@@ -93,7 +93,7 @@ func (s *Server) remoteAdapter(provider string) (providers.RemoteAdapter, error)
 	}
 	record, ok := s.registry.Record(provider)
 	if !ok {
-		return nil, domain.NewError(domain.CodeProviderNotFound, "Provider not found.", 404, map[string]any{"provider": provider})
+		return nil, domain.NewError(domain.CodeProviderNotFound, "Provider not found.", map[string]any{"provider": provider})
 	}
 	remote, ok := record.Remote()
 	if !ok {

@@ -64,7 +64,7 @@ func (r *ProviderRouter) selectProvider(requested string, dataType domain.DataTy
 	if requested != "auto" {
 		record, ok := r.registry.Record(requested)
 		if !ok {
-			return Selection{}, domain.NewError(domain.CodeProviderNotFound, "Provider not found.", 404, map[string]any{"provider": requested})
+			return Selection{}, domain.NewError(domain.CodeProviderNotFound, "Provider not found.", map[string]any{"provider": requested})
 		}
 		if !record.Enabled() {
 			details := map[string]any{"provider": requested}
@@ -74,14 +74,14 @@ func (r *ProviderRouter) selectProvider(requested string, dataType domain.DataTy
 			if reason := record.DisabledReason(); reason != "" {
 				details["reason"] = reason
 			}
-			return Selection{}, domain.NewError(domain.CodeProviderDisabled, "Provider is disabled.", 409, details)
+			return Selection{}, domain.NewError(domain.CodeProviderDisabled, "Provider is disabled.", details)
 		}
 		resolvedVariant := variant
 		if resolvedVariant == "" {
 			resolvedVariant = record.Manifest.DefaultVariantFor(asset)
 		}
 		if _, ok := providers.ResolveOperation(record.Manifest, dataType, instrument.Market, instrument.Exchange, asset, interval, adjust, resolvedVariant); !ok {
-			return Selection{}, domain.NewError(domain.CodeUnsupportedCapability, "Requested capability is not supported by the provider.", 422, map[string]any{"provider": requested})
+			return Selection{}, domain.NewError(domain.CodeUnsupportedCapability, "Requested capability is not supported by the provider.", map[string]any{"provider": requested})
 		}
 		return Selection{Record: record, Variant: resolvedVariant}, nil
 	}
@@ -98,5 +98,5 @@ func (r *ProviderRouter) selectProvider(requested string, dataType domain.DataTy
 			return Selection{Record: record, Variant: resolvedVariant}, nil
 		}
 	}
-	return Selection{}, domain.NewError(domain.CodeNoProviderAvailable, "No enabled provider supports the requested capability.", 409, map[string]any{"data_type": dataType, "market": instrument.Market, "asset_type": asset, "instrument": fmt.Sprint(instrument)})
+	return Selection{}, domain.NewError(domain.CodeNoProviderAvailable, "No enabled provider supports the requested capability.", map[string]any{"data_type": dataType, "market": instrument.Market, "asset_type": asset, "instrument": fmt.Sprint(instrument)})
 }

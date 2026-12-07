@@ -76,16 +76,16 @@ func (r *Runtime) Subscribe(symbol string) error {
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()
-		return domain.NewError(domain.CodeUpstreamError, "twelvedata runtime is closed.", 502, map[string]any{"provider": "twelvedata"})
+		return domain.NewError(domain.CodeUpstreamError, "twelvedata runtime is closed.", map[string]any{"provider": "twelvedata"})
 	}
 	if _, failed := r.failed[symbol]; failed {
 		r.mu.Unlock()
-		return domain.NewError(domain.CodeUpstreamError, "twelvedata subscription is finishing after rejection.", 502, map[string]any{"provider": "twelvedata", "symbol": symbol, "reason": domain.StreamCloseSubscriptionFailed})
+		return domain.NewError(domain.CodeUpstreamError, "twelvedata subscription is finishing after rejection.", map[string]any{"provider": "twelvedata", "symbol": symbol, "reason": domain.StreamCloseSubscriptionFailed})
 	}
 	if r.refs[symbol] == 0 && r.snapshots[symbol] == nil && !r.pending[symbol] && len(r.activeSymbolsLocked()) >= r.limit {
 		active := r.activeSymbolsLocked()
 		r.mu.Unlock()
-		return domain.NewError(domain.CodeUpstreamSubscriptionLimit, "twelvedata concurrent subscription limit reached, retry later.", 429, map[string]any{"provider": "twelvedata", "limit": r.limit, "active_count": len(active)})
+		return domain.NewError(domain.CodeUpstreamSubscriptionLimit, "twelvedata concurrent subscription limit reached, retry later.", map[string]any{"provider": "twelvedata", "limit": r.limit, "active_count": len(active)})
 	}
 	if timer := r.linger[symbol]; timer != nil {
 		timer.Stop()
@@ -191,7 +191,7 @@ func (r *Runtime) ActiveSymbols() []string {
 }
 
 func subscriptionFailedError(symbol string) error {
-	return domain.NewError(domain.CodeUpstreamError, "twelvedata subscription was rejected.", 502, map[string]any{"provider": "twelvedata", "symbol": symbol, "reason": domain.StreamCloseSubscriptionFailed})
+	return domain.NewError(domain.CodeUpstreamError, "twelvedata subscription was rejected.", map[string]any{"provider": "twelvedata", "symbol": symbol, "reason": domain.StreamCloseSubscriptionFailed})
 }
 
 func (r *Runtime) WaitSnapshot(ctx context.Context, symbol string, timeout time.Duration) (map[string]any, error) {

@@ -50,7 +50,7 @@ func (a *Adapter) ValidateOperation(match providers.Operation) error {
 
 func (a *Adapter) ready() error {
 	if a.settings.TushareToken == "" {
-		return domain.NewError(domain.CodeProviderNotImplemented, "tushare token is not configured.", 501, map[string]any{"provider": "tushare", "setting": "TAPEHUB_TUSHARE_TOKEN"})
+		return domain.NewError(domain.CodeProviderNotImplemented, "tushare token is not configured.", map[string]any{"provider": "tushare", "setting": "TAPEHUB_TUSHARE_TOKEN"})
 	}
 	return nil
 }
@@ -135,7 +135,7 @@ func (a *Adapter) call(ctx context.Context, call Call) (map[string]any, error) {
 		return nil, providers.UpstreamTransportError("tushare", "failed to read tushare response.", err)
 	}
 	if response.StatusCode == http.StatusTooManyRequests {
-		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "tushare upstream rate limit exceeded.", 429, map[string]any{"status_code": response.StatusCode})
+		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "tushare upstream rate limit exceeded.", map[string]any{"status_code": response.StatusCode})
 	}
 	if response.StatusCode >= 400 {
 		return nil, domain.Upstream("tushare", "tushare upstream returned an error response.", map[string]any{"status_code": response.StatusCode})
@@ -152,7 +152,7 @@ func (a *Adapter) call(ctx context.Context, call Call) (map[string]any, error) {
 		}
 		message, _ := payload["msg"].(string)
 		if ok && strings.Contains(message, "每分钟最多访问该接口") {
-			return nil, domain.NewError(domain.CodeUpstreamRateLimited, "tushare upstream rate limit exceeded.", 429, details)
+			return nil, domain.NewError(domain.CodeUpstreamRateLimited, "tushare upstream rate limit exceeded.", details)
 		}
 		return nil, domain.Upstream("tushare", "tushare upstream returned a business error.", details)
 	}

@@ -30,11 +30,11 @@ func (a *Adapter) Register(ctx context.Context, registration providers.AdapterRe
 	manifestDigest := strings.TrimSpace(registration.ManifestDigest)
 	if manifestDigest == "" {
 		a.setContractFailure(providers.RemoteContractUnverified, "adapter_manifest_digest_required")
-		return providers.AdapterSession{}, domain.NewError(domain.CodeAdapterManifestRequired, "Adapter manifest digest is required.", 409, map[string]any{"provider": a.provider, "reason": "adapter_manifest_digest_required"})
+		return providers.AdapterSession{}, domain.NewError(domain.CodeAdapterManifestRequired, "Adapter manifest digest is required.", map[string]any{"provider": a.provider, "reason": "adapter_manifest_digest_required"})
 	}
 	if manifestDigest != a.expectedManifestDigest {
 		a.setContractFailure(providers.RemoteContractMismatch, "adapter_manifest_mismatch")
-		return providers.AdapterSession{}, domain.NewError(domain.CodeAdapterManifestMismatch, "Adapter manifest digest does not match the gateway contract.", 409, map[string]any{"provider": a.provider, "reason": "adapter_manifest_mismatch"})
+		return providers.AdapterSession{}, domain.NewError(domain.CodeAdapterManifestMismatch, "Adapter manifest digest does not match the gateway contract.", map[string]any{"provider": a.provider, "reason": "adapter_manifest_mismatch"})
 	}
 	if heartbeat <= 0 {
 		return providers.AdapterSession{}, domain.InvalidRequest("heartbeat_interval_seconds", "must be greater than zero")
@@ -47,7 +47,7 @@ func (a *Adapter) Register(ctx context.Context, registration providers.AdapterRe
 		return providers.AdapterSession{}, domain.InvalidRequest("base_url", err.Error())
 	}
 	if a.hasInstanceConflict(registration.InstanceID) {
-		return providers.AdapterSession{}, domain.NewError(domain.CodeAdapterInstanceConflict, "Another adapter instance has an active lease.", 409, map[string]any{"provider": a.provider})
+		return providers.AdapterSession{}, domain.NewError(domain.CodeAdapterInstanceConflict, "Another adapter instance has an active lease.", map[string]any{"provider": a.provider})
 	}
 	if err := a.validateHealth(ctx, baseURL); err != nil {
 		return providers.AdapterSession{}, err
@@ -59,7 +59,7 @@ func (a *Adapter) Register(ctx context.Context, registration providers.AdapterRe
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.hasInstanceConflictLocked(registration.InstanceID, time.Now()) {
-		return providers.AdapterSession{}, domain.NewError(domain.CodeAdapterInstanceConflict, "Another adapter instance has an active lease.", 409, map[string]any{"provider": a.provider})
+		return providers.AdapterSession{}, domain.NewError(domain.CodeAdapterInstanceConflict, "Another adapter instance has an active lease.", map[string]any{"provider": a.provider})
 	}
 	a.baseURL = baseURL
 	a.instanceID = registration.InstanceID
@@ -126,18 +126,18 @@ func (a *Adapter) Availability() providers.AdapterAvailability {
 
 func (a *Adapter) endpoint() (string, error) {
 	if a.ctx.Err() != nil {
-		return "", domain.NewError(domain.CodeUpstreamError, "Remote adapter is closed.", 502, map[string]any{"provider": a.provider})
+		return "", domain.NewError(domain.CodeUpstreamError, "Remote adapter is closed.", map[string]any{"provider": a.provider})
 	}
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	if a.registrationID == "" || a.baseURL == "" {
-		return "", domain.NewError(domain.CodeProviderDisabled, "Remote adapter is not registered.", 409, map[string]any{"provider": a.provider, "reason": "adapter_not_registered"})
+		return "", domain.NewError(domain.CodeProviderDisabled, "Remote adapter is not registered.", map[string]any{"provider": a.provider, "reason": "adapter_not_registered"})
 	}
 	if !time.Now().Before(a.expiresAt) {
-		return "", domain.NewError(domain.CodeProviderDisabled, "Remote adapter lease has expired.", 409, map[string]any{"provider": a.provider, "reason": "adapter_heartbeat_expired"})
+		return "", domain.NewError(domain.CodeProviderDisabled, "Remote adapter lease has expired.", map[string]any{"provider": a.provider, "reason": "adapter_heartbeat_expired"})
 	}
 	if a.contractStatus != providers.RemoteContractVerified {
-		return "", domain.NewError(domain.CodeProviderDisabled, "Remote adapter manifest contract is not verified.", 409, map[string]any{"provider": a.provider, "reason": a.contractReason})
+		return "", domain.NewError(domain.CodeProviderDisabled, "Remote adapter manifest contract is not verified.", map[string]any{"provider": a.provider, "reason": a.contractReason})
 	}
 	return a.baseURL, nil
 }
@@ -208,5 +208,5 @@ func newRegistrationID() (string, error) {
 }
 
 func adapterNotRegistered(provider string) error {
-	return domain.NewError(domain.CodeAdapterNotRegistered, "Adapter registration is unknown.", 404, map[string]any{"provider": provider})
+	return domain.NewError(domain.CodeAdapterNotRegistered, "Adapter registration is unknown.", map[string]any{"provider": provider})
 }

@@ -123,7 +123,7 @@ func TestAutoSkipsNarrowIndexProvider(t *testing.T) {
 
 func TestMarketServiceAddsSelectedProviderToAdapterErrors(t *testing.T) {
 	registry, adapters := routerTestRegistry(t, domain.MustAssetType("stock"), domain.MustAdjust("qfq"), []string{"ths"}, "")
-	adapters["ths"].err = domain.NewError(domain.CodeUpstreamRateLimited, "limited", 429, map[string]any{"status_code": 429})
+	adapters["ths"].err = domain.NewError(domain.CodeUpstreamRateLimited, "limited", map[string]any{"status_code": 429})
 	service := NewMarketService(NewProviderRouter(registry), time.Second, 0, nil)
 	for _, requested := range []string{"auto", "ths"} {
 		t.Run(requested, func(t *testing.T) {

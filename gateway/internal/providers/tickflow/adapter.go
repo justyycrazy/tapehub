@@ -47,7 +47,7 @@ func (a *Adapter) ValidateOperation(match providers.Operation) error {
 
 func (a *Adapter) ready() error {
 	if a.settings.TickflowAPIKey == "" {
-		return domain.NewError(domain.CodeProviderNotImplemented, "tickflow API key is not configured.", 501, map[string]any{"provider": "tickflow", "setting": "TAPEHUB_TICKFLOW_API_KEY"})
+		return domain.NewError(domain.CodeProviderNotImplemented, "tickflow API key is not configured.", map[string]any{"provider": "tickflow", "setting": "TAPEHUB_TICKFLOW_API_KEY"})
 	}
 	return nil
 }
@@ -140,7 +140,7 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 		return nil, providers.UpstreamTransportError("tickflow", "failed to read tickflow response.", err)
 	}
 	if response.StatusCode == http.StatusTooManyRequests {
-		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "tickflow upstream rate limit exceeded.", 429, map[string]any{"status_code": response.StatusCode})
+		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "tickflow upstream rate limit exceeded.", map[string]any{"status_code": response.StatusCode})
 	}
 	if response.StatusCode >= 400 {
 		return nil, domain.Upstream("tickflow", "tickflow upstream returned an error response.", map[string]any{"status_code": response.StatusCode})

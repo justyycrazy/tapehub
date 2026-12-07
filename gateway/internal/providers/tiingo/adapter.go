@@ -66,7 +66,7 @@ func (a *Adapter) ValidateOperation(match providers.Operation) error {
 
 func (a *Adapter) ready() error {
 	if a.settings.TiingoAPIKey == "" {
-		return domain.NewError(domain.CodeProviderNotImplemented, "Tiingo API key is not configured.", 501, map[string]any{"provider": "tiingo", "setting": "TAPEHUB_TIINGO_API_KEY"})
+		return domain.NewError(domain.CodeProviderNotImplemented, "Tiingo API key is not configured.", map[string]any{"provider": "tiingo", "setting": "TAPEHUB_TIINGO_API_KEY"})
 	}
 	return nil
 }
@@ -123,7 +123,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 		return domain.BarBatch{}, providers.UpstreamTransportError("tiingo", "failed to read Tiingo response.", err)
 	}
 	if response.StatusCode == 429 {
-		return domain.BarBatch{}, domain.NewError(domain.CodeUpstreamRateLimited, "Tiingo upstream rate limit exceeded.", 429, map[string]any{"provider": "tiingo", "status_code": 429})
+		return domain.BarBatch{}, domain.NewError(domain.CodeUpstreamRateLimited, "Tiingo upstream rate limit exceeded.", map[string]any{"provider": "tiingo", "status_code": 429})
 	}
 	if response.StatusCode == 400 && strings.Contains(string(content), UpstreamNoDataFingerprint) {
 		content = []byte("[]")
@@ -204,7 +204,7 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 		if errors.As(err, &domainErr) {
 			return domain.Quote{}, err
 		}
-		return domain.Quote{}, domain.NewError(domain.CodeQuoteNotReady, "Quote snapshot not ready within the first-packet timeout.", 408, map[string]any{"provider": "tiingo", "symbol": symbol, "timeout_s": a.settings.TiingoFirstSnapshotTimeout.Seconds()})
+		return domain.Quote{}, domain.NewError(domain.CodeQuoteNotReady, "Quote snapshot not ready within the first-packet timeout.", map[string]any{"provider": "tiingo", "symbol": symbol, "timeout_s": a.settings.TiingoFirstSnapshotTimeout.Seconds()})
 	}
 	result, err := wsPriceToQuote(snapshot)
 	if err != nil {

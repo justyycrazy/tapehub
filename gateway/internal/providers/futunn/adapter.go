@@ -54,7 +54,7 @@ func (a *Adapter) ValidateOperation(match providers.Operation) error {
 
 func (a *Adapter) ready() (any, error) {
 	if a.settings.FutunnAppKey == "" {
-		return nil, domain.NewError(domain.CodeProviderNotImplemented, "futunn AppKey is not configured.", 501, map[string]any{"provider": "futunn", "setting": "TAPEHUB_FUTUNN_APP_KEY"})
+		return nil, domain.NewError(domain.CodeProviderNotImplemented, "futunn AppKey is not configured.", map[string]any{"provider": "futunn", "setting": "TAPEHUB_FUTUNN_APP_KEY"})
 	}
 	if a.settings.FutunnPrivateKeyPath == "" {
 		return nil, keyConfigError()
@@ -177,7 +177,7 @@ func (a *Adapter) call(ctx context.Context, key any, upstream UpstreamRequest) (
 		return nil, providers.UpstreamTransportError("futunn", "failed to read futunn response.", err)
 	}
 	if response.StatusCode == http.StatusTooManyRequests {
-		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "futunn upstream rate limit exceeded.", 429, map[string]any{"provider": "futunn", "status_code": response.StatusCode})
+		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "futunn upstream rate limit exceeded.", map[string]any{"provider": "futunn", "status_code": response.StatusCode})
 	}
 	if response.StatusCode >= 400 {
 		return nil, domain.Upstream("futunn", "futunn upstream returned an error response.", map[string]any{"status_code": response.StatusCode})
@@ -204,7 +204,7 @@ func (a *Adapter) call(ctx context.Context, key any, upstream UpstreamRequest) (
 			if seconds, ok := providers.RetryAfterSeconds(response.Header.Get("Retry-After")); ok {
 				details["retry_after"] = seconds
 			}
-			return nil, domain.NewError(domain.CodeUpstreamRateLimited, "futunn upstream rate limit exceeded.", 429, details)
+			return nil, domain.NewError(domain.CodeUpstreamRateLimited, "futunn upstream rate limit exceeded.", details)
 		}
 		return nil, domain.Upstream("futunn", "futunn upstream returned a business error.", details)
 	}

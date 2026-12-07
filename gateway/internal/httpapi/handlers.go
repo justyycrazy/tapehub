@@ -54,7 +54,7 @@ func (s *Server) capabilities(writer http.ResponseWriter, request *http.Request)
 func (s *Server) providerCapabilities(writer http.ResponseWriter, request *http.Request) {
 	record, ok := s.registry.Record(request.PathValue("provider"))
 	if !ok {
-		s.writeError(writer, request, domain.NewError(domain.CodeProviderNotFound, "Provider not found.", 404, map[string]any{"provider": request.PathValue("provider")}))
+		s.writeError(writer, request, domain.NewError(domain.CodeProviderNotFound, "Provider not found.", map[string]any{"provider": request.PathValue("provider")}))
 		return
 	}
 	writeJSON(writer, http.StatusOK, map[string]any{"data": capabilityView(record), "meta": s.catalogMeta(request)})

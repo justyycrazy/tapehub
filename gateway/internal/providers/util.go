@@ -120,9 +120,9 @@ func UpstreamTransportError(provider, message string, err error) error {
 	}
 	var networkError net.Error
 	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &networkError) && networkError.Timeout()) {
-		return domain.WrapError(err, domain.CodeUpstreamTimeout, message, 504, map[string]any{"provider": provider})
+		return domain.WrapError(err, domain.CodeUpstreamTimeout, message, map[string]any{"provider": provider})
 	}
-	return domain.WrapError(err, domain.CodeUpstreamError, message, 502, map[string]any{"provider": provider})
+	return domain.WrapError(err, domain.CodeUpstreamError, message, map[string]any{"provider": provider})
 }
 
 func TruncateMessage(value any) string {

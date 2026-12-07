@@ -436,7 +436,7 @@ func TestWriteErrorLogsSafeDiagnostics(t *testing.T) {
 	}
 	request := httptest.NewRequest(http.MethodGet, "/v1/market/bars?provider=alphafeed&instrument=CN-SSE-600000", nil)
 	request = request.WithContext(context.WithValue(request.Context(), requestIDKey, "req_test"))
-	err := domain.WrapError(errors.New("upstream-secret appeared in transport error"), domain.CodeUpstreamError, "failed", 502, map[string]any{"provider": "alphafeed", "status_code": 500})
+	err := domain.WrapError(errors.New("upstream-secret appeared in transport error"), domain.CodeUpstreamError, "failed", map[string]any{"provider": "alphafeed", "status_code": 500})
 	server.writeError(httptest.NewRecorder(), request, err)
 	text := logs.String()
 	if !strings.Contains(text, "provider=alphafeed") || !strings.Contains(text, "instrument=CN-SSE-600000") {
@@ -461,7 +461,7 @@ func TestErrorAccessLogsIncludeDiagnostics(t *testing.T) {
 			server := &Server{logger: slog.New(slog.NewTextHandler(&logs, nil))}
 			server.mux = http.NewServeMux()
 			server.mux.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {
-				server.writeError(writer, request, domain.NewError(test.code, "failed", test.status, nil))
+				server.writeError(writer, request, domain.NewError(test.code, "failed", nil))
 			})
 			request := httptest.NewRequest(http.MethodGet, "/v1/market/bars?provider=alphafeed", nil)
 			response := httptest.NewRecorder()

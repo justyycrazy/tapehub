@@ -47,20 +47,20 @@ func (s *StreamService) Open(ctx context.Context, query domain.QuoteQuery) (Quot
 		return QuoteStream{}, err
 	}
 	if !selection.Record.Manifest.SupportsDelivery(domain.MustDataType("quotes"), query.Instrument.Market, query.AssetType, providers.MustDelivery("sse")) {
-		return QuoteStream{}, domain.NewError(domain.CodeUnsupportedCapability, "Provider does not declare quote streaming.", 422, map[string]any{"provider": selection.Record.Name})
+		return QuoteStream{}, domain.NewError(domain.CodeUnsupportedCapability, "Provider does not declare quote streaming.", map[string]any{"provider": selection.Record.Name})
 	}
 	streamer, ok := selection.Record.Adapter.(providers.QuoteStreamer)
 	if !ok {
-		return QuoteStream{}, domain.NewError(domain.CodeUnsupportedCapability, "Provider does not implement quote streaming.", 422, map[string]any{"provider": selection.Record.Name})
+		return QuoteStream{}, domain.NewError(domain.CodeUnsupportedCapability, "Provider does not implement quote streaming.", map[string]any{"provider": selection.Record.Name})
 	}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
-		return QuoteStream{}, domain.NewError(domain.CodeUnsupportedCapability, "Streaming is shutting down.", 422, map[string]any{"reason": "shutdown"})
+		return QuoteStream{}, domain.NewError(domain.CodeUnsupportedCapability, "Streaming is shutting down.", map[string]any{"reason": "shutdown"})
 	}
 	if len(s.slots) >= s.maxClients {
 		s.mu.Unlock()
-		return QuoteStream{}, domain.NewError(domain.CodeStreamLimitReached, "Stream client limit reached.", 429, map[string]any{"limit": s.maxClients})
+		return QuoteStream{}, domain.NewError(domain.CodeStreamLimitReached, "Stream client limit reached.", map[string]any{"limit": s.maxClients})
 	}
 	slot := &streamSlot{done: make(chan struct{})}
 	s.slots[slot] = true

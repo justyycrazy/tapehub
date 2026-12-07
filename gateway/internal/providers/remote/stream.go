@@ -102,9 +102,9 @@ func (a *Adapter) openQuoteStream(ctx context.Context, payload []byte) (*http.Re
 				return nil, nil, ctx.Err()
 			}
 			if errors.Is(result.err, context.DeadlineExceeded) {
-				return nil, nil, domain.WrapError(result.err, domain.CodeUpstreamTimeout, "Remote adapter stream request timed out.", 504, map[string]any{"provider": a.provider})
+				return nil, nil, domain.WrapError(result.err, domain.CodeUpstreamTimeout, "Remote adapter stream request timed out.", map[string]any{"provider": a.provider})
 			}
-			return nil, nil, domain.WrapError(result.err, domain.CodeUpstreamError, "Remote adapter stream request failed.", 502, map[string]any{"provider": a.provider})
+			return nil, nil, domain.WrapError(result.err, domain.CodeUpstreamError, "Remote adapter stream request failed.", map[string]any{"provider": a.provider})
 		}
 		if result.response == nil {
 			cancel()
@@ -118,7 +118,7 @@ func (a *Adapter) openQuoteStream(ctx context.Context, payload []byte) (*http.Re
 			cancel()
 			if readErr != nil {
 				if expired {
-					return nil, nil, domain.NewError(domain.CodeUpstreamTimeout, "Remote adapter stream error response timed out.", 504, map[string]any{"provider": a.provider, "timeout_s": a.streamOpenTimeout.Seconds()})
+					return nil, nil, domain.NewError(domain.CodeUpstreamTimeout, "Remote adapter stream error response timed out.", map[string]any{"provider": a.provider, "timeout_s": a.streamOpenTimeout.Seconds()})
 				}
 				return nil, nil, domain.Upstream(a.provider, "Remote adapter stream returned an invalid error response.", nil)
 			}
@@ -137,7 +137,7 @@ func (a *Adapter) openQuoteStream(ctx context.Context, payload []byte) (*http.Re
 	case <-timer.C:
 		cancel()
 		go discardStreamOpenResult(resultChannel)
-		return nil, nil, domain.NewError(domain.CodeUpstreamTimeout, "Remote adapter stream request timed out.", 504, map[string]any{"provider": a.provider, "timeout_s": a.streamOpenTimeout.Seconds()})
+		return nil, nil, domain.NewError(domain.CodeUpstreamTimeout, "Remote adapter stream request timed out.", map[string]any{"provider": a.provider, "timeout_s": a.streamOpenTimeout.Seconds()})
 	case <-ctx.Done():
 		cancel()
 		go discardStreamOpenResult(resultChannel)

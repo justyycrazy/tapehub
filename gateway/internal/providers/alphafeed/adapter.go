@@ -48,7 +48,7 @@ func (a *Adapter) ValidateOperation(match providers.Operation) error {
 
 func (a *Adapter) ready() error {
 	if a.settings.AlphafeedAPIKey == "" {
-		return domain.NewError(domain.CodeProviderNotImplemented, "alphafeed API key is not configured.", 501, map[string]any{"provider": "alphafeed", "setting": "TAPEHUB_ALPHAFEED_API_KEY"})
+		return domain.NewError(domain.CodeProviderNotImplemented, "alphafeed API key is not configured.", map[string]any{"provider": "alphafeed", "setting": "TAPEHUB_ALPHAFEED_API_KEY"})
 	}
 	return nil
 }
@@ -149,7 +149,7 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 		if json.Unmarshal(content, &body) == nil && body.RetryAfterMs != nil {
 			details["retry_after_ms"] = *body.RetryAfterMs
 		}
-		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "alphafeed upstream rate limit exceeded.", 429, details)
+		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "alphafeed upstream rate limit exceeded.", details)
 	}
 	if response.StatusCode >= 400 {
 		return nil, domain.Upstream("alphafeed", "alphafeed upstream returned an error response.", map[string]any{"status_code": response.StatusCode})

@@ -33,7 +33,7 @@ func (s *MarketService) FetchBars(ctx context.Context, query domain.BarQuery) (d
 	defer cancel()
 	batch, err := selection.Record.Adapter.FetchBars(callCtx, query)
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(callCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
-		return domain.BarBatch{}, query, domain.NewError(domain.CodeUpstreamTimeout, "Upstream request timed out.", 504, map[string]any{"provider": selection.Record.Name, "timeout_s": s.timeout.Seconds()})
+		return domain.BarBatch{}, query, domain.NewError(domain.CodeUpstreamTimeout, "Upstream request timed out.", map[string]any{"provider": selection.Record.Name, "timeout_s": s.timeout.Seconds()})
 	}
 	return batch, query, selectedProviderError(err, selection.Record.Name)
 }
@@ -53,7 +53,7 @@ func (s *MarketService) FetchQuote(ctx context.Context, query domain.QuoteQuery)
 	defer cancel()
 	quote, err := selection.Record.Adapter.FetchQuote(callCtx, query)
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(callCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
-		return domain.Quote{}, query, domain.NewError(domain.CodeUpstreamTimeout, "Upstream request timed out.", 504, map[string]any{"provider": selection.Record.Name, "timeout_s": s.timeout.Seconds()})
+		return domain.Quote{}, query, domain.NewError(domain.CodeUpstreamTimeout, "Upstream request timed out.", map[string]any{"provider": selection.Record.Name, "timeout_s": s.timeout.Seconds()})
 	}
 	return quote, query, selectedProviderError(err, selection.Record.Name)
 }

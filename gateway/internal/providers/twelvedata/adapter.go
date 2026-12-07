@@ -71,7 +71,7 @@ func (a *Adapter) ValidateOperation(match providers.Operation) error {
 
 func (a *Adapter) ready() error {
 	if a.settings.TwelvedataAPIKey == "" {
-		return domain.NewError(domain.CodeProviderNotImplemented, "twelvedata API key is not configured.", 501, map[string]any{"provider": "twelvedata", "setting": "TAPEHUB_TWELVEDATA_API_KEY"})
+		return domain.NewError(domain.CodeProviderNotImplemented, "twelvedata API key is not configured.", map[string]any{"provider": "twelvedata", "setting": "TAPEHUB_TWELVEDATA_API_KEY"})
 	}
 	return nil
 }
@@ -163,7 +163,7 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 		if errors.As(err, &domainErr) {
 			return domain.Quote{}, err
 		}
-		return domain.Quote{}, domain.NewError(domain.CodeQuoteNotReady, "Quote snapshot not ready within the first-packet timeout.", 408, map[string]any{"provider": "twelvedata", "symbol": symbol, "timeout_s": a.settings.TwelvedataFirstSnapshotTimeout.Seconds()})
+		return domain.Quote{}, domain.NewError(domain.CodeQuoteNotReady, "Quote snapshot not ready within the first-packet timeout.", map[string]any{"provider": "twelvedata", "symbol": symbol, "timeout_s": a.settings.TwelvedataFirstSnapshotTimeout.Seconds()})
 	}
 	result, err := wsPriceToQuote(snapshot)
 	if err != nil {
@@ -285,7 +285,7 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 		return nil, providers.UpstreamTransportError("twelvedata", "failed to read twelvedata response.", err)
 	}
 	if response.StatusCode == http.StatusTooManyRequests {
-		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "twelvedata upstream rate limit exceeded.", 429, map[string]any{"status_code": response.StatusCode})
+		return nil, domain.NewError(domain.CodeUpstreamRateLimited, "twelvedata upstream rate limit exceeded.", map[string]any{"status_code": response.StatusCode})
 	}
 	if response.StatusCode == http.StatusBadRequest && strings.Contains(string(content), UpstreamNoDataFingerprint) {
 		return map[string]any{"values": []any{}}, nil
