@@ -12,6 +12,7 @@ import copy
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, cast
 
 import httpx
@@ -27,8 +28,31 @@ BEIJING = timezone(timedelta(hours=8))
 BASE_URL = "http://tapehub.test"
 NOW = datetime(2026, 11, 24, 10, 0, 0, tzinfo=BEIJING)
 INSTRUMENT = "CN-SSE-600602"
+PUBLIC_CONTRACTS = Path(__file__).resolve().parents[2] / "gateway" / "contracts" / "public_v1"
 
 Responder = Callable[[httpx.Request], "httpx.Response | Awaitable[httpx.Response]"]
+
+
+def public_api_contract() -> dict[str, Any]:
+    return json.loads((PUBLIC_CONTRACTS / "api.json").read_text(encoding="utf-8"))
+
+
+def public_sample(name: str) -> Any:
+    return json.loads((PUBLIC_CONTRACTS / "golden" / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def public_vocabulary() -> dict[str, Any]:
+    return public_sample("vocabulary")
+
+
+def public_request(name: str) -> dict[str, Any]:
+    matches = [item for item in public_api_contract()["requests"] if item["name"] == name]
+    assert len(matches) == 1, f"公共契约请求 {name} 缺失或重复"
+    return matches[0]
+
+
+def public_query(name: str) -> dict[str, str]:
+    return {item["name"]: item["value"] for item in public_request(name).get("query", [])}
 
 
 # ---------------------------------------------------------------------------

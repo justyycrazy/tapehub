@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -17,6 +16,8 @@ from support import (
     bar,
     bars_payload,
     error_payload,
+    public_query,
+    public_sample,
     quote_frame_payload,
     quote_payload,
     quote_response_payload,
@@ -34,37 +35,14 @@ from tapehub_probes.executor import (
 )
 from tapehub_probes.redact import SecretMasker
 
-ROOT = Path(__file__).resolve().parents[2]
-SAMPLES = ROOT.parent / "gateway" / "contracts" / "public_v1" / "golden"
-
-# 样本由 gateway 的端到端测试按 api.md 的请求行产出，这里是与之对应的请求参数。
-BARS_PARAMS: dict[str, str] = {
-    "provider": "ths",
-    "variant": "ths",
-    "asset_type": "stock",
-    "instrument": "CN-SSE-600000",
-    "interval": "P1D",
-    "offset": "0",
-    "limit": "100",
-}
-QUOTE_PARAMS: dict[str, str] = {
-    "provider": "futunn",
-    "variant": "futunn",
-    "asset_type": "stock",
-    "instrument": "US-NASDAQ-AAPL",
-}
-STREAM_PARAMS: dict[str, str] = {
-    "provider": "tiingo",
-    "variant": "tiingo",
-    "asset_type": "forex",
-    "instrument": "GLOBAL-OTC-EURUSD",
-}
+# 样本与假 TapeHub 请求都由 gateway 的 public_v1/api.json 派生。
+BARS_PARAMS = public_query("bars") | {"variant": "ths"}
+QUOTE_PARAMS = public_query("quote") | {"variant": "futunn"}
+STREAM_PARAMS = public_query("stream") | {"variant": "tiingo"}
 
 
 def sample(name: str) -> Any:
-    path = SAMPLES / f"{name}.json"
-    assert path.is_file(), f"缺少公共 API 响应样本：{path}"
-    return json.loads(path.read_text(encoding="utf-8"))
+    return public_sample(name)
 
 
 def json_type(value: Any) -> str:
@@ -114,17 +92,18 @@ def test_strict_models_accept_real_responses() -> None:
     QuoteResponse.model_validate(sample("quote"))
     ErrorEnvelope.model_validate(sample("error"))
     parsed = BarsResponse.model_validate(sample("bars"))
+    params = public_query("bars")
     request = BarsRequest(
-        provider="ths",
-        asset_type="stock",
-        instrument="CN-SSE-600000",
-        interval="P1D",
-        start=at("2026-01-01T00:00:00+08:00"),
-        end=at("2026-01-31T00:00:00+08:00"),
+        provider=params["provider"],
+        asset_type=params["asset_type"],
+        instrument=params["instrument"],
+        interval=params["interval"],
+        start=at(params["start"]),
+        end=at(params["end"]),
         adjust="qfq",
         variant="ths",
-        limit=100,
-        offset=0,
+        limit=int(params["limit"]),
+        offset=int(params["offset"]),
     )
     assert bars_violations(parsed, request) == []
 

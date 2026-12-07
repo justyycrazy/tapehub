@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "tapehub_probes"
 CONTRACT_TESTS = ROOT / "tests" / "contract"
-FILE_CONTRACTS = ("gateway/docs", "gateway/configs", "gateway/contracts/public_v1")
+FILE_CONTRACTS = ("gateway/configs", "gateway/contracts/public_v1")
 BANNED_IMPORT_PREFIXES = ("tapehub_adapter_", "gateway")
 ADAPTERS = "adapters"
 SCOPES = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
@@ -78,6 +78,6 @@ def test_contract_tests_reach_gateway_only_through_file_contracts() -> None:
         for chain in re.findall(r'ROOT\.parent((?:\s*/\s*"[^"]*")+)', text):
             referenced.append("/".join(re.findall(r'"([^"]*)"', chain)))
     assert offenders == [], offenders
-    assert referenced, "契约测试应当读取 gateway 的文档、配置与公共契约制品"
+    assert referenced, "契约测试应当读取 gateway 的配置与公共契约制品"
     unknown = [item for item in referenced if not item.startswith(FILE_CONTRACTS)]
     assert unknown == [], unknown

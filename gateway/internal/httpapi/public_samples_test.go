@@ -6,16 +6,18 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/justyycrazy/tapehub/gateway/internal/config"
 	"github.com/justyycrazy/tapehub/gateway/internal/golden"
+	"github.com/justyycrazy/tapehub/gateway/internal/publiccontract"
 )
 
-// 公共 API 的真实响应样本：端到端环境按 api.md 的请求行发请求，易变字段归一后写入 public_v1 夹具，
-// 供 api.md 的示例形状校验与 probes 的严格模型对照。
+// 公共 API 的真实响应样本：端到端环境按 public_v1/api.json 发请求，易变字段归一后写入夹具，
+// 供文档生成器与 probes 的严格模型对照。
 
 const sampleTimestamp = "2026-01-01T00:00:00+08:00"
 
@@ -46,24 +48,35 @@ func stabilize(value any, keys map[string]string) any {
 	return value
 }
 
-func (e *testEnvironment) requestJSON(t *testing.T, path string, params url.Values) (int, any) {
+func publicRequest(t *testing.T, contract publiccontract.Contract, name string) publiccontract.Request {
 	t.Helper()
-	status, content, _ := e.request(t, path, params)
+	request, ok := contract.Request(name)
+	if !ok {
+		t.Fatalf("public contract 缺少请求 %q", name)
+	}
+	return request
+}
+
+func (e *testEnvironment) requestJSON(t *testing.T, request publiccontract.Request) (int, any) {
+	t.Helper()
+	status, content, _ := e.request(t, request.Path, request.Values())
 	var payload any
 	if err := json.Unmarshal(content, &payload); err != nil {
-		t.Fatalf("%s: response is not JSON %q: %v", path, content, err)
+		t.Fatalf("%s: response is not JSON %q: %v", request.Name, content, err)
 	}
 	return status, payload
 }
 
 // streamFrames 读取流的前 count 帧，解析为 {event, data}。
-func (e *testEnvironment) streamFrames(t *testing.T, params url.Values, count int) []map[string]any {
+func (e *testEnvironment) streamFrames(t *testing.T, contractRequest publiccontract.Request, count int) []map[string]any {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, e.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, e.server.URL+contractRequest.RequestURI(), nil)
 	request.Header.Set("X-Api-Key", "client-key")
-	request.Header.Set("Accept", "text/event-stream")
+	for name, value := range contractRequest.Headers {
+		request.Header.Set(name, value)
+	}
 	response, err := e.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -105,54 +118,122 @@ func parseSSEFrame(t *testing.T, frame string) map[string]any {
 }
 
 func TestPublicResponseSamplesGolden(t *testing.T) {
+	contract, err := publiccontract.LoadDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings, err := config.LoadFromLookup(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatal(err)
+	}
 	environment := newTestEnvironment(t)
+	covered := map[string]bool{}
+	check := func(request publiccontract.Request, value any) {
+		t.Helper()
+		if request.Sample == "" {
+			t.Fatalf("请求 %q 未声明响应样本", request.Name)
+		}
+		covered[request.Sample] = true
+		golden.CheckPublic(t, request.Sample, value)
+	}
 
-	status, health := environment.requestJSON(t, "/health", nil)
+	request := publicRequest(t, contract, "health")
+	status, health := environment.requestJSON(t, request)
 	if status != http.StatusOK {
 		t.Fatalf("health status = %d", status)
 	}
-	golden.CheckPublic(t, "health", stabilize(health, map[string]string{"timestamp": sampleTimestamp}))
+	check(request, stabilize(health, map[string]string{"timestamp": sampleTimestamp, "version": settings.Version}))
 
-	status, capabilities := environment.requestJSON(t, "/v1/capabilities", nil)
+	request = publicRequest(t, contract, "capabilities")
+	status, capabilities := environment.requestJSON(t, request)
 	if status != http.StatusOK {
 		t.Fatalf("capabilities status = %d", status)
 	}
-	golden.CheckPublic(t, "capabilities", stabilize(capabilities, sampleVolatile))
+	check(request, stabilize(capabilities, sampleVolatile))
 
-	// 请求与 api.md 的示例请求行一致。
-	status, bars := environment.requestJSON(t, "/v1/market/bars", url.Values{
-		"provider": {"ths"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600000"},
-		"interval": {"P1D"}, "start": {"2026-01-01T00:00:00+08:00"}, "end": {"2026-01-31T00:00:00+08:00"},
-		"offset": {"0"}, "limit": {"100"},
-	})
+	request = publicRequest(t, contract, "bars")
+	status, bars := environment.requestJSON(t, request)
 	if status != http.StatusOK {
 		t.Fatalf("bars status = %d", status)
 	}
-	golden.CheckPublic(t, "bars", stabilize(bars, sampleVolatile))
+	check(request, stabilize(bars, sampleVolatile))
 
-	status, quote := environment.requestJSON(t, "/v1/market/quotes", url.Values{
-		"provider": {"futunn"}, "asset_type": {"stock"}, "instrument": {"US-NASDAQ-AAPL"},
-	})
+	request = publicRequest(t, contract, "quote")
+	status, quote := environment.requestJSON(t, request)
 	if status != http.StatusOK {
 		t.Fatalf("quote status = %d", status)
 	}
-	golden.CheckPublic(t, "quote", stabilize(quote, sampleVolatile))
+	check(request, stabilize(quote, sampleVolatile))
 
 	// REST Provider 不支持流：受理阶段的 422 错误包络。
-	status, rejection := environment.requestJSON(t, "/v1/market/quotes/stream", url.Values{
-		"provider": {"futunn"}, "asset_type": {"stock"}, "instrument": {"US-NASDAQ-AAPL"},
-	})
+	request = publicRequest(t, contract, "stream_rejection")
+	status, rejection := environment.requestJSON(t, request)
 	if status != http.StatusUnprocessableEntity {
 		t.Fatalf("stream rejection status = %d", status)
 	}
-	golden.CheckPublic(t, "error", stabilize(rejection, sampleVolatile))
+	check(request, stabilize(rejection, sampleVolatile))
 
-	golden.CheckPublic(t, "stream", environment.streamFrames(t, url.Values{
-		"provider": {"tiingo"}, "asset_type": {"forex"}, "instrument": {"GLOBAL-OTC-EURUSD"},
-	}, 3))
+	request = publicRequest(t, contract, "stream")
+	check(request, environment.streamFrames(t, request, 3))
 
 	// 确定性订阅失败：首帧即带 reason 的 stream_closed 终态。
-	golden.CheckPublic(t, "stream_closed", environment.streamFrames(t, url.Values{
-		"provider": {"tqsdk"}, "asset_type": {"contract"}, "instrument": {"CN-DCE-M2705"},
-	}, 1))
+	request = publicRequest(t, contract, "stream_closed")
+	check(request, environment.streamFrames(t, request, 1))
+
+	for _, request := range contract.Requests {
+		if request.Sample != "" && !covered[request.Sample] {
+			t.Errorf("公共契约样本 %q 没有由真实请求生成", request.Sample)
+		}
+	}
+}
+
+func TestPublicStreamEventsMatchSamples(t *testing.T) {
+	contract, err := publiccontract.LoadDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared := map[string][]string{}
+	events := []string{}
+	for _, definition := range contract.StreamEvents {
+		events = append(events, definition.Event)
+		declared[definition.Event] = definition.Fields
+	}
+	seen := map[string]map[string]bool{}
+	for _, name := range []string{"stream", "stream_closed"} {
+		var frames []struct {
+			Event string         `json:"event"`
+			Data  map[string]any `json:"data"`
+		}
+		if err := json.Unmarshal(golden.RawPublic(t, name), &frames); err != nil {
+			t.Fatal(err)
+		}
+		if len(frames) == 0 {
+			t.Fatalf("样本 %s 没有帧", name)
+		}
+		for index, frame := range frames {
+			if !slices.Contains(events, frame.Event) {
+				t.Errorf("样本 %s[%d] 的事件 %q 不在公共契约中", name, index, frame.Event)
+				continue
+			}
+			if seen[frame.Event] == nil {
+				seen[frame.Event] = map[string]bool{}
+			}
+			for key := range frame.Data {
+				seen[frame.Event][key] = true
+				if !slices.Contains(declared[frame.Event], key) {
+					t.Errorf("样本 %s[%d] 的 %s 帧多出字段 %q", name, index, frame.Event, key)
+				}
+			}
+		}
+	}
+	for event, fields := range declared {
+		if len(seen[event]) == 0 {
+			t.Errorf("公共契约声明了 %s 帧，但流样本里没有", event)
+		}
+		for _, key := range fields {
+			if !seen[event][key] {
+				t.Errorf("公共契约的 %s 帧声明了字段 %q，但流样本里从未出现", event, key)
+			}
+		}
+	}
 }

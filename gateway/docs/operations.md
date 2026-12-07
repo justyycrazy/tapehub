@@ -1,6 +1,6 @@
 # 运维与配置
 
-本文是 TapeHub 运行配置的唯一出处。API 语义见 [api.md](api.md)，Provider 细节见 [providers/](providers/)。
+本文是 TapeHub 运行配置的可读说明与入口。凭据、环境变量默认值和内置回退链的 `BEGIN/END GENERATED` 区块由 `tools/docgen` 从实现与内嵌配置生成，其余内容为手写运维说明。API 语义见 [api.md](api.md)，Provider 细节见 [providers/](providers/)。
 
 ## 运行方式
 
@@ -35,15 +35,17 @@ go build -o tapehub ./cmd/tapehub
 
 七家直连 Provider 的凭据全部非空（去除首尾空白）才启用：
 
+<!-- BEGIN GENERATED: provider-credentials -->
 | Provider | 必需变量 |
 | --- | --- |
-| ths | `TAPEHUB_THS_API_KEY` |
-| futunn | `TAPEHUB_FUTUNN_APP_KEY`、`TAPEHUB_FUTUNN_PRIVATE_KEY_PATH` |
-| tiingo | `TAPEHUB_TIINGO_API_KEY` |
 | alphafeed | `TAPEHUB_ALPHAFEED_API_KEY` |
+| futunn | `TAPEHUB_FUTUNN_APP_KEY`、`TAPEHUB_FUTUNN_PRIVATE_KEY_PATH` |
+| ths | `TAPEHUB_THS_API_KEY` |
 | tickflow | `TAPEHUB_TICKFLOW_API_KEY` |
+| tiingo | `TAPEHUB_TIINGO_API_KEY` |
 | tushare | `TAPEHUB_TUSHARE_TOKEN` |
 | twelvedata | `TAPEHUB_TWELVEDATA_API_KEY` |
+<!-- END GENERATED: provider-credentials -->
 
 凭据缺失不阻止启动：能力目录保留 `enabled=false`，auto 路由跳过，显式请求返回 `PROVIDER_DISABLED` 并列出缺失变量。上述 Provider 凭据统一由 `internal/config` 的 `credentialDefinitions` 描述，环境变量加载、缺失检查和日志脱敏值收集共用该表；私钥路径是必需配置但不作为秘密值收集。
 
@@ -69,33 +71,35 @@ Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、P
 
 ## 环境变量
 
+<!-- BEGIN GENERATED: environment-defaults -->
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `TAPEHUB_HTTP_ADDR` | `127.0.0.1:8000` | HTTP 监听地址；镜像内默认 `:8000` |
-| `TAPEHUB_VERSION` | `0.2.0` | `/health` 服务版本 |
-| `TAPEHUB_API_VERSION` | `v1` | `/health` API 版本 |
-| `TAPEHUB_CATALOG_VERSION` | `1` | 能力目录版本 |
-| `TAPEHUB_DEPLOYMENT_MODE` | `single` | 仅接受 `single` |
-| `TAPEHUB_MAX_LIMIT` | `5000` | 统一分页最大 limit |
-| `TAPEHUB_API_KEYS` | `[]` | JSON 字符串数组；非空启用 `X-Api-Key`，拒绝 null、空白及重复元素 |
-| `TAPEHUB_CLIENT_RATE_LIMIT_PER_MINUTE` | `0` | 每身份固定 60 秒窗口上限，0 关闭 |
-| `TAPEHUB_PROVIDER_ENABLED_OVERRIDES` | `{}` | Provider 启用覆盖 JSON 对象；拒绝 null |
-| `TAPEHUB_UPSTREAM_CONCURRENCY_LIMIT` | `40` | 网关侧在飞上游调用全局上限，满时快速返回 429 `CONCURRENCY_LIMIT` 不排队 |
-| `TAPEHUB_PROVIDER_CONCURRENCY_LIMITS` | `{}` | 按 Provider 分组上限 JSON 对象；拒绝 null；非空时全局上限失效，未列出的 Provider 默认 4 |
-| `TAPEHUB_ROUTING_CONFIG_PATH` | 空 | 外部路由 YAML 路径，整体替换内置路由 |
-| `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` | `30` | bars/quotes 应用层总超时，同时是直连 Provider HTTP 客户端与远程 REST 的单请求超时、内部 SSE 首次建连/响应头上限；Baostock 宽分钟窗口可调到 120，并同步调大 baostock adapter 的 `TAPEHUB_BAOSTOCK_CALL_TIMEOUT_SECONDS` |
-| `TAPEHUB_ADAPTER_REGISTRATION_TOKEN` | 空 | adapter 注册共享令牌；空时禁止注册 |
 | `TAPEHUB_ADAPTER_HEARTBEAT_INTERVAL_SECONDS` | `5` | 注册响应下发的心跳间隔 |
 | `TAPEHUB_ADAPTER_LEASE_SECONDS` | `15` | 心跳租约时长，必须大于心跳间隔 |
-| `TAPEHUB_TIINGO_SUBSCRIPTION_LIMIT` | `8` | forex/crypto 各自并发 symbol 软上限 |
-| `TAPEHUB_TIINGO_FIRST_SNAPSHOT_TIMEOUT` | `5` | Tiingo 冷订阅首包秒数 |
-| `TAPEHUB_TWELVEDATA_SUBSCRIPTION_LIMIT` | `8` | forex/crypto WS 活跃订阅 symbol 软上限 |
-| `TAPEHUB_TWELVEDATA_FIRST_SNAPSHOT_TIMEOUT` | `5` | Twelve Data 冷订阅首包秒数 |
+| `TAPEHUB_ADAPTER_REGISTRATION_TOKEN` | 空 | adapter 注册共享令牌；空时禁止注册 |
+| `TAPEHUB_API_KEYS` | `[]` | JSON 字符串数组；非空启用 `X-Api-Key`，拒绝 null、空白及重复元素 |
+| `TAPEHUB_API_VERSION` | `v1` | `/health` API 版本 |
+| `TAPEHUB_CATALOG_VERSION` | `1` | 能力目录版本 |
+| `TAPEHUB_CLIENT_RATE_LIMIT_PER_MINUTE` | `0` | 每身份固定 60 秒窗口上限，0 关闭 |
+| `TAPEHUB_DEPLOYMENT_MODE` | `single` | 仅接受 `single` |
+| `TAPEHUB_HTTP_ADDR` | `127.0.0.1:8000` | HTTP 监听地址；镜像内默认 `:8000` |
+| `TAPEHUB_MAX_LIMIT` | `5000` | 统一分页最大 limit |
+| `TAPEHUB_PROVIDER_CONCURRENCY_LIMITS` | `{}` | 按 Provider 分组上限 JSON 对象；拒绝 null；非空时全局上限失效，未列出的 Provider 默认 4 |
+| `TAPEHUB_PROVIDER_ENABLED_OVERRIDES` | `{}` | Provider 启用覆盖 JSON 对象；拒绝 null |
+| `TAPEHUB_ROUTING_CONFIG_PATH` | 空 | 外部路由 YAML 路径，整体替换内置路由 |
+| `TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS` | `30` | `StreamService` 统一约束 Tiingo/Twelve Data/TqSdk 公共冷流首个 `subscribed`，超时以 `stream_closed/quote_not_ready` 结束；心跳不延期，不影响已建立流的 idle 规则 |
+| `TAPEHUB_STREAM_HEARTBEAT_SECONDS` | `15` | SSE 心跳间隔 |
+| `TAPEHUB_STREAM_IDLE_TIMEOUT_SECONDS` | `300` | 无行情事件后的本地退订时间 |
 | `TAPEHUB_STREAM_MAX_CLIENTS` | `8` | SSE 并发客户端上限 |
 | `TAPEHUB_STREAM_QUEUE_SIZE` | `64` | 每客户端 quote 缓冲长度 |
-| `TAPEHUB_STREAM_HEARTBEAT_SECONDS` | `15` | SSE 心跳间隔 |
-| `TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS` | `30` | `StreamService` 统一约束 Tiingo/Twelve Data/TqSdk 公共冷流首个 `subscribed`，超时以 `stream_closed/quote_not_ready` 结束；心跳不延期，不影响已建立流的 idle 规则 |
-| `TAPEHUB_STREAM_IDLE_TIMEOUT_SECONDS` | `300` | 无行情事件后的本地退订时间 |
+| `TAPEHUB_TIINGO_FIRST_SNAPSHOT_TIMEOUT` | `5` | Tiingo 冷订阅首包秒数 |
+| `TAPEHUB_TIINGO_SUBSCRIPTION_LIMIT` | `8` | forex/crypto 各自并发 symbol 软上限 |
+| `TAPEHUB_TWELVEDATA_FIRST_SNAPSHOT_TIMEOUT` | `5` | Twelve Data 冷订阅首包秒数 |
+| `TAPEHUB_TWELVEDATA_SUBSCRIPTION_LIMIT` | `8` | forex/crypto WS 活跃订阅 symbol 软上限 |
+| `TAPEHUB_UPSTREAM_CONCURRENCY_LIMIT` | `40` | 网关侧在飞上游调用全局上限，满时快速返回 429 `CONCURRENCY_LIMIT` 不排队 |
+| `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` | `30` | bars/quotes 应用层总超时，同时是直连 Provider HTTP 客户端与远程 REST 的单请求超时、内部 SSE 首次建连/响应头上限；Baostock 宽分钟窗口可调到 120，并同步调大 baostock adapter 的 `TAPEHUB_BAOSTOCK_CALL_TIMEOUT_SECONDS` |
+| `TAPEHUB_VERSION` | `0.2.0` | `/health` 服务版本 |
+<!-- END GENERATED: environment-defaults -->
 
 所有秒数配置必须是有限正数，并能转换为正的 `time.Duration`；NaN、Inf、下溢为 0 或超出 Duration 范围均会在启动时拒绝。
 
@@ -111,7 +115,7 @@ Registry 调用每个 adapter 的 `ValidateOperation` 核对完整 operation 及
 
 HTTP variant 白名单由 Registry 从 default variant、按资产覆盖、capability 和 operation 汇总，不单独维护。Provider 的上游周期、复权、交易所和 Symbol 映射仍封装在各自适配器中，由离线请求构造测试覆盖，不并入公共 Domain。HTTP 路由由 `routeDefinitions` 统一驱动注册、405 方法检查和内部 adapter 路由识别。
 
-`internal/config/deployment_test.go` 持续核对 Go 默认配置、Compose 注入及默认值、`.env.example` 和本文档，凭据与默认值必须同时通过这些检查。跨语言契约夹具及其更新流程见 [AGENTS.md](../../AGENTS.md)。Probes 的目录夹具由 `test_manifest_fixture.py` 从 `gateway/configs/providers` 的 manifest 生成并在 CI 逐条比较。
+`internal/config/deployment_test.go` 持续核对 Go 默认配置、Compose 注入及默认值与 `.env.example`；本文档的凭据、默认值和回退链区块由 `tools/docgen -check` 复核。跨语言契约夹具及其更新流程见 [AGENTS.md](../../AGENTS.md)。Probes 的目录夹具由 `test_manifest_fixture.py` 从 `gateway/configs/providers` 的 manifest 生成并在 CI 逐条比较。
 
 CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行测试与静态检查，`images` 从仓库根目录构建四个镜像。
 
@@ -123,8 +127,9 @@ CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` �
 
 ### 内置回退链
 
-下表由 `configs/routing.yaml` 派生，离线测试逐条复核；Provider 文档只链接本表。
+下表由 `tools/docgen` 从 `configs/routing.yaml` 生成并经 `-check` 复核；Provider 文档只链接本表，不重复维护回退链。
 
+<!-- BEGIN GENERATED: routing-defaults -->
 | data_type | market | asset_type | order |
 | --- | --- | --- | --- |
 | bars | CN | stock | baostock, ths, alphafeed, tickflow, tushare, futunn, akshare |
@@ -157,6 +162,7 @@ CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` �
 | quotes | US | etf | futunn, alphafeed, tickflow |
 | quotes | GLOBAL | forex | twelvedata, tiingo |
 | quotes | GLOBAL | crypto | twelvedata, tiingo |
+<!-- END GENERATED: routing-defaults -->
 
 ## 标的解析规则
 
@@ -190,6 +196,7 @@ go vet ./...
 go test ./...
 go test -race ./...
 go build ./cmd/tapehub
+go run ./tools/docgen -check
 ```
 
 所有测试使用 `httptest` 和本地 WS 服务，不访问真实上游，不读取真实 `.env`。race 需要 CGO 和 C 编译器；GitHub Actions 在 Ubuntu 上执行完整 race 门禁。

@@ -17,7 +17,7 @@ TapeHub 实现历史 K 线、实时快照、Tiingo/Twelve Data/TqSdk 实时快�
 | `adapters/` | AkShare、Baostock、TqSdk 的 Python 远程 adapter | Python 3.12、uv |
 | `probes/` | 独立的 Provider 数据探针工具，不属于服务运行时 | Python 3.12、uv |
 
-三个组件各自构建与测试：gateway 不依赖 Python 环境；`adapters/` 与 `probes/` 是两个互不相干的 uv workspace，虚拟环境、依赖锁与测试彼此隔离。组件之间只经内部 REST/SSE 协议和文件契约（`gateway/contracts/adapter_v1/`、`gateway/docs/api.md`、`gateway/configs/`）衔接，不 import 彼此的源码。
+三个组件各自构建与测试：gateway 不依赖 Python 环境；`adapters/` 与 `probes/` 是两个互不相干的 uv workspace，虚拟环境、依赖锁与测试彼此隔离。组件之间只经内部 REST/SSE 协议和文件契约（`gateway/contracts/adapter_v1/`、`gateway/contracts/public_v1/`、`gateway/configs/`）衔接，不 import 彼此的源码，也不从其他组件的 Markdown 文档提取测试契约。
 
 ## 文档
 

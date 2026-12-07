@@ -29,6 +29,7 @@ jobs:
           go run ./tools/contractgen -out contracts/adapter_v1 \
             -go-out internal/providers/remote/zz_generated_models.go \
             -python-out ../adapters/common/src/tapehub_adapter_common/zz_generated_models.py -check
+          go run ./tools/docgen -check
 
   adapters:
     runs-on: ubuntu-latest

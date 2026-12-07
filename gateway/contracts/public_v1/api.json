@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "requests": [
+    {
+      "name": "health",
+      "method": "GET",
+      "path": "/health",
+      "sample": "health"
+    },
+    {
+      "name": "capabilities",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "sample": "capabilities"
+    },
+    {
+      "name": "capabilities_filtered",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": [
+        {"name": "asset_type", "value": "stock"},
+        {"name": "interval", "value": "P1D"}
+      ]
+    },
+    {
+      "name": "provider_capabilities",
+      "method": "GET",
+      "path": "/v1/providers/ths/capabilities"
+    },
+    {
+      "name": "bars",
+      "method": "GET",
+      "path": "/v1/market/bars",
+      "query": [
+        {"name": "provider", "value": "ths"},
+        {"name": "asset_type", "value": "stock"},
+        {"name": "instrument", "value": "CN-SSE-600000"},
+        {"name": "interval", "value": "P1D"},
+        {"name": "start", "value": "2026-01-01T00:00:00+08:00"},
+        {"name": "end", "value": "2026-01-31T00:00:00+08:00"},
+        {"name": "offset", "value": "0"},
+        {"name": "limit", "value": "100"}
+      ],
+      "sample": "bars"
+    },
+    {
+      "name": "quote",
+      "method": "GET",
+      "path": "/v1/market/quotes",
+      "query": [
+        {"name": "provider", "value": "futunn"},
+        {"name": "asset_type", "value": "stock"},
+        {"name": "instrument", "value": "US-NASDAQ-AAPL"}
+      ],
+      "sample": "quote"
+    },
+    {
+      "name": "stream",
+      "method": "GET",
+      "path": "/v1/market/quotes/stream",
+      "query": [
+        {"name": "provider", "value": "tiingo"},
+        {"name": "asset_type", "value": "forex"},
+        {"name": "instrument", "value": "GLOBAL-OTC-EURUSD"}
+      ],
+      "headers": {"Accept": "text/event-stream"},
+      "sample": "stream"
+    },
+    {
+      "name": "stream_rejection",
+      "method": "GET",
+      "path": "/v1/market/quotes/stream",
+      "query": [
+        {"name": "provider", "value": "futunn"},
+        {"name": "asset_type", "value": "stock"},
+        {"name": "instrument", "value": "US-NASDAQ-AAPL"}
+      ],
+      "sample": "error"
+    },
+    {
+      "name": "stream_closed",
+      "method": "GET",
+      "path": "/v1/market/quotes/stream",
+      "query": [
+        {"name": "provider", "value": "tqsdk"},
+        {"name": "asset_type", "value": "contract"},
+        {"name": "instrument", "value": "CN-DCE-M2705"}
+      ],
+      "headers": {"Accept": "text/event-stream"},
+      "sample": "stream_closed"
+    },
+    {
+      "name": "resolve_index",
+      "method": "GET",
+      "path": "/v1/instruments/resolve",
+      "query": [
+        {"name": "q", "value": "000001"},
+        {"name": "asset_type", "value": "index"}
+      ]
+    },
+    {
+      "name": "resolve_us_exchange",
+      "method": "GET",
+      "path": "/v1/instruments/resolve",
+      "query": [
+        {"name": "q", "value": "AAPL"},
+        {"name": "exchange", "value": "NASDAQ"}
+      ]
+    },
+    {
+      "name": "resolve_continuous",
+      "method": "GET",
+      "path": "/v1/instruments/resolve",
+      "query": [{"name": "q", "value": "CU"}]
+    },
+    {
+      "name": "resolve_contract",
+      "method": "GET",
+      "path": "/v1/instruments/resolve",
+      "query": [{"name": "q", "value": "CU2701"}]
+    }
+  ],
+  "stream_events": [
+    {
+      "event": "status",
+      "fields": ["status", "instrument", "asset_type", "provider", "reason"]
+    },
+    {
+      "event": "quote",
+      "fields": ["instrument", "asset_type", "quote", "provider", "variant", "received_at"]
+    },
+    {
+      "event": "heartbeat",
+      "fields": ["type", "request_id", "ts"]
+    }
+  ]
+}

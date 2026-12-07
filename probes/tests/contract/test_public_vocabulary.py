@@ -2,17 +2,13 @@
 
 from __future__ import annotations
 
-import json
 import typing
-from pathlib import Path
 
+from support import public_vocabulary
 from tapehub_probes import schema
 from tapehub_probes.executor import StreamStatus
 
-ROOT = Path(__file__).resolve().parents[2]
-VOCABULARY = ROOT.parent / "gateway" / "contracts" / "public_v1" / "golden" / "vocabulary.json"
-assert VOCABULARY.is_file(), f"缺少公共 API 词表夹具：{VOCABULARY}"
-VOCAB: dict[str, typing.Any] = json.loads(VOCABULARY.read_text(encoding="utf-8"))
+VOCAB: dict[str, typing.Any] = public_vocabulary()
 
 # _INTERVAL_LIMITS 按捕获组下标存放，这里映射为夹具里的分量名。
 LIMIT_NAMES = {1: "day", 2: "week", 3: "month", 4: "second", 5: "minute", 6: "hour"}

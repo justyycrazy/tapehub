@@ -1,24 +1,28 @@
 # API 与数据约定
 
-本文是 TapeHub 对外 API 与跨 Provider 数据约定的唯一出处。契约枚举与取值范围只以表格列出，表格与代码块由离线测试对照实现校验。运行配置见 [operations.md](operations.md)，各上游映射见 [providers/](providers/)。
+本文是 TapeHub 对外 API 与跨 Provider 数据约定的可读发布形式。契约枚举与取值范围只以表格列出；`BEGIN/END GENERATED` 锚点内的请求、表格和示例由 `tools/docgen` 从 `contracts/public_v1` 与实现元数据生成，锚点外为手写语义说明。运行配置见 [operations.md](operations.md)，各上游映射见 [providers/](providers/)。
 
 ## 健康检查
 
+<!-- BEGIN GENERATED: health-request -->
 ```http
 GET /health
 ```
+<!-- END GENERATED: health-request -->
 
 返回 HTTP 200，不鉴权、不访问上游：
 
+<!-- BEGIN GENERATED: health-response -->
 ```json
 {
-  "status": "ok",
-  "service": "tapehub",
-  "version": "0.2.0",
   "api_version": "v1",
-  "timestamp": "2026-01-01T00:00:00+08:00"
+  "service": "tapehub",
+  "status": "ok",
+  "timestamp": "2026-01-01T00:00:00+08:00",
+  "version": "0.2.0"
 }
 ```
+<!-- END GENERATED: health-response -->
 
 ## 认证与限流
 
@@ -30,53 +34,70 @@ GET /health
 
 ## 能力目录
 
+<!-- BEGIN GENERATED: capabilities-requests -->
 ```http
 GET /v1/capabilities?asset_type=stock&interval=P1D
 GET /v1/providers/ths/capabilities
 ```
+<!-- END GENERATED: capabilities-requests -->
 
 只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。直连 Provider 缺凭据时 `enabled=false`，`runtime_status=unknown`。AkShare/Baostock/TqSdk 由 adapter 注册与心跳租约动态决定：未注册为 `enabled=false`、`runtime_status=unregistered`，租约有效为 `enabled=true`、`runtime_status=ready`，超时为 `enabled=false`、`runtime_status=expired`；override=true 不能绕过租约。远程 Provider 的 `runtime_status` 只表示注册与租约状态，不表示 SDK 或上游会话健康；TqSdk 退避、重建和 FATAL 期间仍可能显示 `ready`，实际请求错误与 `retry_after` 才是该阶段的可重试依据。quotes capability 的 `delivery` 同时声明公共交付形式：支持快照流的 Provider 包含 `rest` 与 `sse`，声明 `sse` 必须具有对应流实现。capability `fields` 仅包含标准输出字段，Provider 特有的 `extensions` 白名单独立维护。catalog v1 的 capability 可选声明 `exchanges: {MARKET: [...]}` 收窄指定市场的交易所范围；未声明时继承 `instrument_rules.yaml` 的公共命名空间，auto 与显式请求都在执行前应用该约束。远程 Provider 另有 `contract_status`：`verified` 表示注册 digest 与 Gateway manifest 一致，`unverified` 表示缺失 digest，`mismatch` 表示不一致；缺失或不匹配均不能执行。
 
 ## 历史 K 线
 
+<!-- BEGIN GENERATED: bars-request -->
 ```http
-GET /v1/market/bars?provider=ths&asset_type=stock&instrument=CN-SSE-600000&interval=P1D&start=2026-01-01T00:00:00+08:00&end=2026-01-31T00:00:00+08:00&offset=0&limit=100
+GET /v1/market/bars?provider=ths&asset_type=stock&instrument=CN-SSE-600000&interval=P1D&start=2026-01-01T00%3A00%3A00%2B08%3A00&end=2026-01-31T00%3A00%3A00%2B08%3A00&offset=0&limit=100
 ```
+<!-- END GENERATED: bars-request -->
 
 参数：`provider`（默认 auto）、`asset_type`/`instrument`/`interval`/`start`/`end` 必填，`adjust`/`variant` 可选，`offset` 默认 0，`limit` 默认 500。
 
+<!-- BEGIN GENERATED: bars-response -->
 ```json
 {
   "data": {
-    "instrument": "CN-SSE-600000",
     "asset_type": "stock",
-    "interval": "P1D",
-    "bars": [{
-      "timestamp": "2026-01-05T00:00:00+08:00",
-      "open": 10.0, "high": 10.1, "low": 9.9, "close": 10.05,
-      "volume": 1000000.0, "amount": 10050000.0,
-      "extensions": null
-    }]
+    "bars": [
+      {
+        "amount": 1050,
+        "close": 10.5,
+        "extensions": null,
+        "high": 11,
+        "low": 9,
+        "open": 10,
+        "timestamp": "2026-01-01T00:00:00+08:00",
+        "volume": 100
+      }
+    ],
+    "instrument": "CN-SSE-600000",
+    "interval": "P1D"
   },
   "meta": {
-    "request_id": "req_...",
+    "count": 1,
+    "limit": 100,
+    "offset": 0,
+    "partial": false,
     "provider": "ths",
-    "variant": "ths",
-    "source_time": null,
     "received_at": "2026-01-01T00:00:00+08:00",
-    "offset": 0, "limit": 100, "count": 1, "partial": false
+    "request_id": "req_sample",
+    "source_time": null,
+    "variant": "ths"
   },
   "warnings": []
 }
 ```
+<!-- END GENERATED: bars-response -->
 
 结果按 timestamp 升序后切片；`partial=true` 表示已识别或达到上游上限的疑似截断，同时返回 warning。不返回 total。
 
 ## 实时快照
 
+<!-- BEGIN GENERATED: quote-request -->
 ```http
 GET /v1/market/quotes?provider=futunn&asset_type=stock&instrument=US-NASDAQ-AAPL
 ```
+<!-- END GENERATED: quote-request -->
 
 参数只有 `provider`、`asset_type`、`instrument`、`variant`。快照无 interval、adjust、时间范围或分页。THS/Futu/AlphaFeed/TickFlow 是无状态 REST 单次调用；Tushare/AkShare/Baostock 未声明快照能力；Tiingo 与 Twelve Data 使用 WS 订阅缓存，TqSdk shared 模式由 Python adapter 使用共享订阅 Runtime，三者的快照均与 SSE 流同源。冷订阅首包超时均返回 408 `QUOTE_NOT_READY`；TqSdk `per_request` 回滚模式不支持流。
 
@@ -84,21 +105,26 @@ GET /v1/market/quotes?provider=futunn&asset_type=stock&instrument=US-NASDAQ-AAPL
 
 ## 实时快照流（SSE）
 
+<!-- BEGIN GENERATED: stream-request -->
 ```http
 GET /v1/market/quotes/stream?provider=tiingo&asset_type=forex&instrument=GLOBAL-OTC-EURUSD
 Accept: text/event-stream
 ```
+<!-- END GENERATED: stream-request -->
 
 Tiingo 与 Twelve Data 支持 GLOBAL forex/crypto；TqSdk shared 模式支持 CN contract/continuous/weighted-index/stock/index/etf 及三类期权。其余 Provider 返回 422 `UNSUPPORTED_CAPABILITY`。`provider=auto` 时 GLOBAL forex/crypto 按回退链命中 Twelve Data，Tiingo 需显式指定；TqSdk 居首的 CN 期货、主连、加权指数和三类期权可直接命中 TqSdk。CN stock/index/etf 可显式指定 TqSdk，auto 路由不因流能力重排。参数与快照一致。每帧为 `event:` + `data:` JSON + 空行：
 
+<!-- BEGIN GENERATED: stream-events -->
 | event | data | 语义 |
 | --- | --- | --- |
 | status | `{status,instrument,asset_type,provider,reason}` | 状态通知，取值见下方状态表 |
 | quote | `{instrument,asset_type,quote,provider,variant,received_at}` | 与快照同构 |
 | heartbeat | `{type,request_id,ts}` | 空闲保活，含冷订阅等待期 |
+<!-- END GENERATED: stream-events -->
 
 status 帧的取值：
 
+<!-- BEGIN GENERATED: stream-statuses -->
 | status | 是否终态 | 含义 |
 | --- | --- | --- |
 | `subscribed` | 否 | 首个业务事件及恢复确认 |
@@ -106,9 +132,11 @@ status 帧的取值：
 | `recycling` | 否 | TqSdk 代际重建 |
 | `idle_unsubscribed` | 是 | 空闲退订 |
 | `stream_closed` | 是 | 可含 reason |
+<!-- END GENERATED: stream-statuses -->
 
 `stream_closed` 携带的 reason：
 
+<!-- BEGIN GENERATED: stream-close-reasons -->
 | reason | 含义 |
 | --- | --- |
 | `provider_disabled` | Provider 被禁用 |
@@ -117,6 +145,7 @@ status 帧的取值：
 | `server_shutdown` | 服务停机 |
 | `quote_not_ready` | 冷流首个 `subscribed` 超时 |
 | `upstream_error` | 上游错误 |
+<!-- END GENERATED: stream-close-reasons -->
 
 `stream_closed` 是最后一个业务帧，reason 见下方原因表。客户端收到 `stream_closed` 或 `idle_unsubscribed` 后应按终结处理，不应把过渡态 `upstream_disconnected` 当成 Provider 已禁用或订阅已失败；正常响应体 EOF 仍用于确认连接结束。
 
@@ -126,12 +155,14 @@ TqSdk 还有 adapter ↔ gateway 内部 SSE 跳：TqApi 代际重建通过 `recy
 
 ## 标的解析
 
+<!-- BEGIN GENERATED: resolve-requests -->
 ```http
 GET /v1/instruments/resolve?q=000001&asset_type=index
 GET /v1/instruments/resolve?q=AAPL&exchange=NASDAQ
 GET /v1/instruments/resolve?q=CU
 GET /v1/instruments/resolve?q=CU2701
 ```
+<!-- END GENERATED: resolve-requests -->
 
 `q` 必填，`asset_type`/`exchange` 可选。响应恒为 200（含空候选），多候选时 `ambiguous=true`。规则：
 
@@ -160,38 +191,44 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 
 公共接口可用的 market/exchange 以 `standard_instruments` 为准，见下表。CN 的 CSI 与 US 的 AMEX/OTC/IEX 不声明任何合法资产组合，三段结构可解析也会被统一验证拒绝。Provider 接入范围可以是更窄子集，由其能力/映射白名单拒绝。
 
+<!-- BEGIN GENERATED: instrument-markets -->
 | market | exchanges |
 | --- | --- |
-| CN | SSE、SZSE、BSE、SHFE、DCE、CZCE、INE、GFEX、CFFEX |
+| CN | BSE、CFFEX、CZCE、DCE、GFEX、INE、SHFE、SSE、SZSE |
+| GLOBAL | CRYPTO、OTC |
 | HK | HKEX |
-| US | NYSE、NASDAQ、CBOE |
-| GLOBAL | OTC、CRYPTO |
+| US | CBOE、NASDAQ、NYSE |
+<!-- END GENERATED: instrument-markets -->
 
 三类期权的交易所范围见下表。结构期权 symbol 为 `{品种}{YYMM}{C/P}{行权价}`，如 `CU2701C102000`；带连字符的写法与 CZCE 三位月码不合法。`contract` × CZCE 必须四位年月，如 `CN-CZCE-MA2701`，由 THS 适配器还原上游三位月码。
 
+<!-- BEGIN GENERATED: instrument-options -->
 | asset_type | exchanges |
 | --- | --- |
-| `commodity-option` | SHFE、INE、DCE、CZCE、GFEX |
-| `index-option` | CFFEX |
+| `commodity-option` | CZCE、DCE、GFEX、INE、SHFE |
 | `etf-option` | SSE、SZSE |
+| `index-option` | CFFEX |
+<!-- END GENERATED: instrument-options -->
 
 ### asset_type
 
 必填，不根据代码推断。合法值见下表；合法标准类型不等于任一 Provider 都支持。
 
+<!-- BEGIN GENERATED: asset-types -->
 | asset_type | 含义 |
 | --- | --- |
-| `stock` | 股票 |
-| `index` | 指数 |
-| `etf` | ETF |
-| `contract` | 期货合约 |
-| `continuous` | 主连 |
-| `weighted-index` | 加权指数 |
 | `commodity-option` | 商品期权 |
-| `index-option` | 股指期权 |
+| `continuous` | 主连 |
+| `contract` | 期货合约 |
+| `crypto` | 加密货币 |
+| `etf` | ETF |
 | `etf-option` | ETF 期权 |
 | `forex` | 外汇 |
-| `crypto` | 加密货币 |
+| `index` | 指数 |
+| `index-option` | 股指期权 |
+| `stock` | 股票 |
+| `weighted-index` | 加权指数 |
+<!-- END GENERATED: asset-types -->
 
 ### variant
 
@@ -201,16 +238,19 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 
 合法值见下表。缺省时 stock/ETF 为 `qfq`，其他资产为 `none`。实际支持子集以能力目录为准，例如 THS ETF 只有 qfq，Tiingo 只有 none。
 
+<!-- BEGIN GENERATED: adjustments -->
 | adjust | 含义 |
 | --- | --- |
+| `hfq` | 后复权 |
 | `none` | 不复权 |
 | `qfq` | 前复权 |
-| `hfq` | 后复权 |
+<!-- END GENERATED: adjustments -->
 
 ### interval
 
 使用单分量 ISO 8601 Duration，示例与各分量上限见下方两张表。`PT1M` 与 `P1M` 不同，`PT1H` 与 `PT60M` 是不同代码；不支持组合周期、P1Y 或超过月线的声明。各 Provider 只接受自身 manifest 声明的子集。
 
+<!-- BEGIN GENERATED: interval-examples -->
 | interval | 周期 |
 | --- | --- |
 | `PT1S` | 秒 |
@@ -219,15 +259,18 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 | `P1D` | 日 |
 | `P1W` | 周 |
 | `P1M` | 月 |
+<!-- END GENERATED: interval-examples -->
 
+<!-- BEGIN GENERATED: interval-limits -->
 | 分量 | 写法 | 上限 |
 | --- | --- | --- |
-| 秒 | `PT{n}S` | 60 |
-| 分钟 | `PT{n}M` | 60 |
-| 小时 | `PT{n}H` | 24 |
 | 日 | `P{n}D` | 31 |
-| 周 | `P{n}W` | 4 |
+| 小时 | `PT{n}H` | 24 |
+| 分钟 | `PT{n}M` | 60 |
 | 月 | `P{n}M` | 1 |
+| 秒 | `PT{n}S` | 60 |
+| 周 | `P{n}W` | 4 |
+<!-- END GENERATED: interval-limits -->
 
 ### 时间、时区与分页
 
@@ -244,35 +287,41 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 
 ## 错误处理
 
+<!-- BEGIN GENERATED: error-response -->
 ```json
 {
   "error": {
     "code": "UNSUPPORTED_CAPABILITY",
-    "message": "Requested capability is not supported by the provider.",
-    "request_id": "req_...",
-    "details": {}
+    "details": {
+      "provider": "futunn"
+    },
+    "message": "Provider does not declare quote streaming.",
+    "request_id": "req_sample"
   }
 }
 ```
+<!-- END GENERATED: error-response -->
 
+<!-- BEGIN GENERATED: error-codes -->
 | 错误码 | HTTP | 含义 |
 | --- | --- | --- |
-| INVALID_REQUEST | 422 | 参数或标准代码校验失败 |
-| UNAUTHORIZED | 401 | 入站 API Key 缺失/错误 |
-| PROVIDER_NOT_FOUND | 404 | Provider 不存在 |
-| PROVIDER_DISABLED | 409 | Provider 被禁用、凭据不完整，或远程 adapter 未注册/租约过期（后两者 `details.reason` 为 `adapter_not_registered` 或 `adapter_heartbeat_expired`） |
-| PROVIDER_NOT_IMPLEMENTED | 501 | 显式启用后运行前提仍缺失，如私钥不可读 |
-| UNSUPPORTED_CAPABILITY | 422 | 能力/operation/流不支持 |
-| NO_PROVIDER_AVAILABLE | 409 | auto 无可用候选 |
-| UPSTREAM_TIMEOUT | 504 | 上游整体超时 |
-| UPSTREAM_RATE_LIMITED | 429 | 上游限频 |
-| UPSTREAM_ERROR | 502 | 上游其他错误或契约违背 |
-| QUOTE_NOT_READY | 408 | Tiingo/Twelve Data/TqSdk 冷订阅首包未就绪 |
-| CONCURRENCY_LIMIT | 429 | 网关侧在飞上游调用达到上限（可按 Provider 分组），或 Python adapter/TqSdk Runtime 侧在飞请求达到上限 |
-| STREAM_LIMIT_REACHED | 429 | SSE 客户端达到上限 |
 | CLIENT_RATE_LIMITED | 429 | 入站固定窗口限流 |
-| UPSTREAM_SUBSCRIPTION_LIMIT | 429 | Tiingo/Twelve Data 并发订阅 symbol 达到软上限 |
-| NOT_FOUND | 404 | 未知路径 |
+| CONCURRENCY_LIMIT | 429 | 网关侧在飞上游调用达到上限（可按 Provider 分组），或 Python adapter/TqSdk Runtime 侧在飞请求达到上限 |
+| INVALID_REQUEST | 422 | 参数或标准代码校验失败 |
 | METHOD_NOT_ALLOWED | 405 | 已知路径但方法不匹配，响应携带 `Allow: GET` |
+| NOT_FOUND | 404 | 未知路径 |
+| NO_PROVIDER_AVAILABLE | 409 | auto 无可用候选 |
+| PROVIDER_DISABLED | 409 | Provider 被禁用、凭据不完整，或远程 adapter 未注册/租约过期（后两者 `details.reason` 为 `adapter_not_registered` 或 `adapter_heartbeat_expired`） |
+| PROVIDER_NOT_FOUND | 404 | Provider 不存在 |
+| PROVIDER_NOT_IMPLEMENTED | 501 | 显式启用后运行前提仍缺失，如私钥不可读 |
+| QUOTE_NOT_READY | 408 | Tiingo/Twelve Data/TqSdk 冷订阅首包未就绪 |
+| STREAM_LIMIT_REACHED | 429 | SSE 客户端达到上限 |
+| UNAUTHORIZED | 401 | 入站 API Key 缺失/错误 |
+| UNSUPPORTED_CAPABILITY | 422 | 能力/operation/流不支持 |
+| UPSTREAM_ERROR | 502 | 上游其他错误或契约违背 |
+| UPSTREAM_RATE_LIMITED | 429 | 上游限频 |
+| UPSTREAM_SUBSCRIPTION_LIMIT | 429 | Tiingo/Twelve Data 并发订阅 symbol 达到软上限 |
+| UPSTREAM_TIMEOUT | 504 | 上游整体超时 |
+<!-- END GENERATED: error-codes -->
 
 SDK/上游原始异常和凭据不穿透 API。`details.retry_after` 存在时为有限、非负的数值秒数，表示本地建议的最早重试间隔，不保证上游届时恢复；上游未提供可靠恢复时间时不伪造该字段。

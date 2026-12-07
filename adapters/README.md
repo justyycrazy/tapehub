@@ -25,7 +25,7 @@ uv run pytest
 
 测试全部使用 SDK 桩/假 Runtime，零外网、零真实凭据、零 `.env` 依赖。真实行情探针不属于测试门禁。`common/tests/test_contract_*.py` 对照 gateway 的 `contracts/adapter_v1/golden/` 夹具核对词表、标的规则、operation 全组合与 `adapter_v1` 线上编码，两侧测试互不启动对方进程。
 
-`adapter_v1` 生成制品只保存在 `gateway/contracts/adapter_v1/`，由 gateway 的 `tools/contractgen` 生成，更新时在 `gateway/` 运行生成命令（见 [AGENTS.md](../AGENTS.md)），它同时产出本目录的 `zz_generated_models.py`。线上编码有意变更后，在本目录执行 `UPDATE_GOLDEN=1 uv run pytest common/tests/test_contract_protocol.py` 更新 `protocol_result.json`。
+`adapter_v1` 生成制品只保存在 `gateway/contracts/adapter_v1/`，由 gateway 的 `tools/contractgen` 生成，更新时在 `gateway/` 运行生成命令（见 [AGENTS.md](../AGENTS.md)），它同时产出本目录的 `zz_generated_models.py`。线上编码有意变更后，在本目录执行 `UPDATE_GOLDEN=1 uv run pytest common/tests/test_contract_protocol.py` 更新 `protocol_result.json`。TqSdk 配置文档的生成区块由 `common/tests/test_deployment.py` 对照运行时默认值检查，更新命令见同一份开发指南。
 
 本机 `/health` 自检示例（在本目录执行；不设置 `TAPEHUB_GATEWAY_URL`，不作为独立部署方式）：
 

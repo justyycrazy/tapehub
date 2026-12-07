@@ -1,0 +1,43 @@
+{
+  "markets": {
+    "CN": [
+      "BSE",
+      "CFFEX",
+      "CZCE",
+      "DCE",
+      "GFEX",
+      "INE",
+      "SHFE",
+      "SSE",
+      "SZSE"
+    ],
+    "GLOBAL": [
+      "CRYPTO",
+      "OTC"
+    ],
+    "HK": [
+      "HKEX"
+    ],
+    "US": [
+      "CBOE",
+      "NASDAQ",
+      "NYSE"
+    ]
+  },
+  "options": {
+    "commodity-option": [
+      "CZCE",
+      "DCE",
+      "GFEX",
+      "INE",
+      "SHFE"
+    ],
+    "etf-option": [
+      "SSE",
+      "SZSE"
+    ],
+    "index-option": [
+      "CFFEX"
+    ]
+  }
+}

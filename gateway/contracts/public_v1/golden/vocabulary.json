@@ -45,6 +45,14 @@
     "UPSTREAM_SUBSCRIPTION_LIMIT": 429,
     "UPSTREAM_TIMEOUT": 504
   },
+  "interval_examples": [
+    "PT1S",
+    "PT1M",
+    "PT1H",
+    "P1D",
+    "P1W",
+    "P1M"
+  ],
   "interval_limits": {
     "day": 31,
     "hour": 24,

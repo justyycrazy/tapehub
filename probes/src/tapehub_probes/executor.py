@@ -43,7 +43,7 @@ from tapehub_probes.schema import (
 logger = logging.getLogger(__name__)
 
 USER_AGENT = f"tapehub-probes/{__version__}"
-# 公共 API 的默认分页 limit（api.md：limit 默认 500）
+# 公共 API 的默认分页 limit（public_v1：limit 默认 500）
 DEFAULT_PAGE_LIMIT = 500
 BEIJING_OFFSET = timedelta(hours=8)
 # 错误文本进入证据与日志的长度上限

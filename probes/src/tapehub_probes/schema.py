@@ -3,7 +3,7 @@
 规范化约束：
 
 - 所有模型 ``extra="forbid"``：未知键一律拒绝，防止拼写错误静默失效；
-- 取值只复用 TapeHub 公共 API 契约（gateway 的 ``docs/api.md``）中的标准
+- 取值只复用 TapeHub 公共 API 契约（gateway 的 ``contracts/public_v1``）中的标准
   词汇：asset_type、adjust、exchange、标准 instrument 与单分量 ISO 8601
   interval。本模块不 import TapeHub 或 adapter 源码，词汇表按公开契约
   在本项目中独立声明；
@@ -75,7 +75,7 @@ CONTRACT_ASSET_TYPES = frozenset({"contract", "commodity-option", "index-option"
 
 BAR_FIELDS: tuple[str, ...] = ("open", "high", "low", "close", "volume", "amount")
 BarField = Literal["open", "high", "low", "close", "volume", "amount"]
-# 公共 Quote 契约的全部字段（api.md「实时快照」）：SSE quote 帧与快照同构
+# 公共 Quote 契约的全部字段（public_v1 实时快照）：SSE quote 帧与快照同构
 QUOTE_FIELDS: tuple[str, ...] = (
     "timestamp",
     "last_price",

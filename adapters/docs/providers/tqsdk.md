@@ -2,6 +2,9 @@
 
 服务入口为 `tapehub_adapter_tqsdk.app:app`，容器单 worker，实现 bars、quotes 与 shared 模式内部 quotes SSE。注册与续租、流的受理与帧语义见 [../protocol.md](../protocol.md)；对外可见的错误码、状态与限时时长见 gateway 的 `docs/providers/tqsdk.md`。
 
+下表是 `common/tests/test_deployment.py` 从运行时默认值核对的生成区块，更新命令见根 `AGENTS.md`。
+
+<!-- BEGIN GENERATED: tqsdk-environment -->
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `TAPEHUB_TQSDK_AUTH_USER` | 空 | 快期账户，只在本服务使用 |
@@ -16,6 +19,7 @@
 | `TAPEHUB_TQSDK_SUBSCRIPTION_LINGER_SECONDS` | `60` | 引用归零后转休眠前的保留时间 |
 | `TAPEHUB_TQSDK_STREAM_QUEUE_SIZE` | `64` | 每内部 SSE 客户端 quote 缓冲长度 |
 | `TAPEHUB_TQSDK_STREAM_HEARTBEAT_SECONDS` | `15` | 内部 SSE 保活间隔，允许 0.1～30 秒；所有浮点配置拒绝 NaN/Inf |
+<!-- END GENERATED: tqsdk-environment -->
 
 bars 在 Runtime 协程内完成标的与行情权限校验，25 秒默认 deadline 覆盖校验和序列初始化；局部请求失败不广播连接故障，也在 Future 投递结果前释放名额。K 线序列达到阈值后，先停止新序列的立即执行并在同一 25 秒 deadline 内等待在飞排空，再于不早于上次回收 60 秒的安全窗口重建；不直接删除 SDK 私有缓存项。Runtime 仅在持续非 READY 超过 120 秒时被外部替换；终态统一通知监听器并失败 Future，正常代际 recycling 不视为终态。Runtime 使用专属线程、peek 门闩复位、watchdog、04:00 与休眠订阅代际回收；停机显式失败在飞请求并关闭 SDK。
 
