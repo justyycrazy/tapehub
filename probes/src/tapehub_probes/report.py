@@ -1,11 +1,6 @@
 """结果模型、JSON 证据落盘与中文 Markdown 报告。
 
-- 结果文件是「时点证据」：带北京时间起止，不承诺代表上游当前状态；
-- 凭据一律不落盘：环境前提只记布尔值，API Key 只记「是否已配置」；
-- bars 样本每 case 最多 3 根，quote 最多 1 条；raw 样本走白名单裁剪；
-- 明确区分「公共 API 操作数」与「本地 SDK 调用数」：后者只是探针本机发出的
-  SDK 调用，不代表 TapeHub 内部实际上游请求总数；
-- 先写同目录临时文件再 ``os.replace`` 原子替换，不留貌似完整的半份报告。
+证据与报告的字段、样本上限、调用数口径及原子写入约定见 docs/probes.md。
 """
 
 from __future__ import annotations
@@ -287,9 +282,7 @@ def view_payload(view: ProviderView | None) -> dict[str, Any] | None:
 def depth_backfill_rows(providers: Sequence[ProviderResult]) -> list[dict[str, Any]]:
     """同 (provider, target, interval) 聚合各 variant 的实测首根。
 
-    多 variant 首根一致或都在收敛前提下，给出保守边界 = 最晚首根；任一 variant
-    未收敛（触底 / 预算中断 / 未收敛 / 无数据）的组标记为不可定案——触底、预算
-    耗尽与未收敛不得形成回填建议。本表只是人工回填时的参考，探针不改任何 manifest。
+    保守边界的取法与不可定案的条件见 docs/probes.md。
     """
     groups: dict[tuple[str, str, str], list[CaseResult]] = {}
     for provider in providers:

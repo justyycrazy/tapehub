@@ -1,8 +1,8 @@
 """AkShare SDK 桩：只暴露 10 个已解析 operation，签名与 akshare 1.20.70 一致。
 
-旧 SDK 改名后残留的旧 operation 名在真实 SDK 顶层已不存在；桩同样抛 AttributeError，
-让名字漂移在测试中暴露，而不是被动态取值掩盖。函数签名按真实 SDK 声明为必填参数，
-配合 inspect.signature().bind() 校验 request mapper 传参名称与完备性。
+未解析的 operation 名在桩上抛 AttributeError，让名字漂移在测试中暴露，而不是被动态取值
+掩盖。函数签名按真实 SDK 声明为必填参数，配合 inspect.signature().bind() 校验 request
+mapper 传参名称与完备性。
 """
 
 import inspect

@@ -1,6 +1,6 @@
 # TapeHub
 
-TapeHub 是使用 Go 编写的统一行情数据网关：对外提供 REST/SSE API，通过适配器接入行情数据源。当前内置 **THS（同花顺）、Futu（富途，Provider 名 `futunn`）、Tiingo、AlphaFeed、TickFlow、Tushare 和 Twelve Data** 七家直连 Provider，并通过 `adapters/` 接入 **AkShare、Baostock、TqSdk** 三家 Python Provider。
+TapeHub 是使用 Go 编写的统一行情数据网关：对外提供 REST/SSE API，通过适配器接入行情数据源。内置 **THS（同花顺）、Futu（富途，Provider 名 `futunn`）、Tiingo、AlphaFeed、TickFlow、Tushare 和 Twelve Data** 七家直连 Provider，并通过 `adapters/` 接入 **AkShare、Baostock、TqSdk** 三家 Python Provider。
 
 TapeHub 实现历史 K 线、实时快照、Tiingo/Twelve Data/TqSdk 实时快照流、能力目录与本地标的解析；不建设数据库、行情落盘、定时任务或多进程分布式系统。
 

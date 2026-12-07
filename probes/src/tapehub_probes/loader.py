@@ -1,15 +1,7 @@
 """探针文件加载、合法性校验与 chain case 展开。
 
-- 探针文件名 = Provider 名（``cases/<provider>.yaml``），文件内 ``probe`` 必须同名；
-- ``include_declared`` 时按**目标服务的能力目录**（在线响应或离线快照，同一组模型）
-  展开声明内 case：bars → availability，quotes → quote_availability，quotes 的
-  delivery 含 sse → stream_availability。目录是唯一依据，不在探针文件里抄写；
-- 分析 case（adjust_diff / history_depth / limit_truncation / variant_consistency）在
-  目录声明矩阵上全量展开，``intervals`` 可显式收敛 interval 维度控制预算；
-- 展开只做静态计算：不访问网络、不导入任何 SDK、不读取环境。
-
-目录以市场级能力为主，可用 exchanges 按市场收窄交易所；交易所限定目标
-``asset@MARKET-EXCHANGE`` 只展开实际覆盖该交易所的 capability。
+展开只做静态计算：不访问网络、不导入任何 SDK、不读取环境；以目标服务的能力目录
+（在线响应或离线快照）为唯一依据。探针文件格式、展开规则与目录粒度见 docs/probes.md。
 """
 
 from __future__ import annotations

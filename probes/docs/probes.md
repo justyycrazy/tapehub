@@ -145,7 +145,7 @@ GET /v1/capabilities              # 完整目录；必须成功
 {
   "kind": "tapehub-probes.capability-snapshot",
   "schema_version": 1,
-  "captured_at": "2026-11-24T10:00:00.000000+08:00",
+  "captured_at": "…",
   "source": {"mode": "online", "base_url": "http://127.0.0.1:8000"},
   "health": {"status": "ok", "service": "tapehub", "version": "…", "api_version": "v1", "timestamp": "…"},
   "catalog_meta": {"request_id": "…", "generated_at": "…", "catalog_version": "…"},
@@ -727,15 +727,15 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 
 ### JSON 证据
 
-`results/evidence-<北京时间戳>.json`，`<时间戳>` 形如 `20261124T100000+0800`。
+`results/evidence-<北京时间戳>.json`，`<时间戳>` 格式为 `YYYYMMDDTHHMMSS+0800`。
 
 ```jsonc
 {
   "kind": "tapehub-probes.run",
   "schema_version": 1,
   "mode": "run",
-  "started_at": "2026-11-24T10:00:00.000000+08:00",
-  "finished_at": "2026-11-24T10:03:08.000000+08:00",
+  "started_at": "…",
+  "finished_at": "…",
   "target": {"base_url": "http://127.0.0.1:8000", "api_key_configured": true},
   "catalog": {
     "origin": "online",                       // online | snapshot
@@ -843,8 +843,8 @@ uv run pytest
   运行真实的 TapeHub（框架默认地址），测试一旦漏接 MockTransport 就会打到它。唯一放行的
   是 asyncio 在 Windows 上创建事件循环自管道时的内部 socketpair；httpx 的真实传输层另行
   封死作为第二道防线。
-- 十份用例文件的冒烟测试把「今天」固定为 2026-11-24，避免用例里的合约到期后测试随时间
-  失效；它们按随仓库分发的样例目录 `tests/fixtures/catalog_sample.json` 展开。**样例目录
+- 十份用例文件的冒烟测试把「今天」固定为常量，避免用例里的合约到期后测试随时间失效；
+  它们按随仓库分发的样例目录 `tests/fixtures/catalog_sample.json` 展开。**样例目录
   只是离线替身**，来源与局限见 `tests/fixtures/README.md`。
 
 ---
@@ -928,7 +928,7 @@ uv run pytest
    `observe` 需要人工判断。结论确认后再单独提交回填，探针不改任何 manifest。
 
 **耗时预期**：公共 API 调用按 `call_interval_s` 逐次节流，最坏等待 ≈ 计划调用数 × 间隔
-（不含请求自身耗时与 SSE 等待）。各家差异很大，见 [Provider 用例概览](#provider-用例概览)。
+（不含请求自身耗时与 SSE 等待）。各家差异很大，间隔见各自 `cases/<provider>.yaml` 的 `pacing`。
 
 ---
 
@@ -936,30 +936,14 @@ uv run pytest
 
 `cases/` 下十份用例均为 `version: 1`：文件级不声明凭据，raw / connection 的本地前提逐 case
 写明；错误指纹与负闸门类 raw 用例一律 `assert: false` 只观察，`limit_truncation` 只观察；
-`history_depth.targets` 不含合约 / 期权。
+`history_depth.targets` 不含合约 / 期权。每份文件的节流间隔、预算及其最坏构成推导写在文件
+头部注释。
 
-下表的 case 数与调用数按样例目录、以 2026-11-24 为「今天」展开（`tests/unit/test_case_files.py`
-固化了这组数字）。真实目录不同，展开结果会不同。
-
-| Provider | 可用性 | 快照 | 流 | 复权 | 历史深度 | 截断 | variant 一致性 | 本地 case | 计划最坏调用 / 预算 | 节流间隔 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ths` | 28 | 22 | – | 2 | 3 | 1 | – | raw 1 | 94 / 120 | 2 s |
-| `futunn` | 240 | 12 | – | 10 | 56 | – | – | raw 1 | 1619 / 1700 | 2 s |
-| `tiingo` | 6 | 2 | 2 | – | 6 | – | – | raw 1 | 109 / 120 | 90 s |
-| `alphafeed` | 81 | 11 | – | 14 | 3 | – | – | raw 2 | 196 / 220 | 6.5 s |
-| `tickflow` | 81 | 11 | – | 14 | 9 | – | – | raw 1 | 338 / 360 | 6.5 s |
-| `tushare` | 55 | – | – | 18 | 8 | 1 | – | raw 1 | 254 / 300 | 1.5 s |
-| `twelvedata` | 120 | 2 | 2 | 6 | 8 | 2 | – | raw 2 | 272 / 320 | 10 s |
-| `akshare` | 103 | – | – | 12 | 12 | – | 2 | raw 1 | 422 / 480 | 5 s |
-| `baostock` | 90 | – | – | 6 | 6 | – | – | raw 3 | 258 / 260 | 2 s |
-| `tqsdk` | 176 | 32 | 32 | 36 | 30 | 1 | – | connection 2 | 771 / 800 | 3 s |
-
-- **最坏调用数** = 公共 API 操作 + 本地 SDK 调用（含客户端构造），不含释放。
+- **case 数与计划最坏调用数**由 `tests/unit/test_case_files.py` 按样例目录固化；真实目录不同，
+  展开结果会不同，以 `list` / `run --dry-run` 的输出为准。
 - **需要本地凭据的用例**：`tushare`、`alphafeed`、`tickflow`、`twelvedata` 各一条 raw，
   `tqsdk` 两条 connection。变量名见 `.env.example`。`ths`、`futunn`、`tiingo` 的 raw 用例使用
   字面量假 Key 采集错误指纹，不需要真实凭据。
-- **已知的带原因跳过**：`tqsdk` 有 18 条 `adjust_diff` 因分钟族未声明复权而跳过；
+- **已知的带原因跳过**：`tqsdk` 的 `adjust_diff` 在分钟族因未声明复权而跳过；
   AkShare 北交所的窄 variant 组合由目录 `exchanges` 在展开前过滤。
-- **临期目标**：`etf-option` 类目标的到期边界为 2026-12-23，部分 `index-option` /
-  `commodity-option` 为 2026-12-31，`contract@CN-CZCE` 为 2027-01-31。到期后相关 case 自动
-  跳过，需更新用例。
+- **带 `expires` 的目标**到期后相关 case 自动跳过，需按「合约 / 期权目标会到期」更新用例。

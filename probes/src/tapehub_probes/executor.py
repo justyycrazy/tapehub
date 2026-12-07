@@ -1,11 +1,7 @@
 """公共 API 黑盒执行器：能力目录、bars、quotes 与 SSE 快照流。
 
-- 统一、Provider 无关：每个请求显式携带 provider 与 variant，禁止 ``auto``；
-- 校验响应归属（``meta.provider`` / ``meta.variant``）与公共契约形态，防止证据被
-  错误归属到其他来源；归属或结构不符记为契约违背（``CONTRACT_VIOLATION``）；
-- 统一处理 HTTP 状态、标准错误 envelope、超时、取消与无效 JSON；
-- SSE 不套用普通 REST 总超时：建连有上限，之后按阶段期限等待（由调用方控制）；
-- 上游异常原文、凭据与完整行情响应不进入日志：错误文本截断并脱敏后使用。
+每个请求显式携带 provider 与 variant，禁止 ``auto``；响应经归属与公共契约形态校验，
+不符记为契约违背（``CONTRACT_VIOLATION``）。错误表示与脱敏纪律见 docs/probes.md。
 """
 
 from __future__ import annotations

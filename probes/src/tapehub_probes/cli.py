@@ -1,21 +1,6 @@
-"""探针命令行入口。
+"""探针命令行入口：``list`` / ``snapshot`` / ``run``。
 
-用法::
-
-    uv run tapehub-probes list     [--provider NAME]... [--case ID]... [--capabilities 快照]
-    uv run tapehub-probes snapshot  [--output snapshots/capabilities.json]
-    uv run tapehub-probes run      [--provider NAME]... [--case ID]... (--dry-run | --yes) ...
-
-- ``list`` 与 ``run --dry-run`` 零网络：只读显式的目录快照，不访问 TapeHub、
-  不调用 ``/health``、不导入任何可选 SDK；
-- ``snapshot`` 只访问目标 TapeHub 的本地能力目录（``/health`` 与
-  ``/v1/capabilities``），不访问行情上游；
-- ``run --yes`` 发起真实行情 / SDK 调用并消耗配额，必须显式确认；真跑的目录
-  永远来自在线响应，不静默使用旧快照。
-
-退出码：0 运行完成（允许 confirmed / suspect / observe / skipped），1 存在 failed
-或某探针段异常中止（含被中断），2 参数、配置、目录快照或 schema 错误，以及缺少
-``--yes``。真跑无论怎样结束都会落盘已得证据（中断时未执行的部分如实标注）。
+命令用法、网络边界与退出码见 docs/probes.md。
 """
 
 from __future__ import annotations

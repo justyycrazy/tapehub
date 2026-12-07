@@ -1,7 +1,7 @@
 """十份 Provider 用例的离线冒烟测试：按随仓库分发的样例目录展开，校验结构与预算。
 
-样例目录只是离线替身（见 tests/fixtures/README.md）；这里的断言固定「今天」为
-2026-11-24，避免用例里的合约到期后测试随时间失效。
+样例目录只是离线替身（见 tests/fixtures/README.md）；这里的断言把「今天」固定为常量
+``TODAY``，避免用例里的合约到期后测试随时间失效。
 """
 
 from __future__ import annotations

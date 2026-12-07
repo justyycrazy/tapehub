@@ -176,7 +176,7 @@ def test_index_variants(monkeypatch: pytest.MonkeyPatch, stub: StubAkshare) -> N
     )
     assert stub.calls[1][1] == {"symbol": "sh000001"}
     assert sina.bars[0].volume == 1234
-    # 1.20.70 起腾讯指数返回 volume/turnover/amount 三列，volume 已换算为股；
+    # 腾讯指数返回 volume/turnover/amount 三列，volume 已换算为股；
     # 必须取 volume 列，不能把成交额当成成交量
     stub.set_rows(
         "index_zh_daily_tx",

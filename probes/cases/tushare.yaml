@@ -20,7 +20,7 @@ targets:
     instrument: CN-SSE-600602
     # 云赛智联（老八股）：证券基准统一——早上市标的的深度收敛点是真实库底
     window: {start: 2025-01-01, end: 2025-12-31}
-    # min_bars 跨周期统一生效：月线 2025 年内约 12 根，下限取 10 贴近月线真实值
+    # min_bars 跨周期统一生效：月线根数最稀，下限取 10 贴近其真实值
     min_bars: 10
     required_fields: [open, high, low, close, volume, amount]
   stock@CN-SZSE:

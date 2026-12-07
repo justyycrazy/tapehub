@@ -1,8 +1,5 @@
-// Package golden 维护 Go 与 Python 测试共同对照的契约夹具。
-//
+// Package golden 维护 Go 与 Python 测试共同对照的契约夹具，各夹具的写入方与更新流程见 AGENTS.md。
 // 夹具位于 contracts/adapter_v1/golden/<name>.json，按 JSON 值比较（忽略键序与数字写法）。
-// 其中 protocol.json 由 contractgen 生成，protocol_result.json 由 adapters 的测试写入，
-// 其余由 Go 测试写入；任何一侧改写夹具后，两侧测试都必须通过。
 package golden
 
 import (

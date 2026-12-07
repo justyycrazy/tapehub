@@ -112,7 +112,7 @@ targets:
     instrument: CN-CFFEX-IF2706
     expires: 2027-06-30
     # 沪深300 股指期货（季月）。窗口起点避开 2026-10-01：该单日上游返回 5003，
-    # 邻近日期正常，仍由真跑复核
+    # 邻近日期正常
     window: {start: 2026-09-01, end: 2026-11-30}
     min_bars: 20
     required_fields: [open, high, low, close, volume, amount]

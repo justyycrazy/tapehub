@@ -148,10 +148,6 @@ adapter 和 Go 每跳都为每个客户端设置独立有界缓冲：quote 达�
 
 内部 heartbeat 只用于刷新 Go 的 45 秒读看门狗，Go 不透传该事件。公共 15 秒 heartbeat 与 300 秒无行情 `idle_unsubscribed` 继续由 TapeHub `StreamService` 独立产生，因此内部保活不会重置公共空闲计时。
 
-### 版本与部署
-
-注册、bars/quotes/health 与流式契约共用 `adapter_v1`，不增加第二份能力清单。Gateway 与 adapter 在同一仓库同步构建发布，不支持新旧 Gateway/Adapter 混用。远程 Provider 仅在 adapter 注册且 manifest digest 匹配后启用；未注册或未验证状态均禁用，不产生错误数据。
-
 ## 标准化职责
 
 Python adapter 负责：

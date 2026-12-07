@@ -1,17 +1,7 @@
 """raw / connection 探针的声明式反射执行器（只在用户显式启动的本地探针进程运行）。
 
-安全约束：
-
-- 延迟导入可选 SDK：真跑到该 case 才 import，list 与 dry-run 绝不导入；
-- 环境变量引用只接受 ``TAPEHUB_PROBES_*`` 命名空间，值绝不写入日志与结果；
-- 日志只含序号 / 方法名 / 行数 / 耗时 / 异常类型与截断文本，绝不打印 kwargs；
-- 带客户端的 raw case 与全部 connection case 必须显式 close；成功、异常、超时、
-  取消路径都尽力释放，释放是本地动作，不计预算；
-- rounds、concurrent、调用条数、样本数与错误文本长度均有上限；
-- 结果只保留判定所需的 observation 与白名单样本；
-- 同步 SDK 调用跑在线程里，取消只能停止等待、不能强杀线程：被取消的调用其线程
-  仍会跑完，释放同样落在线程层执行；
-- 反射能力不暴露为任何网络服务。
+反射调用的字段格式与执行边界（延迟导入、``TAPEHUB_PROBES_*`` 凭据引用、释放与上限）见
+docs/probes.md。
 """
 
 from __future__ import annotations
@@ -116,13 +106,7 @@ def check_local_requires(
 
 
 def interpolate(value: Any, *, default_module: str | None, lookup_env: EnvLookup) -> Any:
-    """递归解析 kwargs 引用；引用缺失抛 ``MissingEnvError``（值绝不回传到日志）。
-
-    - ``"$TAPEHUB_PROBES_XXX"``：环境变量引用（只接受本地探针凭据命名空间）；
-    - ``{"$ctor": {attr, module?, kwargs}}``：轻量 SDK 对象构造（如认证对象），
-      ``module`` 缺省继承所在 case；
-    - ``{"$deadline_s": 秒数}``：相对当前时刻的秒数 → unix epoch。
-    """
+    """递归解析 kwargs 引用；引用写法见 docs/probes.md，引用缺失抛 ``MissingEnvError``。"""
     if isinstance(value, str):
         if not value.startswith("$"):
             return value

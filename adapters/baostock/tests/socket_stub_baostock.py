@@ -22,7 +22,7 @@ class FakeSocket:
       spin    recv 立即返回空字节（模拟对端已关闭连接：SDK 的接收循环空转）
       hang    connect 永不返回直到被 shutdown（模拟上游节点不可达）
 
-    与真实 socket 保持一致的两条语义，缺一条都会让卡死回归在测试里漏网：
+    与真实 socket 保持一致的两条语义，缺一条都会让卡死场景在测试里漏网：
     1. close() 不会唤醒另一线程里正阻塞的 recv/connect，只有 shutdown() 才会。所以
        “看门狗只 close 不 shutdown”的错误实现会让阻塞线程永远出不来。
     2. socket 被关闭后，在其上再调用 recv 抛 OSError；而关闭前已在空转的接收循环
@@ -42,7 +42,7 @@ class FakeSocket:
 
     @property
     def closed(self) -> threading.Event:
-        """兼容既有断言：socket 已被关闭（close 或 shutdown 均计入）。"""
+        """socket 已被关闭（close 或 shutdown 均计入）。"""
         return self._shutdown if self._shutdown.is_set() else self._closed
 
     # ---- socket API ----
@@ -96,11 +96,10 @@ class FakeSocket:
 
 
 def _send_msg(sock: FakeSocket, payload: bytes) -> bytes | None:
-    """复现 SDK send_msg：收发一行报文，并且**吞掉一切异常**后返回 None。
+    """复现 SDK send_msg：收发一行报文，并且吞掉一切异常后返回 None。
 
-    真实 SDK 在这里用裸 except 把 socket 超时、看门狗关闭 socket 等异常全部 print 掉再
-    返回 None，上层再转成错误码 10002007（网络接收错误）。所以 socket 超时在真实 SDK 里
-    不会作为异常冒出来，替身必须保持这一语义，否则测试会与真实行为脱节。
+    吞异常的语义依据见 adapters/docs/providers/baostock.md；替身必须保持它，否则测试会与
+    真实行为脱节。
     """
     try:
         sock.send(payload)
@@ -119,11 +118,10 @@ def _network_error() -> StubResultData:
 
 
 class PagedStubResultData:
-    """复现真实 SDK ResultData 的翻页语义。
+    """复现真实 SDK ResultData 的翻页语义（见 adapters/docs/providers/baostock.md）。
 
-    当前页读完后，只有恰好满页才经会话 socket 取下一页。取下一页时收发失败或应答报错，
-    SDK 都直接返回 False 且不更新当前页——从返回值上与“确实没有下一页”无法区分；adapter
-    靠“调用后仍握着已读完的满页”识别失败，替身必须保持这套状态语义。
+    当前页读完后，只有恰好满页才经会话 socket 取下一页；取下一页失败时返回 False 且不
+    更新当前页，替身必须保持这套状态语义。
     """
 
     def __init__(

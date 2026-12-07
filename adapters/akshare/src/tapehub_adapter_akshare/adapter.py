@@ -72,9 +72,7 @@ class AkshareAdapter(BaseAdapter):
         return BarsResult(bars=window, partial=False)
 
     def _upstream_error(self, variant: str, exc: Exception, attempt: int) -> AdapterError:
-        # SDK 部分函数主动抛 akshare.exceptions：
-        # InvalidParameterError 为参数校验，归为请求错误；NetworkError 与 requests 传输异常
-        # 同属传输失败；APIError/DataParsingError 不进熔断计数，按上游错误兜底返回。
+        # SDK 异常的分类与熔断计数口径见 gateway/docs/providers/akshare.md。
         try:
             from akshare.exceptions import InvalidParameterError, NetworkError, RateLimitError
         except ImportError:

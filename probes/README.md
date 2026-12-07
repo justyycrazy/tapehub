@@ -56,37 +56,11 @@ URL、日志或结果文件中。
 
 ## 命令
 
-| 命令 | 网络 | 说明 |
-| --- | --- | --- |
-| `list` | 无 | 按快照展开 case 清单：id、类型、维度、预计调用次数、将跳过的 case 与原因 |
-| `snapshot` | 仅目标 `/health`、`/v1/capabilities` | 写 `snapshots/capabilities.json`（原子写入） |
-| `run --dry-run` | 无 | 与 `list` 同源的零网络预演，按 Provider 打印计划 |
-| `run --yes` | 目标公共 API / 上游 SDK | 真实运行，写 JSON 证据与 Markdown 报告到 `results/` |
-
-通用参数：`--provider NAME`（可重复）、`--case ID`（可重复，精确匹配）、`--cases-dir`、
-`--env-file`、`--capabilities`；`run` 另有 `--results-dir`、`-v/--verbose`、`--log-file`
-（仅真实运行，不能与 `--dry-run` 同用）。
-未命中的 `--provider` / `--case` 是配置错误，不会静默空跑。
-
-### 退出码
-
-| 退出码 | 含义 |
-| --- | --- |
-| 0 | 运行完成。允许出现 `suspect` / `observe` / `skipped` |
-| 1 | 存在 `failed`，或某个探针段异常中止（含被中断） |
-| 2 | 参数、配置、探针文件或目录快照错误；真实运行缺少 `--yes` |
-
-无论真实运行怎样结束（包括 Ctrl-C 中断），已得证据都会落盘，未执行的部分如实标注。
+命令参数、目录来源与退出码见 [docs/probes.md](docs/probes.md#命令行与退出码)。未命中的 `--provider` / `--case` 是配置错误，不会静默空跑；无论真实运行怎样结束（包括 Ctrl-C 中断），已得证据都会落盘，未执行的部分如实标注。
 
 ## 产物
 
-`results/` 下每次真实运行生成一对文件（文件名时间戳为北京时间）：
-
-- `evidence-<时间戳>.json`：带版本号的机器可读证据（`kind`、`schema_version`、起止时间、
-  安全化的目标地址、目录摘要与部署版本、预算与判定统计、逐 case 的 id / 类型 / 维度 /
-  判定 / 原因 / 耗时 / 观测，以及至多 3 根 bar、1 条 quote 的样本）；
-- `report-<时间戳>.md`：中文人读报告（概览、逐 Provider 的各判定分组、历史深度回填参考表、
-  口径与纪律说明）。
+`results/` 下每次真实运行生成一对文件（文件名时间戳为北京时间）：机器可读的 `evidence-<时间戳>.json` 与中文人读报告 `report-<时间戳>.md`，字段与样本上限见 [docs/probes.md](docs/probes.md#结果产物)。
 
 结果是**时点证据**：记录的是这一次运行时目标部署的实际行为，不代表上游的当前状态，
 也不构成对任何 manifest 的自动修改建议。
@@ -123,17 +97,9 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-全部自动测试零外网、零真实凭据、零 `.env` 依赖：HTTP 一律经 `httpx.MockTransport`
-走内存版 TapeHub，可选 SDK 用注入 `sys.modules` 的假模块代替。测试全局守卫拦截一切
-真实连接——**包括回环地址**，因为本机回环地址的 `127.0.0.1:8000` 上可能正运行真实的
-TapeHub；唯一放行的是 asyncio 创建事件循环自管道时的内部 socketpair。
-
-`tests/contract/test_api_contract.py` 直接解析同仓 `gateway/docs/api.md`（只读），把词表、
-错误码表、SSE 帧表与示例 JSON 对照框架常量；`test_instrument_rules.py` 和
-`test_manifest_fixture.py` 分别从 `gateway/configs` 的标的规则与 manifest 派生语义样例并
-校验离线目录。这些文件与本目录同仓，缺失即失败。
+全部自动测试零外网、零真实凭据、零 `.env` 依赖；测试分层、零网络守卫与读取 gateway 文档和配置的契约测试见 [docs/probes.md](docs/probes.md#测试)。
 
 ## 文档
 
-完整的探针文件格式、case 展开规则、判定语义、历史深度纪律、安全规则与真实运行手册见
+探针文件格式、case 展开规则、判定语义、历史深度纪律、安全规则与真实运行手册见
 [docs/probes.md](docs/probes.md)。

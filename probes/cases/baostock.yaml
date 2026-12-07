@@ -49,7 +49,7 @@ targets:
     # 华夏上证 50ETF。窗口锚定 ETF 分钟族起点（2026-01-01），
     # ETF 分钟族 case 依赖此窗
     window: {start: 2026-01-01, end: 2026-12-31}
-    # 月线 2026 年内约 11 根，min_bars 10 贴近月线真实值
+    # 月线根数最稀，min_bars 10 贴近其真实值
     min_bars: 10
     required_fields: [open, high, low, close, volume, amount]
   etf@CN-SZSE:

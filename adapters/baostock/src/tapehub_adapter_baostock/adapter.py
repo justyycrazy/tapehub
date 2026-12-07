@@ -91,13 +91,7 @@ class _Stalled(Exception):
 class _Session:
     """进程内唯一的上游会话：登录态、空闲重登、socket 超时与一次请求的总时限。
 
-    SDK 的会话 socket 没有任何超时：连接被黑洞时 recv 永久阻塞，对端关闭时 recv 立即
-    返回空字节而空转。这里给 socket 设读写超时覆盖前者，用看门狗在总时限到期时关闭
-    socket 覆盖后者。SDK 的 send_msg 会吞掉这两者引发的 socket 异常并返回 None，上层
-    转成错误码 10002007，由调用方按“未在时限内应答”处理。
-
-    上游在会话空闲一段时间后不再应答该连接，且不通知客户端。为避免请求落到这样的
-    连接上再等满 socket 超时，会话空闲超过 idle_relogin 时主动重登录。
+    socket 超时、看门狗与空闲重登所对应的上游 socket 行为见 adapters/docs/providers/baostock.md。
     """
 
     def __init__(
@@ -137,11 +131,9 @@ class _Session:
 
     @staticmethod
     def _close(sock: Any) -> None:
-        """先 shutdown 再 close。
+        """先 shutdown 再 close（原因见 adapters/docs/providers/baostock.md）。
 
-        另一线程正阻塞在 recv 上时，仅 close 不会唤醒它：fd 释放了，内核里那次读等待仍在。
-        shutdown(SHUT_RDWR) 才会打断阻塞中的 connect/recv，让它返回；尚未连上时 shutdown
-        报 ENOTCONN，属预期，随后的 close 同样生效。
+        尚未连上时 shutdown 报 ENOTCONN，属预期，随后的 close 同样生效。
         """
         if sock is None:
             return
@@ -210,8 +202,7 @@ class _Session:
             # 登录失败时 SDK 仍可能留下已创建的 socket，关闭以免泄漏。
             self._close(self._socket())
             if _recoverable(_error_code(result)):
-                # 真实 SDK 把 socket 超时与连接中断都吞成 10002007，不会抛异常：
-                # 登录没能在时限内得到应答，按超时处理而不是账号类错误。
+                # 登录没能在时限内得到应答：按超时处理，而不是账号类错误。
                 raise _Stalled(f"login error_code={_error_code(result)}")
             raise _upstream_error("baostock login failed.", result)
         self.logged_in = True
@@ -261,11 +252,9 @@ def _watchdog() -> None:
     """进程内唯一的看门狗：请求超过总时限后关闭 SDK 当前的会话 socket。
 
     关闭目标以 SDK 的全局状态为准而不是事先登记的引用：登录过程中卡住时新 socket 已在
-    context 里，但登记要等 login() 返回才更新。持锁线程此刻仍在 SDK 里，_close 先
-    shutdown 再 close 才能打断其中的 connect/recv。
-
-    登记不会在这里清除：线程在到期后可能换到新 socket 重试，只要它还没走出请求，
-    每一轮循环都会把当前 socket 再关一次。登记由持锁线程在 end() 里清除。
+    context 里，但登记要等 login() 返回才更新。登记也不在这里清除：线程在到期后可能换到
+    新 socket 重试，只要它还没走出请求，每一轮循环都会把当前 socket 再关一次；登记由持锁
+    线程在 end() 里清除。
     """
     while True:
         session = _SESSION
@@ -300,10 +289,10 @@ def _page_size() -> int:
 
 
 def _page_fetch_failed(result: Any, page: list[Any]) -> bool:
-    """SDK 的 next() 取下一页失败时直接返回 False，且不更新当前页。
+    """SDK 的 next() 取下一页失败时只返回 False 且不更新当前页，按“仍握着已读完的满页”识别。
 
-    此时它握着的仍是调用前那一页：恰好满页且已读完。正常结束不会呈现这个状态：最后一页
-    不足一页时不取下一页；下一页应答成功但没有数据时，data 已被换成新的空列表。
+    正常结束不会呈现这个状态：最后一页不足一页时不取下一页；下一页应答成功但没有数据时，
+    data 已被换成新的空列表。
     """
     if result.data is not page:
         return False
@@ -330,7 +319,7 @@ def _configure_timeouts(
 
 # 进程内唯一的上游会话：SDK 的会话 socket 是模块级全局量，不能按 adapter 实例隔离。
 _SESSION = _Session(socket_timeout=20.0, call_timeout=30.0)
-# 兼容既有测试与外部引用：会话锁一直是模块级名字。
+# 会话锁的模块级别名：请求全程持有；替换会话对象时随之替换。
 _SESSION_LOCK = _SESSION.lock
 
 
@@ -426,8 +415,8 @@ class BaostockAdapter(BaseAdapter):
     def _collect_rows(self, result: Any, cancel_event: Any = None) -> list[dict[str, Any]]:
         fields = list(getattr(result, "fields", None) or [])
         rows: list[dict[str, Any]] = []
-        # next() 在数据满页时会向服务器请求下一页，同样受 socket 超时与看门狗保护。
-        # 取下一页失败时 SDK 只返回 False，必须识别出来，否则截断的结果会被当成完整结果。
+        # 满页时 next() 会向服务器请求下一页，同样受 socket 超时与看门狗保护；
+        # 取下一页失败由 _page_fetch_failed 识别。
         while True:
             page = getattr(result, "data", None)
             if not _SESSION.run(result.next):

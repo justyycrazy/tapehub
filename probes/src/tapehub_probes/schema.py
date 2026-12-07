@@ -589,11 +589,7 @@ class TargetRef(_Strict):
 
 
 class LocalRequires(_Strict):
-    """本地执行前提（仅 raw/connection）：缺失时该 case 跳过并写入报告。
-
-    这是**探针本机**的 SDK 与凭据前提，与 chain 是否可运行无关：chain 的凭据
-    属于目标 TapeHub/adapter，探针本机不需要任何 Provider 凭据。
-    """
+    """本地执行前提（仅 raw/connection）：缺失时该 case 跳过并写入报告。"""
 
     extras: list[str] = Field(default_factory=list)
     env: list[str] = Field(default_factory=list)
@@ -619,11 +615,7 @@ class LocalRequires(_Strict):
 
 
 class PacingSpec(_Strict):
-    """节流与调用预算：探针消耗真实配额，默认保守。
-
-    ``max_calls`` 是 Provider 文件级预算，公共 API 操作与本地 SDK 调用合计
-    领取；客户端释放（close）是本地动作，不计预算。
-    """
+    """节流与调用预算：探针消耗真实配额，默认保守；预算层级与计数口径见 docs/probes.md。"""
 
     call_interval_s: float = Field(default=1.0, gt=0, le=3600)
     timeout_s: float = Field(default=30.0, gt=0, le=900)
@@ -651,8 +643,7 @@ class TargetSpec(_Strict):
     # 可用性判定期望：bars 少于 min_bars 判 failed；required_fields 全 null 判 failed
     min_bars: int | None = Field(default=None, ge=0, le=1000000)
     required_fields: list[BarField] = Field(default_factory=list, max_length=6)
-    # 合约/期权目标到期边界：已过 → 该目标全部 chain case 加载期 skip（带原因进报告）；
-    # 临期 30 天内 → 运行前告警。未声明视为不受限（证券类目标不设该字段）
+    # 合约/期权目标的到期边界；已过期与临期的处置见 docs/probes.md
     expires: BareDate | None = None
 
 
@@ -672,11 +663,7 @@ class SkipSpec(_Strict):
 
 
 class AdjustDiffSpec(_Strict):
-    """复权生效性探针：同窗口对比 baseline 与 compared 的价格序列。
-
-    按 (interval × variant × pair) 在声明矩阵上全量展开；``intervals`` 可显式
-    收敛 interval 维度以控制预算（variant 维度永不收敛）。
-    """
+    """复权生效性探针：同窗口对比 baseline 与 compared 的价格序列。"""
 
     targets: list[TargetRef] = Field(min_length=1)
     window: WindowSpec
@@ -705,8 +692,8 @@ class AdjustDiffSpec(_Strict):
 class HistoryDepthSpec(_Strict):
     """历史深度探针：声明抽验（快路径）+ 纪元回溯网格二分（慢路径）两段式。
 
-    按 (interval × variant) 全量展开；``max_calls`` 是**每条 case** 的子预算。
-    ``earliest`` 是搜索下界；``snap`` 是慢路径收敛对齐的日历边界粒度。
+    ``max_calls`` 是每条 case 的子预算；``earliest`` 是搜索下界；``snap`` 是慢路径收敛
+    对齐的日历边界粒度。
     """
 
     targets: list[TargetRef] = Field(min_length=1)
@@ -747,9 +734,8 @@ class VariantConsistencySpec(_Strict):
 class LimitTruncationSpec(_Strict):
     """公共链路截断观察：最长窗口下单次公共请求的 count、partial 与窗口覆盖。
 
-    只描述公共链路的聚合行为，不从响应反推「上游单次请求上限」。
-    ``request_limit`` 是显式发送的公共 ``limit``；``expect_partial`` 非空时
-    断言公共链路对该窗口的 ``partial`` 标记，否则只观察。
+    只描述公共链路的聚合行为，不从响应反推「上游单次请求上限」；``expect_partial`` 非空时
+    才断言 ``partial``，否则只观察。
     """
 
     targets: list[TargetRef] = Field(min_length=1)
@@ -841,11 +827,7 @@ class CallSpec(_Strict):
 
 
 class CtorSpec(_Strict):
-    """``$ctor`` 嵌套构造引用：``<module>.attr(**kwargs)``。
-
-    仅用于轻量的凭据/配置对象（如认证对象）；不做网络调用，连接类行为必须用
-    connection / call 表达。``module`` 缺省继承所在 case。
-    """
+    """``$ctor`` 嵌套构造引用：``<module>.attr(**kwargs)``，仅用于不做网络调用的凭据/配置对象。"""
 
     attr: str
     module: str | None = None
@@ -882,11 +864,7 @@ class ExpectSpec(_Strict):
 
 
 class RawCaseSpec(_Strict):
-    """声明式 raw 探针：按配置反射调用 SDK，不做任何 Provider 专属代码。
-
-    声明了 ``client`` 的 case 必须声明 ``close``：case 结束（含失败、超时、
-    预算耗尽、取消）后尽力释放客户端；close 是本地释放动作，不消耗调用预算。
-    """
+    """声明式 raw 探针：按配置反射调用 SDK，不做任何 Provider 专属代码。"""
 
     id: str = Field(pattern=CASE_ID_RE.pattern)
     purpose: str = Field(default="", max_length=1000)
@@ -926,11 +904,7 @@ class RawCaseSpec(_Strict):
 
 
 class ConnectionCaseSpec(_Strict):
-    """连接探针：客户端「创建 → 首次取数 → 释放」的生命周期计时与共存验证。
-
-    ``rounds`` 轮顺序执行，每轮并发创建 ``concurrent`` 个客户端；``close``
-    必填——连接类探针必须显式声明释放方式，所有路径都尽力释放。
-    """
+    """连接探针：客户端「创建 → 首次取数 → 释放」的生命周期计时与共存验证。"""
 
     id: str = Field(pattern=CASE_ID_RE.pattern)
     purpose: str = Field(default="", max_length=1000)

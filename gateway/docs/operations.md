@@ -53,23 +53,17 @@ go build -o tapehub ./cmd/tapehub
 
 AkShare、Baostock、TqSdk 分别由独立的 `tapehub-akshare-adapter`、`tapehub-baostock-adapter`、`tapehub-tqsdk-adapter` 提供。TapeHub 不配置或保存静态 adapter URL；三个 Provider 启动时均在目录中显示 `enabled=false`、`runtime_status=unregistered`。
 
-adapter 配置 `TAPEHUB_GATEWAY_URL` 后，会在后台向 TapeHub 注册并上报自己的 `TAPEHUB_ADVERTISE_URL`、随机实例 ID、`adapter_v1` 协议版本和必填 `manifest_digest`。digest 由 `internal/contract` 按 Provider 的规范化 manifest 计算；缺失返回 `ADAPTER_MANIFEST_DIGEST_REQUIRED`，不匹配返回 `ADAPTER_MANIFEST_MISMATCH`，均禁止执行。`contract_status` 分别为 `verified/unverified/mismatch`，与 ready/expired/unregistered 生命周期独立。生成制品随 Gateway 与 adapter 镜像在同一个仓库内同步构建，不支持新旧 Gateway/Adapter 混用。
-
-注册及每次心跳续租前，TapeHub 都以短超时反向请求该地址的 `/health`，校验服务身份后才建立或延长租约。默认每 5 秒心跳、15 秒租约；`ready` 表示租约有效且 digest 已验证，超过租约未续期则变为 `expired`。
+adapter 配置 `TAPEHUB_GATEWAY_URL` 后在后台注册并续租；注册、租约、实例冲突与重试规则见 `adapters/docs/protocol.md`，目录中的 `runtime_status`、`contract_status` 与对应错误码见 [api.md](api.md)。运维要点：
 
 - 注册和心跳使用 `TAPEHUB_ADAPTER_REGISTRATION_TOKEN` 对应的 `X-Adapter-Token`，与公共 `X-Api-Key` 完全独立。令牌为空时注册端点返回 503，adapter 保持运行并退避重试。
-- adapter 可在 TapeHub 之前或之后启动，也可随时停止、重启或更换地址，无需修改 TapeHub 配置或重启。停机注销是 best-effort；进程消失时由租约到期保证下线。
-- auto 只跳过未注册或租约过期的 Provider；显式请求返回 `PROVIDER_DISABLED`，reason 为 `adapter_not_registered` 或 `adapter_heartbeat_expired`。执行阶段失败仍不换源。
-- 每个 Provider 同时只允许一个有效实例；不同实例在旧租约有效时收到 409，旧实例注销或过期后可接管。TapeHub 重启会清空内存注册，adapter 心跳收到未知会话后立即重注册。
-- `/health` 只验证 HTTP 进程活性，不登录 SDK、不访问上游，不能证明同步 SDK 线程或行情上游正常；REST/SSE 超时、有界并发及 Runtime 恢复机制仍保留。
+- `TAPEHUB_ADAPTER_HEARTBEAT_INTERVAL_SECONDS` 与 `TAPEHUB_ADAPTER_LEASE_SECONDS` 决定心跳与租约时长，租约必须大于心跳间隔。
+- TapeHub 反向请求的 `/health` 只验证 HTTP 进程活性，不登录 SDK、不访问上游，不能证明同步 SDK 线程或行情上游正常；REST/SSE 超时、有界并发及 Runtime 恢复机制仍保留。
 
-Compose 从仓库根目录构建网关与三个 adapter 镜像，adapter 镜像随包携带 `gateway/contracts/adapter_v1` 的生成制品。adapter 的 `TAPEHUB_GATEWAY_URL` 由 Compose 固定为 `http://tapehub:8000`，上报地址固定为 `http://tapehub-<name>-adapter:8000`，均不能经 `.env` 覆盖。使用 adapter 时需在 `.env` 启用同名 profile，例如 `COMPOSE_PROFILES=akshare,baostock,tqsdk`，并为 TapeHub 和 adapter 配置同一个注册令牌。adapter 不发布宿主机端口，TapeHub 不对可选 adapter 设置硬启动依赖。
-
-adapter 仅支持随栈部署：随 Compose 栈启动并接入同栈网关，不独立运行，也不接入其他 TapeHub。详细配置和协议见 `adapters/docs/protocol.md`。
+Compose 从仓库根目录构建网关与三个 adapter 镜像，adapter 镜像随包携带 `gateway/contracts/adapter_v1` 的生成制品。adapter 仅支持随栈部署：随 Compose 栈启动并接入同栈网关，不独立运行，也不接入其他 TapeHub。其 `TAPEHUB_GATEWAY_URL` 由 Compose 固定为 `http://tapehub:8000`，上报地址固定为 `http://tapehub-<name>-adapter:8000`，均不能经 `.env` 覆盖。使用 adapter 时需在 `.env` 启用同名 profile，例如 `COMPOSE_PROFILES=akshare,baostock,tqsdk`，并为 TapeHub 和 adapter 配置同一个注册令牌。adapter 不发布宿主机端口，TapeHub 不对可选 adapter 设置硬启动依赖。
 
 `TAPEHUB_TQSDK_AUTH_USER`、`TAPEHUB_TQSDK_AUTH_PASSWORD` 及 TqSdk Runtime 参数只注入 `tapehub-tqsdk-adapter`，TapeHub 不读取或保存这些凭据。已注册 adapter 缺 TqSdk 凭据时仍显示 ready，数据请求由 adapter 返回 409 `PROVIDER_DISABLED`，执行失败不触发换源。
 
-TqSdk shared 模式额外提供 `POST /internal/v1/quotes/stream` 内部 SSE。内部协议、linger、队列和保活参数以 `adapters/docs/protocol.md`、`adapters/docs/providers/tqsdk.md` 与 `.env.example` 为准；digest 未验证期间对应 Provider 保持禁用。内部 SSE 不使用 REST 客户端总超时，首次建连/响应头仍受上游超时边界约束，运行期由 45 秒读看门狗和 2 秒起步、30 秒封顶的指数退避重连保护，收到有效 quote 后重置退避；首个 `subscribed` 之前连续 3 次 EOF 以 `stream_closed/reconnect_exhausted` 终止。内部 SSE heartbeat 与注册心跳是两套独立机制：前者只维持数据流，不透传到公共流，也不重置公共空闲计时。
+TqSdk shared 模式额外提供 `POST /internal/v1/quotes/stream` 内部 SSE，其协议、linger、队列、保活与重连参数以 `adapters/docs/protocol.md` 与 `adapters/docs/providers/tqsdk.md` 为准，`.env.example` 列出全部变量；digest 未验证期间对应 Provider 保持禁用。内部 SSE 不使用 REST 客户端总超时：首次建连/响应头仍受 `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` 约束，运行期由读看门狗与指数退避重连保护。内部 SSE heartbeat 与注册心跳是两套独立机制：前者只维持数据流，不透传到公共流，也不重置公共空闲计时。
 
 Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、PKCS#1/PKCS#8 RSA。Docker 将宿主机 `secrets/futunn_private_key.pem` 映射为容器内 `/run/secrets/futunn_private_key.pem`，Compose 自动使用后者。禁止把私钥提交到仓库、写入镜像或日志。
 
@@ -117,7 +111,7 @@ Registry 调用每个 adapter 的 `ValidateOperation` 核对完整 operation 及
 
 HTTP variant 白名单由 Registry 从 default variant、按资产覆盖、capability 和 operation 汇总，不单独维护。Provider 的上游周期、复权、交易所和 Symbol 映射仍封装在各自适配器中，由离线请求构造测试覆盖，不并入公共 Domain。HTTP 路由由 `routeDefinitions` 统一驱动注册、405 方法检查和内部 adapter 路由识别。
 
-`internal/config/deployment_test.go` 持续核对 Go 默认配置、Compose 注入及默认值、`.env.example` 和本文档，凭据与默认值必须同时通过这些检查。Go 与 Python 的跨语言契约以 `contracts/adapter_v1/golden/` 下的共享夹具为准，两侧测试各自对照同一份文件、互不启动对方进程，覆盖资产/复权枚举与标的词法、由 YAML 派生的标的规则与入口判定、远程 operation 全组合、注册响应编码、`adapter_v1` DTO/错误/SSE 线上编码及交易日窗口归一；`go test` 因此不依赖 Python 环境。契约有意变更后，在负责的组件目录设置 `UPDATE_GOLDEN=1` 重新生成夹具，另一侧必须随之通过。Probes 的目录夹具由 `test_manifest_fixture.py` 从 `gateway/configs/providers` 的 manifest 生成并在 CI 逐条比较。
+`internal/config/deployment_test.go` 持续核对 Go 默认配置、Compose 注入及默认值、`.env.example` 和本文档，凭据与默认值必须同时通过这些检查。跨语言契约夹具及其更新流程见 [AGENTS.md](../../AGENTS.md)。Probes 的目录夹具由 `test_manifest_fixture.py` 从 `gateway/configs/providers` 的 manifest 生成并在 CI 逐条比较。
 
 CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行测试与静态检查，`images` 从仓库根目录构建四个镜像。
 
@@ -172,9 +166,9 @@ CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` �
 
 启动时严格解析并编译规则，未知字段、错误版本、无效正则、重复号段、非法候选、跨配置不一致或品种配置错误均导致启动失败；请求期间不重复读盘或编译正则。货币对的 base/quote 由同一 YAML 正则捕获，经 Application 校验后随标准标的传递，Provider 不另设拆码规则。
 
-标准码组合、CN 期货品种清单及期权专属补充表是统一入口校验的强制事实源：非法 market/exchange/asset_type 组合、未收录期货或期权品种、品种与交易所不匹配以及合约月份超出 `01~12` 都会被拒绝。新品种上市后必须及时维护清单；合法组合、品种和月份仍不证明真实标的存在或 Provider 可用。
+标准码组合、期货品种清单及期权专属补充表是入口校验的强制事实源，非法组合、未收录品种或非法月份都会被拒绝，规则见 [api.md](api.md#instrument)；新品种上市后必须及时维护清单。
 
-当前不提供外部覆盖路径或热更新。修改规则后需重新构建并发布二进制，清单维护属于发布与运维责任。`/v1/instruments/resolve`、`/v1/market/bars`、`/v1/market/quotes` 和 `/v1/market/quotes/stream` 共用同一标准码验证函数；行情请求验证失败时返回 422 `INVALID_REQUEST`，在路由和 Provider 调用之前结束。Provider manifest、路由和各适配器更窄的映射白名单仍独立生效。
+不提供外部覆盖路径或热更新：修改规则后需重新构建并发布二进制，清单维护属于发布与运维责任。
 
 ## 安全纪律
 

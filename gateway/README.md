@@ -1,13 +1,6 @@
 # gateway
 
-TapeHub 的 Go 网关：对外提供 REST/SSE API，通过适配器接入行情数据源。当前内置 **THS（同花顺）、Futu（富途，Provider 名 `futunn`）、Tiingo、AlphaFeed、TickFlow、Tushare 和 Twelve Data** 七家直连 Provider，并通过本仓库的 `adapters/` 接入 **AkShare、Baostock、TqSdk** 三家 Python Provider。
-
-TapeHub 实现历史 K 线、实时快照、Tiingo/Twelve Data/TqSdk 实时快照流、能力目录与本地标的解析；不建设数据库、行情落盘、定时任务或多进程分布式系统。
-
-```text
-统一请求 → 参数校验 → 能力与 auto 路由 → Provider 请求映射
-→ 直连上游 REST / WebSocket 或 Python adapter → 统一模型 → 排序分页 / SSE → 响应
-```
+TapeHub 的 Go 网关：对外提供 REST/SSE API，通过适配器接入行情数据源。项目定位与仓库结构见[仓库根目录 README](../README.md)。
 
 ## 文档
 
@@ -105,13 +98,3 @@ curl --get 'http://127.0.0.1:8000/v1/market/bars' \
 ```
 
 配置 `TAPEHUB_API_KEYS` 后，公共业务端点需添加 `X-Api-Key`；`/health` 仍豁免，adapter 注册端点则使用独立的 `X-Adapter-Token`。
-
-## 设计要点
-
-- `configs/providers/*.yaml` 同时驱动能力目录和内部 operation 路由；catalog v1 可按市场用 `exchanges` 收窄交易所，auto 与显式请求共用该约束，缺失、重复或不完整配置启动即失败。
-- `configs/routing.yaml` 显式声明每个 `(data_type, market, asset_type)` 的回退链；auto 只在路由选择阶段回退，上游执行失败不换源。
-- 直连 Provider 凭据缺失时能力仍可见、auto 跳过；远程三家仅在 adapter 注册且心跳租约有效时启用。override=false 始终禁用，override=true 不能绕过动态租约。
-- AkShare/Baostock/TqSdk 各运行一个独立 Python 容器；Python 负责 SDK 方言转换，Go 保留公共路由、闭区间复核、排序分页和响应。TqSdk shared 模式通过内部 SSE 提供 CN 九类资产的公共实时流。
-- 全市场行情时间统一输出北京时间（`+08:00`）；缺失数值为 `null`，不以 0 冒充。
-- Tiingo 快照和 SSE 共用每资产类型一个 WS Runtime，Twelve Data 快照和 SSE 共用单一 WS Runtime；TqSdk 快照与流共用 adapter 内 Runtime，经内部 SSE 接入公共流。三者均支持引用计数、首包处理、延迟退订/休眠、断连重订和慢客户端 quote 丢旧保新；TqSdk 代际回收额外输出 `recycling` 状态。
-- AlphaFeed/TickFlow/Tushare 均为直连 REST 适配器；Twelve Data bars 走 REST、快照与流走 WS，均不依赖上游 SDK；逐家行为见 `docs/providers/<name>.md`。

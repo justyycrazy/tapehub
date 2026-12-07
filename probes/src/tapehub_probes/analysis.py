@@ -2,12 +2,7 @@
 
 所有算法只作用于传入的数据与 ``WindowFetch`` 异步闭包，不依赖执行器与任何
 SDK，便于离线单测；调用预算由闭包调用方控制，预算耗尽抛出 ``BudgetExhausted``。
-
-历史深度的判定纪律（见 docs/probes.md）：
-
-- 判定以实测 ``first_bar`` 为据，``earliest_estimate`` 只是收敛机制的中间产物；
-- over-claim 只报告，不自动回填；触底、预算耗尽、未收敛一律不形成回填建议；
-- ``outcome`` 显式区分收敛 / 无数据 / 触底 / 预算中断 / 未收敛。
+历史深度的判定纪律见 docs/probes.md。
 """
 
 from __future__ import annotations

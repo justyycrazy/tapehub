@@ -118,7 +118,7 @@ GET /v1/instruments/resolve?q=CU2701
 - 六位 CN 证券代码：按 6/5/159/0/3/399/4/899/8/92 等代码段生成候选；`000xxx` 为上证指数/深证个股双候选，`159xxx` 为深交所 ETF，`899xxx` 为北交所指数。
 - CN 衍生品标准代码：1~2 位字母为 `continuous`（可显式传 `weighted-index` 区分），1~2 位字母加两位年份和两位月份为 `contract`，月份只允许 `01~12`。contract/continuous/weighted-index 必须命中 `configs/instrument_rules.yaml` 的品种表且交易所一致，未收录或不匹配均返回空候选；两位年份不用于判断合约是否挂牌或过期。
 - 裸 CN 期货代码：已收录品种可生成主连和合约候选，如 `CU` → `CN-SHFE-CU`（continuous）、`CU2701` → `CN-SHFE-CU2701`（contract）；主连可显式传 `asset_type=weighted-index`。未收录品种不生成候选，月份约束与标准代码相同。
-- CN 期权标准代码：品种和月份后加 C/P 和多位行权价。商品期权复用 `cn_futures.products` 校验品种归属；期权专属品种（当前为 IO/MO/HO）使用 `cn_options.products`。品种必须已收录且交易所一致，再由 `standard_instruments` 中该交易所声明的期权类型区分 `commodity-option` 与 `index-option`，未收录或不匹配均返回空候选。SSE 1 开头、SZSE 9 开头的八位数字为 `etf-option`。这些规则不证明实际期权合约存在，也不生成裸期权候选。
+- CN 期权标准代码：品种和月份后加 C/P 和多位行权价。商品期权复用 `cn_futures.products` 校验品种归属；期权专属品种使用 `cn_options.products`。品种必须已收录且交易所一致，再由 `standard_instruments` 中该交易所声明的期权类型区分 `commodity-option` 与 `index-option`，未收录或不匹配均返回空候选。SSE 1 开头、SZSE 9 开头的八位数字为 `etf-option`。这些规则不证明实际期权合约存在，也不生成裸期权候选。
 - 1~5 位数字：港股补零至五位，asset_type 为 `stock`。
 - 美股只经显式入口生成：完整 US 标准码直接回显（symbol 为 1~5 位字母，可带单字母 class-share 后缀，如 `BRK.B`）；`AAPL.US` 生成 NYSE/NASDAQ/CBOE 三候选；裸 ticker 仅在 `exchange=NYSE/NASDAQ/CBOE` 时生成该交易所的单候选，如 `AAPL&exchange=NASDAQ`。无美国交易所参数的裸 `AAPL`、`BRK.B` 不生成美股候选；单独传 `asset_type=stock` 或 `exchange=AMEX/OTC/IEX` 不开启裸 ticker 解析，AMEX/OTC/IEX 完整标准码也因不在 `standard_instruments` 中而返回空候选。
 - Forex/Crypto 的识别正则、候选市场/交易所/资产类型均由 `configs/instrument_rules.yaml` 声明，裸代码和标准代码共用同一套配置，如 `USDJPY` → `GLOBAL-OTC-USDJPY`、`BTCUSD` → `GLOBAL-CRYPTO-BTCUSD`、`1000SHIBUSD` → `GLOBAL-CRYPTO-1000SHIBUSD`；币种约束见下方请求规范。
@@ -147,7 +147,7 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 
 ### variant
 
-当前除 AkShare 外均为单数据源体系，variant 与 Provider 同名：`ths`、`futunn`、`tiingo`、`alphafeed`、`tickflow`、`tushare`、`twelvedata`、`baostock`、`tqsdk`。AkShare 支持 `eastmoney`、`sina`、`tencent`，证券/ETF 默认 eastmoney，期货合约与主连默认 sina。合法 variant 集合由各 Provider manifest 汇总生成，以能力目录为准。缺省时使用 manifest 的按资产默认 variant，响应 meta 回显；显式 variant 严格匹配，不静默降级。
+除 AkShare 外均为单数据源体系，variant 与 Provider 同名：`ths`、`futunn`、`tiingo`、`alphafeed`、`tickflow`、`tushare`、`twelvedata`、`baostock`、`tqsdk`。AkShare 支持 `eastmoney`、`sina`、`tencent`，证券/ETF 默认 eastmoney，期货合约与主连默认 sina。合法 variant 集合由各 Provider manifest 汇总生成，以能力目录为准。缺省时使用 manifest 的按资产默认 variant，响应 meta 回显；显式 variant 严格匹配，不静默降级。
 
 ### adjust
 
@@ -188,7 +188,7 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 | INVALID_REQUEST | 422 | 参数或标准代码校验失败 |
 | UNAUTHORIZED | 401 | 入站 API Key 缺失/错误 |
 | PROVIDER_NOT_FOUND | 404 | Provider 不存在 |
-| PROVIDER_DISABLED | 409 | Provider 被禁用、凭据不完整，或远程 adapter 未注册/租约过期（details.reason 区分后两者） |
+| PROVIDER_DISABLED | 409 | Provider 被禁用、凭据不完整，或远程 adapter 未注册/租约过期（后两者 `details.reason` 为 `adapter_not_registered` 或 `adapter_heartbeat_expired`） |
 | PROVIDER_NOT_IMPLEMENTED | 501 | 显式启用后运行前提仍缺失，如私钥不可读 |
 | UNSUPPORTED_CAPABILITY | 422 | 能力/operation/流不支持 |
 | NO_PROVIDER_AVAILABLE | 409 | auto 无可用候选 |

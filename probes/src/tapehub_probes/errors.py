@@ -1,4 +1,4 @@
-"""框架共享异常。退出码约定见 cli.py：配置/目录/schema 问题为 2，运行为 0/1。"""
+"""框架共享异常。退出码约定见 docs/probes.md。"""
 
 from __future__ import annotations
 

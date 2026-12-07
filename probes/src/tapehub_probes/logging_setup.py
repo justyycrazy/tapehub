@@ -3,7 +3,7 @@
 - 控制台 handler 挂 stdout，``%(message)s`` 裸格式：进度 / 子步骤行自描述，
   ``> out.txt`` 重定向后仍实时可见（StreamHandler 每次 emit 后自动 flush）；
 - ``--log-file`` 追加文件 handler，级别恒为 DEBUG（无视控制台开关），供事后取证；
-- 时间戳统一北京时间（``2026-11-24T10:00:00.123+08:00``，显式偏移）；
+- 时间戳统一北京时间并显式携带 ``+08:00`` 偏移；
 - 所有 handler 都经 ``MaskingFormatter`` 脱敏：凭据值绝不进入任何日志；
 - ``tapehub_probes`` 命名空间恒设 DEBUG（子步骤细节全部发出，交给 handler 过滤），
   root 跟随控制台开关；httpx / httpcore 的逐请求 INFO 噪声默认不透出。

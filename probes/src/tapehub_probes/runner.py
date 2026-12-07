@@ -1,14 +1,7 @@
 """探针运行编排：预算、节流、各类型判定与中断处理。
 
-- chain case 经 ``TapeHubClient`` 走公共 API（对目标 TapeHub 的黑盒验证）；
-  raw / connection 经 ``raw`` 模块在本进程执行，是独立的上游实验；
-- 文件级预算 ``pacing.max_calls`` 同时覆盖公共 API 操作与本地 SDK 调用；
-  history_depth 每条 case 另有子预算，connection 另有实例子预算；
-- pacing 与所有上游操作均可取消：收到中断后停止领取新调用并清理资源，未完成的
-  case 以 skipped 入报告；
-- 每个 Provider 段由调用方放在独立事件循环中运行，第三方 SDK 遗留的任务与
-  asyncgen 随段消亡，不污染下一段；
-- 单个 case 的框架异常只计入该 case（failed + PROBE_ERROR），不拖垮整段。
+chain case 经 ``TapeHubClient`` 走公共 API，raw / connection 经 ``raw`` 模块在本进程执行；
+预算层级、判定语义与中断处置见 docs/probes.md。
 """
 
 from __future__ import annotations
@@ -149,9 +142,7 @@ class Budget:
 class Pacer:
     """相邻两次预算化调用之间的最小间隔（可取消）。
 
-    以高精度单调时钟（``time.perf_counter``）计量并复核到期时刻：Windows 上事件
-    循环的 ``time.monotonic`` 粒度是 15.6ms，``asyncio.sleep`` 也可能提前返回，
-    只睡一次守不住下限。等待过程可随时被取消。
+    以高精度单调时钟计量，并在醒来后复核到期时刻；原因见 docs/probes.md「预算与节流」。
     """
 
     def __init__(self, interval_s: float) -> None:
