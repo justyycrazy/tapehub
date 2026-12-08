@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from tapehub_adapter_common.app import create_app
 from tapehub_adapter_common.errors import QuoteNotReadyError, UpstreamError
 from tapehub_adapter_common.models import BarQuery, QuoteQuery
+from tapehub_adapter_tqsdk import environment
 from tapehub_adapter_tqsdk.adapter import TqsdkAdapter
 from tapehub_adapter_tqsdk.request_mapper import build_request, quote_symbol
 from tapehub_adapter_tqsdk.runtime import RuntimeStatus, TqSdkRuntime
@@ -68,6 +69,31 @@ def adapter(**overrides: Any) -> TqsdkAdapter:
     }
     values.update(overrides)
     return TqsdkAdapter(**values)
+
+
+def test_unspecified_options_fall_back_to_declared_defaults() -> None:
+    """构造函数不另存默认值：未显式给出的参数一律取 environment.py 的声明。"""
+    service = TqsdkAdapter()
+    runtime = TqSdkRuntime(auth_user="u", auth_password="p")
+
+    assert service._conn_mode == environment.CONN_MODE.default
+    assert service._max_inflight == runtime._max_inflight
+    assert service._max_inflight == environment.MAX_INFLIGHT_FETCH.default
+    assert service._first_snapshot_timeout == environment.FIRST_SNAPSHOT_TIMEOUT.default
+    assert service._subscription_limit == runtime._subscription_limit
+    assert service._subscription_limit == environment.SUBSCRIPTION_LIMIT.default
+    assert service._construct_timeout == runtime._construct_timeout
+    assert service._construct_timeout == environment.CONSTRUCT_TIMEOUT.default
+    assert service._fetch_timeout == runtime._fetch_timeout == environment.FETCH_TIMEOUT.default
+    assert service._kline_series_limit == runtime._kline_series_limit
+    assert service._kline_series_limit == environment.KLINE_SERIES_LIMIT.default
+    assert service._subscription_linger == runtime._subscription_linger
+    assert service._subscription_linger == environment.SUBSCRIPTION_LINGER_SECONDS.default
+    assert service._stream_queue_size == environment.STREAM_QUEUE_SIZE.default
+    assert (service._auth_user, service._auth_password) == (
+        environment.AUTH_USER.default,
+        environment.AUTH_PASSWORD.default,
+    )
 
 
 @pytest.mark.parametrize(

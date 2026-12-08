@@ -20,12 +20,13 @@ import (
 )
 
 const (
-	defaultStreamQueueSize        = 64
-	defaultStreamReconnectBackoff = 2 * time.Second
-	maxStreamReconnectBackoff     = 30 * time.Second
-	defaultStreamReadTimeout      = 45 * time.Second
-	maxStreamFrameBytes           = 1 << 20
-	maxColdStreamFailures         = 3
+	defaultStreamQueueSize = 64
+	// 流的时限与上限取 internal/contract 的协议声明，词表与协议文档同源。
+	defaultStreamReconnectBackoff = contract.ProtocolStreamReconnectBackoff
+	maxStreamReconnectBackoff     = contract.ProtocolStreamReconnectBackoffMax
+	defaultStreamReadTimeout      = contract.ProtocolStreamReadWatchdog
+	maxStreamFrameBytes           = contract.ProtocolStreamFrameMaxBytes
+	maxColdStreamFailures         = contract.ProtocolStreamColdAttempts
 )
 
 const remoteSubscriptionFailed domain.StreamStatus = contract.ProtocolStatusSubscriptionFailed

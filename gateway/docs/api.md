@@ -1,6 +1,6 @@
 # API 与数据约定
 
-本文是 TapeHub 对外 API 与跨 Provider 数据约定的可读发布形式。契约枚举与取值范围只以表格列出；`BEGIN/END GENERATED` 锚点内的请求、表格和示例由 `tools/docgen` 从 `contracts/public_v1` 的 schema、请求声明与 `examples/` 公开示例生成，锚点外为手写语义说明。运行配置见 [operations.md](operations.md)，各上游映射见 [providers/](providers/)。
+本文是 TapeHub 对外 API 与跨 Provider 数据约定的可读发布形式。契约枚举与取值范围只以表格列出；`BEGIN/END GENERATED` 锚点内的请求、表格和示例由 `tools/docgen` 从 `contracts/public_v1` 的 schema、请求声明与 `examples/` 公开示例以及各 Provider manifest 生成，锚点外为手写语义说明。运行配置见 [operations.md](operations.md)，各上游映射见 [providers/](providers/)。
 
 ## 健康检查
 
@@ -282,9 +282,9 @@ status 帧的取值：
 
 `stream_closed` 是最后一个业务帧，reason 见下方原因表。客户端收到 `stream_closed` 或 `idle_unsubscribed` 后应按终结处理，不应把过渡态 `upstream_disconnected` 当成 Provider 已禁用或订阅已失败；正常响应体 EOF 仍用于确认连接结束。
 
-通用语义：冷流首个 `subscribed` 默认最多等待 30 秒（`TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS`），超时以 `stream_closed/quote_not_ready` 结束，心跳不延长该期限；首个 `subscribed` 之后该期限失效。默认 15 秒心跳、300 秒无行情后本地退订、最多 8 客户端；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。上游软订阅上限错误的 details 只返回 `active_count`，不暴露其他客户端的 symbol 列表。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
+通用语义：冷流首个 `subscribed` 的等待上限由 `TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS` 决定，超时以 `stream_closed/quote_not_ready` 结束，心跳不延长该期限；首个 `subscribed` 之后该期限失效。公共心跳间隔、无行情后的本地退订时长与并发客户端上限分别由 `TAPEHUB_STREAM_HEARTBEAT_SECONDS`、`TAPEHUB_STREAM_IDLE_TIMEOUT_SECONDS`、`TAPEHUB_STREAM_MAX_CLIENTS` 决定，默认值见[环境变量表](operations.md#环境变量)；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。上游软订阅上限错误的 details 只返回 `active_count`，不暴露其他客户端的 symbol 列表。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
 
-TqSdk 还有 adapter ↔ gateway 内部 SSE 跳：TqApi 代际重建通过 `recycling → subscribed` 恢复，gateway 与 adapter 连接断开则发 `upstream_disconnected`，退避重连后重新收到 `subscribed`。adapter 内部 heartbeat 只作连接保活，不透传也不重置公共空闲计时；60 秒订阅 linger 仅由 adapter 管理。首次未缓存的不存在合约可能在 HTTP 200 后以 `stream_closed/subscription_failed` 结束；已命中负缓存时则在响应头前直接返回 422 `INVALID_REQUEST` JSON。无存活代际的 non-existent 退避期间，新 TqSdk K 线、REST 快照和流均在入口立即返回 429 `CONCURRENCY_LIMIT`（reason=`recycling_backoff`），不会排队、自动等待或耗尽首状态超时；其他代际重建期间的 K 线仍为有界等待。
+TqSdk 还有 adapter ↔ gateway 内部 SSE 跳：TqApi 代际重建通过 `recycling → subscribed` 恢复，gateway 与 adapter 连接断开则发 `upstream_disconnected`，退避重连后重新收到 `subscribed`。adapter 内部 heartbeat 只作连接保活，不透传也不重置公共空闲计时；订阅 linger 仅由 adapter 管理，时长由 `TAPEHUB_TQSDK_SUBSCRIPTION_LINGER_SECONDS` 决定。首次未缓存的不存在合约可能在 HTTP 200 后以 `stream_closed/subscription_failed` 结束；已命中负缓存时则在响应头前直接返回 422 `INVALID_REQUEST` JSON。无存活代际的 non-existent 退避期间，新 TqSdk K 线、REST 快照和流均在入口立即返回 429 `CONCURRENCY_LIMIT`（reason=`recycling_backoff`），不会排队、自动等待或耗尽首状态超时；其他代际重建期间的 K 线仍为有界等待。
 
 ## 标的解析
 
@@ -384,7 +384,24 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 
 ### variant
 
-除 AkShare 外均为单数据源体系，variant 与 Provider 同名：`ths`、`futunn`、`tiingo`、`alphafeed`、`tickflow`、`tushare`、`twelvedata`、`baostock`、`tqsdk`。AkShare 支持 `eastmoney`、`sina`、`tencent`，证券/ETF 默认 eastmoney，期货合约与主连默认 sina。合法 variant 集合由各 Provider manifest 汇总生成，以能力目录为准。缺省时使用 manifest 的按资产默认 variant，响应 meta 回显；显式 variant 严格匹配，不静默降级。
+各 Provider 的 variant 集合、缺省 variant 与按资产类型的覆盖由 manifest 汇总生成，以能力目录为准：
+
+<!-- BEGIN GENERATED: variant-defaults -->
+| Provider | variant 集合 | default_variant | 按资产类型的覆盖 |
+| --- | --- | --- | --- |
+| akshare | eastmoney、sina、tencent | eastmoney | continuous → sina、contract → sina |
+| alphafeed | alphafeed | alphafeed |  |
+| baostock | baostock | baostock |  |
+| futunn | futunn | futunn |  |
+| ths | ths | ths |  |
+| tickflow | tickflow | tickflow |  |
+| tiingo | tiingo | tiingo |  |
+| tqsdk | tqsdk | tqsdk |  |
+| tushare | tushare | tushare |  |
+| twelvedata | twelvedata | twelvedata |  |
+<!-- END GENERATED: variant-defaults -->
+
+缺省时使用 manifest 的按资产默认 variant，响应 meta 回显；显式 variant 严格匹配，不静默降级。
 
 ### adjust
 

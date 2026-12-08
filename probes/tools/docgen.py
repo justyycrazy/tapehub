@@ -6,9 +6,12 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
+import tempfile
 import typing
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from datetime import date
 from pathlib import Path
@@ -21,10 +24,12 @@ from pydantic.fields import FieldInfo
 from tapehub_probes import schema
 
 ROOT = Path(__file__).resolve().parents[1]
+DOCUMENT = ROOT / "docs" / "probes.md"
+DOCUMENT_NAME = "docs/probes.md"
 EXAMPLE_BLOCK = "probe-file-example"
 ALIAS_BLOCK = "probe-file-type-aliases"
 # 文档里的全部起止标记；区块名用来确认每个锚点都还有生成器。
-MARKER = re.compile(r"<!-- (?:BEGIN|END) GENERATED: (\S+) -->")
+MARKER = re.compile(r"<!-- (?:BEGIN|END) GENERATED: ([^>]+) -->")
 
 # 探针文件格式里由模型渲染的字段表；其余小模型的规则是跨字段语义，保持散文。
 FIELD_TABLES: tuple[tuple[str, type[BaseModel]], ...] = (
@@ -228,6 +233,57 @@ def replace_blocks(document: str, blocks: dict[str, str]) -> str:
     return document
 
 
+def block_content(document: str, block: str) -> str:
+    """取文档中区块的现有内容，不含起止标记；标记缺失时返回空串。"""
+    begin, end = f"<!-- BEGIN GENERATED: {block} -->", f"<!-- END GENERATED: {block} -->"
+    start, finish = document.find(begin), document.find(end)
+    if start < 0 or finish < start:
+        return ""
+    return document[start + len(begin) : finish]
+
+
+def block_lines(block: str) -> list[str]:
+    return block.strip("\n").split("\n")
+
+
+def changed_lines(lines: list[str], other: list[str]) -> list[str]:
+    """返回 lines 中未被 other 抵消的行并保持原顺序；两侧各调用一次即得到消失与新增的行。"""
+    remaining = Counter(other)
+    changed = []
+    for line in lines:
+        if remaining[line] > 0:
+            remaining[line] -= 1
+            continue
+        changed.append(line)
+    return changed
+
+
+def stale_blocks(name: str, document: str, expected: dict[str, str]) -> str:
+    """描述一份陈旧文档：逐块比较现有内容与期望内容，先列消失的行，再列新增的行。"""
+    report = f"生成区块陈旧：{name}\n"
+    for block in sorted(expected):
+        current, wanted = block_lines(block_content(document, block)), block_lines(expected[block])
+        removed, added = changed_lines(current, wanted), changed_lines(wanted, current)
+        if not removed and not added:
+            continue
+        report += f"  {block}:\n"
+        report += "".join(f"  - {line}\n" for line in removed)
+        report += "".join(f"  + {line}\n" for line in added)
+    return report
+
+
+def write_atomic(path: Path, content: str) -> None:
+    """先写同目录的临时文件再替换，写入中断不会留下半份文档。"""
+    descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=".docgen-")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write(content)
+        os.replace(name, path)
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
+
+
 def block_ids() -> list[str]:
     return sorted([EXAMPLE_BLOCK, ALIAS_BLOCK, *(name for name, _ in FIELD_TABLES)])
 
@@ -243,16 +299,17 @@ def blocks(root: Path) -> dict[str, str]:
     return content
 
 
-def generate(*, root: Path = ROOT, check: bool) -> list[Path]:
-    """更新全部受管区块；check 时只返回文档陈旧的路径。"""
-    path = root / "docs" / "probes.md"
+def generate(*, root: Path | None = None, check: bool) -> list[Path]:
+    """更新全部受管区块；check 时只返回文档陈旧的路径。root 缺省取 ROOT，便于替换成临时工程。"""
+    root = ROOT if root is None else root
+    path = root / DOCUMENT_NAME
     current = path.read_text(encoding="utf-8").replace("\r\n", "\n")
     expected = replace_blocks(current, blocks(root))
     if expected == current:
         return []
     if check:
         return [path]
-    path.write_text(expected, encoding="utf-8", newline="\n")
+    write_atomic(path, expected)
     return []
 
 
@@ -262,11 +319,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         stale = generate(check=args.check)
+        reports = [
+            stale_blocks(
+                DOCUMENT_NAME,
+                path.read_text(encoding="utf-8").replace("\r\n", "\n"),
+                blocks(ROOT),
+            )
+            for path in stale
+        ]
     except (OSError, ValueError) as error:
         print(str(error), file=sys.stderr)
         return 1
-    if stale:
-        print("文档受管区块陈旧；请执行 just probes-gen 更新", file=sys.stderr)
+    if reports:
+        print(f"{''.join(reports)}请执行 just probes-gen 更新", file=sys.stderr)
         return 1
     return 0
 

@@ -22,6 +22,20 @@ gen: gateway-gen-contract gateway-gen-public adapters-gen probes-gen gateway-gen
 [group('汇总')]
 gen-check: gateway-gen-check adapters-gen-check probes-gen-check
 
+# 把工作树导出到临时目录、删除全部 Markdown 后重跑三个组件的测试，证明测试不读取文档
+[group('汇总')]
+test-without-docs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+    git ls-files -c -o --exclude-standard -z | tar --ignore-failed-read --null -T - -cf - | tar -xf - -C "$tmp"
+    (cd "$tmp/adapters" && uv sync --locked)
+    (cd "$tmp/probes" && uv sync --locked)
+    find "$tmp" -name '*.md' -not -path '*/.venv/*' -delete
+    (cd "$tmp/gateway" && go test -count=1 ./...)
+    (cd "$tmp/adapters" && uv run --no-sync pytest)
+    (cd "$tmp/probes" && uv run --no-sync pytest)
+
 # 格式化 Go 源码
 [group('gateway')]
 [working-directory: 'gateway']
@@ -67,7 +81,7 @@ gateway-gen-contract:
 gateway-gen-public:
     go run ./tools/publicgen -out contracts/public_v1
 
-# 重新生成 api.md 与 operations.md 的受管区块
+# 重新生成 api.md、operations.md 与各 Provider 文档的受管区块
 [group('gateway')]
 [working-directory: 'gateway']
 gateway-gen-docs:
@@ -112,7 +126,7 @@ adapters-code-check:
     @uv run ruff format --check .
     @uv run pytest
 
-# 重新生成三家 Provider 文档的配置表区块
+# 重新生成三家 Provider 文档的配置表与事实表区块，以及 protocol.md 的表与样本
 [group('adapters')]
 [working-directory: 'adapters']
 adapters-gen:

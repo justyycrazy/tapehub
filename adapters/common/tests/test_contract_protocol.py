@@ -1,15 +1,19 @@
 """adapter_v1 线上编码：产出的样本由 gateway 的严格解码对照，并固定为夹具。"""
 
+import inspect
 import json
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import contract_fixtures
 import pytest
 from contract_fixtures import load, load_vocabulary, store
 from fastapi.testclient import TestClient
 
+from tapehub_adapter_common import app as adapter_app
+from tapehub_adapter_common import registration, server
 from tapehub_adapter_common.app import _error_body, create_app
 from tapehub_adapter_common.base import BaseAdapter
 from tapehub_adapter_common.errors import AdapterError
@@ -24,8 +28,9 @@ from tapehub_adapter_common.models import (
     StatusFrame,
     StreamStatus,
 )
-from tapehub_adapter_common.registration import RegistrationResponse
+from tapehub_adapter_common.registration import RegistrationResponse, RegistrationSupervisor
 from tapehub_adapter_common.stream import encode_frame
+from tapehub_adapter_tqsdk.environment import STREAM_HEARTBEAT_SECONDS
 
 PROTOCOL = load("protocol")
 VOCABULARY = load_vocabulary()
@@ -109,6 +114,39 @@ def test_stream_frames_match_vocabulary() -> None:
     assert {status.value for status in StreamStatus} == {
         item["status"] for item in status_event["statuses"]
     }
+
+
+def adapter_parameters() -> dict[str, Any]:
+    """adapter 一侧实现的协议参数：取值直接读实现，不另抄一份。"""
+    backoff = inspect.signature(RegistrationSupervisor.__init__).parameters
+    return {
+        "request_body_max": adapter_app._MAX_REQUEST_BODY_BYTES,
+        "registration_backoff": backoff["initial_backoff"].default,
+        "registration_backoff_max": backoff["max_backoff"].default,
+        "registration_response_max": registration._MAX_RESPONSE_BYTES,
+        "shutdown_prepare": adapter_app._PREPARE_SHUTDOWN_TIMEOUT,
+        "shutdown_drain": server._GRACEFUL_SHUTDOWN_SECONDS,
+    }
+
+
+def test_protocol_parameters_match_vocabulary() -> None:
+    """adapter 一侧实现的时限与上限同词表一致：词表列出的 adapter 参数一个不多、一个不少。"""
+    declared = {
+        item["name"]: item["value"]
+        for item in VOCABULARY["parameters"]
+        if item["side"] == "adapter"
+    }
+
+    assert adapter_parameters() == declared
+
+
+def test_stream_heartbeat_stays_below_gateway_watchdog() -> None:
+    """内部心跳间隔的允许上限必须小于网关的读看门狗，否则正常保活会被判为静默。"""
+    watchdog = next(
+        item["value"] for item in VOCABULARY["parameters"] if item["name"] == "stream_read_watchdog"
+    )
+
+    assert STREAM_HEARTBEAT_SECONDS.maximum < watchdog
 
 
 def test_protocol_result_matches_fixture() -> None:

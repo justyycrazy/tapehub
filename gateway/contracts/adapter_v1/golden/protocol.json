@@ -15,6 +15,24 @@
     "partial": false,
     "source_time": null
   },
+  "bars_request": {
+    "adjust": "qfq",
+    "asset_type": "stock",
+    "end": "2026-01-31T00:00:00+08:00",
+    "instrument": "CN-SSE-600000",
+    "interval": "P1D",
+    "operation": "stock_zh_a_hist_em",
+    "start": "2026-01-01T00:00:00+08:00",
+    "variant": "eastmoney"
+  },
+  "error_envelope": {
+    "error": {
+      "code": "UPSTREAM_ERROR",
+      "details": {},
+      "message": "Adapter upstream request failed.",
+      "request_id": "req_contract"
+    }
+  },
   "errors": [
     {
       "code": "INVALID_REQUEST",

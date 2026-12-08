@@ -123,3 +123,24 @@ func TestRemoteAcceptsDeclaredProtocolFrames(t *testing.T) {
 		}
 	}
 }
+
+// 网关一侧实现的协议时限与上限都取自 internal/contract 的声明：词表列出的 gateway 参数与 remote 的实现一一对应。
+func TestRemoteHonoursDeclaredProtocolParameters(t *testing.T) {
+	implemented := map[string]any{
+		"stream_read_watchdog":         defaultStreamReadTimeout.Seconds(),
+		"stream_frame_max":             maxStreamFrameBytes,
+		"stream_cold_attempts":         maxColdStreamFailures,
+		"stream_reconnect_backoff":     defaultStreamReconnectBackoff.Seconds(),
+		"stream_reconnect_backoff_max": maxStreamReconnectBackoff.Seconds(),
+		"response_max":                 maxResponseBytes,
+	}
+	declared := map[string]any{}
+	for _, parameter := range contract.ProtocolParameters() {
+		if parameter.Side == contract.ProtocolSideGateway {
+			declared[parameter.Name] = parameter.Value
+		}
+	}
+	if !reflect.DeepEqual(declared, implemented) {
+		t.Errorf("remote implements %v, vocabulary declares %v", implemented, declared)
+	}
+}

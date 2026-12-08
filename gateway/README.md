@@ -74,7 +74,7 @@ curl -N --get 'http://127.0.0.1:8000/v1/market/quotes/stream' \
   --data-urlencode 'asset_type=contract' \
   --data-urlencode 'instrument=CN-SHFE-CU2701'
 
-# AlphaFeed 港股快照（缺省路由即 alphafeed）
+# AlphaFeed 港股快照（显式指定 provider；auto 的回退顺序见 docs/operations.md 的内置回退链）
 curl --get 'http://127.0.0.1:8000/v1/market/quotes' \
   --data-urlencode 'provider=alphafeed' \
   --data-urlencode 'asset_type=stock' \

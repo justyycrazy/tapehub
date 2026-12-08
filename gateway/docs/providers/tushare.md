@@ -13,38 +13,54 @@ Tushare Pro 官方数据源接入：CN 个股日/周/月三复权 K 线、CN 指
 - 凭据：`TAPEHUB_TUSHARE_TOKEN`；未配置时不启用（能力目录仍可见 `enabled=false`），显式请求返回 `PROVIDER_DISABLED`；上游接口可用性受账户积分约束（fut_daily、opt_daily 与指数日线要求 2000 积分，fund_daily 要求 5000 积分）；
 - 变体体系：单接口体系 Provider，变体与 `default_variant` 均为 `tushare`。
 
-## 能力与上游映射
+## 能力声明
 
-以 `configs/providers/tushare.yaml` 的 capabilities/operations 为准（全部 CN 市场、变体 tushare）：
+下表由 `tools/docgen` 从 `configs/providers/tushare.yaml` 生成；`—` 表示该维度对此能力无意义，`exchanges` 留空表示继承公共命名空间。
 
-| data_type | asset_type | 网关 operation | REST api_name | 周期 | adjust | 标准字段 |
-| --- | --- | --- | --- | --- | --- | --- |
-| bars | stock | pro_bar | daily / weekly / monthly（+adj_factor） | P1D/P1W/P1M | none/qfq/hfq | open/high/low/close/volume/amount |
-| bars | index | pro_bar | index_daily / index_weekly / index_monthly | P1D/P1W/P1M | none | open/high/low/close/volume/amount |
-| bars | etf | fund_daily | fund_daily | P1D | none | open/high/low/close/volume/amount |
-| bars | 期权三子类 | opt_daily | opt_daily | P1D | none | open/high/low/close/volume/amount |
-| bars | contract | fut_daily | fut_daily | P1D | none | open/high/low/close/volume/amount |
-| bars | continuous | fut_daily | fut_daily | P1D | none | open/high/low/close/volume/amount |
+<!-- BEGIN GENERATED: tushare-capabilities -->
+| data_type | market | asset_type | variant | interval | adjust | delivery | exchanges | operation | 标准字段 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| bars | CN | stock | tushare | P1D、P1W、P1M | none、qfq、hfq | rest |  | pro_bar | open、high、low、close、volume、amount |
+| bars | CN | index | tushare | P1D、P1W、P1M | none | rest | CN：SSE、SZSE | pro_bar | open、high、low、close、volume、amount |
+| bars | CN | etf | tushare | P1D | none | rest |  | fund_daily | open、high、low、close、volume、amount |
+| bars | CN | commodity-option | tushare | P1D | none | rest |  | opt_daily | open、high、low、close、volume、amount |
+| bars | CN | index-option | tushare | P1D | none | rest |  | opt_daily | open、high、low、close、volume、amount |
+| bars | CN | etf-option | tushare | P1D | none | rest |  | opt_daily | open、high、low、close、volume、amount |
+| bars | CN | contract | tushare | P1D | none | rest |  | fut_daily | open、high、low、close、volume、amount |
+| bars | CN | continuous | tushare | P1D | none | rest |  | fut_daily | open、high、low、close、volume、amount |
+<!-- END GENERATED: tushare-capabilities -->
 
-历史覆盖（history.start）：stock 三周期 `1990-12-19`；index 三周期 `1991-01-01`；etf 日线 `2005-02-23`；continuous `1991-01-01`；期权三子类与 contract 为 null（合约级数据随挂牌起、随摘牌止）。
+历史覆盖：
+
+<!-- BEGIN GENERATED: tushare-history -->
+| data_type | market | asset_type | variant | 历史覆盖 |
+| --- | --- | --- | --- | --- |
+| bars | CN | stock | tushare | P1D、P1W、P1M → 1990-12-19 起 |
+| bars | CN | index | tushare | P1D、P1W、P1M → 1991-01-01 起 |
+| bars | CN | etf | tushare | P1D → 2005-02-23 起 |
+| bars | CN | commodity-option | tushare | P1D → 未声明 |
+| bars | CN | index-option | tushare | P1D → 未声明 |
+| bars | CN | etf-option | tushare | P1D → 未声明 |
+| bars | CN | contract | tushare | P1D → 未声明 |
+| bars | CN | continuous | tushare | P1D → 1991-01-01 起 |
+<!-- END GENERATED: tushare-history -->
 
 ## 标的代码映射
 
-- 股票 ts_code 后缀：SSE→SH、SZSE→SZ、BSE→BJ（`CN-SSE-600000 → 600000.SH`、`CN-BSE-920000 → 920000.BJ`）；
-- 指数 ts_code：SSE→SH、SZSE→SZ；BSE 指数不在官方枚举内，不声明；
-- ETF ts_code：SSE→SH、SZSE→SZ；
-- 期货 ts_code：SHFE→SHF、DCE→DCE、INE→INE、CFFEX→CFX、CZCE→ZCE、GFEX→GFE（`CN-SHFE-CU2401 → CU2401.SHF`）；CZCE 与统一标准码同为 4 位年月直通，3 位月码被标准码校验拒绝；
+标准代码 exchange 段到 ts_code 后缀的映射见[实现事实表](#实现事实)，例如 `CN-SSE-600000 → 600000.SH`、`CN-SHFE-CU2401 → CU2401.SHF`；后缀表之外的 exchange 明确拒绝（`UNSUPPORTED_CAPABILITY`）。后缀之外另有几条规则：
+
+- BSE 指数不在官方枚举内，不声明；
+- CZCE 与统一标准码同为 4 位年月直通，3 位月码被标准码校验拒绝；
 - 主力连续（continuous）：多数交易所为**品种+L 主连**：`CN-SHFE-CU → CUL.SHF`、`CN-CZCE-SR → SRL.ZCE`、`CN-DCE-M → ML.DCE`、`CN-INE-SC → SCL.INE`、`CN-GFEX-LC → LCL.GFE`；CFFEX 直拼主力：`CN-CFFEX-IF → IF.CFX`；
 - 期权 ts_code（opt_daily 八所）：
   - etf-option 数字合约码原样透传：SSE→SH（`CN-SSE-10012437 → 10012437.SH`）、SZSE→SZ；
-  - 结构子类统一式 `{品种}{YYMM}{C/P}{行权价}` 逐所还原原生符号：CFFEX→CFX（`IO2611-C-4150.CFX`）、DCE→DCE（`M2612-C-3500.DCE`）、GFEX→GFE（`LC2701-C-90000.GFE`）为连字符式；SHFE→SHF（`FU2612C6100.SHF`）、INE→INE（`SC2701C550.INE`）无连字符直通；CZCE→ZCE（`CN-CZCE-SR2701C5900 → SR701C5900.ZCE`，四位年月转三位月码）；
-- 各资产类型后缀表之外的 exchange 明确拒绝（`UNSUPPORTED_CAPABILITY`）。
+  - 结构子类统一式 `{品种}{YYMM}{C/P}{行权价}` 逐所还原原生符号：CFFEX→CFX（`IO2611-C-4150.CFX`）、DCE→DCE（`M2612-C-3500.DCE`）、GFEX→GFE（`LC2701-C-90000.GFE`）为连字符式；SHFE→SHF（`FU2612C6100.SHF`）、INE→INE（`SC2701C550.INE`）无连字符直通；CZCE→ZCE（`CN-CZCE-SR2701C5900 → SR701C5900.ZCE`，四位年月转三位月码）。
 
 ## 周期 / 复权 / 单位映射
 
-- 周期映射：股票与指数 `P1D→D`、`P1W→W`、`P1M→M`，映射为对应 REST 接口；fut_daily/fund_daily/opt_daily 仅日线；请求体日期参数格式 `YYYYMMDD`；
+- 周期代码见事实表：股票与指数的三个周期分别映射为对应的 REST 接口，其余接口仅日线；请求体日期参数格式 `YYYYMMDD`；
 - 复权仅对股票生效：`none` 不调因子，qfq/hfq 经 `adj_factor` 在网关侧换算（见下节）。指数、ETF、期货、期权均无复权，只声明 none；网关 ETF 缺省复权为 qfq，tushare ETF 需显式 `adjust=none`；
-- 单位换算（股票与指数共用）：**日线**上游 `vol` 手、`amount` 千元，换算为股（×100）、元（×1000）；**周/月线**上游已是股/元，不换算（官方文档称「手/千元」，与实际返回不符）。期货 `vol` 保持手，`amount` 万元→元（×10000）；ETF 与股票日线同口径；期权 vol 保持手（张），`amount` 万元→元（×10000）。
+- 单位换算的系数见事实表：**日线**上游 `vol` 为手、`amount` 为千元，换算为股、元；**周/月线**上游已是股/元，不换算（官方文档称「手/千元」，与实际返回不符）。期货 `vol` 保持手，`amount` 由万元换算为元；ETF 与股票日线同口径；期权 vol 保持手（张），`amount` 由万元换算为元。
 
 ## 复权换算（qfq/hfq，仅股票）
 
@@ -59,7 +75,7 @@ Tushare Pro 官方数据源接入：CN 个股日/周/月三复权 K 线、CN 指
 ## 上游行为
 
 - 时间戳口径：`trade_date`（YYYYMMDD）→ 该交易日 00:00 北京时间（+08:00）；标准化后按闭区间 `[start, end]` 精确复核；统一分页由共享 `PaginateBars` 完成；
-- 截断：fut_daily 单次上限 2000 条、fund_daily 5000 条、opt_daily 15000 条，达到上限时 `meta.partial=true`（上游保留窗口尾部，缺失的是头部更早数据）；股票与指数接口不做截断判定（partial 恒 false）；
+- 截断：各接口的单次上限见事实表，达到上限时 `meta.partial=true`（上游保留窗口尾部，缺失的是头部更早数据）；股票与指数接口不做截断判定（partial 恒 false）；
 - 空结果统一映射为空列表，按空批次返回、不报错；
 - 错误映射：
   - HTTP 429 → `UPSTREAM_RATE_LIMITED`；
@@ -75,9 +91,25 @@ Tushare Pro 官方数据源接入：CN 个股日/周/月三复权 K 线、CN 指
 
 参与组合与回退顺序统一见[运维文档的内置回退链](../operations.md#内置回退链)。凭据缺失时 auto 跳过本 Provider，执行失败不换源。
 
-## extensions 白名单
+## 实现事实
 
-- stock/index（pro_bar）与 etf（fund_daily）：`pre_close`（前收盘价）、`change`（涨跌额）、`pct_chg`（涨跌幅）；周/月线上游无原生列时按前一根原始收盘价推导，窗口首根不透出；extensions 基于原始价，不随复权变化；
-- 期货/期权（fut_daily/opt_daily）：`pre_close`（前收盘价）、`settle`（结算价）、`oi`（持仓量）。
+下表由 `tools/docgen` 直接读适配器里的声明生成：单次上限、周期与 ts_code 映射、单位换算系数与 extensions 白名单。extensions 基于原始价，不随复权变化；周/月线上游无原生列时按前一根原始收盘价推导，窗口首根不透出；均仅在存在且非 NaN 时透出。
 
-均仅在存在且非 NaN 时透出。
+<!-- BEGIN GENERATED: tushare-facts -->
+| 项目 | 取值 |
+| --- | --- |
+| 单次请求上限（fut_daily / fund_daily / opt_daily） | `fund_daily` → 5000、`fut_daily` → 2000、`opt_daily` → 15000 |
+| 周期代码 | `P1D` → `D`、`P1M` → `M`、`P1W` → `W` |
+| 股票 ts_code 后缀 | `BSE` → `BJ`、`SSE` → `SH`、`SZSE` → `SZ` |
+| 指数 ts_code 后缀 | `SSE` → `SH`、`SZSE` → `SZ` |
+| ETF ts_code 后缀 | `SSE` → `SH`、`SZSE` → `SZ` |
+| 期货 ts_code 后缀 | `CFFEX` → `CFX`、`CZCE` → `ZCE`、`DCE` → `DCE`、`GFEX` → `GFE`、`INE` → `INE`、`SHFE` → `SHF` |
+| 期权 ts_code 后缀 | `commodity-option` → {`CZCE` → `ZCE`、`DCE` → `DCE`、`GFEX` → `GFE`、`INE` → `INE`、`SHFE` → `SHF`}、`etf-option` → {`SSE` → `SH`、`SZSE` → `SZ`}、`index-option` → {`CFFEX` → `CFX`} |
+| 主力连续的品种后缀 | `L` |
+| 主连直拼品种、不加后缀的交易所 | `CFFEX` |
+| 日线 volume 换算系数（手 → 股） | 100 |
+| 日线 amount 换算系数（千元 → 元） | 1000 |
+| 期货与期权 amount 换算系数（万元 → 元） | 10000 |
+| 股票、指数与 ETF 的 extensions 白名单 | `pre_close`、`change`、`pct_chg` |
+| 期货与期权的 extensions 白名单 | `pre_close`、`settle`、`oi` |
+<!-- END GENERATED: tushare-facts -->

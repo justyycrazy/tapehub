@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -18,8 +19,9 @@ func repositoryRoot() string {
 }
 
 type composeService struct {
-	Environment map[string]any `yaml:"environment"`
-	Ports       []any          `yaml:"ports"`
+	Environment     map[string]any `yaml:"environment"`
+	Ports           []any          `yaml:"ports"`
+	StopGracePeriod string         `yaml:"stop_grace_period"`
 }
 
 func composeServices(t *testing.T) map[string]composeService {
@@ -191,6 +193,17 @@ func TestComposeEnvironmentHasExplicitCoverage(t *testing.T) {
 		if !covered[name] {
 			t.Errorf("compose environment %s has no declaration coverage", name)
 		}
+	}
+}
+
+// Compose 的停止宽限期必须覆盖网关的排空时限，否则容器会在优雅停机完成前被强杀。
+func TestComposeGracePeriodCoversShutdown(t *testing.T) {
+	grace, err := time.ParseDuration(composeServices(t)["tapehub"].StopGracePeriod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if grace <= emptySettings(t).ShutdownTimeout {
+		t.Errorf("compose stop_grace_period = %s, must exceed ShutdownTimeout %s", grace, emptySettings(t).ShutdownTimeout)
 	}
 }
 

@@ -16,7 +16,7 @@ docker compose down
 
 所有镜像都以仓库根目录为构建上下文。网关镜像采用多阶段构建：Go Alpine 编译静态二进制，运行阶段使用 Alpine、CA certificates 和 tzdata，以非 root 用户运行。`/health` 同时用于 Dockerfile 与 Compose 健康检查。
 
-Compose 默认发布 `${TAPEHUB_BIND_HOST:-127.0.0.1}:${TAPEHUB_PORT:-8000}`。对外暴露前必须配置入站 API Key 或置于可信网络。容器收到 SIGTERM 后先向 SSE 客户端发送 `stream_closed`（reason=`server_shutdown`），等待 `http.Server.Shutdown` 完成在途请求排空后才关闭 Provider Runtime；排空超过固定 10 秒（`ShutdownTimeout`，不可配置）则强制关闭剩余连接；第一次信号后立即恢复后续信号的默认行为，第二次 Ctrl-C/SIGTERM 可强制退出。`stop_grace_period` 为 15 秒。
+Compose 默认发布 `${TAPEHUB_BIND_HOST:-127.0.0.1}:${TAPEHUB_PORT:-8000}`。对外暴露前必须配置入站 API Key 或置于可信网络。容器收到 SIGTERM 后先向 SSE 客户端发送 `stream_closed`（reason=`server_shutdown`），等待 `http.Server.Shutdown` 完成在途请求排空后才关闭 Provider Runtime；排空超过固定的 `ShutdownTimeout`（不可配置）则强制关闭剩余连接；第一次信号后立即恢复后续信号的默认行为，第二次 Ctrl-C/SIGTERM 可强制退出。Compose 的 `stop_grace_period` 大于该排空时限。
 
 ### 本机 Go
 
@@ -117,7 +117,7 @@ HTTP variant 白名单由 Registry 从 default variant、按资产覆盖、capab
 
 凭据、默认值和回退链区块与 Go 默认配置、Compose 注入保持一致；生成与校验入口见 [AGENTS.md](../../AGENTS.md)。
 
-CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行 `justfile` 里对应的检查配方，`docs` 检查仓库内的相对链接，`images` 从仓库根目录构建四个镜像并校验 Compose 配置。
+CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行 `justfile` 里对应的检查配方，`generated` 校验生成物与文档受管区块是否陈旧，并在删除全部 Markdown 后重跑三个组件的测试，`docs` 检查仓库内的相对链接，`images` 从仓库根目录构建四个镜像并校验 Compose 配置。
 
 ## 自定义路由
 

@@ -25,6 +25,20 @@ from tapehub_adapter_common.models import (
     StreamStatus,
 )
 from tapehub_adapter_common.stream import StreamBuffer
+from tapehub_adapter_tqsdk.environment import (
+    AUTH_PASSWORD,
+    AUTH_USER,
+    CONN_MODE,
+    CONSTRUCT_TIMEOUT,
+    FETCH_TIMEOUT,
+    FIRST_SNAPSHOT_TIMEOUT,
+    KLINE_SERIES_LIMIT,
+    MAX_INFLIGHT_FETCH,
+    STREAM_QUEUE_SIZE,
+    SUBSCRIPTION_LIMIT,
+    SUBSCRIPTION_LINGER_SECONDS,
+    declared_default,
+)
 from tapehub_adapter_tqsdk.request_mapper import UPSTREAM_MAX_BARS, build_request, quote_symbol
 from tapehub_adapter_tqsdk.response_mapper import to_standard_bars, to_standard_quote
 from tapehub_adapter_tqsdk.runtime import (
@@ -46,32 +60,37 @@ class TqsdkAdapter(BaseAdapter):
     def __init__(
         self,
         *,
-        auth_user: str = "",
-        auth_password: str = "",
-        conn_mode: str = "shared",
-        max_inflight: int = 16,
-        first_snapshot_timeout: float = 5.0,
-        subscription_limit: int = 64,
-        construct_timeout: float = 30.0,
-        fetch_timeout: float = 25.0,
-        kline_series_limit: int = 64,
-        subscription_linger: float = 60.0,
-        stream_queue_size: int = 64,
+        auth_user: str | None = None,
+        auth_password: str | None = None,
+        conn_mode: str | None = None,
+        max_inflight: int | None = None,
+        first_snapshot_timeout: float | None = None,
+        subscription_limit: int | None = None,
+        construct_timeout: float | None = None,
+        fetch_timeout: float | None = None,
+        kline_series_limit: int | None = None,
+        subscription_linger: float | None = None,
+        stream_queue_size: int | None = None,
     ) -> None:
+        max_inflight = declared_default(max_inflight, MAX_INFLIGHT_FETCH)
         super().__init__("tqsdk", max_inflight=max_inflight)
-        if conn_mode not in ("shared", "per_request"):
+        self._conn_mode = declared_default(conn_mode, CONN_MODE)
+        if self._conn_mode not in ("shared", "per_request"):
             raise ValueError("TAPEHUB_TQSDK_CONN_MODE must be shared or per_request")
-        self._auth_user = auth_user.strip()
-        self._auth_password = auth_password
-        self._conn_mode = conn_mode
+        self._auth_user = declared_default(auth_user, AUTH_USER).strip()
+        self._auth_password = declared_default(auth_password, AUTH_PASSWORD)
         self._max_inflight = max_inflight
-        self._first_snapshot_timeout = first_snapshot_timeout
-        self._subscription_limit = subscription_limit
-        self._construct_timeout = construct_timeout
-        self._fetch_timeout = fetch_timeout
-        self._kline_series_limit = kline_series_limit
-        self._subscription_linger = subscription_linger
-        self._stream_queue_size = stream_queue_size
+        self._first_snapshot_timeout = declared_default(
+            first_snapshot_timeout, FIRST_SNAPSHOT_TIMEOUT
+        )
+        self._subscription_limit = declared_default(subscription_limit, SUBSCRIPTION_LIMIT)
+        self._construct_timeout = declared_default(construct_timeout, CONSTRUCT_TIMEOUT)
+        self._fetch_timeout = declared_default(fetch_timeout, FETCH_TIMEOUT)
+        self._kline_series_limit = declared_default(kline_series_limit, KLINE_SERIES_LIMIT)
+        self._subscription_linger = declared_default(
+            subscription_linger, SUBSCRIPTION_LINGER_SECONDS
+        )
+        self._stream_queue_size = declared_default(stream_queue_size, STREAM_QUEUE_SIZE)
         self._runtime: TqSdkRuntime | None = None
         self._runtime_lock = asyncio.Lock()
         self._runtime_retry_not_before = 0.0

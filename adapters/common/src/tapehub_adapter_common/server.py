@@ -8,6 +8,9 @@ import uvicorn
 
 logger = logging.getLogger("tapehub_adapter.server")
 
+# 清理预算之后等待连接排空的秒数；与清理预算之和须小于 Compose 的停止宽限期。
+_GRACEFUL_SHUTDOWN_SECONDS = 5
+
 
 class _AccessLogFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
@@ -50,7 +53,7 @@ def main() -> None:
         host=args.host,
         port=args.port,
         workers=1,
-        timeout_graceful_shutdown=5,
+        timeout_graceful_shutdown=_GRACEFUL_SHUTDOWN_SECONDS,
         log_config=None,
     )
     AdapterServer(config).run()

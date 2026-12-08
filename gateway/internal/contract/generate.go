@@ -99,6 +99,16 @@ func goldenDocuments(artifact manifestArtifact, errorSamples []any) map[string]a
 			"protocol_version": "adapter_v1", "manifest_digest": artifact.Providers["akshare"].ManifestDigest,
 		},
 		"registration_response": map[string]any{"registration_id": "reg_contract", "heartbeat_interval_seconds": 5.0, "lease_seconds": 15.0},
+		// 协议文档直接渲染的请求与错误包络样本。
+		"bars_request": map[string]any{
+			"operation": "stock_zh_a_hist_em", "asset_type": "stock", "instrument": "CN-SSE-600000",
+			"interval": "P1D", "start": "2026-01-01T00:00:00+08:00", "end": "2026-01-31T00:00:00+08:00",
+			"adjust": "qfq", "variant": "eastmoney",
+		},
+		"error_envelope": map[string]any{"error": map[string]any{
+			"code": domain.CodeUpstreamError, "message": "Adapter upstream request failed.",
+			"request_id": "req_contract", "details": map[string]any{},
+		}},
 		"bars": map[string]any{
 			"bars": []any{map[string]any{
 				"timestamp": "2026-01-05T00:00:00+08:00", "open": 10.0, "high": nil, "low": nil,

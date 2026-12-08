@@ -89,6 +89,8 @@ jobs:
             adapters/uv.lock
             probes/uv.lock
       - run: just gen-check
+      - name: 测试不读取文档
+        run: just test-without-docs
 
   docs:
     runs-on: ubuntu-latest

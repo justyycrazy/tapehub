@@ -77,6 +77,40 @@ def test_replace_blocks_rejects_block_without_generator() -> None:
         replace_blocks(text, {"sample": "新内容"})
 
 
+def test_stale_blocks_lists_changed_lines() -> None:
+    """陈旧报告逐块比较：先列消失的行，再列新增的行，未变化的块不列出。"""
+    text = (
+        "<!-- BEGIN GENERATED: kept -->\n| a |\n<!-- END GENERATED: kept -->\n\n"
+        "<!-- BEGIN GENERATED: table -->\n| 旧 |\n| 留 |\n<!-- END GENERATED: table -->\n"
+    )
+
+    blocks = {"kept": "| a |", "table": "| 新 |\n| 留 |"}
+
+    assert docgen.stale_blocks("docs/probes.md", text, blocks) == (
+        "生成区块陈旧：docs/probes.md\n  table:\n  - | 旧 |\n  + | 新 |\n"
+    )
+
+
+def test_main_reports_stale_blocks_without_writing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--check 以非零状态退出并逐块给出差异，文档保持原样；不带参数时原子写入后返回 0。"""
+    path = write_project(tmp_path)
+    monkeypatch.setattr(docgen, "ROOT", tmp_path)
+
+    assert docgen.main(["--check"]) == 1
+
+    captured = capsys.readouterr()
+    assert "生成区块陈旧：docs/probes.md" in captured.err
+    assert f"  {docgen.EXAMPLE_BLOCK}:\n  - 旧内容\n  + ```yaml" in captured.err
+    assert captured.err.endswith("请执行 just probes-gen 更新\n")
+    assert path.read_text(encoding="utf-8") == document(docgen.block_ids())
+
+    assert docgen.main([]) == 0
+    assert "旧内容" not in path.read_text(encoding="utf-8")
+    assert [item.name for item in path.parent.glob(".docgen-*")] == []
+
+
 def test_generate_refuses_retired_block_without_writing(tmp_path: Path) -> None:
     """写入与比对两种模式都拒绝旧锚点，文档保持原样。"""
     path = write_project(tmp_path)

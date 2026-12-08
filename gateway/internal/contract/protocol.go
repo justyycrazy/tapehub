@@ -153,5 +153,9 @@ func protocolVocabulary() (map[string]any, []any, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return map[string]any{"errors": items, "stream_events": events}, samples, nil
+	parameters, err := parameterItems(protocolParameters)
+	if err != nil {
+		return nil, nil, err
+	}
+	return map[string]any{"errors": items, "stream_events": events, "parameters": parameters}, samples, nil
 }

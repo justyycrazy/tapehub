@@ -46,6 +46,92 @@
       "status": 502
     }
   ],
+  "parameters": [
+    {
+      "description": "网关读取内部 SSE 的静默看门狗，必须大于 adapter 心跳间隔的上限",
+      "name": "stream_read_watchdog",
+      "side": "gateway",
+      "unit": "second",
+      "value": 45
+    },
+    {
+      "description": "内部 SSE 单帧（event 与 data 行合计）的字节上限，超限即协议错误",
+      "name": "stream_frame_max",
+      "side": "gateway",
+      "unit": "byte",
+      "value": 1048576
+    },
+    {
+      "description": "冷流反复在首个业务帧前断开时网关的最多尝试次数",
+      "name": "stream_cold_attempts",
+      "side": "gateway",
+      "unit": "count",
+      "value": 3
+    },
+    {
+      "description": "网关重连内部 SSE 的初始退避",
+      "name": "stream_reconnect_backoff",
+      "side": "gateway",
+      "unit": "second",
+      "value": 2
+    },
+    {
+      "description": "网关重连内部 SSE 的退避上限",
+      "name": "stream_reconnect_backoff_max",
+      "side": "gateway",
+      "unit": "second",
+      "value": 30
+    },
+    {
+      "description": "网关读取 adapter REST 与 SSE 响应的字节上限，超限显式报错",
+      "name": "response_max",
+      "side": "gateway",
+      "unit": "byte",
+      "value": 67108864
+    },
+    {
+      "description": "adapter 接受的数据端点请求体上限，超限返回 INVALID_REQUEST",
+      "name": "request_body_max",
+      "side": "adapter",
+      "unit": "byte",
+      "value": 65536
+    },
+    {
+      "description": "adapter 注册、心跳与注销失败后的初始退避",
+      "name": "registration_backoff",
+      "side": "adapter",
+      "unit": "second",
+      "value": 0.2
+    },
+    {
+      "description": "adapter 注册、心跳与注销失败后的退避上限",
+      "name": "registration_backoff_max",
+      "side": "adapter",
+      "unit": "second",
+      "value": 5
+    },
+    {
+      "description": "adapter 读取网关注册与健康响应的字节上限",
+      "name": "registration_response_max",
+      "side": "adapter",
+      "unit": "byte",
+      "value": 65536
+    },
+    {
+      "description": "adapter 停机时等待注销与 Runtime 清理的预算",
+      "name": "shutdown_prepare",
+      "side": "adapter",
+      "unit": "second",
+      "value": 9
+    },
+    {
+      "description": "清理预算之后等待连接排空的时间，与清理预算之和须小于 Compose 的停止宽限期",
+      "name": "shutdown_drain",
+      "side": "adapter",
+      "unit": "second",
+      "value": 5
+    }
+  ],
   "stream_events": [
     {
       "data_fields": [

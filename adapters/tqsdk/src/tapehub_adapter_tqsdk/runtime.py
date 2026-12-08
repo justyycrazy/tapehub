@@ -23,6 +23,15 @@ from tapehub_adapter_common.errors import (
 )
 from tapehub_adapter_common.models import CN_TIMEZONE
 from tapehub_adapter_common.reasons import Reason
+from tapehub_adapter_tqsdk.environment import (
+    CONSTRUCT_TIMEOUT,
+    FETCH_TIMEOUT,
+    KLINE_SERIES_LIMIT,
+    MAX_INFLIGHT_FETCH,
+    SUBSCRIPTION_LIMIT,
+    SUBSCRIPTION_LINGER_SECONDS,
+    declared_default,
+)
 
 _WATCHDOG_STREAK_LIMIT = 3
 _REBUILD_BACKOFF_SECONDS = 2.0
@@ -39,6 +48,8 @@ _NONEXISTENT_BACKOFF_CAP_SECONDS = 16.0
 _NONEXISTENT_STABLE_RESET_SECONDS = 60.0
 _RETRY_AFTER_BUILD_MARGIN_SECONDS = 1.0
 _PERMISSION_LOG_INTERVAL_SECONDS = 60.0
+_DAILY_RECYCLE_HOUR = 4
+_DAILY_RECYCLE_REASON = f"cross-trading-day recycle (CN {_DAILY_RECYCLE_HOUR:02d}:00)"
 SUBSCRIPTION_FAILED = "subscription_failed"
 logger = logging.getLogger("tapehub_adapter_tqsdk.runtime")
 
@@ -108,24 +119,27 @@ class TqSdkRuntime:
         *,
         auth_user: str,
         auth_password: str,
-        max_inflight: int = 16,
-        construct_timeout: float = 30.0,
-        fetch_timeout: float = 25.0,
-        subscription_limit: int = 64,
-        kline_series_limit: int = 64,
-        subscription_linger: float = 60.0,
+        max_inflight: int | None = None,
+        construct_timeout: float | None = None,
+        fetch_timeout: float | None = None,
+        subscription_limit: int | None = None,
+        kline_series_limit: int | None = None,
+        subscription_linger: float | None = None,
     ) -> None:
         self._auth_user = auth_user
         self._auth_password = auth_password
         self._scrub_values = (auth_user, auth_password)
-        self._max_inflight = max_inflight
+        self._max_inflight = declared_default(max_inflight, MAX_INFLIGHT_FETCH)
+        fetch_timeout = declared_default(fetch_timeout, FETCH_TIMEOUT)
         if fetch_timeout <= 0:
             raise ValueError("fetch_timeout must be positive")
-        self._construct_timeout = construct_timeout
+        self._construct_timeout = declared_default(construct_timeout, CONSTRUCT_TIMEOUT)
         self._fetch_timeout = fetch_timeout
-        self._subscription_limit = subscription_limit
-        self._kline_series_limit = kline_series_limit
-        self._subscription_linger = subscription_linger
+        self._subscription_limit = declared_default(subscription_limit, SUBSCRIPTION_LIMIT)
+        self._kline_series_limit = declared_default(kline_series_limit, KLINE_SERIES_LIMIT)
+        self._subscription_linger = declared_default(
+            subscription_linger, SUBSCRIPTION_LINGER_SECONDS
+        )
         self._jobs: queue.Queue[
             tuple[dict[str, Any], concurrent.futures.Future] | _StopSignal | _Subscribe
         ] = queue.Queue()
@@ -656,7 +670,7 @@ class TqSdkRuntime:
             self._drain_jobs(api)
             self._expire_linger()
             if time.time() >= next_recycle:
-                raise _GenerationReset("cross-trading-day recycle (CN 04:00)")
+                raise _GenerationReset(_DAILY_RECYCLE_REASON)
             if self._dormant_subscription_recycle_due():
                 raise _GenerationReset("dormant subscription recycle")
             if self._kline_series_recycle_due(api):
@@ -972,7 +986,7 @@ class TqSdkRuntime:
             logger.warning("tqsdk close failed: %s", type(exc).__name__)
 
     def _reset_backoff(self, reason: str) -> float:
-        if reason == "cross-trading-day recycle (CN 04:00)":
+        if reason == _DAILY_RECYCLE_REASON:
             with self._lock:
                 self._nonexistent_symbols.clear()
         if not reason.startswith("non-existent instrument query:"):
@@ -992,7 +1006,7 @@ class TqSdkRuntime:
 
     def _next_recycle_ts(self) -> float:
         now = datetime.now(CN_TIMEZONE)
-        target = now.replace(hour=4, minute=0, second=0, microsecond=0)
+        target = now.replace(hour=_DAILY_RECYCLE_HOUR, minute=0, second=0, microsecond=0)
         if target <= now:
             target += timedelta(days=1)
         return target.timestamp()

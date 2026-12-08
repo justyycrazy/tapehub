@@ -276,5 +276,10 @@ func apiDocumentBlocks(root string) (map[string]string, error) {
 	for id, content := range fields {
 		blocks[id] = content
 	}
+	variants, err := variantDefaultsTable()
+	if err != nil {
+		return nil, err
+	}
+	blocks["variant-defaults"] = variants
 	return blocks, nil
 }

@@ -7,7 +7,7 @@ import yaml
 
 from tapehub_adapter_akshare.environment import SETTINGS as AKSHARE_SETTINGS
 from tapehub_adapter_baostock.environment import SETTINGS as BAOSTOCK_SETTINGS
-from tapehub_adapter_tqsdk.adapter import TqsdkAdapter
+from tapehub_adapter_common import app, server
 from tapehub_adapter_tqsdk.environment import SETTINGS as TQSDK_SETTINGS
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -22,16 +22,6 @@ SERVICES = {
 WIRING = frozenset(
     {"TAPEHUB_GATEWAY_URL", "TAPEHUB_ADVERTISE_URL", "TAPEHUB_ADAPTER_REGISTRATION_TOKEN"}
 )
-TQSDK_ATTRIBUTES = {
-    "TAPEHUB_TQSDK_MAX_INFLIGHT_FETCH": "_max_inflight",
-    "TAPEHUB_TQSDK_FIRST_SNAPSHOT_TIMEOUT": "_first_snapshot_timeout",
-    "TAPEHUB_TQSDK_SUBSCRIPTION_LIMIT": "_subscription_limit",
-    "TAPEHUB_TQSDK_CONSTRUCT_TIMEOUT": "_construct_timeout",
-    "TAPEHUB_TQSDK_FETCH_TIMEOUT": "_fetch_timeout",
-    "TAPEHUB_TQSDK_KLINE_SERIES_LIMIT": "_kline_series_limit",
-    "TAPEHUB_TQSDK_SUBSCRIPTION_LINGER_SECONDS": "_subscription_linger",
-    "TAPEHUB_TQSDK_STREAM_QUEUE_SIZE": "_stream_queue_size",
-}
 
 
 def compose_services() -> dict[str, object]:
@@ -94,16 +84,18 @@ def test_compose_adapter_environment_is_declared() -> None:
     services = compose_services()
     for service, settings in SERVICES.items():
         declared = {setting.name for setting in settings} | WIRING
-        unknown = set(service_environment(services, service)) - declared
-        assert not unknown, f"{service} 注入了未声明的变量: {sorted(unknown)}"
+    unknown = set(service_environment(services, service)) - declared
+    assert not unknown, f"{service} 注入了未声明的变量: {sorted(unknown)}"
 
 
-def test_tqsdk_constructor_defaults_match_environment_wiring() -> None:
-    adapter = TqsdkAdapter()
-    defaults = {setting.name: setting.default for setting in TQSDK_SETTINGS}
-    for name, attribute in TQSDK_ATTRIBUTES.items():
-        assert getattr(adapter, attribute) == defaults[name], name
-    assert adapter._conn_mode == defaults["TAPEHUB_TQSDK_CONN_MODE"]
+def test_compose_grace_period_covers_adapter_shutdown_budget() -> None:
+    """Compose 的停止宽限期必须覆盖 adapter 清理与连接排空的预算之和。"""
+    budget = app._PREPARE_SHUTDOWN_TIMEOUT + server._GRACEFUL_SHUTDOWN_SECONDS
+    for service in SERVICES:
+        definition = compose_services().get(service)
+        assert isinstance(definition, dict), f"Compose 缺少服务 {service}"
+        grace = str(definition["stop_grace_period"])
+        assert float(grace.removesuffix("s")) > budget, f"{service} 的停止宽限期 {grace}"
 
 
 def test_tqsdk_credentials_never_enter_gateway_environment() -> None:

@@ -33,6 +33,18 @@ func GenerateAll(root string, check bool) error {
 		"docs/api.md":        apiBlocks,
 		"docs/operations.md": operationBlocks,
 	}
+	// 每份 manifest 对应一份 Provider 文档：新增 Provider 而没有补文档锚点时，下面的渲染会失败。
+	names, err := providerDocumentNames()
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		blocks, err := providerDocumentBlocks(name)
+		if err != nil {
+			return err
+		}
+		documents["docs/providers/"+name+".md"] = blocks
+	}
 	paths := make([]string, 0, len(documents))
 	for name := range documents {
 		paths = append(paths, name)
@@ -58,7 +70,7 @@ func GenerateAll(root string, check bool) error {
 		path := filepath.Join(root, filepath.FromSlash(name))
 		if check {
 			if outputs[path] != current[path] {
-				stale = append(stale, staleBlocks(path, current[path], documents[name]))
+				stale = append(stale, staleBlocks(name, current[path], documents[name]))
 			}
 			continue
 		}

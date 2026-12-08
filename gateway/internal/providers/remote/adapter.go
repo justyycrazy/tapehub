@@ -15,7 +15,7 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
-const maxResponseBytes int64 = 64 << 20
+const maxResponseBytes int64 = contract.ProtocolResponseMaxBytes
 
 type Adapter struct {
 	provider                      string
