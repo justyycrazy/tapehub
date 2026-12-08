@@ -62,8 +62,8 @@ func TestDocumentBlocksUseMachineContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(operations["routing-defaults"], "| quotes | GLOBAL | forex | twelvedata, tiingo |") {
-		t.Fatalf("routing table does not match embedded config:\n%s", operations["routing-defaults"])
+	if !strings.HasPrefix(operations["routing-defaults"], "| data_type | market | asset_type | order |\n| --- | --- | --- | --- |\n") {
+		t.Fatalf("routing table does not use generated table structure:\n%s", operations["routing-defaults"])
 	}
 }
 

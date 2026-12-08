@@ -125,8 +125,10 @@ func TestSpecialDeploymentValues(t *testing.T) {
 			t.Errorf("example %s = %q, want %q", name, example[name], expected)
 		}
 	}
-	if compose["TAPEHUB_ROUTING_CONFIG_PATH"] != "${TAPEHUB_ROUTING_CONFIG_PATH:-}" {
-		t.Errorf("routing config path compose value = %q, want environment forwarding", compose["TAPEHUB_ROUTING_CONFIG_PATH"])
+	actual, _ := compose["TAPEHUB_ROUTING_CONFIG_PATH"].(string)
+	expected := "${TAPEHUB_ROUTING_CONFIG_PATH:-}"
+	if actual != expected {
+		t.Errorf("routing config path compose value = %q, want %q", actual, expected)
 	}
 	if compose["TAPEHUB_ADAPTER_REGISTRATION_TOKEN"] != "${TAPEHUB_ADAPTER_REGISTRATION_TOKEN:-}" {
 		t.Error("registration token must default to empty without being hard-coded")

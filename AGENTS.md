@@ -66,11 +66,13 @@ docker compose ps
 docker compose down
 ```
 
+`gateway/` 的 `go test ./...` 同时校验 `api.md` 与 `operations.md` 的生成区块未过期；修改机器源或生成逻辑后，必须先运行 `go run ./tools/docgen` 更新受管区块，再运行测试，测试不会自动回写文档。
+
 测试必须零外网、零真实凭据、零 `.env` 依赖。上游使用 `httptest.Server` 与本地 WebSocket 模拟；不得为了测试调用付费真实接口。race 环境不可用时如实报告，不得声称已执行。
 
 Go 与 Python 的跨语言契约以 `gateway/contracts/adapter_v1/golden/` 下的共享夹具为准，两侧测试各自对照同一份文件、互不启动对方进程，`go test` 不依赖 Python 环境。`vocabulary`、`instrument_rules`、`operations`、`registration_session` 由 Go 测试写入，`protocol_result` 由 adapters 测试写入，`window` 是人工维护的真值表，`protocol.json` 由 contractgen 生成。确认契约变更无误后，在负责的组件目录设置 `UPDATE_GOLDEN=1` 重新生成，随后另一侧必须对同一夹具通过；不得手改夹具去迁就不一致。更新模式在 `CI` 环境下直接失败，避免环境变量残留把比较变成回写。公共 API 的请求示例在 `gateway/contracts/public_v1/api.json` 显式维护；响应样本夹具 `gateway/contracts/public_v1/golden/` 由 httpapi 测试按 `api.json` 发请求写出，写入前先过同目录的 schema，再生成方式相同。
 
-部署默认值与凭据注入由 `gateway/internal/config/deployment_test.go` 对照根 `compose.yaml` 和 `.env.example` 复核，加载器读取的变量集合与运维文档环境变量表由 `internal/docgen` 的闭环测试保证一致；运维文档的对应区块由 `tools/docgen` 生成。adapters 的环境变量在各 adapter 的 `environment.py` 声明，`tools/docgen.py` 据此生成三家 Provider 文档的配置表并经 `--check` 校验，`test_deployment.py` 以声明的默认值复核同一组文件，经 YAML 结构化解析拒绝 compose 注入未声明的变量。
+部署默认值与凭据注入由 `gateway/internal/config/deployment_test.go` 对照根 `compose.yaml` 和 `.env.example` 复核；该文件还记录加载器实际读取的变量，要求全部在根 `compose.yaml` 的 `tapehub.environment` 中显式声明并进入网关容器。加载器读取的变量集合与运维文档环境变量表由 `internal/docgen` 的闭环测试保证一致；运维文档的对应区块由 `tools/docgen` 生成。adapters 的环境变量在各 adapter 的 `environment.py` 声明，`tools/docgen.py` 据此生成三家 Provider 文档的配置表并经 `--check` 校验，`test_deployment.py` 以声明的默认值复核同一组文件，经 YAML 结构化解析拒绝 compose 注入未声明的变量。
 
 ## 架构边界
 
