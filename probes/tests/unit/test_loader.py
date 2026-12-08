@@ -631,6 +631,122 @@ def test_connection_plan_over_sub_budget_warns() -> None:
     assert any("connection 计划实例数" in warning for warning in plan.warnings)
 
 
+def test_full_plan_combines_case_kinds_and_budgets() -> None:
+    view = merge(
+        DEMO_VIEW,
+        {
+            "default_variant": {},
+            "capabilities": [
+                capability(
+                    "bars",
+                    intervals=[interval("P1D", start="2005-01-01T00:00:00+08:00")],
+                    adjustments=["none", "qfq", "hfq"],
+                ),
+                capability(
+                    "bars",
+                    asset_types=["contract"],
+                    intervals=[interval("P1D", retention_days=90)],
+                    adjustments=["none"],
+                ),
+            ],
+        },
+    )
+    document = probe_document(
+        pacing={"call_interval_s": 2.0, "timeout_s": 60, "max_calls": 120},
+        targets={
+            "stock": {
+                "instrument": INSTRUMENT,
+                "window": WINDOW,
+                "min_bars": 10,
+                "required_fields": ["open", "high", "low", "close", "volume", "amount"],
+            },
+            "contract": {
+                "instrument": "CN-SHFE-CU2706",
+                "window": {"start": "2026-11-01", "end": "2026-11-30"},
+                "expires": "2027-06-15",
+            },
+        },
+        chain={
+            "include_declared": True,
+            "page_limit": 500,
+            "stream": {"first_status_timeout_s": 30, "first_quote_timeout_s": 90},
+            "skip": [{"case": "stock-P1D-none-demo", "reason": "已知缺口"}],
+            "adjust_diff": {
+                "targets": ["stock"],
+                "window": WINDOW,
+                "pairs": [["none", "qfq"], ["none", "hfq"]],
+                "fields": ["close"],
+            },
+            "history_depth": {
+                "targets": ["stock"],
+                "earliest": "2005-01-01",
+                "era_step_years": 5,
+                "max_calls": 24,
+            },
+            "limit_truncation": {"targets": ["stock"], "interval": "P1D", "max_range": "P9Y"},
+            "latency": {
+                "targets": ["stock"],
+                "data_type": "bars",
+                "interval": "P1D",
+                "adjust": "none",
+                "repeat": 3,
+            },
+        },
+        raw=[
+            {
+                "id": "demo-raw-invalid-code",
+                "assert": False,
+                "requires": {"extras": ["demo_sdk"], "env": ["TAPEHUB_PROBES_DEMO_TOKEN"]},
+                "module": "demo_sdk",
+                "client": {
+                    "attr": "Client",
+                    "kwargs": {"token": "$TAPEHUB_PROBES_DEMO_TOKEN"},
+                },
+                "call": [{"method": "query", "kwargs": {"code": "000000"}}],
+                "expect": {"status": "error", "error_contains": "not found"},
+                "close": {"method": "close", "kwargs": {}},
+            }
+        ],
+        connection=[
+            {
+                "id": "demo-connect-lifecycle",
+                "requires": {"extras": ["demo_sdk"], "env": ["TAPEHUB_PROBES_DEMO_TOKEN"]},
+                "module": "demo_sdk",
+                "client": {
+                    "attr": "Client",
+                    "kwargs": {"token": "$TAPEHUB_PROBES_DEMO_TOKEN"},
+                },
+                "first_call": {"method": "query", "kwargs": {"code": "600602"}},
+                "close": {"method": "close", "kwargs": {}},
+                "rounds": 3,
+                "concurrent": 2,
+            }
+        ],
+        connection_budget={"max_instances": 64},
+    )
+
+    plan = plan_for(document, view)
+    assert plan.chain_skip_reason is None and plan.warnings == []
+    kinds: dict[str, int] = {}
+    for case in plan.chain_cases:
+        kinds[case.kind.value] = kinds.get(case.kind.value, 0) + 1
+    assert kinds == {
+        "availability": 4,
+        "adjust_diff": 2,
+        "history_depth": 1,
+        "limit_truncation": 1,
+        "latency": 1,
+    }
+    skipped = [case for case in plan.chain_cases if case.skipped]
+    assert [case.case_id for case in skipped] == ["stock-P1D-none-demo"]
+    assert skipped[0].skip_reason == "explicit skip: 已知缺口"
+    assert len(plan.raw_cases) == 1 and len(plan.connection_cases) == 1
+    assert plan.connection_cases[0].instances == 6
+    public, local = plan.planned_public_api_ops(), plan.planned_local_sdk_calls()
+    assert (public, local) == (35, 14)
+    assert public + local <= plan.probe.pacing.max_calls
+
+
 # ---------------------------------------------------------------------------
 # 文件加载
 # ---------------------------------------------------------------------------

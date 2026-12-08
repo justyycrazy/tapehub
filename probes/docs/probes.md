@@ -381,8 +381,9 @@ YAML 中的重复键在加载期直接报错。
 
 ### 完整示例
 
-下面是一份覆盖全部字段的示例（Provider 名 `demo` 仅为示意）：
+下面是一份覆盖全部字段的示例（Provider 名 `demo` 仅为示意），机器可读源文件见 [examples/demo.yaml](../examples/demo.yaml)：
 
+<!-- BEGIN GENERATED: probe-file-example -->
 ```yaml
 probe: demo
 version: 1
@@ -457,8 +458,9 @@ connection_budget: {max_instances: 64}
 
 notes: 结论回填由人工确认后单独提交，探针不自动修改任何 manifest。
 ```
+<!-- END GENERATED: probe-file-example -->
 
-本文的全部 YAML 示例都会用真实加载器执行并校验。
+该受管区块由 `uv run python tools/docgen.py` 从源文件生成，并经 `--check` 校验；示例测试直接加载源 YAML，不解析本文的 Markdown。
 
 ---
 
@@ -825,6 +827,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 ## 测试
 
 ```bash
+uv run python tools/docgen.py --check
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest
@@ -834,8 +837,8 @@ uv run pytest
 
 | 层 | 内容 |
 | --- | --- |
-| `tests/unit/` | schema、catalog、loader、analysis、redact、report、executor、runner、raw，以及对十份真实用例文件的离线冒烟 |
-| `tests/contract/` | 公共 API 契约（请求、响应 schema、词表与真实响应样本统一读取 `gateway/contracts/public_v1`，不解析 Markdown；严格模型逐对象对照 schema）、CLI 闸门 / 退出码 / 零网络 / 段隔离 / 配置来源 / 快照、零网络守卫自检、probes 自身文档示例可执行 |
+| `tests/unit/` | schema、catalog、loader、analysis、redact、report、executor、runner、raw、文档生成器，以及对十份真实用例文件的离线冒烟 |
+| `tests/contract/` | 公共 API 契约（请求、响应 schema、词表与真实响应样本统一读取 `gateway/contracts/public_v1`，不解析 Markdown；严格模型逐对象对照 schema）、CLI 闸门 / 退出码 / 零网络 / 段隔离 / 配置来源 / 快照、零网络守卫自检、独立 YAML 示例可执行 |
 
 - HTTP 一律经 `httpx.MockTransport` 走内存版 TapeHub（`tests/support.py`），SSE 用预置帧
   与无限心跳的假流，行情全部合成；可选 SDK 用注入 `sys.modules` 的假模块代替。

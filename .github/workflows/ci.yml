@@ -71,6 +71,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - run: uv run python tools/docgen.py --check
       - run: uv run pytest
       - name: 安装最低支持的 PyYAML
         run: uv pip install --python .venv/bin/python "pyyaml==6.0.2"

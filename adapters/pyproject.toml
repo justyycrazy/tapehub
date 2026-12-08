@@ -26,6 +26,7 @@ tapehub-tqsdk-adapter = { workspace = true }
 dev = [
     "httpx2>=2.16",
     "pytest>=8.2",
+    "pyyaml>=6.0.2",
     "ruff>=0.5",
 ]
 

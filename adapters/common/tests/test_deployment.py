@@ -3,6 +3,8 @@
 import re
 from pathlib import Path
 
+import yaml
+
 from tapehub_adapter_akshare.environment import SETTINGS as AKSHARE_SETTINGS
 from tapehub_adapter_baostock.environment import SETTINGS as BAOSTOCK_SETTINGS
 from tapehub_adapter_tqsdk.adapter import TqsdkAdapter
@@ -32,15 +34,23 @@ TQSDK_ATTRIBUTES = {
 }
 
 
-def service_environment(compose: str, service: str) -> dict[str, str]:
-    """取 compose 中单个服务的 environment：变量名到字面值，不含列表形式的端口映射。"""
-    (_, block) = re.split(rf"(?m)^  {re.escape(service)}:[ \t]*$", compose, maxsplit=1)
-    block = re.split(r"(?m)^  \S", block, maxsplit=1)[0]
-    return dict(re.findall(r"(?m)^[ \t]+(TAPEHUB_[A-Z0-9_]+):[ \t]*(.*?)[ \t]*$", block))
+def compose_services() -> dict[str, object]:
+    document = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+    assert isinstance(document, dict) and isinstance(document.get("services"), dict)
+    return document["services"]
 
 
-def compose_default(literal: str, name: str) -> str:
-    match = re.fullmatch(rf'"\$\{{{re.escape(name)}:-([^}}]*)\}}"', literal)
+def service_environment(services: dict[str, object], service: str) -> dict[str, object]:
+    definition = services.get(service)
+    assert isinstance(definition, dict), f"Compose 缺少服务 {service}"
+    environment = definition.get("environment")
+    assert isinstance(environment, dict), f"Compose 服务 {service} 缺少 environment 映射"
+    return environment
+
+
+def compose_default(literal: object, name: str) -> str:
+    assert isinstance(literal, str), f"{name} 在 compose 中不是字符串"
+    match = re.fullmatch(rf"\$\{{{re.escape(name)}:-([^}}]*)\}}", literal)
     assert match is not None, f"{name} 在 compose 中不是 ${{NAME:-默认值}} 形式"
     return match.group(1)
 
@@ -69,10 +79,10 @@ def test_setting_names_are_unique() -> None:
 
 
 def test_runtime_defaults_match_compose_and_example() -> None:
-    compose = COMPOSE.read_text(encoding="utf-8")
+    services = compose_services()
     example = env_example(EXAMPLE)
     for service, settings in SERVICES.items():
-        environment = service_environment(compose, service)
+        environment = service_environment(services, service)
         for setting in settings:
             default = compose_default(environment[setting.name], setting.name)
             assert canonical(default) == canonical(setting.default), setting.name
@@ -81,10 +91,10 @@ def test_runtime_defaults_match_compose_and_example() -> None:
 
 def test_compose_adapter_environment_is_declared() -> None:
     """compose 给 adapter 注入的每个变量都必须是声明过的配置或固定接线变量。"""
-    compose = COMPOSE.read_text(encoding="utf-8")
+    services = compose_services()
     for service, settings in SERVICES.items():
         declared = {setting.name for setting in settings} | WIRING
-        unknown = set(service_environment(compose, service)) - declared
+        unknown = set(service_environment(services, service)) - declared
         assert not unknown, f"{service} 注入了未声明的变量: {sorted(unknown)}"
 
 
@@ -97,7 +107,6 @@ def test_tqsdk_constructor_defaults_match_environment_wiring() -> None:
 
 
 def test_tqsdk_credentials_never_enter_gateway_environment() -> None:
-    compose = COMPOSE.read_text(encoding="utf-8")
-    gateway = compose.split("  tapehub-akshare-adapter:", 1)[0]
+    gateway = service_environment(compose_services(), "tapehub")
     assert "TAPEHUB_TQSDK_AUTH_USER" not in gateway
     assert "TAPEHUB_TQSDK_AUTH_PASSWORD" not in gateway
