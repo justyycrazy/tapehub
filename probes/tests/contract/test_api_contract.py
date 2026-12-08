@@ -1,6 +1,6 @@
 """公共 API 契约测试：探针的严格模型必须与 TapeHub 公共契约逐项一致。
 
-只读取同仓 ``gateway/contracts/public_v1`` 的结构化请求、黄金样本与词表，不 import
+只读取同仓 ``gateway/contracts/public_v1`` 的结构化请求、公开示例与词表，不 import
 TapeHub 源码，也不解析 Markdown。全部测试零外网：响应经 ``httpx.MockTransport``
 由内存版 TapeHub 提供。
 """

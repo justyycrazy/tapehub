@@ -1,5 +1,5 @@
-// Package golden 维护 Go 与 Python 测试共同对照的契约夹具，各夹具的写入方与更新流程见 AGENTS.md。
-// 夹具位于 contracts/<name>/golden/<file>.json，按 JSON 值比较（忽略键序与数字写法）。
+// Package golden 维护 adapter 契约夹具与 public_v1 公开示例的测试读写，更新流程见 AGENTS.md。
+// JSON 按值比较（忽略键序与数字写法）；公开示例的比较不接受 golden 更新开关。
 package golden
 
 import (
@@ -20,10 +20,18 @@ func Check(t testing.TB, name string, v any) {
 	check(t, adapterDir(), name, v)
 }
 
-// CheckPublic 与 Check 相同，夹具取自公共 API 的 public_v1 目录。
-func CheckPublic(t testing.TB, name string, v any) {
+// CheckPublicExample 比较公共 API 示例；公开示例是契约制品，不受 golden 更新开关影响。
+func CheckPublicExample(t testing.TB, name string, v any) {
 	t.Helper()
-	check(t, publicDir(), name, v)
+	checkPublicExample(t, publicExamplesDir(), name, v)
+}
+
+// WritePublicExample 显式写出公共 API 示例；CI 中只能比较，不能生成。
+func WritePublicExample(t testing.TB, name string, v any) {
+	t.Helper()
+	if err := writePublicExample(publicExamplesDir(), name, v); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Raw 返回 adapter_v1 夹具原文，供需要严格解码为具体类型的测试使用。
@@ -32,10 +40,10 @@ func Raw(t testing.TB, name string) []byte {
 	return raw(t, adapterDir(), name)
 }
 
-// RawPublic 与 Raw 相同，夹具取自公共 API 的 public_v1 目录。
-func RawPublic(t testing.TB, name string) []byte {
+// RawPublicExample 返回公共 API 示例原文，供需要严格解码为具体类型的测试使用。
+func RawPublicExample(t testing.TB, name string) []byte {
 	t.Helper()
-	return raw(t, publicDir(), name)
+	return raw(t, publicExamplesDir(), name)
 }
 
 func check(t testing.TB, dir, name string, v any) {
@@ -66,6 +74,38 @@ func check(t testing.TB, dir, name string, v any) {
 	}
 }
 
+func checkPublicExample(t testing.TB, dir, name string, v any) {
+	t.Helper()
+	value, err := normalize(v)
+	if err != nil {
+		t.Fatalf("public example %s: %v", name, err)
+	}
+	want, err := read(dir, name)
+	if err != nil {
+		t.Fatalf("public example %s: %v", name, err)
+	}
+	if !reflect.DeepEqual(want, value) {
+		t.Fatalf("公共示例 %s 与当前实现不一致，确认变更无误后运行 just gateway-examples-public：\n%s", name, diff(want, value))
+	}
+}
+
+func writePublicExample(dir, name string, v any) error {
+	if os.Getenv("CI") != "" {
+		return fmt.Errorf("公共示例 %s 不能在 CI 中生成", name)
+	}
+	value, err := normalize(v)
+	if err != nil {
+		return fmt.Errorf("public example %s: %w", name, err)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, name+".json"), encode(value), 0o644); err != nil {
+		return fmt.Errorf("public example %s: %w", name, err)
+	}
+	return nil
+}
+
 // updateRequested 报告是否处于更新模式；CI 里夹具只能被比较，环境变量一旦残留就会让所有比较变成回写。
 func updateRequested(name string) (bool, error) {
 	if os.Getenv("UPDATE_GOLDEN") != "1" {
@@ -88,7 +128,7 @@ func raw(t testing.TB, dir, name string) []byte {
 
 func adapterDir() string { return contractsDir("adapter_v1", "golden") }
 
-func publicDir() string { return contractsDir("public_v1", "golden") }
+func publicExamplesDir() string { return contractsDir("public_v1", "examples") }
 
 // contractsDir 相对本文件定位：夹具被不同目录深度的包共用，不能依赖工作目录；代价是 go test -trimpath 下不可用。
 func contractsDir(parts ...string) string {

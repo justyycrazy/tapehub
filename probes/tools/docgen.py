@@ -185,10 +185,10 @@ def field_table(model: type[BaseModel]) -> str:
     return "\n".join(lines)
 
 
-def literal_alias_table() -> str:
+def literal_alias_table(tables: Iterable[tuple[str, type[BaseModel]]] = FIELD_TABLES) -> str:
     """字段表引用到的 Literal 别名及其取值，免得取值清单在说明里手抄。"""
     used: dict[str, Any] = {}
-    for _, model in FIELD_TABLES:
+    for _, model in tables:
         for field in model.model_fields.values():
             for annotation in _walk(field.annotation):
                 name = _LITERAL_ALIASES.get(id(annotation))

@@ -42,3 +42,32 @@ func TestUpdateThenCompareOutsideCI(t *testing.T) {
 	t.Setenv("UPDATE_GOLDEN", "")
 	check(t, dir, "sample", map[string]any{"ok": true})
 }
+
+func TestPublicExampleComparisonIgnoresGoldenUpdate(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "sample.json")
+	content := []byte("{\"ok\":true}\n")
+	if err := os.WriteFile(path, content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("UPDATE_GOLDEN", "1")
+	checkPublicExample(t, dir, "sample", map[string]any{"ok": true})
+	actual, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(actual) != string(content) {
+		t.Fatalf("公开示例在比较模式被改写：%q", actual)
+	}
+}
+
+func TestWritePublicExampleRefusedInCI(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CI", "true")
+	if err := writePublicExample(dir, "sample", map[string]any{"ok": true}); err == nil {
+		t.Fatal("CI 中生成公开示例必须失败")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "sample.json")); !os.IsNotExist(err) {
+		t.Fatalf("CI 拒绝生成时不应留下示例文件：%v", err)
+	}
+}

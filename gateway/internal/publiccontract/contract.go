@@ -19,7 +19,7 @@ type Parameter struct {
 	Value string `json:"value"`
 }
 
-// Request 是公共 API 的一个请求示例；Sample 非空时，对应名称的真实响应样本由端到端测试写出。
+// Request 是公共 API 的一个请求示例；Sample 非空时，对应名称的真实响应示例由显式生成入口写出。
 type Request struct {
 	Name    string            `json:"name"`
 	Method  string            `json:"method"`

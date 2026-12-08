@@ -28,7 +28,7 @@ type instrumentNamespaces struct {
 }
 
 func goldenBlock(root, name string) (string, error) {
-	path := filepath.Join(root, "contracts", "public_v1", "golden", name+".json")
+	path := filepath.Join(root, "contracts", "public_v1", "examples", name+".json")
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return "", err

@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: extractions/setup-just@v4
         with:
           just-version: '1.59.0'
@@ -19,6 +21,9 @@ jobs:
           cache: true
           cache-dependency-path: gateway/go.sum
       - run: just gateway-check
+      - name: 检查公共响应契约兼容性
+        if: github.event_name == 'pull_request'
+        run: just gateway-public-compat "${{ github.event.pull_request.base.sha }}"
       - run: just gateway-test-race
 
   adapters:

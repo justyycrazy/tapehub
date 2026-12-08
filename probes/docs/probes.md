@@ -893,7 +893,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
   封死作为第二道防线。
 - 十份用例文件的冒烟测试把「今天」固定为常量，避免用例里的合约到期后测试随时间失效；
   它们按离线样例目录展开。**样例目录只是离线替身**：测试时由 gateway 的真实响应样本
-  `gateway/contracts/public_v1/golden/capabilities.json` 派生并写成临时快照，仓库不另存目录拷贝。
+  `gateway/contracts/public_v1/examples/capabilities.json` 派生并写成临时快照，仓库不另存目录拷贝。
 
 ---
 

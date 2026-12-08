@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"flag"
 	"io"
 	"net/http"
 	"strings"
@@ -16,8 +17,8 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/schematest"
 )
 
-// 公共 API 的真实响应样本：端到端环境按 public_v1/api.json 发请求，响应先过 public_v1 的 schema，
-// 易变字段归一后写入夹具，供文档生成器与 probes 的严格模型对照。
+// 公共 API 的真实响应示例：端到端环境按 public_v1/api.json 发请求，响应先过 public_v1 的 schema。
+// 默认只比较已提交的 examples；显式生成时归一易变字段并写出，供文档生成器与 probes 的严格模型对照。
 
 const sampleTimestamp = "2026-01-01T00:00:00+08:00"
 
@@ -117,7 +118,20 @@ func parseSSEFrame(t *testing.T, frame string) map[string]any {
 	return map[string]any{"event": event, "data": stabilize(data, sampleVolatile)}
 }
 
-func TestPublicResponseSamplesGolden(t *testing.T) {
+var generatePublicExamples = flag.Bool("generate-public-examples", false, "重新生成公共 API 示例")
+
+func TestPublicResponseExamples(t *testing.T) {
+	collectPublicResponseExamples(t, false)
+}
+
+func TestGeneratePublicResponseExamples(t *testing.T) {
+	if !*generatePublicExamples {
+		t.Skip("仅经 just gateway-examples-public 显式生成")
+	}
+	collectPublicResponseExamples(t, true)
+}
+
+func collectPublicResponseExamples(t *testing.T, generate bool) {
 	contract, err := publiccontract.LoadDefault()
 	if err != nil {
 		t.Fatal(err)
@@ -134,9 +148,13 @@ func TestPublicResponseSamplesGolden(t *testing.T) {
 			t.Fatalf("请求 %q 未声明响应样本", request.Name)
 		}
 		covered[request.Sample] = true
-		// 写入夹具前先过 schema：新样本必须符合契约才会被批准。
+		// 比较或写入前都先过 schema：公开示例必须符合契约。
 		validateSample(t, request.Sample, value)
-		golden.CheckPublic(t, request.Sample, value)
+		if generate {
+			golden.WritePublicExample(t, request.Sample, value)
+		} else {
+			golden.CheckPublicExample(t, request.Sample, value)
+		}
 	}
 
 	request := publicRequest(t, contract, "health")
@@ -219,7 +237,7 @@ func validateSample(t *testing.T, sample string, value any) {
 func committedObject(t *testing.T, name string) map[string]any {
 	t.Helper()
 	var value map[string]any
-	if err := json.Unmarshal(golden.RawPublic(t, name), &value); err != nil {
+	if err := json.Unmarshal(golden.RawPublicExample(t, name), &value); err != nil {
 		t.Fatal(err)
 	}
 	return value
@@ -228,7 +246,7 @@ func committedObject(t *testing.T, name string) map[string]any {
 func committedFrames(t *testing.T, name string) []map[string]any {
 	t.Helper()
 	var frames []map[string]any
-	if err := json.Unmarshal(golden.RawPublic(t, name), &frames); err != nil {
+	if err := json.Unmarshal(golden.RawPublicExample(t, name), &frames); err != nil {
 		t.Fatal(err)
 	}
 	return frames

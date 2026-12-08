@@ -2,7 +2,7 @@
 
 全部为合成数据，不访问任何网络。``FakeTapeHub`` 经 ``httpx.MockTransport`` 接入
 真实的 ``TapeHubClient``，使执行器、runner 与 CLI 测试走完整的解析与校验路径。
-响应形状由 test_public_samples.py 对照 gateway 写出的 public_v1 响应样本校验。
+响应形状由 test_public_samples.py 对照 public_v1/examples 中的真实响应示例校验。
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def public_api_contract() -> dict[str, Any]:
 
 
 def public_sample(name: str) -> Any:
-    return json.loads((PUBLIC_CONTRACTS / "golden" / f"{name}.json").read_text(encoding="utf-8"))
+    return json.loads((PUBLIC_CONTRACTS / "examples" / f"{name}.json").read_text(encoding="utf-8"))
 
 
 def public_vocabulary() -> dict[str, Any]:

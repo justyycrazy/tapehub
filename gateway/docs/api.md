@@ -1,6 +1,6 @@
 # API 与数据约定
 
-本文是 TapeHub 对外 API 与跨 Provider 数据约定的可读发布形式。契约枚举与取值范围只以表格列出；`BEGIN/END GENERATED` 锚点内的请求、表格和示例由 `tools/docgen` 从 `contracts/public_v1` 与实现元数据生成，锚点外为手写语义说明。运行配置见 [operations.md](operations.md)，各上游映射见 [providers/](providers/)。
+本文是 TapeHub 对外 API 与跨 Provider 数据约定的可读发布形式。契约枚举与取值范围只以表格列出；`BEGIN/END GENERATED` 锚点内的请求、表格和示例由 `tools/docgen` 从 `contracts/public_v1` 的 schema、请求声明与 `examples/` 公开示例生成，锚点外为手写语义说明。运行配置见 [operations.md](operations.md)，各上游映射见 [providers/](providers/)。
 
 ## 健康检查
 

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import importlib.util
+from datetime import date
 from pathlib import Path
+from typing import Annotated, Literal, get_args
 
 import pytest
-from pydantic import BaseModel
-
-from tapehub_probes import schema
+from pydantic import BaseModel, Field, StringConstraints
 
 MODULE_PATH = Path(__file__).resolve().parents[2] / "tools" / "docgen.py"
 SPEC = importlib.util.spec_from_file_location("probes_docgen", MODULE_PATH)
@@ -93,71 +93,51 @@ def test_generate_check_reports_stale_without_writing(tmp_path: Path) -> None:
     assert path.read_text(encoding="utf-8") == document(docgen.block_ids())
 
 
-def test_field_table_renders_constraints() -> None:
-    pacing = field_table(schema.PacingSpec)
-    tolerance = field_table(schema.VariantConsistencySpec)
-    top_level = field_table(schema.ProbeFile)
-    adjust_diff = field_table(schema.AdjustDiffSpec)
-    raw = field_table(schema.RawCaseSpec)
+SyntheticCode = Annotated[str, StringConstraints(min_length=1, pattern="^[a-z]+$")]
+SyntheticLiteral = Literal["alpha", "beta"]
+
+
+class SyntheticModel(BaseModel):
+    code: SyntheticCode = Field(description="代码|说明")
+    pacing: float = Field(default=1.0, gt=0, le=3600, description="间隔")
+    values: list[SyntheticLiteral] = Field(
+        default=["alpha"], min_length=1, max_length=2, description="取值"
+    )
+    pair: tuple[Literal["none"], Literal["qfq"]] = Field(
+        default=("none", "qfq"), description="组合"
+    )
+    enabled: bool = Field(default=True, alias="assert", description="开关")
+    expires: date | None = Field(default=None, description="到期")
+
+
+def test_field_table_renders_synthetic_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        docgen,
+        "_ALIAS_NAMES",
+        {id(SyntheticCode): "SyntheticCode", id(SyntheticLiteral): "SyntheticLiteral"},
+    )
+    monkeypatch.setattr(
+        docgen, "_ALIAS_VALIDATORS", {id(get_args(SyntheticCode)[1]): "SyntheticCode"}
+    )
+    monkeypatch.setattr(docgen, "_LITERAL_ALIASES", {id(SyntheticLiteral): "SyntheticLiteral"})
 
     assert (
-        "| `call_interval_s` | float | `1.0` | (0, 3600] "
-        "| 相邻两次公共 API 调用之间的最小间隔（秒） |" in pacing
+        field_table(SyntheticModel)
+        == """| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `code` | SyntheticCode | 必需 | ≥ 1 字符；正则 `^[a-z]+$` | 代码\\|说明 |
+| `pacing` | float | `1.0` | (0, 3600] | 间隔 |
+| `values` | list[SyntheticLiteral] | `[alpha]` | 1..2 项 | 取值 |
+| `pair` | [`none`, `qfq`] | `[none, qfq]` |  | 组合 |
+| `assert` | bool | `true` |  | 开关 |
+| `expires` | date（可为空） | 无 |  | 到期 |"""
     )
-    assert "| `max_calls` | int | `120` | 1..100000 |" in pacing
-    assert "| `tolerance` | float | `0.0` | ≥ 0；有限数 |" in tolerance
-    assert "| `targets` | map[string, TargetSpec] | 必需 | ≥ 1 项 |" in top_level
-    assert "| `raw` | list[RawCaseSpec] | `[]` | ≤ 50 项 |" in top_level
-    assert '| `notes` | string | `""` | ≤ 5000 字符 |' in top_level
-    assert "| `targets` | list[TargetRef] | 必需 | ≥ 1 项 |" in adjust_diff
-    assert "| `fields` | list[BarField] | `[close]` | 1..6 项 |" in adjust_diff
-    assert "| `call` | list[CallSpec] | 必需 | 1..20 项 |" in raw
-    assert "正则 `^[A-Za-z][A-Za-z0-9._-]*$`" in raw
-    assert "正则 `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`" in top_level
-
-
-def test_field_table_renders_required_default_and_alias() -> None:
-    chain = field_table(schema.ChainSpec)
-    adjust_diff = field_table(schema.AdjustDiffSpec)
-    raw = field_table(schema.RawCaseSpec)
-    connection = field_table(schema.ConnectionCaseSpec)
-
-    assert "| `adjust_diff` | AdjustDiffSpec（可为空） | 无 |" in chain
-    assert "| `page_limit` | int | `500` | 1..100000 |" in chain
-    assert "| `pairs` | list[[Adjust, Adjust]] | `[[none, qfq]]` |" in adjust_diff
-    assert "| `assert` | bool | `true` |" in raw
-    assert "| `assert` | bool | `true` |" in connection
-    assert "assert_" not in raw
-    # 模型工厂与标量工厂：一个指向各自的字段表，一个展开为容器字面量。
-    assert "| `pacing` | PacingSpec | 内置默认值 |" in field_table(schema.ProbeFile)
-    assert "| `skip` | list[SkipSpec] | `[]` |" in chain
-
-
-def test_field_table_renders_type_names() -> None:
-    latency = field_table(schema.LatencySpec)
-    top_level = field_table(schema.ProbeFile)
-    truncation = field_table(schema.LimitTruncationSpec)
-
-    assert "| `interval` | IntervalCode（可为空） | 无 |" in latency
-    assert "| `interval` | IntervalCode | 必需 |" in truncation
-    assert "| `max_range` | SpanCode | 必需 |" in truncation
-    assert "| `expires` | BareDate（可为空） | 无 |" in field_table(schema.TargetSpec)
-    assert "| `min_bars` | int（可为空） | 无 |" in field_table(schema.TargetSpec)
-    assert "| `snap` | `month` / `quarter` / `half_year` | `month` |" in field_table(
-        schema.HistoryDepthSpec
+    assert (
+        docgen.literal_alias_table((("synthetic", SyntheticModel),))
+        == """| 别名 | 取值 |
+| --- | --- |
+| `SyntheticLiteral` | `alpha` / `beta` |"""
     )
-    assert "| `connection` | list[ConnectionCaseSpec] |" in top_level
-
-
-def test_literal_alias_table_lists_referenced_aliases() -> None:
-    table = docgen.literal_alias_table()
-
-    assert table.startswith("| 别名 | 取值 |\n| --- | --- |")
-    assert "| `Adjust` | `none` / `qfq` / `hfq` |" in table
-    assert "| `DataType` | `bars` / `quotes` |" in table
-    assert "| `BarField` | `open` / `high` / `low` / `close` / `volume` / `amount` |" in table
-    # 未被字段表引用的别名不列出。
-    assert "AssetType" not in table
 
 
 def test_field_table_requires_description() -> None:

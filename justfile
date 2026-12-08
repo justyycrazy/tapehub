@@ -4,8 +4,8 @@
 # 配方只做薄封装，各组件的工具链仍彼此隔离；只有汇总配方需要全部工具链。
 # 依赖镜像构建工具、Compose 或链接检查器的门禁只存在于 ci.yml。
 #
-# golden 夹具的更新不进入 gen：确认契约变更无误后用 golden 配方单独更新，
-# 其中公共响应样本会进入 api.md，更新后必须再运行 gateway-gen-docs。
+# adapter golden 与公共响应示例的更新不进入 gen：确认契约变更无误后分别用 golden / examples 配方更新，
+# 公共响应示例会进入 api.md，更新后必须再运行 gateway-gen-docs。
 #
 # 本地 .env 含真实凭据，绝不进入配方进程。
 set dotenv-load := false
@@ -66,11 +66,19 @@ gateway-gen-docs:
 gateway-golden-adapter:
     UPDATE_GOLDEN=1 go test ./internal/domain/ ./internal/application/ ./internal/providers/...
 
-# 更新公共响应样本；须先经 gateway-gen-public 更新 schema，更新后运行 gateway-gen-docs
+# 更新公共响应示例；须先经 gateway-gen-public 更新 schema，更新后运行 gateway-gen-docs
 [group('gateway')]
 [working-directory: 'gateway']
-gateway-golden-public:
-    UPDATE_GOLDEN=1 go test ./internal/httpapi -run TestPublicResponseSamplesGolden
+gateway-examples-public:
+    go test ./internal/httpapi -run '^TestGeneratePublicResponseExamples$' -generate-public-examples
+
+# 比较 Git 基线与工作树的公共契约；响应 schema 不兼容时失败
+[group('gateway')]
+[working-directory: 'gateway']
+gateway-public-compat base:
+    @tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT; \
+    git -C .. archive "{{base}}" gateway/contracts/public_v1 | tar -x -C "$tmp"; \
+    go run ./tools/publicdiff -base "$tmp/gateway/contracts/public_v1" -current contracts/public_v1
 
 # 依赖同步、静态检查、文档区块陈旧检查与测试
 [group('adapters')]
