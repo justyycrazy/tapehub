@@ -18,45 +18,14 @@ probes/    独立的 Provider 数据探针工具，不属于服务运行时
 
 ## 常用命令
 
-在对应组件目录下执行。
+质量命令与再生成流程统一经仓库根目录的 `justfile` 执行（需先安装 just），`just --list` 列出全部配方；CI 与本文只引用配方名，不在别处重复命令清单。
 
 ```bash
-# gateway/
-go fmt ./...
-go vet ./...
-go test ./...
-go test -race ./...   # 需要 CGO/C 编译器，CI 在 Ubuntu 执行
-go build ./cmd/tapehub
-
-# 更新并检查 adapter_v1 生成契约（Python 生成模型写入 adapters/）
-go run ./tools/contractgen -out contracts/adapter_v1 -go-out internal/providers/remote/zz_generated_models.go -python-out ../adapters/common/src/tapehub_adapter_common/zz_generated_models.py
-go run ./tools/contractgen -out contracts/adapter_v1 -go-out internal/providers/remote/zz_generated_models.go -python-out ../adapters/common/src/tapehub_adapter_common/zz_generated_models.py -check
-
-# 更新并检查 public_v1 机器制品（JSON Schema、词表与标的命名空间）
-go run ./tools/publicgen -out contracts/public_v1
-go run ./tools/publicgen -out contracts/public_v1 -check
-
-# 重新生成公共 API 真实响应样本夹具（contracts/public_v1/golden）
-UPDATE_GOLDEN=1 go test ./internal/httpapi -run TestPublicResponseSamplesGolden
-
-# 更新并检查 api.md 与 operations.md 的生成区块
-go run ./tools/docgen
-go run ./tools/docgen -check
-
-# adapters/ 与 probes/ 各自执行
-uv sync --locked
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
-
-# adapters/ 更新并检查三家 Provider 文档的配置表区块
-uv run python tools/docgen.py
-uv run python tools/docgen.py --check
-
-# probes/ 更新并检查完整示例文档区块
-uv run python tools/docgen.py
-uv run python tools/docgen.py --check
+just check    # 三个组件的全部质量门禁，不含 race 测试
+just gen      # 按依赖顺序重新生成全部生成物
 ```
+
+各组件有单独的 `gateway-check`、`adapters-check`、`probes-check`，只用各自的工具链；`gateway-fmt` 格式化，`gateway-test-race` 竞态检测（需要 CGO/C 编译器，CI 在 Ubuntu 执行）；`gateway-gen-contract`、`gateway-gen-public`、`gateway-gen-docs`、`adapters-gen`、`probes-gen` 是单个生成器的更新入口。镜像构建、`docker compose config` 与 Markdown 链接检查（`lychee.toml`，只查仓库内相对链接）依赖本机不一定具备的工具，只存在于 `ci.yml`。
 
 仓库根目录：
 
@@ -66,13 +35,13 @@ docker compose ps
 docker compose down
 ```
 
-`gateway/` 的 `go test ./...` 同时校验 `api.md` 与 `operations.md` 的生成区块未过期；修改机器源或生成逻辑后，必须先运行 `go run ./tools/docgen` 更新受管区块，再运行测试，测试不会自动回写文档。
+生成区块与生成制品是否过期由配方里的 `-check` 校验，`go test` 与 `pytest` 不读取 Markdown；修改机器源或生成逻辑后先运行 `just gen` 更新受管区块，校验不会回写文档。
 
 测试必须零外网、零真实凭据、零 `.env` 依赖。上游使用 `httptest.Server` 与本地 WebSocket 模拟；不得为了测试调用付费真实接口。race 环境不可用时如实报告，不得声称已执行。
 
-Go 与 Python 的跨语言契约以 `gateway/contracts/adapter_v1/golden/` 下的共享夹具为准，两侧测试各自对照同一份文件、互不启动对方进程，`go test` 不依赖 Python 环境。`vocabulary`、`instrument_rules`、`operations`、`registration_session` 由 Go 测试写入，`protocol_result` 由 adapters 测试写入，`window` 是人工维护的真值表，`protocol.json` 由 contractgen 生成。确认契约变更无误后，在负责的组件目录设置 `UPDATE_GOLDEN=1` 重新生成，随后另一侧必须对同一夹具通过；不得手改夹具去迁就不一致。更新模式在 `CI` 环境下直接失败，避免环境变量残留把比较变成回写。公共 API 的请求示例在 `gateway/contracts/public_v1/api.json` 显式维护；响应样本夹具 `gateway/contracts/public_v1/golden/` 由 httpapi 测试按 `api.json` 发请求写出，写入前先过同目录的 schema，再生成方式相同。
+Go 与 Python 的跨语言契约以 `gateway/contracts/adapter_v1/golden/` 下的共享夹具为准，两侧测试各自对照同一份文件、互不启动对方进程，`go test` 不依赖 Python 环境。`vocabulary`、`instrument_rules`、`operations`、`registration_session` 由 Go 测试写入，`protocol_result` 由 adapters 测试写入，`window` 是人工维护的真值表，`protocol.json` 由 contractgen 生成。确认契约变更无误后，用对应的 golden 配方（`gateway-golden-adapter`、`gateway-golden-public`、`adapters-golden-protocol`）重新生成，随后另一侧必须对同一夹具通过；不得手改夹具去迁就不一致。更新模式在 `CI` 环境下直接失败，避免环境变量残留把比较变成回写。公共 API 的请求示例在 `gateway/contracts/public_v1/api.json` 显式维护；响应样本夹具 `gateway/contracts/public_v1/golden/` 由 httpapi 测试按 `api.json` 发请求写出，写入前先过同目录的 schema，`gateway-golden-public` 以同样方式重新生成。公共响应样本进入 `api.md`，更新后必须再运行 `just gateway-gen-docs`。
 
-部署默认值与凭据注入由 `gateway/internal/config/deployment_test.go` 对照根 `compose.yaml` 和 `.env.example` 复核；该文件还记录加载器实际读取的变量，要求全部在根 `compose.yaml` 的 `tapehub.environment` 中显式声明并进入网关容器。加载器读取的变量集合与运维文档环境变量表由 `internal/docgen` 的闭环测试保证一致；运维文档的对应区块由 `tools/docgen` 生成。adapters 的环境变量在各 adapter 的 `environment.py` 声明，`tools/docgen.py` 据此生成三家 Provider 文档的配置表并经 `--check` 校验，`test_deployment.py` 以声明的默认值复核同一组文件，经 YAML 结构化解析拒绝 compose 注入未声明的变量。
+部署默认值与凭据注入由 `gateway/internal/config/deployment_test.go` 对照根 `compose.yaml` 和 `.env.example` 复核：声明表里的每个变量都必须在 `tapehub.environment` 中显式声明并进入网关容器，compose 注入的每个变量都必须有声明，该文件同时核对 Compose 栈的形状；加载器只读取声明表里的变量，由同目录的测试保证。运维文档的环境变量表由 `tools/docgen` 从同一张声明表生成。adapters 的环境变量在各 adapter 的 `environment.py` 声明，`tools/docgen.py` 据此生成三家 Provider 文档的配置表并经 `--check` 校验，`test_deployment.py` 以声明的默认值复核同一组文件，经 YAML 结构化解析拒绝 compose 注入未声明的变量。
 
 ## 架构边界
 
@@ -89,12 +58,12 @@ adapters: common（DTO、错误、注册生命周期）+ <name>/（SDK 调用与
 - `gateway/internal/application/`：路由、查询、流生命周期、标的解析及 YAML 规则校验；源码不得出现具体 Provider 名称，不允许 Provider 特判。
 - `gateway/internal/httpapi/`：参数解析、鉴权、限流、JSON/SSE；生产代码不得 import 具体适配器，variant 合法性从 Registry 的 manifest 派生集合查询。`routeDefinitions` 同时驱动路由注册、405 方法检查和内部 adapter 路由识别，不得另建路径清单。
 - `gateway/internal/providers/`：Port、manifest、注册表和共享组件；`<name>/` 内封装该上游所有特殊行为；`remote/` 是三家 Python Provider 共用的内部 REST/SSE 客户端。Adapter 必须实现 `ValidateOperation`，启动时逐条核对 manifest operation。delivery 只允许 `rest/sse`，SSE 必须有 `QuoteStreamer`；capability `fields` 仅声明标准输出字段，Provider 扩展字段仍由各自响应白名单维护。
-- `gateway/internal/config/`：Provider 凭据只在 `credentialDefinitions` 描述环境变量、Settings 字段和脱敏标记，加载、缺失检查与 `CredentialValues` 不得另建清单。
+- `gateway/internal/config/`：Provider 凭据只在 `credentialDefinitions` 描述环境变量、Settings 字段和脱敏标记，加载、缺失检查与 `CredentialValues` 不得另建清单。其余环境变量只在 `settingDefinitions` 声明名称、说明、读取与部署形态，加载、部署默认值与运维文档环境变量表都由它派生，不得另建清单。
 - `gateway/cmd/tapehub/`：唯一服务依赖组装入口，负责 embed 配置、通过 `providerRegistrations` 的单一名称/构造器表构造十家适配器和优雅停机，不得用位置索引关联 manifest。
 - `gateway/internal/contract/` 与 `gateway/tools/contractgen/`：定义并生成 `adapter_v1` 规范化 manifest、JSON Schema、协议样本与纯 DTO，与 `tools/publicgen` 共用 `internal/artifact` 的写出与逐字节校验。生成制品只有 `gateway/contracts/adapter_v1/` 一份（Python 生成模型在 `adapters/common/`），必须经 `-check` 校验，注册时 `manifest_digest` 必填，不得手改生成文件或提供未验证服务通道。
 - `gateway/contracts/public_v1/`、`gateway/internal/publiccontract/` 与 `gateway/internal/docgen/`：`api.json` 只声明公共请求示例，由严格加载器校验；响应与 SSE 帧的形状、必填与可空只在 `internal/publiccontract` 的 schema 定义中声明，带 JSON tag 的领域类型按反射生成，缺文案即生成失败，枚举取自 Domain 注册表，不得在 schema 之外另写响应字段清单。`tools/publicgen` 从实现导出 schema、词表与标的命名空间，必须经 `-check` 校验；校验库只被 `internal/schematest` 这类测试专用包引用，不得进入服务二进制；httpapi 测试按 `api.json` 发请求产出真实响应样本，归一易变字段并在写入夹具前过 schema。`tools/docgen` 只渲染这些机器制品、`routing.yaml` 与配置元数据，生成 `api.md`、`operations.md` 的受管区块，必须经 `-check` 校验；不得从 Markdown 反向提取契约。
 - `adapters/`：`common/` 定义内部 DTO 和注册生命周期，`akshare/`、`baostock/`、`tqsdk/` 各自封装 SDK 调用、字段/单位/时间映射和运行态；环境变量在各 adapter 的 `environment.py` 用 `IntSetting`/`FloatSetting`/`TextSetting` 声明，默认值与说明只声明一次，`app.py` 只经声明读取；Python 侧不维护公共路由、分页或 manifest。
-- `probes/`：只经公共 REST/SSE API 观察网关（黑盒），在本进程内按用例文件反射调用上游 SDK；只读取自身显式配置（进程环境 / `--env-file`），不读取任何 `.env` 或 `TAPEHUB_*` 部署凭据，不修改 gateway 与 adapters 的文件。其测试只经文件契约读取 `gateway/configs/instrument_rules.yaml` 与 `gateway/contracts/public_v1`，严格模型逐对象对照其中的响应 schema，假 TapeHub 的响应形状对照其中的真实响应样本，离线样例快照由其中的 `capabilities.json` 样本在测试时派生。完整示例唯一事实源为 `examples/demo.yaml`，`tools/docgen.py` 生成 `docs/probes.md` 的受管区块并经 `--check` 校验；示例测试直接加载源 YAML，loader 行为测试使用独立输入，不从 Markdown 反向提取契约。
+- `probes/`：只经公共 REST/SSE API 观察网关（黑盒），在本进程内按用例文件反射调用上游 SDK；只读取自身显式配置（进程环境 / `--env-file`），不读取任何 `.env` 或 `TAPEHUB_*` 部署凭据，不修改 gateway 与 adapters 的文件。其测试只经文件契约读取 `gateway/configs/instrument_rules.yaml` 与 `gateway/contracts/public_v1`，严格模型逐对象对照其中的响应 schema，假 TapeHub 的响应形状对照其中的真实响应样本，离线样例快照由其中的 `capabilities.json` 样本在测试时派生。完整示例唯一事实源为 `examples/demo.yaml`，探针文件格式的字段表唯一事实源为 `schema.py` 的模型（说明文字写在 `Field(description=...)`，缺文案即生成失败），`tools/docgen.py` 据此生成 `docs/probes.md` 的受管区块并经 `--check` 校验；示例测试直接加载源 YAML，loader 行为测试使用独立输入，不从 Markdown 反向提取契约。
 
 ## 能力与路由
 
@@ -127,5 +96,6 @@ adapters: common（DTO、错误、注册生命周期）+ <name>/（SDK 调用与
 - Compose 默认绑定回环地址；私钥只经 `./secrets:/run/secrets:ro` 注入。
 - 代码注释、docstring、文档和 commit message 使用中文；注释简练，可引用文档，不复述文档内容。
 - 每类事实只有一个明确的机器源，文档是可读发布形式；手写架构原则与说明仍以文档为准。文档只描述当前实现，不记录过程变化、日期、编号或提交哈希，不出现本机信息与预设路径。
+- 根目录 `justfile` 是质量命令与再生成顺序的唯一可执行来源，只做薄封装，不改变三个组件工具链彼此隔离；镜像构建、`docker compose config` 与 Markdown 链接检查依赖本机不一定具备的工具，只存在于 `ci.yml`。
 - `api.md` 的契约枚举与取值范围只以表格列出；响应与 SSE 帧的字段表由 schema 渲染，不在散文中另列字段。`BEGIN/END GENERATED` 锚点内是生成内容，不得手改；锚点外的标题、散文和链接可自由维护，测试与文档生成不得解析它们来提取契约。
 - 修改本文描述的命令、结构或规则时，同步更新本文。

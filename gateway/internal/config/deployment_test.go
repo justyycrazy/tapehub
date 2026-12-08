@@ -3,32 +3,48 @@ package config
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 )
 
-func composeEnvironment(t *testing.T) map[string]any {
+// repositoryRoot 相对本文件定位：部署文件在仓库根，不能依赖测试的工作目录。
+func repositoryRoot() string {
+	_, file, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(file), "..", "..", "..")
+}
+
+type composeService struct {
+	Environment map[string]any `yaml:"environment"`
+	Ports       []any          `yaml:"ports"`
+}
+
+func composeServices(t *testing.T) map[string]composeService {
 	t.Helper()
-	content, err := os.ReadFile("../../../compose.yaml")
+	content, err := os.ReadFile(filepath.Join(repositoryRoot(), "compose.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var document struct {
-		Services map[string]struct {
-			Environment map[string]any `yaml:"environment"`
-		} `yaml:"services"`
+		Services map[string]composeService `yaml:"services"`
 	}
 	if err := yaml.Unmarshal(content, &document); err != nil {
 		t.Fatal(err)
 	}
-	return document.Services["tapehub"].Environment
+	return document.Services
+}
+
+func gatewayEnvironment(t *testing.T) map[string]any {
+	t.Helper()
+	return composeServices(t)["tapehub"].Environment
 }
 
 func exampleEnvironment(t *testing.T) map[string]string {
 	t.Helper()
-	content, err := os.ReadFile("../../../.env.example")
+	content, err := os.ReadFile(filepath.Join(repositoryRoot(), ".env.example"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,8 +62,38 @@ func exampleEnvironment(t *testing.T) map[string]string {
 	return values
 }
 
+func emptySettings(t *testing.T) Settings {
+	t.Helper()
+	settings, err := LoadFromLookup(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return settings
+}
+
+func TestSettingDefinitionsAreDeclaredOnce(t *testing.T) {
+	seen := map[string]bool{}
+	for _, definition := range settingDefinitions {
+		name := "TAPEHUB_" + definition.environment
+		if seen[name] {
+			t.Errorf("环境变量 %s 重复声明", name)
+		}
+		seen[name] = true
+		if definition.description == "" {
+			t.Errorf("环境变量 %s 缺少文档说明", name)
+		}
+	}
+	for _, definition := range credentialDefinitions {
+		name := "TAPEHUB_" + definition.environment
+		if seen[name] {
+			t.Errorf("环境变量 %s 重复声明", name)
+		}
+		seen[name] = true
+	}
+}
+
 func TestCredentialDeploymentCoverage(t *testing.T) {
-	compose := composeEnvironment(t)
+	compose := gatewayEnvironment(t)
 	example := exampleEnvironment(t)
 	for _, definition := range credentialDefinitions {
 		name := "TAPEHUB_" + definition.environment
@@ -83,97 +129,98 @@ func TestCredentialEnvironmentsDeriveFromDefinitions(t *testing.T) {
 	}
 }
 
-func TestDeploymentDefaultsMatch(t *testing.T) {
-	settings, err := LoadFromLookup(func(string) (string, bool) { return "", false })
-	if err != nil {
-		t.Fatal(err)
-	}
-	defaults := DeploymentDefaults(settings)
-	compose := composeEnvironment(t)
+func TestDeploymentMatchesDeclarations(t *testing.T) {
+	settings := emptySettings(t)
+	compose := gatewayEnvironment(t)
 	example := exampleEnvironment(t)
-	for name, value := range defaults {
-		if actual := fmt.Sprint(compose[name]); actual != "${"+name+":-"+value+"}" {
-			t.Errorf("%s compose default = %q, want %q", name, actual, value)
-		}
-		if actual := example[name]; actual != value {
-			t.Errorf("%s example default = %q, want %q", name, actual, value)
+	for _, definition := range settingDefinitions {
+		name, value := "TAPEHUB_"+definition.environment, definition.defaultValue(settings)
+		switch definition.deploy {
+		case deployDefault:
+			if actual := fmt.Sprint(compose[name]); actual != "${"+name+":-"+value+"}" {
+				t.Errorf("%s compose default = %q, want %q", name, actual, value)
+			}
+			if actual := example[name]; actual != value {
+				t.Errorf("%s example default = %q, want %q", name, actual, value)
+			}
+		case deployFixed:
+			if actual := fmt.Sprint(compose[name]); actual != definition.compose {
+				t.Errorf("%s compose value = %q, want %q", name, actual, definition.compose)
+			}
+			if actual := example[name]; actual != value {
+				t.Errorf("%s example default = %q, want %q", name, actual, value)
+			}
+		case deployOptional:
+			if actual, _ := compose[name].(string); actual != "${"+name+":-}" {
+				t.Errorf("%s compose value = %q, want it forwarded without a default", name, actual)
+			}
 		}
 	}
 }
 
-func TestSpecialDeploymentValues(t *testing.T) {
-	settings, err := LoadFromLookup(func(string) (string, bool) { return "", false })
-	if err != nil {
-		t.Fatal(err)
-	}
-	compose := composeEnvironment(t)
-	example := exampleEnvironment(t)
-	if actual := compose["TAPEHUB_HTTP_ADDR"]; actual != ":8000" {
-		t.Errorf("container HTTP address = %q, want %q", actual, ":8000")
-	}
-	if actual := example["TAPEHUB_HTTP_ADDR"]; actual != settings.ListenAddress {
-		t.Errorf("local HTTP address = %q, want %q", actual, settings.ListenAddress)
-	}
-	for name, expected := range map[string]string{
-		"TAPEHUB_DEPLOYMENT_MODE": settings.DeploymentMode,
-		"TAPEHUB_HTTP_ADDR":       settings.ListenAddress,
-	} {
-		if name == "TAPEHUB_DEPLOYMENT_MODE" && compose[name] != expected {
-			t.Errorf("compose deployment mode = %q, want %q", name, compose[name])
-		}
-		if example[name] != expected {
-			t.Errorf("example %s = %q, want %q", name, example[name], expected)
-		}
-	}
-	actual, _ := compose["TAPEHUB_ROUTING_CONFIG_PATH"].(string)
-	expected := "${TAPEHUB_ROUTING_CONFIG_PATH:-}"
-	if actual != expected {
-		t.Errorf("routing config path compose value = %q, want %q", actual, expected)
-	}
-	if compose["TAPEHUB_ADAPTER_REGISTRATION_TOKEN"] != "${TAPEHUB_ADAPTER_REGISTRATION_TOKEN:-}" {
-		t.Error("registration token must default to empty without being hard-coded")
-	}
-	if value, ok := example["TAPEHUB_ADAPTER_REGISTRATION_TOKEN"]; !ok || value != "" {
+// 注册令牌为空即禁止注册，.env.example 必须显式列出并保持为空。
+func TestRegistrationTokenIsListedEmpty(t *testing.T) {
+	if value, ok := exampleEnvironment(t)["TAPEHUB_ADAPTER_REGISTRATION_TOKEN"]; !ok || value != "" {
 		t.Error("registration token must be explicitly listed with an empty default")
 	}
 }
 
-func TestLoaderEnvironmentIsForwardedByCompose(t *testing.T) {
-	asked := map[string]bool{}
-	if _, err := LoadFromLookup(func(name string) (string, bool) {
-		asked[name] = true
-		return "", false
-	}); err != nil {
-		t.Fatal(err)
+func TestDeclaredEnvironmentIsForwardedByCompose(t *testing.T) {
+	compose := gatewayEnvironment(t)
+	for _, definition := range settingDefinitions {
+		if _, ok := compose["TAPEHUB_"+definition.environment]; !ok {
+			t.Errorf("setting %s is not injected by compose", definition.environment)
+		}
 	}
-	compose := composeEnvironment(t)
-	for name := range asked {
-		if _, ok := compose[name]; !ok {
-			t.Errorf("loader environment %s is not injected by compose", name)
+	for _, definition := range credentialDefinitions {
+		if _, ok := compose["TAPEHUB_"+definition.environment]; !ok {
+			t.Errorf("credential %s is not injected by compose", definition.environment)
 		}
 	}
 }
 
 func TestComposeEnvironmentHasExplicitCoverage(t *testing.T) {
-	settings, err := LoadFromLookup(func(string) (string, bool) { return "", false })
-	if err != nil {
-		t.Fatal(err)
-	}
-	compose := composeEnvironment(t)
 	covered := map[string]bool{}
-	for name := range DeploymentDefaults(settings) {
-		covered[name] = true
+	for _, definition := range settingDefinitions {
+		covered["TAPEHUB_"+definition.environment] = true
 	}
-	covered["TAPEHUB_HTTP_ADDR"] = true
-	covered["TAPEHUB_DEPLOYMENT_MODE"] = true
-	covered["TAPEHUB_ROUTING_CONFIG_PATH"] = true
-	covered["TAPEHUB_ADAPTER_REGISTRATION_TOKEN"] = true
 	for _, definition := range credentialDefinitions {
 		covered["TAPEHUB_"+definition.environment] = true
 	}
-	for name := range compose {
+	for name := range gatewayEnvironment(t) {
 		if !covered[name] {
-			t.Errorf("compose environment %s has no deployment contract coverage", name)
+			t.Errorf("compose environment %s has no declaration coverage", name)
+		}
+	}
+}
+
+// Compose 栈的形状：adapter 只随栈部署，网关不接收静态 adapter 地址或旧版变量。
+func TestComposeStackShape(t *testing.T) {
+	services := composeServices(t)
+	gateway, ok := services["tapehub"]
+	if !ok {
+		t.Fatal("compose tapehub service is missing")
+	}
+	for name := range gateway.Environment {
+		if name == "TAPEHUB_ADAPTER_API_KEY" {
+			t.Fatal("tapehub must not receive legacy TAPEHUB_ADAPTER_API_KEY")
+		}
+		if strings.HasSuffix(name, "_ADAPTER_URL") {
+			t.Fatalf("tapehub must not receive static adapter URL %s", name)
+		}
+	}
+	for _, name := range []string{"tapehub-akshare-adapter", "tapehub-baostock-adapter", "tapehub-tqsdk-adapter"} {
+		service, ok := services[name]
+		if !ok {
+			t.Fatalf("compose %s service is missing", name)
+		}
+		if len(service.Ports) > 0 {
+			t.Fatalf("%s must not publish host ports", name)
+		}
+		for _, required := range []string{"TAPEHUB_GATEWAY_URL", "TAPEHUB_ADVERTISE_URL", "TAPEHUB_ADAPTER_REGISTRATION_TOKEN"} {
+			if _, exists := service.Environment[required]; !exists {
+				t.Fatalf("%s is missing %s", name, required)
+			}
 		}
 	}
 }

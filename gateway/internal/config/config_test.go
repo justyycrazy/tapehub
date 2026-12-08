@@ -158,6 +158,32 @@ func TestCredentialDefinitionsDriveLoadingAndRedaction(t *testing.T) {
 	}
 }
 
+// 加载器只能读取两张声明表里的变量，防止绕过声明直接读环境变量。
+func TestLoaderReadsOnlyDeclaredVariables(t *testing.T) {
+	declared := map[string]bool{}
+	for _, definition := range settingDefinitions {
+		declared["TAPEHUB_"+definition.environment] = true
+	}
+	for _, definition := range credentialDefinitions {
+		declared["TAPEHUB_"+definition.environment] = true
+	}
+	asked := map[string]bool{}
+	if _, err := LoadFromLookup(func(name string) (string, bool) {
+		asked[name] = true
+		return "", false
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != len(declared) {
+		t.Errorf("加载器读取了 %d 个变量，声明表有 %d 个", len(asked), len(declared))
+	}
+	for name := range asked {
+		if !declared[name] {
+			t.Errorf("加载器读取了未声明的变量 %s", name)
+		}
+	}
+}
+
 func TestJSONObjectSettingsRejectNull(t *testing.T) {
 	for _, name := range []string{"TAPEHUB_PROVIDER_ENABLED_OVERRIDES", "TAPEHUB_PROVIDER_CONCURRENCY_LIMITS"} {
 		t.Run(name, func(t *testing.T) {

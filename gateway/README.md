@@ -29,15 +29,7 @@ go run ./cmd/tapehub
 go run ./cmd/tapehub
 ```
 
-质量门禁：
-
-```bash
-go fmt ./...
-go vet ./...
-go test ./...
-go test -race ./...   # 需要 CGO 与 C 编译器；CI 在 Ubuntu 执行
-go build ./cmd/tapehub
-```
+质量门禁在仓库根目录执行 `just gateway-check`（格式、静态检查、测试、构建与生成制品的陈旧检查）；竞态检测用 `just gateway-test-race`（需要 CGO 与 C 编译器，CI 在 Ubuntu 执行）。
 
 测试使用本地模拟 REST/WebSocket 上游，零外网、零真实凭据，不读取 `.env`。
 

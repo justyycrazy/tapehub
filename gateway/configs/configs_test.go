@@ -2,7 +2,6 @@ package configs_test
 
 import (
 	"io/fs"
-	"os"
 	"strings"
 	"testing"
 
@@ -10,7 +9,6 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/application"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
-	"gopkg.in/yaml.v3"
 )
 
 func TestEmbeddedConfiguration(t *testing.T) {
@@ -50,44 +48,5 @@ func TestEmbeddedConfiguration(t *testing.T) {
 	}
 	if err := application.ValidateCatalogNamespaces(instruments, manifests, routing); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestComposeYAML(t *testing.T) {
-	content, err := os.ReadFile("../../compose.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var document map[string]any
-	if err := yaml.Unmarshal(content, &document); err != nil {
-		t.Fatal(err)
-	}
-	services := document["services"].(map[string]any)
-	if _, ok := services["tapehub"]; !ok {
-		t.Fatal("compose tapehub service is missing")
-	}
-	tapehubEnvironment := services["tapehub"].(map[string]any)["environment"].(map[string]any)
-	if _, exists := tapehubEnvironment["TAPEHUB_ADAPTER_API_KEY"]; exists {
-		t.Fatal("tapehub must not receive legacy TAPEHUB_ADAPTER_API_KEY")
-	}
-	for name := range tapehubEnvironment {
-		if strings.HasSuffix(name, "_ADAPTER_URL") {
-			t.Fatalf("tapehub must not receive static adapter URL %s", name)
-		}
-	}
-	for _, name := range []string{"tapehub-akshare-adapter", "tapehub-baostock-adapter", "tapehub-tqsdk-adapter"} {
-		service, ok := services[name].(map[string]any)
-		if !ok {
-			t.Fatalf("compose %s service is missing", name)
-		}
-		if _, published := service["ports"]; published {
-			t.Fatalf("%s must not publish host ports", name)
-		}
-		environment := service["environment"].(map[string]any)
-		for _, required := range []string{"TAPEHUB_GATEWAY_URL", "TAPEHUB_ADVERTISE_URL", "TAPEHUB_ADAPTER_REGISTRATION_TOKEN"} {
-			if _, exists := environment[required]; !exists {
-				t.Fatalf("%s is missing %s", name, required)
-			}
-		}
 	}
 }

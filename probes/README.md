@@ -71,7 +71,7 @@ URL、日志或结果文件中。
 cases/<provider>.yaml      探针文件（每家 Provider 一份）
 examples/demo.yaml         完整探针示例的唯一事实源
 docs/probes.md             框架规范：探针文件格式、展开规则、判定语义、纪律与真实运行手册
-tools/docgen.py            从独立示例生成文档受管区块
+tools/docgen.py            从独立示例与探针文件模型生成文档受管区块
 snapshots/                 能力目录快照（tapehub-probes snapshot 生成）
 results/                   运行产物（整目录 Git 忽略）
 src/tapehub_probes/        框架代码
@@ -93,12 +93,7 @@ tests/unit, tests/contract 单元测试与契约测试
 
 ## 测试
 
-```bash
-uv run python tools/docgen.py --check
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
-```
+质量门禁在仓库根目录执行 `just probes-check`（依赖同步、ruff、文档区块陈旧检查与 pytest）。
 
 全部自动测试零外网、零真实凭据、零 `.env` 依赖；测试分层、零网络守卫与读取 gateway 公共契约制品和标的规则的契约测试见 [docs/probes.md](docs/probes.md#测试)。
 

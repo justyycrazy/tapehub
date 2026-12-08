@@ -176,39 +176,55 @@ GET /v1/capabilities              # 完整目录；必须成功
 全部字段使用严格模型：**任何未知字段都是错误**（`extra="forbid"`），默认值同样参与校验。
 YAML 中的重复键在加载期直接报错。
 
+各节的字段表由 `schema.py` 的模型渲染，类型、默认值与约束取自字段声明，说明文字写在模型里；类型列中的具名别名是 `schema.py` 顶层声明的类型，其中 `Literal` 别名的取值如下。
+
+<!-- BEGIN GENERATED: probe-file-type-aliases -->
+| 别名 | 取值 |
+| --- | --- |
+| `Adjust` | `none` / `qfq` / `hfq` |
+| `BarField` | `open` / `high` / `low` / `close` / `volume` / `amount` |
+| `DataType` | `bars` / `quotes` |
+<!-- END GENERATED: probe-file-type-aliases -->
+
 ### 顶层
 
-| 字段 | 类型 | 必需 | 说明 |
-| --- | --- | --- | --- |
-| `probe` | string | 是 | Provider 名（小写字母、数字与连字符），与文件名一致 |
-| `version` | int | 是 | 探针文件 schema 版本，当前为 `1` |
-| `pacing` | `PacingSpec` | 否 | 节流与调用预算，见 [预算与节流](#预算与节流) |
-| `targets` | map[string, TargetSpec] | 是（至少 1 个） | 目标表。键是目标引用：`{asset_type}`、`{asset_type}@{MARKET}` 或 `{asset_type}@{MARKET}-{EXCHANGE}` |
-| `chain` | `ChainSpec` | 否 | 公共链路探针配置 |
-| `raw` | list[RawCaseSpec] | 否 | 声明外 raw 探针，至多 50 条 |
-| `connection` | list[ConnectionCaseSpec] | 否 | 连接探针，至多 20 条 |
-| `connection_budget` | `ConnectionBudget` | 否 | 连接探针的实例子预算，`max_instances` 默认 64（1..200） |
-| `notes` | string | 否 | 备注，进证据；至多 5000 字 |
+<!-- BEGIN GENERATED: probe-file-top-level -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `probe` | string | 必需 | 正则 `^[a-z][a-z0-9]*(-[a-z0-9]+)*$` | Provider 名（小写字母、数字与连字符），与文件名一致 |
+| `version` | int | 必需 |  | 探针文件 schema 版本，须等于 `PROBE_SCHEMA_VERSION` |
+| `pacing` | PacingSpec | 内置默认值 |  | 节流与调用预算，见 [预算与节流](#预算与节流) |
+| `targets` | map[string, TargetSpec] | 必需 | ≥ 1 项 | 目标表。键是目标引用：`{asset_type}`、`{asset_type}@{MARKET}` 或 `{asset_type}@{MARKET}-{EXCHANGE}` |
+| `chain` | ChainSpec（可为空） | 无 |  | 公共链路探针配置 |
+| `raw` | list[RawCaseSpec] | `[]` | ≤ 50 项 | 声明外 raw 探针 |
+| `connection` | list[ConnectionCaseSpec] | `[]` | ≤ 20 项 | 连接探针 |
+| `connection_budget` | ConnectionBudget | 内置默认值 |  | 连接探针的实例子预算 |
+| `notes` | string | `""` | ≤ 5000 字符 | 备注，进证据 |
+<!-- END GENERATED: probe-file-top-level -->
 
 `chain`、`raw`、`connection` 至少要有一类，否则文件无效。
 
 ### `pacing`
 
-| 字段 | 默认 | 范围 | 说明 |
-| --- | --- | --- | --- |
-| `call_interval_s` | 1.0 | (0, 3600] | 相邻两次公共 API 调用之间的最小间隔（秒） |
-| `timeout_s` | 30.0 | (0, 900] | 单次调用的超时（秒）；SSE 另有分阶段期限 |
-| `max_calls` | 120 | 1..100000 | 文件级预算：公共 API 操作与本地 SDK 调用**合计**的领取上限 |
+<!-- BEGIN GENERATED: probe-file-pacing -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `call_interval_s` | float | `1.0` | (0, 3600] | 相邻两次公共 API 调用之间的最小间隔（秒） |
+| `timeout_s` | float | `30.0` | (0, 900] | 单次调用的超时（秒）；SSE 另有分阶段期限 |
+| `max_calls` | int | `120` | 1..100000 | 文件级预算：公共 API 操作与本地 SDK 调用**合计**的领取上限 |
+<!-- END GENERATED: probe-file-pacing -->
 
 ### `targets`
 
-| 字段 | 类型 | 必需 | 说明 |
-| --- | --- | --- | --- |
-| `instrument` | string | 是 | 标准 instrument `{MARKET}-{EXCHANGE}-{SYMBOL}`，按资产类型校验专属约束 |
-| `window` | `{start, end}` | 是 | 基准窗口的闭区间，**只写日期** `YYYY-MM-DD` |
-| `min_bars` | int | 否 | `availability` 期望：返回 bar 数少于它判 `failed` |
-| `required_fields` | list[string] | 否 | `availability` 期望：这些 bar 字段在全部返回 bar 中都是 `null` 判 `failed`。必须是公共 bar 字段：`open` `high` `low` `close` `volume` `amount` |
-| `expires` | date | 否 | 合约 / 期权的到期边界。**只允许** `contract`、`commodity-option`、`index-option`、`etf-option` |
+<!-- BEGIN GENERATED: probe-file-targets -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `instrument` | string | 必需 |  | 标准 instrument `{MARKET}-{EXCHANGE}-{SYMBOL}`，按资产类型校验专属约束 |
+| `window` | WindowSpec | 必需 |  | 基准窗口的闭区间，**只写日期** `YYYY-MM-DD` |
+| `min_bars` | int（可为空） | 无 | 0..1000000 | `availability` 期望：返回 bar 数少于它判 `failed` |
+| `required_fields` | list[BarField] | `[]` | ≤ 6 项 | `availability` 期望：这些 bar 字段在全部返回 bar 中都是 `null` 判 `failed` |
+| `expires` | BareDate（可为空） | 无 |  | 合约 / 期权目标的到期边界；只允许有时间期限的合约级资产（`contract`、`commodity-option`、`index-option`、`etf-option`） |
+<!-- END GENERATED: probe-file-targets -->
 
 - `window` 的 `start` 解释为北京时间当日 00:00:00，`end` 为北京时间当日末（闭区间）；
   `start` 必须早于 `end`。写成带时间的字符串会被拒绝。
@@ -219,72 +235,90 @@ YAML 中的重复键在加载期直接报错。
 
 ### `chain`
 
-| 字段 | 类型 | 默认 | 说明 |
-| --- | --- | --- | --- |
-| `include_declared` | bool | `true` | 是否按目录声明矩阵展开 `availability` / `quote_availability` / `stream_availability` |
-| `skip` | list[`{case, reason}`] | `[]` | 显式跳过某条 chain case。`reason` 必填（进报告，防止静默漏探） |
-| `page_limit` | int | 500 | bars 分析探针显式发送的公共分页 `limit` |
-| `stream` | `StreamSpec` | 见下 | SSE 探针的分阶段期限 |
-| `adjust_diff` | `AdjustDiffSpec` | 无 | 复权生效性探针 |
-| `history_depth` | `HistoryDepthSpec` | 无 | 历史深度探针 |
-| `limit_truncation` | `LimitTruncationSpec` | 无 | 公共链路截断观察 |
-| `variant_consistency` | `VariantConsistencySpec` | 无 | 跨 variant 一致性探针 |
-| `latency` | `LatencySpec` | 无 | 同一公共请求的限速重复调用与耗时统计 |
+<!-- BEGIN GENERATED: probe-file-chain -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `include_declared` | bool | `true` |  | 是否按目录声明矩阵展开 `availability` / `quote_availability` / `stream_availability` |
+| `skip` | list[SkipSpec] | `[]` |  | 显式跳过某条 chain case。`reason` 必填（进报告，防止静默漏探） |
+| `page_limit` | int | `500` | 1..100000 | bars 分析探针显式发送的公共分页 `limit` |
+| `stream` | StreamSpec | 内置默认值 |  | SSE 探针的分阶段期限 |
+| `adjust_diff` | AdjustDiffSpec（可为空） | 无 |  | 复权生效性探针 |
+| `history_depth` | HistoryDepthSpec（可为空） | 无 |  | 历史深度探针 |
+| `limit_truncation` | LimitTruncationSpec（可为空） | 无 |  | 公共链路截断观察 |
+| `variant_consistency` | VariantConsistencySpec（可为空） | 无 |  | 跨 variant 一致性探针 |
+| `latency` | LatencySpec（可为空） | 无 |  | 同一公共请求的限速重复调用与耗时统计 |
+<!-- END GENERATED: probe-file-chain -->
 
-`stream`：`first_status_timeout_s`（默认 30）与 `first_quote_timeout_s`（默认 90），各自
-(0, 900]。SSE 是长连接，**不套用** `pacing.timeout_s` 这个 REST 总超时。
+`stream` 的分阶段期限见下表；SSE 是长连接，**不套用** `pacing.timeout_s` 这个 REST 总超时。
+
+<!-- BEGIN GENERATED: probe-file-stream -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `first_status_timeout_s` | float | `30.0` | (0, 900] | 等待首个状态帧（`subscribed`）的秒数 |
+| `first_quote_timeout_s` | float | `90.0` | (0, 900] | 等待首个 quote 帧的秒数 |
+<!-- END GENERATED: probe-file-stream -->
 
 `adjust_diff`：
 
-| 字段 | 类型 | 默认 | 说明 |
-| --- | --- | --- | --- |
-| `targets` | list[TargetRef] | 必需 | 对比哪些目标 |
-| `window` | `{start, end}` | 必需 | 对比窗口（闭区间，只写日期） |
-| `pairs` | list[[baseline, compared]] | `[[none, qfq]]` | 复权对比对；两端不得相同 |
-| `fields` | list[BarField] | `[close]` | 参与对比的价格字段，1..6 个，不得重复 |
-| `intervals` | list[IntervalCode] | `[]` | 显式收敛 interval 维度；空表示该能力声明的全部周期 |
+<!-- BEGIN GENERATED: probe-file-adjust-diff -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `targets` | list[TargetRef] | 必需 | ≥ 1 项 | 对比哪些目标 |
+| `window` | WindowSpec | 必需 |  | 对比窗口（闭区间，只写日期） |
+| `pairs` | list[[Adjust, Adjust]] | `[[none, qfq]]` |  | 复权对比对；两端不得相同 |
+| `fields` | list[BarField] | `[close]` | 1..6 项 | 参与对比的价格字段，不得重复 |
+| `intervals` | list[IntervalCode] | `[]` |  | 显式收敛 interval 维度；空表示该能力声明的全部周期 |
+<!-- END GENERATED: probe-file-adjust-diff -->
 
 `history_depth`：
 
-| 字段 | 类型 | 默认 | 说明 |
-| --- | --- | --- | --- |
-| `targets` | list[TargetRef] | 必需 | 必须是持续性目标；合约 / 期权目标不承载资产类历史深度，声明即报错 |
-| `earliest` | date | 必需 | 搜索下界 |
-| `era_step_years` | int | 5 | 纪元回溯的档宽（年），1..50 |
-| `max_calls` | int | 24 | **每条 case** 的子预算，1..200 |
-| `intervals` | list[IntervalCode] | `[]` | 显式收敛 interval 维度 |
-| `snap` | string | `month` | 慢路径收敛对齐的日历边界粒度：`month` / `quarter` / `half_year` |
+<!-- BEGIN GENERATED: probe-file-history-depth -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `targets` | list[TargetRef] | 必需 | ≥ 1 项 | 必须是持续性目标；合约 / 期权目标不承载资产类历史深度，声明即报错 |
+| `earliest` | BareDate | 必需 |  | 搜索下界 |
+| `era_step_years` | int | `5` | 1..50 | 纪元回溯的档宽（年） |
+| `max_calls` | int | `24` | 1..200 | **每条 case** 的子预算 |
+| `intervals` | list[IntervalCode] | `[]` |  | 显式收敛 interval 维度 |
+| `snap` | `month` / `quarter` / `half_year` | `month` |  | 慢路径收敛对齐的日历边界粒度 |
+<!-- END GENERATED: probe-file-history-depth -->
 
 `limit_truncation`：
 
-| 字段 | 类型 | 默认 | 说明 |
-| --- | --- | --- | --- |
-| `targets` | list[TargetRef] | 必需 | 观察哪些目标 |
-| `interval` | IntervalCode | 必需 | 单一周期 |
-| `max_range` | SpanCode | 必需 | 回溯窗口跨度 `P{n}Y` / `P{n}M` / `P{n}W` / `P{n}D`，1..200。这是探针本地推算窗口起点用的，**永不发送**给 TapeHub |
-| `request_limit` | int | 无 | 显式发送的公共 `limit`；缺省取 `chain.page_limit` |
-| `expect_partial` | bool | 无 | 非空时断言公共链路对该窗口的 `partial` 标记；缺省只观察 |
+<!-- BEGIN GENERATED: probe-file-limit-truncation -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `targets` | list[TargetRef] | 必需 | ≥ 1 项 | 观察哪些目标 |
+| `interval` | IntervalCode | 必需 |  | 单一周期 |
+| `max_range` | SpanCode | 必需 |  | 回溯窗口跨度 `P{n}Y` / `P{n}M` / `P{n}W` / `P{n}D`。这是探针本地推算窗口起点用的，**永不发送**给 TapeHub |
+| `request_limit` | int（可为空） | 无 | 1..100000 | 显式发送的公共 `limit`；缺省取 `chain.page_limit` |
+| `expect_partial` | bool（可为空） | 无 |  | 非空时断言公共链路对该窗口的 `partial` 标记；缺省只观察 |
+<!-- END GENERATED: probe-file-limit-truncation -->
 
 `variant_consistency`：
 
-| 字段 | 类型 | 默认 | 说明 |
-| --- | --- | --- | --- |
-| `targets` | list[TargetRef] | 必需 | 对比哪些目标 |
-| `window` | `{start, end}` | 必需 | 对比窗口 |
-| `fields` | list[BarField] | `[close]` | 参与对比的字段，1..6 个 |
-| `intervals` | list[IntervalCode] | `[]` | 显式收敛 interval 维度 |
-| `adjust` | Adjust | `none` | 跨源对比使用的复权口径；默认仅比较不复权序列，复权绝对价由各 Provider 的 `adjust_diff` 独立验证 |
-| `tolerance` | float | 0.0 | 绝对容差；差异幅度始终如实记录 |
+<!-- BEGIN GENERATED: probe-file-variant-consistency -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `targets` | list[TargetRef] | 必需 | ≥ 1 项 | 对比哪些目标 |
+| `window` | WindowSpec | 必需 |  | 对比窗口 |
+| `fields` | list[BarField] | `[close]` | 1..6 项 | 参与对比的字段 |
+| `intervals` | list[IntervalCode] | `[]` |  | 显式收敛 interval 维度 |
+| `adjust` | Adjust | `none` |  | 跨源对比使用的复权口径；默认仅比较不复权序列，复权绝对价由各 Provider 的 `adjust_diff` 独立验证 |
+| `tolerance` | float | `0.0` | ≥ 0；有限数 | 绝对容差；差异幅度始终如实记录 |
+<!-- END GENERATED: probe-file-variant-consistency -->
 
 `latency`：
 
-| 字段 | 类型 | 默认 | 说明 |
-| --- | --- | --- | --- |
-| `targets` | list[TargetRef] | 必需 | 对哪些目标测量；按目标 × variant 展开 |
-| `data_type` | `bars` / `quotes` | `bars` | 重复调用哪一种公共 REST 接口 |
-| `interval` | IntervalCode | 无 | bars 必填且必须已声明；quotes 不得设置 |
-| `adjust` | Adjust | 无 | bars 缺省取该能力的声明回退值；quotes 不得设置 |
-| `repeat` | int | 10 | 同一参数顺序重复调用次数，1..100；逐次领取文件预算并受 `call_interval_s` 限速 |
+<!-- BEGIN GENERATED: probe-file-latency -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `targets` | list[TargetRef] | 必需 | ≥ 1 项 | 对哪些目标测量；按目标 × variant 展开 |
+| `data_type` | DataType | `bars` |  | 重复调用哪一种公共 REST 接口 |
+| `interval` | IntervalCode（可为空） | 无 |  | bars 必填且必须已声明；quotes 不得设置 |
+| `adjust` | Adjust（可为空） | 无 |  | bars 缺省取该能力的声明回退值；quotes 不得设置 |
+| `repeat` | int | `10` | 1..100 | 同一参数顺序重复调用次数；逐次领取文件预算并受 `call_interval_s` 限速 |
+<!-- END GENERATED: probe-file-latency -->
 
 单次耗时从限速等待结束后开始，到公共响应读取与契约校验完成为止，不包含 `call_interval_s` 等待。
 统计每次成功调用的 `timings_ms` 及平均、最小、中位数、最大耗时；这是时点延迟观测，不是并发压测或吞吐量测试。
@@ -297,17 +331,19 @@ YAML 中的重复键在加载期直接报错。
 
 声明式的上游 SDK / HTTP 实验。框架按配置反射调用，不含任何 Provider 专属代码。**case 文件必须来自可信来源：模块导入、构造和属性调用等价于执行本机 Python，不是沙箱。**
 
-| 字段 | 类型 | 必需 | 说明 |
-| --- | --- | --- | --- |
-| `id` | string | 是 | 本地 case id（独立命名空间，不得与 chain case id 冲突） |
-| `purpose` | string | 否 | 用途说明 |
-| `requires` | `{extras, env}` | 否 | 本地执行前提：`extras` 是需已安装的模块名，`env` 是需已配置的环境变量名（强制 `TAPEHUB_PROBES_*`）。缺失时该 case 记 `skipped` 并列出缺失项的名字 |
-| `module` | string | 是 | SDK 模块名；**懒导入**，case 开始执行时才 import |
-| `client` | `{attr, kwargs}` | 否 | 客户端构造 `<module>.<attr>(**kwargs)`。声明了 `client` 就**必须**声明 `close` |
-| `call` | list[CallSpec] | 是（1..20） | 依次执行的调用 |
-| `close` | CallSpec | 视 `client` | 客户端的释放方法，必须是 `method` 形式 |
-| `expect` | ExpectSpec | 是 | 期望 |
-| `assert` | bool | `true` | `false` 表示只观察（结果恒为 `observe`），不参与判定 |
+<!-- BEGIN GENERATED: probe-file-raw -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `id` | string | 必需 | 正则 `^[A-Za-z][A-Za-z0-9._-]*$` | 本地 case id（独立命名空间，不得与 chain case id 冲突） |
+| `purpose` | string | `""` | ≤ 1000 字符 | 用途说明 |
+| `requires` | LocalRequires | 内置默认值 |  | 本地执行前提：`extras` 是需已安装的模块名，`env` 是需已配置的环境变量名（强制 `TAPEHUB_PROBES_*`）。缺失时该 case 记 `skipped` 并列出缺失项的名字 |
+| `module` | string | 必需 |  | SDK 模块名；**懒导入**，case 开始执行时才 import |
+| `client` | ClientSpec（可为空） | 无 |  | 客户端构造 `<module>.<attr>(**kwargs)`。声明了 `client` 就**必须**声明 `close` |
+| `call` | list[CallSpec] | 必需 | 1..20 项 | 依次执行的调用 |
+| `close` | CallSpec（可为空） | 无 |  | 客户端的释放方法，必须是 `method` 形式 |
+| `expect` | ExpectSpec | 必需 |  | 期望 |
+| `assert` | bool | `true` |  | `false` 表示只观察（结果恒为 `observe`），不参与判定 |
+<!-- END GENERATED: probe-file-raw -->
 
 `CallSpec`：`method`（作用于 client 或上一条结果）与 `module_func`（模块级函数）二选一；
 `target` 取 `client` 或 `result`，显式指明这条调用作用于谁（缺省：首条作用于 client，
@@ -329,18 +365,32 @@ YAML 中的重复键在加载期直接报错。
 
 客户端「创建 → 首次取数 → 释放」的生命周期计时与共存验证。
 
-| 字段 | 类型 | 默认 | 说明 |
-| --- | --- | --- | --- |
-| `id` / `purpose` / `requires` / `module` / `assert` | | | 同 `raw` |
-| `client` | `{attr, kwargs}` | 必需 | 客户端构造 |
-| `first_call` | CallSpec | 必需 | 首次取数：必须是 client 上的 `method` |
-| `close` | CallSpec | 必填 | 释放方式：必须是 client 上的 `method`。所有路径都尽力释放 |
-| `rounds` | int | 1 | 顺序执行的轮数，1..10 |
-| `concurrent` | int | 1 | 每轮并发创建的客户端数，1..8 |
+<!-- BEGIN GENERATED: probe-file-connection -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `id` | string | 必需 | 正则 `^[A-Za-z][A-Za-z0-9._-]*$` | 本地 case id（独立命名空间，不得与 chain case id 冲突） |
+| `purpose` | string | `""` | ≤ 1000 字符 | 用途说明 |
+| `requires` | LocalRequires | 内置默认值 |  | 本地执行前提；缺失时该 case 记 `skipped` 并列出缺失项的名字 |
+| `module` | string | 必需 |  | SDK 模块名；懒导入 |
+| `client` | ClientSpec | 必需 |  | 客户端构造 |
+| `first_call` | CallSpec | 必需 |  | 首次取数：必须是 client 上的 `method` |
+| `close` | CallSpec | 必需 |  | 释放方式：必须是 client 上的 `method`。所有路径都尽力释放 |
+| `rounds` | int | `1` | 1..10 | 顺序执行的轮数 |
+| `concurrent` | int | `1` | 1..8 | 每轮并发创建的客户端数 |
+| `assert` | bool | `true` |  | `false` 表示只观察，不参与判定 |
+<!-- END GENERATED: probe-file-connection -->
 
 每轮并发创建 `concurrent` 个客户端，各自完成首次取数，然后逐个释放。全程记录创建、
 首调、释放三段耗时。`rounds × concurrent` 个实例受 `connection_budget.max_instances`
 约束（同一文件内全部 connection case 合计）。
+
+`connection_budget`：
+
+<!-- BEGIN GENERATED: probe-file-connection-budget -->
+| 字段 | 类型 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `max_instances` | int | `64` | 1..200 | 本文件全部 connection case 合计可创建的客户端实例上限 |
+<!-- END GENERATED: probe-file-connection-budget -->
 
 ### 加载期硬错误（退出码 2）
 
@@ -460,7 +510,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 ```
 <!-- END GENERATED: probe-file-example -->
 
-该受管区块由 `uv run python tools/docgen.py` 从源文件生成，并经 `--check` 校验；示例测试直接加载源 YAML，不解析本文的 Markdown。
+本页的受管区块（完整示例、类型别名表与各字段表）由 `just probes-gen` 生成，并经 `just probes-check` 校验；示例测试直接加载源 YAML，不解析本文的 Markdown。
 
 ---
 
@@ -826,12 +876,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 
 ## 测试
 
-```bash
-uv run python tools/docgen.py --check
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
-```
+质量门禁在仓库根目录执行 `just probes-check`。
 
 全部自动测试**零外网、零真实凭据、零 `.env` 依赖**。
 

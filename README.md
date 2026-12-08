@@ -56,12 +56,6 @@ docker compose down
 
 ## 开发与测试
 
-在对应组件目录下执行各自的质量门禁：
-
-| 目录 | 命令 |
-| --- | --- |
-| `gateway/` | `go fmt ./...`、`go vet ./...`、`go test ./...`、`go build ./cmd/tapehub` |
-| `adapters/` | `uv sync --locked`、`uv run ruff check .`、`uv run ruff format --check .`、`uv run pytest` |
-| `probes/` | `uv sync --locked`、`uv run ruff check .`、`uv run ruff format --check .`、`uv run pytest` |
+质量门禁与再生成统一经根目录的 `justfile` 执行（需先安装 just）：`just check` 跑三个组件的全部检查，`just gen` 按依赖顺序重新生成全部生成物；各组件也有只用自身工具链的 `gateway-check`、`adapters-check`、`probes-check`。配方清单与再生成规则见 [AGENTS.md](AGENTS.md)。
 
 所有测试零外网、零真实凭据，不读取 `.env`。各组件的详细说明见 [gateway/README.md](gateway/README.md)、[adapters/README.md](adapters/README.md) 与 [probes/README.md](probes/README.md)。

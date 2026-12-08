@@ -8,37 +8,26 @@ on:
 jobs:
   gateway:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: gateway
     steps:
       - uses: actions/checkout@v6
+      - uses: extractions/setup-just@v4
+        with:
+          just-version: '1.59.0'
       - uses: actions/setup-go@v6
         with:
           go-version: 1.27.x
           cache: true
           cache-dependency-path: gateway/go.sum
-      - name: 检查格式
-        shell: bash
-        run: test -z "$(gofmt -l cmd configs internal tools)"
-      - run: go vet ./...
-      - run: go test -race ./...
-      - run: go build ./cmd/tapehub
-      - name: 检查生成契约
-        run: |
-          go run ./tools/contractgen -out contracts/adapter_v1 \
-            -go-out internal/providers/remote/zz_generated_models.go \
-            -python-out ../adapters/common/src/tapehub_adapter_common/zz_generated_models.py -check
-          go run ./tools/publicgen -out contracts/public_v1 -check
-          go run ./tools/docgen -check
+      - run: just gateway-check
+      - run: just gateway-test-race
 
   adapters:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: adapters
     steps:
       - uses: actions/checkout@v6
+      - uses: extractions/setup-just@v4
+        with:
+          just-version: '1.59.0'
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -47,19 +36,15 @@ jobs:
           version: 0.11.24
           enable-cache: true
           cache-dependency-glob: adapters/uv.lock
-      - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run python tools/docgen.py --check
-      - run: uv run pytest
+      - run: just adapters-check
 
   probes:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: probes
     steps:
       - uses: actions/checkout@v6
+      - uses: extractions/setup-just@v4
+        with:
+          just-version: '1.59.0'
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -68,15 +53,23 @@ jobs:
           version: 0.11.24
           enable-cache: true
           cache-dependency-glob: probes/uv.lock
-      - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run python tools/docgen.py --check
-      - run: uv run pytest
+      - run: just probes-check
       - name: 安装最低支持的 PyYAML
+        working-directory: probes
         run: uv pip install --python .venv/bin/python "pyyaml==6.0.2"
       - name: 验证最低 PyYAML
+        working-directory: probes
         run: uv run --no-sync pytest
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          fail: true
+          args: --no-progress .
+          lycheeVersion: v0.24.2
 
   images:
     runs-on: ubuntu-latest
@@ -86,3 +79,5 @@ jobs:
       - run: docker build -f adapters/akshare/Dockerfile -t tapehub-akshare-adapter:ci .
       - run: docker build -f adapters/baostock/Dockerfile -t tapehub-baostock-adapter:ci .
       - run: docker build -f adapters/tqsdk/Dockerfile -t tapehub-tqsdk-adapter:ci .
+      - name: 校验 Compose 配置
+        run: docker compose --profile akshare --profile baostock --profile tqsdk config --quiet

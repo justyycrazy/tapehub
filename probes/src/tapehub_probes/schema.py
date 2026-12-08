@@ -617,9 +617,21 @@ class LocalRequires(_Strict):
 class PacingSpec(_Strict):
     """节流与调用预算：探针消耗真实配额，默认保守；预算层级与计数口径见 docs/probes.md。"""
 
-    call_interval_s: float = Field(default=1.0, gt=0, le=3600)
-    timeout_s: float = Field(default=30.0, gt=0, le=900)
-    max_calls: int = Field(default=120, ge=1, le=100000)
+    call_interval_s: float = Field(
+        default=1.0,
+        gt=0,
+        le=3600,
+        description="相邻两次公共 API 调用之间的最小间隔（秒）",
+    )
+    timeout_s: float = Field(
+        default=30.0, gt=0, le=900, description="单次调用的超时（秒）；SSE 另有分阶段期限"
+    )
+    max_calls: int = Field(
+        default=120,
+        ge=1,
+        le=100000,
+        description="文件级预算：公共 API 操作与本地 SDK 调用**合计**的领取上限",
+    )
 
 
 class WindowSpec(_Strict):
@@ -638,13 +650,28 @@ class WindowSpec(_Strict):
 class TargetSpec(_Strict):
     """单个目标的基准标的与默认窗口。"""
 
-    instrument: str
-    window: WindowSpec
-    # 可用性判定期望：bars 少于 min_bars 判 failed；required_fields 全 null 判 failed
-    min_bars: int | None = Field(default=None, ge=0, le=1000000)
-    required_fields: list[BarField] = Field(default_factory=list, max_length=6)
-    # 合约/期权目标的到期边界；已过期与临期的处置见 docs/probes.md
-    expires: BareDate | None = None
+    instrument: str = Field(
+        description="标准 instrument `{MARKET}-{EXCHANGE}-{SYMBOL}`，按资产类型校验专属约束"
+    )
+    window: WindowSpec = Field(description="基准窗口的闭区间，**只写日期** `YYYY-MM-DD`")
+    min_bars: int | None = Field(
+        default=None,
+        ge=0,
+        le=1000000,
+        description="`availability` 期望：返回 bar 数少于它判 `failed`",
+    )
+    required_fields: list[BarField] = Field(
+        default_factory=list,
+        max_length=6,
+        description=("`availability` 期望：这些 bar 字段在全部返回 bar 中都是 `null` 判 `failed`"),
+    )
+    expires: BareDate | None = Field(
+        default=None,
+        description=(
+            "合约 / 期权目标的到期边界；只允许有时间期限的合约级资产"
+            "（`contract`、`commodity-option`、`index-option`、`etf-option`）"
+        ),
+    )
 
 
 class SkipSpec(_Strict):
@@ -665,11 +692,22 @@ class SkipSpec(_Strict):
 class AdjustDiffSpec(_Strict):
     """复权生效性探针：同窗口对比 baseline 与 compared 的价格序列。"""
 
-    targets: list[TargetRef] = Field(min_length=1)
-    window: WindowSpec
-    pairs: list[tuple[Adjust, Adjust]] = Field(default_factory=lambda: [("none", "qfq")])
-    fields: list[BarField] = Field(default_factory=lambda: ["close"], min_length=1, max_length=6)
-    intervals: list[IntervalCode] = Field(default_factory=list)
+    targets: list[TargetRef] = Field(min_length=1, description="对比哪些目标")
+    window: WindowSpec = Field(description="对比窗口（闭区间，只写日期）")
+    pairs: list[tuple[Adjust, Adjust]] = Field(
+        default_factory=lambda: [("none", "qfq")],
+        description="复权对比对；两端不得相同",
+    )
+    fields: list[BarField] = Field(
+        default_factory=lambda: ["close"],
+        min_length=1,
+        max_length=6,
+        description="参与对比的价格字段，不得重复",
+    )
+    intervals: list[IntervalCode] = Field(
+        default_factory=list,
+        description="显式收敛 interval 维度；空表示该能力声明的全部周期",
+    )
 
     @field_validator("pairs")
     @classmethod
@@ -696,12 +734,19 @@ class HistoryDepthSpec(_Strict):
     对齐的日历边界粒度。
     """
 
-    targets: list[TargetRef] = Field(min_length=1)
-    earliest: BareDate
-    era_step_years: int = Field(default=5, ge=1, le=50)
-    max_calls: int = Field(default=24, ge=1, le=200)
-    intervals: list[IntervalCode] = Field(default_factory=list)
-    snap: Literal["month", "quarter", "half_year"] = "month"
+    targets: list[TargetRef] = Field(
+        min_length=1,
+        description="必须是持续性目标；合约 / 期权目标不承载资产类历史深度，声明即报错",
+    )
+    earliest: BareDate = Field(description="搜索下界")
+    era_step_years: int = Field(default=5, ge=1, le=50, description="纪元回溯的档宽（年）")
+    max_calls: int = Field(default=24, ge=1, le=200, description="**每条 case** 的子预算")
+    intervals: list[IntervalCode] = Field(
+        default_factory=list, description="显式收敛 interval 维度"
+    )
+    snap: Literal["month", "quarter", "half_year"] = Field(
+        default="month", description="慢路径收敛对齐的日历边界粒度"
+    )
 
     @field_validator("intervals")
     @classmethod
@@ -716,12 +761,27 @@ class VariantConsistencySpec(_Strict):
     variant 下的序列应当一致。``tolerance`` 为绝对容差，差异幅度始终如实记录。
     """
 
-    targets: list[TargetRef] = Field(min_length=1)
-    window: WindowSpec
-    fields: list[BarField] = Field(default_factory=lambda: ["close"], min_length=1, max_length=6)
-    intervals: list[IntervalCode] = Field(default_factory=list)
-    adjust: Adjust = "none"
-    tolerance: float = Field(default=0.0, ge=0, allow_inf_nan=False)
+    targets: list[TargetRef] = Field(min_length=1, description="对比哪些目标")
+    window: WindowSpec = Field(description="对比窗口")
+    fields: list[BarField] = Field(
+        default_factory=lambda: ["close"],
+        min_length=1,
+        max_length=6,
+        description="参与对比的字段",
+    )
+    intervals: list[IntervalCode] = Field(
+        default_factory=list, description="显式收敛 interval 维度"
+    )
+    adjust: Adjust = Field(
+        default="none",
+        description=(
+            "跨源对比使用的复权口径；默认仅比较不复权序列，"
+            "复权绝对价由各 Provider 的 `adjust_diff` 独立验证"
+        ),
+    )
+    tolerance: float = Field(
+        default=0.0, ge=0, allow_inf_nan=False, description="绝对容差；差异幅度始终如实记录"
+    )
 
     @field_validator("fields", "intervals")
     @classmethod
@@ -738,21 +798,45 @@ class LimitTruncationSpec(_Strict):
     才断言 ``partial``，否则只观察。
     """
 
-    targets: list[TargetRef] = Field(min_length=1)
-    interval: IntervalCode
-    max_range: SpanCode
-    request_limit: int | None = Field(default=None, ge=1, le=100000)
-    expect_partial: bool | None = None
+    targets: list[TargetRef] = Field(min_length=1, description="观察哪些目标")
+    interval: IntervalCode = Field(description="单一周期")
+    max_range: SpanCode = Field(
+        description=(
+            "回溯窗口跨度 `P{n}Y` / `P{n}M` / `P{n}W` / `P{n}D`。"
+            "这是探针本地推算窗口起点用的，**永不发送**给 TapeHub"
+        ),
+    )
+    request_limit: int | None = Field(
+        default=None,
+        ge=1,
+        le=100000,
+        description="显式发送的公共 `limit`；缺省取 `chain.page_limit`",
+    )
+    expect_partial: bool | None = Field(
+        default=None,
+        description="非空时断言公共链路对该窗口的 `partial` 标记；缺省只观察",
+    )
 
 
 class LatencySpec(_Strict):
     """同一公共请求的限速重复调用与耗时观测。"""
 
-    targets: list[TargetRef] = Field(min_length=1)
-    data_type: DataType = "bars"
-    interval: IntervalCode | None = None
-    adjust: Adjust | None = None
-    repeat: int = Field(default=10, ge=1, le=100)
+    targets: list[TargetRef] = Field(
+        min_length=1, description="对哪些目标测量；按目标 × variant 展开"
+    )
+    data_type: DataType = Field(default="bars", description="重复调用哪一种公共 REST 接口")
+    interval: IntervalCode | None = Field(
+        default=None, description="bars 必填且必须已声明；quotes 不得设置"
+    )
+    adjust: Adjust | None = Field(
+        default=None, description="bars 缺省取该能力的声明回退值；quotes 不得设置"
+    )
+    repeat: int = Field(
+        default=10,
+        ge=1,
+        le=100,
+        description="同一参数顺序重复调用次数；逐次领取文件预算并受 `call_interval_s` 限速",
+    )
 
     @model_validator(mode="after")
     def _dimensions_match_data_type(self) -> LatencySpec:
@@ -766,23 +850,45 @@ class LatencySpec(_Strict):
 class StreamSpec(_Strict):
     """SSE 探针的分阶段期限：不套用普通 REST 总超时。"""
 
-    first_status_timeout_s: float = Field(default=30.0, gt=0, le=900)
-    first_quote_timeout_s: float = Field(default=90.0, gt=0, le=900)
+    first_status_timeout_s: float = Field(
+        default=30.0, gt=0, le=900, description="等待首个状态帧（`subscribed`）的秒数"
+    )
+    first_quote_timeout_s: float = Field(
+        default=90.0, gt=0, le=900, description="等待首个 quote 帧的秒数"
+    )
 
 
 class ChainSpec(_Strict):
     """公共链路探针配置：黑盒验证目标 TapeHub 的实际交付链路。"""
 
-    include_declared: bool = True
-    skip: list[SkipSpec] = Field(default_factory=list)
-    # bars 分析探针显式发送的公共分页 limit（公共 API 默认 500）
-    page_limit: int = Field(default=500, ge=1, le=100000)
-    stream: StreamSpec = Field(default_factory=StreamSpec)
-    adjust_diff: AdjustDiffSpec | None = None
-    history_depth: HistoryDepthSpec | None = None
-    limit_truncation: LimitTruncationSpec | None = None
-    variant_consistency: VariantConsistencySpec | None = None
-    latency: LatencySpec | None = None
+    include_declared: bool = Field(
+        default=True,
+        description=(
+            "是否按目录声明矩阵展开 `availability` / `quote_availability` / `stream_availability`"
+        ),
+    )
+    skip: list[SkipSpec] = Field(
+        default_factory=list,
+        description="显式跳过某条 chain case。`reason` 必填（进报告，防止静默漏探）",
+    )
+    page_limit: int = Field(
+        default=500,
+        ge=1,
+        le=100000,
+        description="bars 分析探针显式发送的公共分页 `limit`",
+    )
+    stream: StreamSpec = Field(default_factory=StreamSpec, description="SSE 探针的分阶段期限")
+    adjust_diff: AdjustDiffSpec | None = Field(default=None, description="复权生效性探针")
+    history_depth: HistoryDepthSpec | None = Field(default=None, description="历史深度探针")
+    limit_truncation: LimitTruncationSpec | None = Field(
+        default=None, description="公共链路截断观察"
+    )
+    variant_consistency: VariantConsistencySpec | None = Field(
+        default=None, description="跨 variant 一致性探针"
+    )
+    latency: LatencySpec | None = Field(
+        default=None, description="同一公共请求的限速重复调用与耗时统计"
+    )
 
 
 def _validate_attr_path(value: str, label: str) -> str:
@@ -866,16 +972,35 @@ class ExpectSpec(_Strict):
 class RawCaseSpec(_Strict):
     """声明式 raw 探针：按配置反射调用 SDK，不做任何 Provider 专属代码。"""
 
-    id: str = Field(pattern=CASE_ID_RE.pattern)
-    purpose: str = Field(default="", max_length=1000)
-    requires: LocalRequires = Field(default_factory=LocalRequires)
-    module: str
-    client: ClientSpec | None = None
-    call: list[CallSpec] = Field(min_length=1, max_length=20)
-    close: CallSpec | None = None
-    expect: ExpectSpec
-    # assert=false 表示仅观察（observe），不参与判定
-    assert_: bool = Field(default=True, alias="assert")
+    id: str = Field(
+        pattern=CASE_ID_RE.pattern,
+        description="本地 case id（独立命名空间，不得与 chain case id 冲突）",
+    )
+    purpose: str = Field(default="", max_length=1000, description="用途说明")
+    requires: LocalRequires = Field(
+        default_factory=LocalRequires,
+        description=(
+            "本地执行前提：`extras` 是需已安装的模块名，`env` 是需已配置的环境变量名"
+            "（强制 `TAPEHUB_PROBES_*`）。缺失时该 case 记 `skipped` 并列出缺失项的名字"
+        ),
+    )
+    module: str = Field(description="SDK 模块名；**懒导入**，case 开始执行时才 import")
+    client: ClientSpec | None = Field(
+        default=None,
+        description=(
+            "客户端构造 `<module>.<attr>(**kwargs)`。声明了 `client` 就**必须**声明 `close`"
+        ),
+    )
+    call: list[CallSpec] = Field(min_length=1, max_length=20, description="依次执行的调用")
+    close: CallSpec | None = Field(
+        default=None, description="客户端的释放方法，必须是 `method` 形式"
+    )
+    expect: ExpectSpec = Field(description="期望")
+    assert_: bool = Field(
+        default=True,
+        alias="assert",
+        description="`false` 表示只观察（结果恒为 `observe`），不参与判定",
+    )
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -906,16 +1031,24 @@ class RawCaseSpec(_Strict):
 class ConnectionCaseSpec(_Strict):
     """连接探针：客户端「创建 → 首次取数 → 释放」的生命周期计时与共存验证。"""
 
-    id: str = Field(pattern=CASE_ID_RE.pattern)
-    purpose: str = Field(default="", max_length=1000)
-    requires: LocalRequires = Field(default_factory=LocalRequires)
-    module: str
-    client: ClientSpec
-    first_call: CallSpec
-    close: CallSpec
-    rounds: int = Field(default=1, ge=1, le=10)
-    concurrent: int = Field(default=1, ge=1, le=8)
-    assert_: bool = Field(default=True, alias="assert")
+    id: str = Field(
+        pattern=CASE_ID_RE.pattern,
+        description="本地 case id（独立命名空间，不得与 chain case id 冲突）",
+    )
+    purpose: str = Field(default="", max_length=1000, description="用途说明")
+    requires: LocalRequires = Field(
+        default_factory=LocalRequires,
+        description="本地执行前提；缺失时该 case 记 `skipped` 并列出缺失项的名字",
+    )
+    module: str = Field(description="SDK 模块名；懒导入")
+    client: ClientSpec = Field(description="客户端构造")
+    first_call: CallSpec = Field(description="首次取数：必须是 client 上的 `method`")
+    close: CallSpec = Field(description="释放方式：必须是 client 上的 `method`。所有路径都尽力释放")
+    rounds: int = Field(default=1, ge=1, le=10, description="顺序执行的轮数")
+    concurrent: int = Field(default=1, ge=1, le=8, description="每轮并发创建的客户端数")
+    assert_: bool = Field(
+        default=True, alias="assert", description="`false` 表示只观察，不参与判定"
+    )
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -939,7 +1072,12 @@ class ConnectionCaseSpec(_Strict):
 class ConnectionBudget(_Strict):
     """connection 子预算：本文件全部 connection case 合计可创建的客户端实例上限。"""
 
-    max_instances: int = Field(default=64, ge=1, le=200)
+    max_instances: int = Field(
+        default=64,
+        ge=1,
+        le=200,
+        description="本文件全部 connection case 合计可创建的客户端实例上限",
+    )
 
 
 def resolve_target(
@@ -971,15 +1109,32 @@ def resolve_target(
 class ProbeFile(_Strict):
     """探针文件顶层模型，与 ``cases/<provider>.yaml`` 一一对应。"""
 
-    probe: str = Field(pattern=PROVIDER_NAME_RE.pattern)
-    version: int
-    pacing: PacingSpec = Field(default_factory=PacingSpec)
-    targets: dict[str, TargetSpec] = Field(min_length=1)
-    chain: ChainSpec | None = None
-    raw: list[RawCaseSpec] = Field(default_factory=list, max_length=50)
-    connection: list[ConnectionCaseSpec] = Field(default_factory=list, max_length=20)
-    connection_budget: ConnectionBudget = Field(default_factory=ConnectionBudget)
-    notes: str = Field(default="", max_length=5000)
+    probe: str = Field(
+        pattern=PROVIDER_NAME_RE.pattern,
+        description="Provider 名（小写字母、数字与连字符），与文件名一致",
+    )
+    version: int = Field(description="探针文件 schema 版本，须等于 `PROBE_SCHEMA_VERSION`")
+    pacing: PacingSpec = Field(
+        default_factory=PacingSpec, description="节流与调用预算，见 [预算与节流](#预算与节流)"
+    )
+    targets: dict[str, TargetSpec] = Field(
+        min_length=1,
+        description=(
+            "目标表。键是目标引用：`{asset_type}`、`{asset_type}@{MARKET}` "
+            "或 `{asset_type}@{MARKET}-{EXCHANGE}`"
+        ),
+    )
+    chain: ChainSpec | None = Field(default=None, description="公共链路探针配置")
+    raw: list[RawCaseSpec] = Field(
+        default_factory=list, max_length=50, description="声明外 raw 探针"
+    )
+    connection: list[ConnectionCaseSpec] = Field(
+        default_factory=list, max_length=20, description="连接探针"
+    )
+    connection_budget: ConnectionBudget = Field(
+        default_factory=ConnectionBudget, description="连接探针的实例子预算"
+    )
+    notes: str = Field(default="", max_length=5000, description="备注，进证据")
 
     @model_validator(mode="after")
     def _validate(self) -> ProbeFile:

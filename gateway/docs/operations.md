@@ -115,9 +115,9 @@ Registry 调用每个 adapter 的 `ValidateOperation` 核对完整 operation 及
 
 HTTP variant 白名单由 Registry 从 default variant、按资产覆盖、capability 和 operation 汇总，不单独维护。Provider 的上游周期、复权、交易所和 Symbol 映射仍封装在各自适配器中，由离线请求构造测试覆盖，不并入公共 Domain。HTTP 路由由 `routeDefinitions` 统一驱动注册、405 方法检查和内部 adapter 路由识别。
 
-Go 默认配置、Compose 注入、`.env.example` 与本文档的凭据、默认值和回退链区块的一致性，以及各 adapter 的环境变量声明与 adapter 文档的配置表，均由 CI 校验；生成制品与夹具的更新流程见 [AGENTS.md](../../AGENTS.md)。
+凭据、默认值和回退链区块与 Go 默认配置、Compose 注入保持一致；生成与校验入口见 [AGENTS.md](../../AGENTS.md)。
 
-CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行测试与静态检查，`images` 从仓库根目录构建四个镜像。
+CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行 `justfile` 里对应的检查配方，`docs` 检查仓库内的相对链接，`images` 从仓库根目录构建四个镜像并校验 Compose 配置。
 
 ## 自定义路由
 
@@ -190,14 +190,6 @@ CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` �
 
 在 `gateway/` 下执行：
 
-```bash
-go fmt ./...
-go vet ./...
-go test ./...
-go test -race ./...
-go build ./cmd/tapehub
-go run ./tools/publicgen -out contracts/public_v1 -check
-go run ./tools/docgen -check
-```
+质量门禁在仓库根目录执行 `just gateway-check`；竞态检测与再生成流程见 [AGENTS.md](../../AGENTS.md)。
 
 所有测试使用 `httptest` 和本地 WS 服务，不访问真实上游，不读取真实 `.env`。race 需要 CGO 和 C 编译器；GitHub Actions 在 Ubuntu 上执行完整 race 门禁。
