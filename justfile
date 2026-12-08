@@ -36,10 +36,14 @@ gateway-gen-check:
     @go run ./tools/publicgen -out contracts/public_v1 -check
     @go run ./tools/docgen -check
 
-# 格式、静态检查、测试、构建与三个生成器的陈旧检查
+# 组件全量门禁：代码质量与三个生成器的陈旧检查
+[group('gateway')]
+gateway-check: gateway-gen-check gateway-code-check
+
+# 格式、静态检查、测试与构建，可独立于文档陈旧检查执行
 [group('gateway')]
 [working-directory: 'gateway']
-gateway-check: gateway-gen-check
+gateway-code-check:
     @files="$(gofmt -l cmd configs internal tools)"; test -z "$files" || { echo "未格式化：$files"; exit 1; }
     @go vet ./...
     @go test ./...
@@ -79,7 +83,7 @@ gateway-golden-adapter:
 [group('gateway')]
 [working-directory: 'gateway']
 gateway-examples-public:
-    go test ./internal/httpapi -run '^TestGeneratePublicResponseExamples$' -generate-public-examples
+    go run ./tools/publicexamples
 
 # 比较 Git 基线与工作树的公共契约；响应 schema 不兼容时失败
 [group('gateway')]
@@ -95,10 +99,14 @@ gateway-public-compat base:
 adapters-gen-check:
     @uv run --locked python tools/docgen.py --check
 
-# 依赖同步、静态检查、文档区块陈旧检查与测试
+# 组件全量门禁：代码质量与文档区块陈旧检查
+[group('adapters')]
+adapters-check: adapters-gen-check adapters-code-check
+
+# 依赖同步、静态检查与测试，可独立于文档陈旧检查执行
 [group('adapters')]
 [working-directory: 'adapters']
-adapters-check: adapters-gen-check
+adapters-code-check:
     @uv sync --locked
     @uv run ruff check .
     @uv run ruff format --check .
@@ -122,10 +130,14 @@ adapters-golden-protocol:
 probes-gen-check:
     @uv run --locked python tools/docgen.py --check
 
-# 依赖同步、静态检查、文档区块陈旧检查与测试
+# 组件全量门禁：代码质量与文档区块陈旧检查
+[group('probes')]
+probes-check: probes-gen-check probes-code-check
+
+# 依赖同步、静态检查与测试，可独立于文档陈旧检查执行
 [group('probes')]
 [working-directory: 'probes']
-probes-check: probes-gen-check
+probes-code-check:
     @uv sync --locked
     @uv run ruff check .
     @uv run ruff format --check .

@@ -9,9 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/justyycrazy/tapehub/gateway/configs"
 	"github.com/justyycrazy/tapehub/gateway/internal/config"
-	"github.com/justyycrazy/tapehub/gateway/internal/contract"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
@@ -40,20 +38,13 @@ func (e *testEnvironment) adapterRequest(t *testing.T, method, path, token strin
 	return response.StatusCode, content, response.Header
 }
 
-func (e *testEnvironment) manifestDigest(t *testing.T, provider string) string {
+func (e *testEnvironment) registrationPayload(t *testing.T, provider, instanceID string) map[string]any {
 	t.Helper()
-	manifest, err := providers.LoadManifest(configs.FS, "providers/"+provider+".yaml")
+	payload, err := e.fixture.RegistrationPayload(provider, instanceID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return contract.ManifestDigest(manifest)
-}
-
-func (e *testEnvironment) registrationPayload(t *testing.T, provider, instanceID string) map[string]any {
-	return map[string]any{
-		"provider": provider, "instance_id": instanceID, "base_url": e.adapterURLs[provider], "protocol_version": "adapter_v1",
-		"manifest_digest": e.manifestDigest(t, provider),
-	}
+	return payload
 }
 
 func TestAdapterRegistrationAuthenticationAndContract(t *testing.T) {

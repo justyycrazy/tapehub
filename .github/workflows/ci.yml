@@ -20,7 +20,7 @@ jobs:
           go-version: 1.27.x
           cache: true
           cache-dependency-path: gateway/go.sum
-      - run: just gateway-check
+      - run: just gateway-code-check
       - name: 检查公共响应契约兼容性
         if: github.event_name == 'pull_request'
         run: just gateway-public-compat "${{ github.event.pull_request.base.sha }}"
@@ -41,7 +41,7 @@ jobs:
           version: 0.11.24
           enable-cache: true
           cache-dependency-glob: adapters/uv.lock
-      - run: just adapters-check
+      - run: just adapters-code-check
 
   probes:
     runs-on: ubuntu-latest
@@ -58,13 +58,37 @@ jobs:
           version: 0.11.24
           enable-cache: true
           cache-dependency-glob: probes/uv.lock
-      - run: just probes-check
+      - run: just probes-code-check
       - name: 安装最低支持的 PyYAML
         working-directory: probes
         run: uv pip install --python .venv/bin/python "pyyaml==6.0.2"
       - name: 验证最低 PyYAML
         working-directory: probes
         run: uv run --no-sync pytest
+
+  generated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: extractions/setup-just@v4
+        with:
+          just-version: '1.59.0'
+      - uses: actions/setup-go@v6
+        with:
+          go-version: 1.27.x
+          cache: true
+          cache-dependency-path: gateway/go.sum
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.11.24
+          enable-cache: true
+          cache-dependency-glob: |
+            adapters/uv.lock
+            probes/uv.lock
+      - run: just gen-check
 
   docs:
     runs-on: ubuntu-latest

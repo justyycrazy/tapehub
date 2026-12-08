@@ -1,4 +1,4 @@
-// Package golden 维护 adapter 契约夹具与 public_v1 公开示例的测试读写，更新流程见 AGENTS.md。
+// Package golden 维护 adapter 契约夹具的测试读写与 public_v1 公开示例的比较和显式写出。
 // JSON 按值比较（忽略键序与数字写法）；公开示例的比较不接受 golden 更新开关。
 package golden
 
@@ -26,12 +26,9 @@ func CheckPublicExample(t testing.TB, name string, v any) {
 	checkPublicExample(t, publicExamplesDir(), name, v)
 }
 
-// WritePublicExample 显式写出公共 API 示例；CI 中只能比较，不能生成。
-func WritePublicExample(t testing.TB, name string, v any) {
-	t.Helper()
-	if err := writePublicExample(publicExamplesDir(), name, v); err != nil {
-		t.Fatal(err)
-	}
+// WritePublicExample 由独立生成工具显式写出公共 API 示例；CI 中只能比较，不能生成。
+func WritePublicExample(dir, name string, v any) error {
+	return writePublicExample(dir, name, v)
 }
 
 // Raw 返回 adapter_v1 夹具原文，供需要严格解码为具体类型的测试使用。
