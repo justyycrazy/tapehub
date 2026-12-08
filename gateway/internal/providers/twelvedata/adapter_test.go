@@ -163,6 +163,21 @@ func (f *fakeTDWS) countUnsubscribes(symbol string) int {
 	return count
 }
 
+func (f *fakeTDWS) countSubscriptions(symbol string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	count := 0
+	for _, frame := range f.frames {
+		if frame["action"] != "subscribe" {
+			continue
+		}
+		if params, ok := frame["params"].(map[string]any); ok && params["symbols"] == symbol {
+			count++
+		}
+	}
+	return count
+}
+
 func newUpstream(t *testing.T, responses map[string]any, seen *[]*http.Request) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

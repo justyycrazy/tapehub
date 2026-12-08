@@ -67,7 +67,7 @@
 
 - 快照与流统一走 WS 订阅，不使用 REST `/quote` 与官方 SDK；
 - 共享 Runtime：单一 WS 连接服务 forex+crypto（免费档限单连接，多连接互踢会陷入重连死循环）；快照（`GET /v1/market/quotes`）与流（`GET /v1/market/quotes/stream`）同源读缓存；
-- 协议：`{"action": "subscribe|unsubscribe", "params": {"symbols": …}}` 单 symbol 逐条发送；订阅确认 `subscribe-status`（`fails` 非空为拒订）；
+- 协议：`{"action": "subscribe|unsubscribe", "params": {"symbols": …}}` 单 symbol 逐条发送；订阅确认 `subscribe-status`（`fails` 非空为拒订）；同一连接上每个 symbol 只发一次订阅帧，重连或退订后重新订阅才再次发送；
 - 保活与治理：客户端每 **10s** 发 `{"action": "heartbeat"}`（上游约 10s 无应答即断开）；任何报文刷新静默窗口，**45s** 静默看门狗判定僵死重连；断连对全部 symbol 广播 `upstream_disconnected` 后按 2s 固定退避重连重订，绝不静默断流；
 - REST 快照冷订阅首包超时（默认 5s）→ 408 `QUOTE_NOT_READY`；活跃订阅读缓存即时返回；引用归零后 **60s linger** 延迟真退订，窗口内重订免上游 churn。冷流首个 `subscribed` 默认最多等待 30 秒（`TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS`），超时以 `stream_closed/quote_not_ready` 结束，最后一个 pending 引用立即退订而不进入 linger；共享 symbol 仍有其他引用时不得误清状态；
 - WS credit = 活跃订阅 symbol 数（免费档 8，`TAPEHUB_TWELVEDATA_SUBSCRIPTION_LIMIT`）；退订/断连即时释放、重订免费；达上限返回 429 `UPSTREAM_SUBSCRIPTION_LIMIT`，越界由上游 `subscribe-status.fails` 兜底，以 `stream_closed/subscription_failed` 终结 listener、失败化快照 waiter 并阻止失败 epoch 的迟到 tick 和重订；

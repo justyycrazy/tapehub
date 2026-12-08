@@ -328,3 +328,78 @@ func TestSubscriptionLimitIncludesRefsDuringReconnect(t *testing.T) {
 		t.Fatalf("capacity was not restored: %v", err)
 	}
 }
+
+func waitFrames(t *testing.T, what string, count func() int, want int) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for count() != want {
+		if time.Now().After(deadline) {
+			t.Fatalf("%s = %d, want %d", what, count(), want)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// 冷订阅的直发与拨号成功后的 resubscribe 可能先后命中同一 symbol：同一连接上每个 symbol 只发一帧，
+// 退订后重新订阅才再次发出。
+func TestSubscribeSentOncePerConnection(t *testing.T) {
+	upstream := &fakeTiingoWS{}
+	server := httptest.NewServer(upstream.handler())
+	defer server.Close()
+	runtime := NewRuntime("k", domain.MustAssetType("forex"), "ws"+strings.TrimPrefix(server.URL, "http"), 5, 8)
+	defer runtime.Close()
+	if err := runtime.Subscribe("eurusd"); err != nil {
+		t.Fatal(err)
+	}
+	waitFrames(t, "subscribes", func() int { return upstream.countSubscriptions("eurusd") }, 1)
+	// 被延迟到拨号之后的直发：此刻 resubscribe 已经为该 symbol 发过帧。
+	for range 3 {
+		if err := runtime.sendSubscribe("eurusd"); err != nil {
+			t.Fatalf("delayed direct subscribe = %v", err)
+		}
+	}
+	time.Sleep(50 * time.Millisecond)
+	if count := upstream.countSubscriptions("eurusd"); count != 1 {
+		t.Fatalf("duplicate subscribe reached upstream: %d frames", count)
+	}
+	runtime.UnsubscribeNow("eurusd")
+	waitFrames(t, "unsubscribes", func() int { return upstream.countUnsubscribes("eurusd") }, 1)
+	if err := runtime.Subscribe("eurusd"); err != nil {
+		t.Fatal(err)
+	}
+	waitFrames(t, "subscribes after release", func() int { return upstream.countSubscriptions("eurusd") }, 2)
+}
+
+// 重连换到新连接后，resubscribe 必须重新发出订阅，且在新连接上仍只发一帧。
+func TestReattachResubscribesOncePerConnection(t *testing.T) {
+	upstream := &fakeTiingoWS{}
+	server := httptest.NewServer(upstream.handler())
+	defer server.Close()
+	endpoint := "ws" + strings.TrimPrefix(server.URL, "http")
+	runtime := NewRuntime("k", domain.MustAssetType("forex"), endpoint, 5, 8)
+	defer runtime.Close()
+	if err := runtime.Subscribe("eurusd"); err != nil {
+		t.Fatal(err)
+	}
+	waitFrames(t, "subscribes", func() int { return upstream.countSubscriptions("eurusd") }, 1)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, endpoint, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(websocket.StatusNormalClosure, "")
+	if !runtime.attach(conn) {
+		t.Fatal("runtime rejected a connection")
+	}
+	for range 2 {
+		if err := runtime.resubscribe(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitFrames(t, "subscribes after reattach", func() int { return upstream.countSubscriptions("eurusd") }, 2)
+	time.Sleep(50 * time.Millisecond)
+	if count := upstream.countSubscriptions("eurusd"); count != 2 {
+		t.Fatalf("duplicate subscribe after reattach: %d frames", count)
+	}
+}

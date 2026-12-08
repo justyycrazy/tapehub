@@ -48,6 +48,7 @@ type Runtime struct {
 	refs       map[string]int
 	pending    map[string]bool
 	failed     map[string]domain.StreamCloseReason
+	sent       map[string]bool // 当前连接上已发出 subscribe 的 symbol
 	snapshots  map[string]map[string]any
 	waiters    map[string][]chan map[string]any
 	listeners  map[string]map[int]SnapshotListener
@@ -59,7 +60,7 @@ type Runtime struct {
 func NewRuntime(apiKey string, asset domain.AssetType, endpoint string, threshold, limit int) *Runtime {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Runtime{apiKey: apiKey, asset: asset, endpoint: endpoint, threshold: threshold, limit: limit, ctx: ctx, cancel: cancel,
-		refs: map[string]int{}, pending: map[string]bool{}, failed: map[string]domain.StreamCloseReason{}, snapshots: map[string]map[string]any{},
+		refs: map[string]int{}, pending: map[string]bool{}, failed: map[string]domain.StreamCloseReason{}, sent: map[string]bool{}, snapshots: map[string]map[string]any{},
 		waiters: map[string][]chan map[string]any{}, listeners: map[string]map[int]SnapshotListener{}, linger: map[string]*time.Timer{}}
 }
 
@@ -93,7 +94,7 @@ func (r *Runtime) Subscribe(symbol string) error {
 	r.mu.Unlock()
 	r.Start()
 	if shouldSend {
-		r.send(r.frame("subscribe", symbol))
+		go func() { _ = r.sendSubscribe(symbol) }()
 	}
 	return nil
 }
@@ -118,6 +119,7 @@ func (r *Runtime) unsubscribe(symbol string, linger bool) {
 		delete(r.failed, symbol)
 		delete(r.pending, symbol)
 		delete(r.snapshots, symbol)
+		delete(r.sent, symbol)
 		r.mu.Unlock()
 		return
 	}
@@ -150,6 +152,7 @@ func (r *Runtime) release(symbol string, send bool) {
 	delete(r.snapshots, symbol)
 	delete(r.pending, symbol)
 	delete(r.failed, symbol)
+	delete(r.sent, symbol)
 	r.mu.Unlock()
 	if send {
 		r.send(r.frame("unsubscribe", symbol))
@@ -285,14 +288,10 @@ func (r *Runtime) run() {
 			}
 			continue
 		}
-		r.mu.Lock()
-		if r.closed {
-			r.mu.Unlock()
+		if !r.attach(conn) {
 			conn.Close(websocket.StatusNormalClosure, "")
 			return
 		}
-		r.conn = conn
-		r.mu.Unlock()
 		err = r.resubscribe()
 		if err == nil {
 			err = r.receive(conn)
@@ -347,7 +346,7 @@ func (r *Runtime) resubscribe() error {
 	r.mu.Unlock()
 	sort.Strings(symbols)
 	for _, symbol := range symbols {
-		if err := r.sendAwait(r.frame("subscribe", symbol)); err != nil {
+		if err := r.sendSubscribe(symbol); err != nil {
 			return err
 		}
 	}
@@ -498,6 +497,36 @@ func (r *Runtime) notifyAll(kind domain.StreamStatus, reason domain.StreamCloseR
 	}
 }
 
+// attach 登记新连接并清空已发出的订阅，随后由 resubscribe 按引用重发。
+func (r *Runtime) attach(conn *websocket.Conn) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return false
+	}
+	r.conn = conn
+	r.sent = map[string]bool{}
+	return true
+}
+
+// sendSubscribe 在当前连接上为 symbol 发出 subscribe。冷订阅的直发与重连后的 resubscribe 都走这里，
+// 同一连接上每个 symbol 只发一帧，否则上游会对重复的订阅回两份快照。
+func (r *Runtime) sendSubscribe(symbol string) error {
+	r.mu.Lock()
+	conn, closed := r.conn, r.closed
+	if conn == nil || closed {
+		r.mu.Unlock()
+		return errNotConnected
+	}
+	if r.sent[symbol] || r.refs[symbol] == 0 {
+		r.mu.Unlock()
+		return nil
+	}
+	r.sent[symbol] = true
+	r.mu.Unlock()
+	return r.write(conn, r.frame("subscribe", symbol))
+}
+
 func (r *Runtime) send(payload map[string]any) { go func() { _ = r.sendAwait(payload) }() }
 func (r *Runtime) sendAwait(payload map[string]any) error {
 	r.mu.Lock()
@@ -507,6 +536,11 @@ func (r *Runtime) sendAwait(payload map[string]any) error {
 	if conn == nil || closed {
 		return errNotConnected
 	}
+	return r.write(conn, payload)
+}
+
+// write 经 writeMu 串行写帧。
+func (r *Runtime) write(conn *websocket.Conn, payload map[string]any) error {
 	content, err := json.Marshal(payload)
 	if err != nil {
 		return err

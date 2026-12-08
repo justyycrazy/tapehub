@@ -24,7 +24,7 @@ crypto 返回达到 5001 行时标 partial；上游分段保头截尾，不做�
 | forex | `wss://api.tiingo.com/fx` | 5 |
 | crypto | `wss://api.tiingo.com/crypto` | 2 |
 
-每种资产类型懒启动一个共享 Runtime，快照与 SSE 同源。订阅帧包含 eventName=subscribe、authorization、thresholdLevel 和单 symbol tickers；退订帧同构。支持：
+每种资产类型懒启动一个共享 Runtime，快照与 SSE 同源。订阅帧包含 eventName=subscribe、authorization、thresholdLevel 和单 symbol tickers；退订帧同构。同一连接上每个 symbol 只发一次订阅帧，重连或退订后重新订阅才再次发送。支持：
 
 - per-symbol 引用计数；引用归零 60 秒 linger 后真退订并清缓存，窗口内复活取消退订。
 - 活跃订阅即时读缓存；REST 快照冷订阅默认 5 秒等首包，超时 `QUOTE_NOT_READY`。
