@@ -2,11 +2,15 @@ package docgen
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/justyycrazy/tapehub/gateway/internal/publiccontract"
 )
+
+// generatedMarker 匹配文档里的全部起止标记，捕获组为其后的区块名。
+var generatedMarker = regexp.MustCompile(`<!-- (?:BEGIN|END) GENERATED: ([^>]+) -->`)
 
 func replaceBlock(document, id, content string) (string, error) {
 	begin := "<!-- BEGIN GENERATED: " + id + " -->"
@@ -27,7 +31,13 @@ func replaceBlock(document, id, content string) (string, error) {
 	return document[:start] + "\n" + content + "\n" + document[finish:], nil
 }
 
+// replaceBlocks 把 blocks 写回文档；文档里出现、blocks 里没有的锚点已没有生成器，其内容不再被更新，一律拒绝。
 func replaceBlocks(document string, blocks map[string]string) (string, error) {
+	for _, match := range generatedMarker.FindAllStringSubmatch(document, -1) {
+		if _, ok := blocks[match[1]]; !ok {
+			return "", fmt.Errorf("generated block %q has no generator", match[1])
+		}
+	}
 	ids := make([]string, 0, len(blocks))
 	for id := range blocks {
 		ids = append(ids, id)
@@ -41,6 +51,16 @@ func replaceBlocks(document string, blocks map[string]string) (string, error) {
 		}
 	}
 	return document, nil
+}
+
+// blockContent 取文档中 id 区块的现有内容，不含起止标记；标记缺失时返回空串。
+func blockContent(document, id string) string {
+	begin, end := "<!-- BEGIN GENERATED: "+id+" -->", "<!-- END GENERATED: "+id+" -->"
+	start, finish := strings.Index(document, begin), strings.Index(document, end)
+	if start < 0 || finish < start {
+		return ""
+	}
+	return document[start+len(begin) : finish]
 }
 
 func fenced(language, content string) string {

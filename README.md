@@ -56,6 +56,6 @@ docker compose down
 
 ## 开发与测试
 
-质量门禁与再生成统一经根目录的 `justfile` 执行（需先安装 just）：`just check` 跑三个组件的全部检查，`just gen` 按依赖顺序重新生成全部生成物；各组件也有只用自身工具链的 `gateway-check`、`adapters-check`、`probes-check`。公共响应示例由 `gateway-examples-public` 显式更新，`gateway-public-compat` 负责 PR 的响应 schema 基线兼容性检查。配方清单与再生成规则见 [AGENTS.md](AGENTS.md)。
+质量门禁与再生成统一经根目录的 `justfile` 执行（需先安装 just）：`just check` 跑三个组件的全部检查，`just gen` 按依赖顺序重新生成全部生成物，`just gen-check` 只校验生成物与文档是否陈旧；各组件也有只用自身工具链的 `gateway-check`、`adapters-check`、`probes-check`。公共响应示例由 `gateway-examples-public` 显式更新，`gateway-public-compat` 负责 PR 的响应 schema 基线兼容性检查。配方清单与再生成规则见 [AGENTS.md](AGENTS.md)。
 
 所有测试零外网、零真实凭据，不读取 `.env`。各组件的详细说明见 [gateway/README.md](gateway/README.md)、[adapters/README.md](adapters/README.md) 与 [probes/README.md](probes/README.md)。

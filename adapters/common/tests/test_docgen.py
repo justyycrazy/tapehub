@@ -54,3 +54,14 @@ def test_replace_block_preserves_prose() -> None:
 def test_replace_block_rejects_broken_markers(document: str) -> None:
     with pytest.raises(SystemExit, match="生成区块"):
         docgen.replace_block(document, BLOCK, "内容")
+
+
+def test_replace_block_rejects_block_without_generator() -> None:
+    """生成器已不再产出的区块不能留在文档里冒充受管内容。"""
+    retired = (
+        "<!-- BEGIN GENERATED: legacy-environment -->\n旧表\n"
+        "<!-- END GENERATED: legacy-environment -->\n\n"
+    )
+
+    with pytest.raises(SystemExit, match="生成区块 legacy-environment 没有生成器"):
+        docgen.replace_block(retired + DOCUMENT, BLOCK, "新内容")

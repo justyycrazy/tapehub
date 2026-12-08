@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import typing
 from collections.abc import Iterable, Iterator
@@ -22,6 +23,8 @@ from tapehub_probes import schema
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_BLOCK = "probe-file-example"
 ALIAS_BLOCK = "probe-file-type-aliases"
+# 文档里的全部起止标记；区块名用来确认每个锚点都还有生成器。
+MARKER = re.compile(r"<!-- (?:BEGIN|END) GENERATED: (\S+) -->")
 
 # 探针文件格式里由模型渲染的字段表；其余小模型的规则是跨字段语义，保持散文。
 FIELD_TABLES: tuple[tuple[str, type[BaseModel]], ...] = (
@@ -217,6 +220,9 @@ def replace_block(document: str, block: str, content: str) -> str:
 
 
 def replace_blocks(document: str, blocks: dict[str, str]) -> str:
+    retired = sorted(set(MARKER.findall(document)) - set(blocks))
+    if retired:
+        raise ValueError(f"生成区块 {'、'.join(retired)} 没有生成器")
     for block in sorted(blocks):
         document = replace_block(document, block, blocks[block])
     return document

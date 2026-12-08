@@ -44,6 +44,26 @@ func TestReplaceBlockRejectsBrokenMarkers(t *testing.T) {
 	}
 }
 
+func TestReplaceBlocksRejectsBlockWithoutGenerator(t *testing.T) {
+	// 生成器已不再产出的区块：起止标记还在，内容却不会再被任何生成器更新。
+	document := "<!-- BEGIN GENERATED: kept -->\n旧\n<!-- END GENERATED: kept -->\n\n" +
+		"<!-- BEGIN GENERATED: retired -->\n<!-- END GENERATED: retired -->\n"
+	_, err := replaceBlocks(document, map[string]string{"kept": "新"})
+	if err == nil || !strings.Contains(err.Error(), `"retired"`) {
+		t.Fatalf("expected the block without generator to be rejected, got %v", err)
+	}
+}
+
+func TestStaleBlocksListsChangedLines(t *testing.T) {
+	document := "<!-- BEGIN GENERATED: kept -->\n| a |\n<!-- END GENERATED: kept -->\n\n" +
+		"<!-- BEGIN GENERATED: table -->\n| 旧 |\n| 留 |\n<!-- END GENERATED: table -->\n"
+	blocks := map[string]string{"kept": "| a |", "table": "| 新 |\n| 留 |"}
+	want := "generated file is stale: docs/api.md\n  table:\n  - | 旧 |\n  + | 新 |\n"
+	if got := staleBlocks("docs/api.md", document, blocks); got != want {
+		t.Fatalf("staleBlocks() = %q, want %q", got, want)
+	}
+}
+
 func TestDocumentBlocksUseMachineContracts(t *testing.T) {
 	api, err := apiDocumentBlocks(DefaultRoot())
 	if err != nil {

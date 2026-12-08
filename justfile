@@ -18,23 +18,32 @@ check: gateway-check adapters-check probes-check
 [group('汇总')]
 gen: gateway-gen-contract gateway-gen-public adapters-gen probes-gen gateway-gen-docs
 
+# 只校验生成物与文档受管区块是否陈旧，不跑静态检查与测试
+[group('汇总')]
+gen-check: gateway-gen-check adapters-gen-check probes-gen-check
+
 # 格式化 Go 源码
 [group('gateway')]
 [working-directory: 'gateway']
 gateway-fmt:
     go fmt ./...
 
+# 三个生成器的陈旧检查：契约制品 → 公共制品 → 文档
+[group('gateway')]
+[working-directory: 'gateway']
+gateway-gen-check:
+    @go run ./tools/contractgen -out contracts/adapter_v1 -go-out internal/providers/remote/zz_generated_models.go -python-out ../adapters/common/src/tapehub_adapter_common/zz_generated_models.py -check
+    @go run ./tools/publicgen -out contracts/public_v1 -check
+    @go run ./tools/docgen -check
+
 # 格式、静态检查、测试、构建与三个生成器的陈旧检查
 [group('gateway')]
 [working-directory: 'gateway']
-gateway-check:
+gateway-check: gateway-gen-check
     @files="$(gofmt -l cmd configs internal tools)"; test -z "$files" || { echo "未格式化：$files"; exit 1; }
     @go vet ./...
     @go test ./...
     @go build ./cmd/tapehub
-    @go run ./tools/contractgen -out contracts/adapter_v1 -go-out internal/providers/remote/zz_generated_models.go -python-out ../adapters/common/src/tapehub_adapter_common/zz_generated_models.py -check
-    @go run ./tools/publicgen -out contracts/public_v1 -check
-    @go run ./tools/docgen -check
 
 # 竞态检测；需要 CGO 与 C 编译器
 [group('gateway')]
@@ -80,14 +89,19 @@ gateway-public-compat base:
     git -C .. archive "{{base}}" gateway/contracts/public_v1 | tar -x -C "$tmp"; \
     go run ./tools/publicdiff -base "$tmp/gateway/contracts/public_v1" -current contracts/public_v1
 
+# 配置表区块的陈旧检查；先于 adapters-check 的 uv sync 运行，--locked 保证不会顺手改写 uv.lock
+[group('adapters')]
+[working-directory: 'adapters']
+adapters-gen-check:
+    @uv run --locked python tools/docgen.py --check
+
 # 依赖同步、静态检查、文档区块陈旧检查与测试
 [group('adapters')]
 [working-directory: 'adapters']
-adapters-check:
+adapters-check: adapters-gen-check
     @uv sync --locked
     @uv run ruff check .
     @uv run ruff format --check .
-    @uv run python tools/docgen.py --check
     @uv run pytest
 
 # 重新生成三家 Provider 文档的配置表区块
@@ -102,14 +116,19 @@ adapters-gen:
 adapters-golden-protocol:
     UPDATE_GOLDEN=1 uv run pytest common/tests/test_contract_protocol.py
 
+# 探针文件字段表的陈旧检查；先于 probes-check 的 uv sync 运行，--locked 保证不会顺手改写 uv.lock
+[group('probes')]
+[working-directory: 'probes']
+probes-gen-check:
+    @uv run --locked python tools/docgen.py --check
+
 # 依赖同步、静态检查、文档区块陈旧检查与测试
 [group('probes')]
 [working-directory: 'probes']
-probes-check:
+probes-check: probes-gen-check
     @uv sync --locked
     @uv run ruff check .
     @uv run ruff format --check .
-    @uv run python tools/docgen.py --check
     @uv run pytest
 
 # 重新生成 probes.md 的受管区块

@@ -21,11 +21,12 @@ probes/    独立的 Provider 数据探针工具，不属于服务运行时
 质量命令与再生成流程统一经仓库根目录的 `justfile` 执行（需先安装 just），`just --list` 列出全部配方；CI 与本文只引用配方名，不在别处重复命令清单。
 
 ```bash
-just check    # 三个组件的全部质量门禁，不含 race 测试
-just gen      # 按依赖顺序重新生成全部生成物
+just check      # 三个组件的全部质量门禁，不含 race 测试
+just gen        # 按依赖顺序重新生成全部生成物
+just gen-check  # 只校验生成物与文档受管区块是否陈旧
 ```
 
-各组件有单独的 `gateway-check`、`adapters-check`、`probes-check`，只用各自的工具链；`gateway-fmt` 格式化，`gateway-test-race` 竞态检测（需要 CGO/C 编译器，CI 在 Ubuntu 执行）；`gateway-gen-contract`、`gateway-gen-public`、`gateway-gen-docs`、`adapters-gen`、`probes-gen` 是单个生成器的更新入口。镜像构建、`docker compose config` 与 Markdown 链接检查（`lychee.toml`，只查仓库内相对链接）依赖本机不一定具备的工具，只存在于 `ci.yml`。
+各组件有单独的 `gateway-check`、`adapters-check`、`probes-check`，只用各自的工具链；`gateway-fmt` 格式化，`gateway-test-race` 竞态检测（需要 CGO/C 编译器，CI 在 Ubuntu 执行）；`gateway-gen-contract`、`gateway-gen-public`、`gateway-gen-docs`、`adapters-gen`、`probes-gen` 是单个生成器的更新入口，`gateway-gen-check`、`adapters-gen-check`、`probes-gen-check` 是对应的陈旧检查，汇总为 `gen-check`，各组件的 `-check` 配方依赖它。镜像构建、`docker compose config` 与 Markdown 链接检查（`lychee.toml`，只查仓库内相对链接）依赖本机不一定具备的工具，只存在于 `ci.yml`。
 
 仓库根目录：
 
@@ -35,7 +36,7 @@ docker compose ps
 docker compose down
 ```
 
-生成区块与生成制品是否过期由配方里的 `-check` 校验，`go test` 与 `pytest` 不读取 Markdown；修改机器源或生成逻辑后先运行 `just gen` 更新受管区块，校验不会回写文档。
+生成区块与生成制品是否过期只由 `gen-check` 校验，`go test` 与 `pytest` 不读取 Markdown；修改机器源或生成逻辑后先运行 `just gen` 更新受管区块，校验不会回写文档。
 
 测试必须零外网、零真实凭据、零 `.env` 依赖。上游使用 `httptest.Server` 与本地 WebSocket 模拟；不得为了测试调用付费真实接口。race 环境不可用时如实报告，不得声称已执行。
 
@@ -101,5 +102,5 @@ adapters: common（DTO、错误、注册生命周期）+ <name>/（SDK 调用与
 - 代码注释、docstring、文档和 commit message 使用中文；注释简练，可引用文档，不复述文档内容。
 - 每类事实只有一个明确的机器源，文档是可读发布形式；手写架构原则与说明仍以文档为准。文档只描述当前实现，不记录过程变化、日期、编号或提交哈希，不出现本机信息与预设路径。
 - 根目录 `justfile` 是质量命令与再生成顺序的唯一可执行来源，只做薄封装，不改变三个组件工具链彼此隔离；镜像构建、`docker compose config` 与 Markdown 链接检查依赖本机不一定具备的工具，只存在于 `ci.yml`。
-- `api.md` 的契约枚举与取值范围只以表格列出；响应与 SSE 帧的字段表由 schema 渲染，不在散文中另列字段。`BEGIN/END GENERATED` 锚点内是生成内容，不得手改；锚点外的标题、散文和链接可自由维护，测试与文档生成不得解析它们来提取契约。
+- `api.md` 的契约枚举与取值范围只以表格列出；响应与 SSE 帧的字段表由 schema 渲染，不在散文中另列字段。`BEGIN/END GENERATED` 锚点内是生成内容，不得手改；锚点外的标题、散文和链接可自由维护，测试与文档生成不得解析它们来提取契约。每个锚点都必须有对应的生成器：生成器停用某个区块时一并删除锚点，陈旧检查会拒绝没有生成器的锚点。
 - 修改本文描述的命令、结构或规则时，同步更新本文。

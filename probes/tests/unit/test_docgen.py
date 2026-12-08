@@ -18,6 +18,7 @@ SPEC.loader.exec_module(docgen)
 
 generate = docgen.generate
 replace_block = docgen.replace_block
+replace_blocks = docgen.replace_blocks
 field_table = docgen.field_table
 
 
@@ -66,6 +67,28 @@ def test_replace_block_preserves_prose() -> None:
 def test_replace_block_rejects_broken_markers(document_text: str) -> None:
     with pytest.raises(ValueError, match="生成区块"):
         replace_block(document_text, "sample", "内容")
+
+
+def test_replace_blocks_rejects_block_without_generator() -> None:
+    """生成器已不再产出的区块不能留在文档里冒充受管内容。"""
+    text = document(["sample"]) + "\n" + document(["retired"])
+
+    with pytest.raises(ValueError, match="生成区块 retired 没有生成器"):
+        replace_blocks(text, {"sample": "新内容"})
+
+
+def test_generate_refuses_retired_block_without_writing(tmp_path: Path) -> None:
+    """写入与比对两种模式都拒绝旧锚点，文档保持原样。"""
+    path = write_project(tmp_path)
+    path.write_text(
+        path.read_text(encoding="utf-8") + "\n" + document(["retired"]), encoding="utf-8"
+    )
+    before = path.read_text(encoding="utf-8")
+
+    for check in (False, True):
+        with pytest.raises(ValueError, match="生成区块 retired 没有生成器"):
+            generate(root=tmp_path, check=check)
+    assert path.read_text(encoding="utf-8") == before
 
 
 def test_generate_renders_every_block_and_is_idempotent(tmp_path: Path) -> None:

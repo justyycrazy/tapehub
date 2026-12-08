@@ -1,10 +1,12 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 
+	"github.com/justyycrazy/tapehub/gateway/internal/artifact"
 	"github.com/justyycrazy/tapehub/gateway/internal/publiccontract"
 )
 
@@ -14,6 +16,9 @@ func main() {
 	flag.Parse()
 	if err := publiccontract.GenerateAll(*output, *check); err != nil {
 		fmt.Fprintln(os.Stderr, err)
+		if errors.Is(err, artifact.ErrStale) {
+			fmt.Fprintln(os.Stderr, "run just gateway-gen-public")
+		}
 		os.Exit(1)
 	}
 }

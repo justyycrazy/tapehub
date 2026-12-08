@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import os
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -35,7 +36,9 @@ BEIJING = timezone(timedelta(hours=8))
 BASE_URL = "http://tapehub.test"
 NOW = datetime(2026, 11, 24, 10, 0, 0, tzinfo=BEIJING)
 INSTRUMENT = "CN-SSE-600602"
-PUBLIC_CONTRACTS = ROOT.parent / "gateway" / "contracts" / "public_v1"
+REPOSITORY_ROOT = ROOT.parent
+INSTRUMENT_RULES = REPOSITORY_ROOT / "gateway" / "configs" / "instrument_rules.yaml"
+PUBLIC_CONTRACTS = REPOSITORY_ROOT / "gateway" / "contracts" / "public_v1"
 SAMPLE_SNAPSHOT_BASE_URL = "http://sample.invalid"
 SAMPLE_SNAPSHOT_VERSION = "sample-offline"
 
@@ -94,6 +97,30 @@ def public_request(name: str) -> dict[str, Any]:
 
 def public_query(name: str) -> dict[str, str]:
     return {item["name"]: item["value"] for item in public_request(name).get("query", [])}
+
+
+def _within(path: Path, root: Path) -> bool:
+    try:
+        path.relative_to(root)
+    except ValueError:
+        return False
+    return True
+
+
+def assert_contract_read(path: object) -> None:
+    """契约测试的仓库文件边界：放行 probes 自身、instrument_rules.yaml、
+    public_v1 与仓库外的路径。"""
+    if not isinstance(path, str | bytes | os.PathLike):
+        return
+    resolved = Path(os.fsdecode(path)).resolve()
+    if (
+        _within(resolved, ROOT)
+        or resolved == INSTRUMENT_RULES
+        or _within(resolved, PUBLIC_CONTRACTS)
+        or not _within(resolved, REPOSITORY_ROOT)
+    ):
+        return
+    raise AssertionError(f"契约测试不得打开仓库内非契约路径：{resolved}")
 
 
 # ---------------------------------------------------------------------------

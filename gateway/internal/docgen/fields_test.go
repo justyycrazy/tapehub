@@ -92,7 +92,7 @@ func TestFieldBlocksMatchPublicContract(t *testing.T) {
 			"| `data[].contract_status` | string | 否 |",
 		},
 		"quote-frame-fields": {
-			"| `quote` | Quote | 是 | 与快照同构 |",
+			"| `quote` | Quote | 是 |",
 		},
 		"resolve-response-fields": {
 			"`data.candidates[].asset_type`",
@@ -108,9 +108,11 @@ func TestFieldBlocksMatchPublicContract(t *testing.T) {
 	if strings.Contains(blocks["quote-frame-fields"], "bid_price1") {
 		t.Fatalf("quote 帧不应重复展开 Quote:\n%s", blocks["quote-frame-fields"])
 	}
+	// 可选的 reason 排在最后并标为非必有；说明文字来自 schema，这里不抄录。
 	status := blocks["status-frame-fields"]
+	last := status[strings.LastIndex(status, "\n")+1:]
 	if strings.Index(status, "`reason`") != strings.LastIndex(status, "`reason`") ||
-		!strings.HasSuffix(status, "| `reason` | string | 否 | 仅 `stream_closed` 等带原因的状态出现 |") {
+		!strings.HasPrefix(last, "| `reason` | string | 否 | ") || !strings.HasSuffix(last, " |") {
 		t.Fatalf("可选的 reason 应排在最后且标为非必有:\n%s", status)
 	}
 }

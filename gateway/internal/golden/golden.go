@@ -70,7 +70,7 @@ func check(t testing.TB, dir, name string, v any) {
 		t.Fatalf("golden %s: %v", name, err)
 	}
 	if !reflect.DeepEqual(want, value) {
-		t.Fatalf("golden %s 与当前实现不一致，确认变更无误后用 UPDATE_GOLDEN=1 重新生成：\n%s", name, diff(want, value))
+		t.Fatalf("golden %s 与当前实现不一致，确认变更无误后运行 just gateway-golden-adapter 重新生成：\n%s", name, diff(want, value))
 	}
 }
 

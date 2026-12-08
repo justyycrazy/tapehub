@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -21,6 +22,8 @@ DOCUMENTS = {
     "baostock": BAOSTOCK_SETTINGS,
     "tqsdk": TQSDK_SETTINGS,
 }
+# 每份文档只有一个受管区块；标记里的区块名用来确认它正是本次生成的那一个。
+MARKER = re.compile(r"<!-- (?:BEGIN|END) GENERATED: (\S+) -->")
 
 
 def render_default(value: str | int | float) -> str:
@@ -38,6 +41,9 @@ def environment_table(settings: Sequence[Setting]) -> str:
 
 
 def replace_block(document: str, block: str, content: str) -> str:
+    retired = sorted(set(MARKER.findall(document)) - {block})
+    if retired:
+        raise SystemExit(f"生成区块 {'、'.join(retired)} 没有生成器")
     begin, end = f"<!-- BEGIN GENERATED: {block} -->", f"<!-- END GENERATED: {block} -->"
     if document.count(begin) != 1 or document.count(end) != 1:
         raise SystemExit(f"生成区块 {block} 必须各有一个起止标记")
@@ -74,7 +80,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     stale = generate(check=args.check)
     if stale:
         names = "、".join(path.name for path in stale)
-        print(f"生成区块陈旧：{names}；请执行 uv run python tools/docgen.py 更新", file=sys.stderr)
+        print(f"生成区块陈旧：{names}；请执行 just adapters-gen 更新", file=sys.stderr)
         return 1
     return 0
 

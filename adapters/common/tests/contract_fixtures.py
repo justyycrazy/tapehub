@@ -15,7 +15,8 @@ def load(name: str) -> Any:
     path = GOLDEN / f"{name}.json"
     if not path.is_file():
         raise AssertionError(
-            f"缺少契约夹具 {path.name}：夹具随仓库提交，归属与再生成方式见 AGENTS.md"
+            f"缺少契约夹具 {path.name}：夹具随仓库提交，被误删时从版本基线恢复；"
+            "新增或变更后用 just gateway-golden-adapter 或 just adapters-golden-protocol 生成"
         )
     return json.loads(path.read_text(encoding="utf-8"))
 
