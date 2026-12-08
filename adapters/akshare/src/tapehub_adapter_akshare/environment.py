@@ -1,0 +1,31 @@
+"""AkShare 适配器的环境变量声明；默认值与说明只在这里声明一次。"""
+
+from tapehub_adapter_common.config import FloatSetting, IntSetting
+
+MAX_INFLIGHT = IntSetting("TAPEHUB_AKSHARE_MAX_INFLIGHT", 4, "同步 SDK 调用的有界并发上限")
+EASTMONEY_FAILURE_THRESHOLD = IntSetting(
+    "TAPEHUB_AKSHARE_EASTMONEY_FAILURE_THRESHOLD",
+    3,
+    "东财连接错误、超时等传输失败连续达到该次数后开启冷却；限流不计数，立即冷却",
+)
+EASTMONEY_COOLDOWN_SECONDS = FloatSetting(
+    "TAPEHUB_AKSHARE_EASTMONEY_COOLDOWN_SECONDS", 300.0, "东财首次冷却的秒数"
+)
+EASTMONEY_REPEAT_COOLDOWN_SECONDS = FloatSetting(
+    "TAPEHUB_AKSHARE_EASTMONEY_REPEAT_COOLDOWN_SECONDS",
+    2400.0,
+    "连续冷却周期内探测再次失败后的冷却秒数",
+)
+EASTMONEY_HALF_OPEN_TIMEOUT_SECONDS = FloatSetting(
+    "TAPEHUB_AKSHARE_EASTMONEY_HALF_OPEN_TIMEOUT_SECONDS",
+    30.0,
+    "冷却到期后单个 half-open 探测的最长等待秒数，超时重开冷却",
+)
+
+SETTINGS = (
+    MAX_INFLIGHT,
+    EASTMONEY_FAILURE_THRESHOLD,
+    EASTMONEY_COOLDOWN_SECONDS,
+    EASTMONEY_REPEAT_COOLDOWN_SECONDS,
+    EASTMONEY_HALF_OPEN_TIMEOUT_SECONDS,
+)

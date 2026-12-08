@@ -124,17 +124,6 @@ func contractInstrumentInputs(resolver *InstrumentResolver) []contractInstrument
 	return inputs
 }
 
-func contractStandard(resolver *InstrumentResolver) map[string][]string {
-	result := map[string][]string{}
-	for key, assets := range resolver.rules.standardInstruments {
-		for asset := range assets {
-			result[key] = append(result[key], string(asset))
-		}
-		sort.Strings(result[key])
-	}
-	return result
-}
-
 func contractSecurity(resolver *InstrumentResolver) []contractSecurityRule {
 	result := []contractSecurityRule{}
 	for _, rule := range resolver.rules.cnSecurity.prefixes {
@@ -182,7 +171,7 @@ func TestContractInstrumentRulesGolden(t *testing.T) {
 	golden.Check(t, "instrument_rules", map[string]any{
 		"products":        resolver.rules.futuresProducts,
 		"option_products": resolver.rules.derivatives.optionProducts,
-		"standard":        contractStandard(resolver),
+		"standard":        resolver.StandardCombinations(),
 		"security":        contractSecurity(resolver),
 		"currencies":      currencies,
 		"inputs":          cases,

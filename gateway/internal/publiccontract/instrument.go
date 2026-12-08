@@ -1,22 +1,16 @@
-package application
+package publiccontract
 
 import (
 	"slices"
 	"strings"
-	"testing"
-
-	"github.com/justyycrazy/tapehub/gateway/configs"
-	"github.com/justyycrazy/tapehub/gateway/internal/golden"
 )
 
-func TestPublicInstrumentGolden(t *testing.T) {
-	resolver, err := LoadInstrumentResolver(configs.FS, "instrument_rules.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+// InstrumentNamespaces 把 standard_instruments 组合投影为公共命名空间：
+// market → exchanges，以及三类期权的 asset_type → exchanges，列表按字典序。
+func InstrumentNamespaces(combinations map[string][]string) map[string]any {
 	markets := map[string][]string{}
 	options := map[string][]string{}
-	for key, assets := range contractStandard(resolver) {
+	for key, assets := range combinations {
 		market, exchange, _ := strings.Cut(key, "-")
 		markets[market] = append(markets[market], exchange)
 		for _, asset := range assets {
@@ -31,8 +25,5 @@ func TestPublicInstrumentGolden(t *testing.T) {
 	for _, exchanges := range options {
 		slices.Sort(exchanges)
 	}
-	golden.CheckPublic(t, "instrument", map[string]any{
-		"markets": markets,
-		"options": options,
-	})
+	return map[string]any{"markets": markets, "options": options}
 }

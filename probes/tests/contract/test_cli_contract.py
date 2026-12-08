@@ -62,7 +62,6 @@ from tapehub_probes.runner import INTERRUPTED_REASON
 
 ROOT = Path(__file__).resolve().parents[2]
 REAL_CASES = ROOT / "cases"
-SAMPLE = ROOT / "tests" / "fixtures" / "catalog_sample.json"
 PROVIDERS = (
     "ths",
     "futunn",
@@ -304,9 +303,9 @@ def read_evidence(workspace: Path) -> tuple[dict[str, Any], str]:
     return evidence, (results / report_files[0]).read_text(encoding="utf-8")
 
 
-def offline(argv: list[str]) -> list[str]:
-    """对真实用例 + 样例目录快照的离线命令。"""
-    return [*argv, "--cases-dir", str(REAL_CASES), "--capabilities", str(SAMPLE)]
+def offline(argv: list[str], snapshot: Path) -> list[str]:
+    """对真实用例 + 离线样例快照的离线命令。"""
+    return [*argv, "--cases-dir", str(REAL_CASES), "--capabilities", str(snapshot)]
 
 
 def real_files() -> dict[str, Any]:
@@ -423,9 +422,9 @@ def test_top_level_traceback_is_verbose_only_and_masked(
 
 
 def test_list_with_sample_snapshot_is_zero_network(
-    workspace: Path, sealed_network: None, capsys: pytest.CaptureFixture[str]
+    workspace: Path, sample_snapshot: Path, sealed_network: None, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert cli.main(offline(["list"])) == cli.EXIT_OK
+    assert cli.main(offline(["list"], sample_snapshot)) == cli.EXIT_OK
     out = capsys.readouterr().out
     for name in PROVIDERS:
         assert f"=== {name}（pacing" in out, name
@@ -434,12 +433,12 @@ def test_list_with_sample_snapshot_is_zero_network(
 
 
 def test_dry_run_with_sample_snapshot_is_zero_network(
-    workspace: Path, sealed_network: None, capsys: pytest.CaptureFixture[str]
+    workspace: Path, sample_snapshot: Path, sealed_network: None, capsys: pytest.CaptureFixture[str]
 ) -> None:
     modules_before = {name.split(".")[0] for name in sys.modules}
-    assert cli.main(offline(["run", "--dry-run"])) == cli.EXIT_OK
+    assert cli.main(offline(["run", "--dry-run"], sample_snapshot)) == cli.EXIT_OK
     out = capsys.readouterr().out
-    catalog = load_snapshot(SAMPLE)
+    catalog = load_snapshot(sample_snapshot)
     planned = sum(
         len(build_plan(probe, catalog.get(name)).case_ids()) for name, probe in real_files().items()
     )
@@ -466,18 +465,19 @@ def test_list_without_a_snapshot_exits_2_and_never_falls_back_to_the_network(
 
 def test_list_names_missing_prerequisites_without_their_values(
     workspace: Path,
+    sample_snapshot: Path,
     sealed_network: None,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     name = "TAPEHUB_PROBES_TUSHARE_TOKEN"
     argv = ["list", "--provider", "tushare", "--cases-dir", str(REAL_CASES)]
-    assert cli.main([*argv, "--capabilities", str(SAMPLE)]) == cli.EXIT_OK
+    assert cli.main([*argv, "--capabilities", str(sample_snapshot)]) == cli.EXIT_OK
     out = capsys.readouterr().out
     assert "前提缺失（将跳过 " in out and name in out
 
     monkeypatch.setenv(name, "top-secret-token-value-998877")
-    assert cli.main([*argv, "--capabilities", str(SAMPLE)]) == cli.EXIT_OK
+    assert cli.main([*argv, "--capabilities", str(sample_snapshot)]) == cli.EXIT_OK
     out = capsys.readouterr().out
     assert "前提缺失" not in out
     assert "top-secret-token-value-998877" not in out
@@ -494,26 +494,34 @@ def test_list_names_missing_prerequisites_without_their_values(
 )
 def test_unknown_provider_or_case_is_a_config_error(
     workspace: Path,
+    sample_snapshot: Path,
     sealed_network: None,
     capsys: pytest.CaptureFixture[str],
     argv: list[str],
 ) -> None:
-    assert cli.main(offline(argv)) == cli.EXIT_CONFIG
+    assert cli.main(offline(argv, sample_snapshot)) == cli.EXIT_CONFIG
     assert "错误：" in capsys.readouterr().err
 
 
 def test_case_filter_is_exact_and_scoped_to_the_selected_provider(
-    workspace: Path, sealed_network: None, capsys: pytest.CaptureFixture[str]
+    workspace: Path, sample_snapshot: Path, sealed_network: None, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    catalog = load_snapshot(SAMPLE)
+    catalog = load_snapshot(sample_snapshot)
     case_id = build_plan(real_files()["ths"], catalog.get("ths")).chain_cases[0].case_id
     assert case_id.endswith("-ths")
     # 前缀不算命中
-    assert cli.main(offline(["list", "--provider", "ths", "--case", case_id[:-1]])) == 2
-    assert cli.main(offline(["list", "--provider", "tqsdk", "--case", case_id])) == 2
+    assert (
+        cli.main(offline(["list", "--provider", "ths", "--case", case_id[:-1]], sample_snapshot))
+        == 2
+    )
+    assert (
+        cli.main(offline(["list", "--provider", "tqsdk", "--case", case_id], sample_snapshot)) == 2
+    )
     assert "错误：" in capsys.readouterr().err
     # 精确命中：只列这一条 chain case；重复的 --provider 只算一次
-    argv = offline(["list", "--provider", "ths", "--provider", "ths", "--case", case_id])
+    argv = offline(
+        ["list", "--provider", "ths", "--provider", "ths", "--case", case_id], sample_snapshot
+    )
     assert cli.main(argv) == cli.EXIT_OK
     out = capsys.readouterr().out
     assert out.count("=== ths（pacing") == 1
@@ -521,9 +529,12 @@ def test_case_filter_is_exact_and_scoped_to_the_selected_provider(
 
 
 def test_repeated_provider_filters_keep_order_and_deduplicate(
-    workspace: Path, sealed_network: None, capsys: pytest.CaptureFixture[str]
+    workspace: Path, sample_snapshot: Path, sealed_network: None, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    argv = offline(["list", "--provider", "futunn", "--provider", "ths", "--provider", "futunn"])
+    argv = offline(
+        ["list", "--provider", "futunn", "--provider", "ths", "--provider", "futunn"],
+        sample_snapshot,
+    )
     assert cli.main(argv) == cli.EXIT_OK
     out = capsys.readouterr().out
     assert out.count("=== ") == 2
@@ -983,12 +994,13 @@ def test_unreachable_target_exits_2_with_evidence(
 )
 def test_base_url_must_be_a_bare_http_origin(
     workspace: Path,
+    sample_snapshot: Path,
     sealed_network: None,
     monkeypatch: pytest.MonkeyPatch,
     value: str,
 ) -> None:
     monkeypatch.setenv(cli.ENV_BASE_URL, value)
-    assert cli.main(offline(["list"])) == cli.EXIT_CONFIG
+    assert cli.main(offline(["list"], sample_snapshot)) == cli.EXIT_CONFIG
 
 
 def test_env_file_is_only_read_when_named_on_the_command_line(
@@ -1022,10 +1034,10 @@ def test_repository_dotenv_is_never_read(workspace: Path) -> None:
 
 
 def test_malformed_env_file_is_a_config_error(
-    workspace: Path, sealed_network: None, capsys: pytest.CaptureFixture[str]
+    workspace: Path, sample_snapshot: Path, sealed_network: None, capsys: pytest.CaptureFixture[str]
 ) -> None:
     (workspace / ".env").write_text("NOT A KEY VALUE PAIR\n", encoding="utf-8")
-    assert cli.main(offline(["list", "--env-file", ".env"])) == cli.EXIT_CONFIG
+    assert cli.main(offline(["list", "--env-file", ".env"], sample_snapshot)) == cli.EXIT_CONFIG
     assert "--env-file" in capsys.readouterr().err
 
 

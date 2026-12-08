@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "error": {
+      "additionalProperties": false,
+      "description": "统一错误包络；响应头发出前的失败都用它表达",
+      "properties": {
+        "code": {
+          "description": "错误码，取值与 HTTP 状态见错误码表",
+          "enum": [
+            "CLIENT_RATE_LIMITED",
+            "CONCURRENCY_LIMIT",
+            "INVALID_REQUEST",
+            "METHOD_NOT_ALLOWED",
+            "NOT_FOUND",
+            "NO_PROVIDER_AVAILABLE",
+            "PROVIDER_DISABLED",
+            "PROVIDER_NOT_FOUND",
+            "PROVIDER_NOT_IMPLEMENTED",
+            "QUOTE_NOT_READY",
+            "STREAM_LIMIT_REACHED",
+            "UNAUTHORIZED",
+            "UNSUPPORTED_CAPABILITY",
+            "UPSTREAM_ERROR",
+            "UPSTREAM_RATE_LIMITED",
+            "UPSTREAM_SUBSCRIPTION_LIMIT",
+            "UPSTREAM_TIMEOUT"
+          ],
+          "type": "string"
+        },
+        "details": {
+          "description": "受控的错误细节，常见键有 `provider`、`reason`、`retry_after`；无细节时为空对象",
+          "type": "object"
+        },
+        "message": {
+          "description": "受控的错误描述，不含上游原始异常与凭据",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "请求追踪 ID，与 `X-Request-ID` 响应头一致",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "request_id",
+        "details"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "error"
+  ],
+  "type": "object"
+}

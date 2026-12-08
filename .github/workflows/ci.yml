@@ -29,6 +29,7 @@ jobs:
           go run ./tools/contractgen -out contracts/adapter_v1 \
             -go-out internal/providers/remote/zz_generated_models.go \
             -python-out ../adapters/common/src/tapehub_adapter_common/zz_generated_models.py -check
+          go run ./tools/publicgen -out contracts/public_v1 -check
           go run ./tools/docgen -check
 
   adapters:
@@ -49,6 +50,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - run: uv run python tools/docgen.py --check
       - run: uv run pytest
 
   probes:

@@ -1,4 +1,3 @@
-// Package publiccontract 读取公共 API 的版本化请求与流帧契约。
 package publiccontract
 
 import (
@@ -14,11 +13,13 @@ import (
 	"strings"
 )
 
+// Parameter 是请求示例中的一个查询参数。
 type Parameter struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
 }
 
+// Request 是公共 API 的一个请求示例；Sample 非空时，对应名称的真实响应样本由端到端测试写出。
 type Request struct {
 	Name    string            `json:"name"`
 	Method  string            `json:"method"`
@@ -28,15 +29,10 @@ type Request struct {
 	Sample  string            `json:"sample,omitempty"`
 }
 
-type StreamEvent struct {
-	Event  string   `json:"event"`
-	Fields []string `json:"fields"`
-}
-
+// Contract 是手维护的公共请求清单；响应与帧的形状由 SchemaDocuments 声明。
 type Contract struct {
-	SchemaVersion int           `json:"schema_version"`
-	Requests      []Request     `json:"requests"`
-	StreamEvents  []StreamEvent `json:"stream_events"`
+	SchemaVersion int       `json:"schema_version"`
+	Requests      []Request `json:"requests"`
 }
 
 func DefaultPath() string {
@@ -107,26 +103,6 @@ func (c Contract) Validate() error {
 		}
 		if strings.ContainsAny(request.Sample, `/\\`) {
 			return fmt.Errorf("request %q has an invalid sample name", request.Name)
-		}
-	}
-	eventNames := map[string]bool{}
-	for index, event := range c.StreamEvents {
-		if event.Event == "" {
-			return fmt.Errorf("stream_events[%d].event must not be empty", index)
-		}
-		if eventNames[event.Event] {
-			return fmt.Errorf("duplicate stream event %q", event.Event)
-		}
-		eventNames[event.Event] = true
-		if len(event.Fields) == 0 {
-			return fmt.Errorf("stream event %q fields must not be empty", event.Event)
-		}
-		fields := map[string]bool{}
-		for _, field := range event.Fields {
-			if field == "" || fields[field] {
-				return fmt.Errorf("stream event %q has an empty or duplicate field %q", event.Event, field)
-			}
-			fields[field] = true
 		}
 	}
 	return nil

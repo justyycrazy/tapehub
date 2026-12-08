@@ -3,8 +3,14 @@
 import logging
 
 from tapehub_adapter_akshare.adapter import AkshareAdapter
+from tapehub_adapter_akshare.environment import (
+    EASTMONEY_COOLDOWN_SECONDS,
+    EASTMONEY_FAILURE_THRESHOLD,
+    EASTMONEY_HALF_OPEN_TIMEOUT_SECONDS,
+    EASTMONEY_REPEAT_COOLDOWN_SECONDS,
+    MAX_INFLIGHT,
+)
 from tapehub_adapter_common.app import create_app as create_adapter_app
-from tapehub_adapter_common.config import env_float, env_int
 from tapehub_adapter_common.registration import registration_from_env
 
 logger = logging.getLogger("tapehub_adapter")
@@ -31,15 +37,11 @@ def _check_sdk_operations() -> None:
 def create_app() -> object:
     _check_sdk_operations()
     adapter = AkshareAdapter(
-        max_inflight=env_int("TAPEHUB_AKSHARE_MAX_INFLIGHT", 4),
-        failure_threshold=env_int("TAPEHUB_AKSHARE_EASTMONEY_FAILURE_THRESHOLD", 3),
-        cooldown_seconds=env_float("TAPEHUB_AKSHARE_EASTMONEY_COOLDOWN_SECONDS", 300.0),
-        repeat_cooldown_seconds=env_float(
-            "TAPEHUB_AKSHARE_EASTMONEY_REPEAT_COOLDOWN_SECONDS", 2400.0
-        ),
-        half_open_timeout_seconds=env_float(
-            "TAPEHUB_AKSHARE_EASTMONEY_HALF_OPEN_TIMEOUT_SECONDS", 30.0
-        ),
+        max_inflight=MAX_INFLIGHT.read(),
+        failure_threshold=EASTMONEY_FAILURE_THRESHOLD.read(),
+        cooldown_seconds=EASTMONEY_COOLDOWN_SECONDS.read(),
+        repeat_cooldown_seconds=EASTMONEY_REPEAT_COOLDOWN_SECONDS.read(),
+        half_open_timeout_seconds=EASTMONEY_HALF_OPEN_TIMEOUT_SECONDS.read(),
     )
     return create_adapter_app(
         "tapehub-akshare-adapter", adapter, registration=registration_from_env("akshare")

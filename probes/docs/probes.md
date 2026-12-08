@@ -458,7 +458,7 @@ connection_budget: {max_instances: 64}
 notes: 结论回填由人工确认后单独提交，探针不自动修改任何 manifest。
 ```
 
-`tests/contract/test_docs_examples.py` 会用真实加载器校验本文的全部 YAML 示例。
+本文的全部 YAML 示例都会用真实加载器执行并校验。
 
 ---
 
@@ -835,7 +835,7 @@ uv run pytest
 | 层 | 内容 |
 | --- | --- |
 | `tests/unit/` | schema、catalog、loader、analysis、redact、report、executor、runner、raw，以及对十份真实用例文件的离线冒烟 |
-| `tests/contract/` | 公共 API 契约（请求、SSE 帧、词表与真实响应样本统一读取 `gateway/contracts/public_v1`，不解析 Markdown）、CLI 闸门 / 退出码 / 零网络 / 段隔离 / 配置来源 / 快照、零网络守卫自检、probes 自身文档示例可执行 |
+| `tests/contract/` | 公共 API 契约（请求、响应 schema、词表与真实响应样本统一读取 `gateway/contracts/public_v1`，不解析 Markdown；严格模型逐对象对照 schema）、CLI 闸门 / 退出码 / 零网络 / 段隔离 / 配置来源 / 快照、零网络守卫自检、probes 自身文档示例可执行 |
 
 - HTTP 一律经 `httpx.MockTransport` 走内存版 TapeHub（`tests/support.py`），SSE 用预置帧
   与无限心跳的假流，行情全部合成；可选 SDK 用注入 `sys.modules` 的假模块代替。
@@ -844,8 +844,8 @@ uv run pytest
   是 asyncio 在 Windows 上创建事件循环自管道时的内部 socketpair；httpx 的真实传输层另行
   封死作为第二道防线。
 - 十份用例文件的冒烟测试把「今天」固定为常量，避免用例里的合约到期后测试随时间失效；
-  它们按随仓库分发的样例目录 `tests/fixtures/catalog_sample.json` 展开。**样例目录
-  只是离线替身**，来源与局限见 `tests/fixtures/README.md`。
+  它们按离线样例目录展开。**样例目录只是离线替身**：测试时由 gateway 的真实响应样本
+  `gateway/contracts/public_v1/golden/capabilities.json` 派生并写成临时快照，仓库不另存目录拷贝。
 
 ---
 
@@ -864,8 +864,7 @@ uv run pytest
   复核到期时刻，但毫秒级的计时不适合做精细断言。
 - **合约 / 期权目标会到期**。`expires` 已过的目标自动跳过；先用声明外直测确认替代标的，
   再更新用例。
-- **`tests/fixtures/catalog_sample.json` 不是目标目录**。它只是离线替身；真实运行永远以
-  目标服务在线返回的目录为准。
+- **离线样例目录不是目标目录**。它只是测试替身；真实运行永远以目标服务在线返回的目录为准。
 
 ---
 
@@ -939,8 +938,8 @@ uv run pytest
 `history_depth.targets` 不含合约 / 期权。每份文件的节流间隔、预算及其最坏构成推导写在文件
 头部注释。
 
-- **case 数与计划最坏调用数**由 `tests/unit/test_case_files.py` 按样例目录固化；真实目录不同，
-  展开结果会不同，以 `list` / `run --dry-run` 的输出为准。
+- **case 数与计划最坏调用数**按离线样例目录固化在测试里；真实目录不同，展开结果会不同，
+  以 `list` / `run --dry-run` 的输出为准。
 - **需要本地凭据的用例**：`tushare`、`alphafeed`、`tickflow`、`twelvedata` 各一条 raw，
   `tqsdk` 两条 connection。变量名见 `.env.example`。`ths`、`futunn`、`tiingo` 的 raw 用例使用
   字面量假 Key 采集错误指纹，不需要真实凭据。

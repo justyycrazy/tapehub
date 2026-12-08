@@ -1,0 +1,19 @@
+{
+  "data": {
+    "ambiguous": false,
+    "candidates": [
+      {
+        "asset_type": "index",
+        "exchange": "SSE",
+        "instrument": "CN-SSE-000001",
+        "market": "CN",
+        "symbol": "000001"
+      }
+    ],
+    "query": "000001"
+  },
+  "meta": {
+    "generated_at": "2026-01-01T00:00:00+08:00",
+    "request_id": "req_sample"
+  }
+}

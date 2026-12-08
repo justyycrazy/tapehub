@@ -49,8 +49,8 @@ func TestDocumentBlocksUseMachineContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(api) != 19 {
-		t.Fatalf("api generated blocks = %d, want 19", len(api))
+	if len(api) != 27 {
+		t.Fatalf("api generated blocks = %d, want 27", len(api))
 	}
 	if !strings.Contains(api["bars-request"], "%2B08%3A00") {
 		t.Fatalf("bars request does not use structured query encoding:\n%s", api["bars-request"])

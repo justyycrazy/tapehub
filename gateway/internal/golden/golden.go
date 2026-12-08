@@ -5,6 +5,7 @@ package golden
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -43,7 +44,11 @@ func check(t testing.TB, dir, name string, v any) {
 	if err != nil {
 		t.Fatalf("golden %s: %v", name, err)
 	}
-	if os.Getenv("UPDATE_GOLDEN") == "1" {
+	update, err := updateRequested(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if update {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatalf("golden %s: %v", name, err)
 		}
@@ -59,6 +64,17 @@ func check(t testing.TB, dir, name string, v any) {
 	if !reflect.DeepEqual(want, value) {
 		t.Fatalf("golden %s 与当前实现不一致，确认变更无误后用 UPDATE_GOLDEN=1 重新生成：\n%s", name, diff(want, value))
 	}
+}
+
+// updateRequested 报告是否处于更新模式；CI 里夹具只能被比较，环境变量一旦残留就会让所有比较变成回写。
+func updateRequested(name string) (bool, error) {
+	if os.Getenv("UPDATE_GOLDEN") != "1" {
+		return false, nil
+	}
+	if os.Getenv("CI") != "" {
+		return false, fmt.Errorf("golden %s: UPDATE_GOLDEN 不能在 CI 中设置", name)
+	}
+	return true, nil
 }
 
 func raw(t testing.TB, dir, name string) []byte {

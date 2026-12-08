@@ -17,18 +17,27 @@ from typing import Any, cast
 
 import httpx
 
-from tapehub_probes.catalog import ProviderView
+from tapehub_probes.catalog import (
+    Catalog,
+    CatalogResponse,
+    HealthResponse,
+    ProviderView,
+    write_snapshot,
+)
 from tapehub_probes.executor import TapeHubClient
 from tapehub_probes.loader import ProviderPlan, build_plan, filter_plan
 from tapehub_probes.report import CaseResult, ProviderResult
 from tapehub_probes.runner import build_context, run_provider_probe
 from tapehub_probes.schema import ProbeFile
 
+ROOT = Path(__file__).resolve().parents[1]
 BEIJING = timezone(timedelta(hours=8))
 BASE_URL = "http://tapehub.test"
 NOW = datetime(2026, 11, 24, 10, 0, 0, tzinfo=BEIJING)
 INSTRUMENT = "CN-SSE-600602"
-PUBLIC_CONTRACTS = Path(__file__).resolve().parents[2] / "gateway" / "contracts" / "public_v1"
+PUBLIC_CONTRACTS = ROOT.parent / "gateway" / "contracts" / "public_v1"
+SAMPLE_SNAPSHOT_BASE_URL = "http://sample.invalid"
+SAMPLE_SNAPSHOT_VERSION = "sample-offline"
 
 Responder = Callable[[httpx.Request], "httpx.Response | Awaitable[httpx.Response]"]
 
@@ -42,7 +51,34 @@ def public_sample(name: str) -> Any:
 
 
 def public_vocabulary() -> dict[str, Any]:
-    return public_sample("vocabulary")
+    return json.loads((PUBLIC_CONTRACTS / "vocabulary.json").read_text(encoding="utf-8"))
+
+
+def public_schema(name: str) -> dict[str, Any]:
+    return json.loads((PUBLIC_CONTRACTS / "schemas" / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def sample_snapshot(path: Path) -> Path:
+    """由 gateway 的真实能力目录样本派生离线快照并写入 path。
+
+    Provider 视图原样保留样本内容（含部署态字段）；包络标记为不可路由的离线替身。
+    """
+    response = CatalogResponse.model_validate(public_sample("capabilities"))
+    catalog = Catalog(
+        views={view.provider: view for view in response.data},
+        origin="snapshot",
+        captured_at=NOW,
+        base_url=SAMPLE_SNAPSHOT_BASE_URL,
+        meta=response.meta,
+        health=HealthResponse(
+            status="ok",
+            service="tapehub",
+            version=SAMPLE_SNAPSHOT_VERSION,
+            api_version="v1",
+            timestamp=NOW,
+        ),
+    )
+    return write_snapshot(path, catalog)
 
 
 def public_request(name: str) -> dict[str, Any]:

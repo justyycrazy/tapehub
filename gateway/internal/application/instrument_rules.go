@@ -211,6 +211,18 @@ func LoadInstrumentResolver(files fs.FS, path string) (*InstrumentResolver, erro
 	return &InstrumentResolver{rules: rules}, nil
 }
 
+// StandardCombinations 返回 standard_instruments 声明的 market-exchange → 资产类型，资产类型按字典序。
+func (r *InstrumentResolver) StandardCombinations() map[string][]string {
+	result := map[string][]string{}
+	for key, assets := range r.rules.standardInstruments {
+		for asset := range assets {
+			result[key] = append(result[key], string(asset))
+		}
+		sort.Strings(result[key])
+	}
+	return result
+}
+
 func compileInstrumentRules(document instrumentRuleDocument) (compiledInstrumentRules, error) {
 	if document.Version != 1 {
 		return compiledInstrumentRules{}, fmt.Errorf("unsupported version %d", document.Version)

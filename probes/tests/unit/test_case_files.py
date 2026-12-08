@@ -1,6 +1,6 @@
-"""十份 Provider 用例的离线冒烟测试：按随仓库分发的样例目录展开，校验结构与预算。
+"""十份 Provider 用例的离线冒烟测试：按离线样例目录展开，校验结构与预算。
 
-样例目录只是离线替身（见 tests/fixtures/README.md）；这里的断言把「今天」固定为常量
+样例目录只是离线替身，由 gateway 的真实能力目录样本在测试时派生；这里的断言把「今天」固定为常量
 ``TODAY``，避免用例里的合约到期后测试随时间失效。
 """
 
@@ -19,7 +19,6 @@ from tapehub_probes.schema import CONTRACT_ASSET_TYPES, LOCAL_ENV_PREFIX, CaseKi
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES_DIR = ROOT / "cases"
-FIXTURE = ROOT / "tests" / "fixtures" / "catalog_sample.json"
 TODAY = dt.date(2026, 11, 24)
 
 # (chain case 数, raw case 数, connection case 数, 计划最坏调用数, 文件预算)
@@ -47,8 +46,8 @@ DEPLOYMENT_SECRETS = (
 
 
 @pytest.fixture(scope="module")
-def catalog() -> Catalog:
-    return load_snapshot(FIXTURE)
+def catalog(sample_snapshot: Path) -> Catalog:
+    return load_snapshot(sample_snapshot)
 
 
 @pytest.fixture(scope="module")

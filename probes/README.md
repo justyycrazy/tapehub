@@ -97,7 +97,7 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-全部自动测试零外网、零真实凭据、零 `.env` 依赖；测试分层、零网络守卫与读取 gateway 文档和配置的契约测试见 [docs/probes.md](docs/probes.md#测试)。
+全部自动测试零外网、零真实凭据、零 `.env` 依赖；测试分层、零网络守卫与读取 gateway 公共契约制品和标的规则的契约测试见 [docs/probes.md](docs/probes.md#测试)。
 
 ## 文档
 

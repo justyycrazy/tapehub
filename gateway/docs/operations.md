@@ -115,7 +115,7 @@ Registry 调用每个 adapter 的 `ValidateOperation` 核对完整 operation 及
 
 HTTP variant 白名单由 Registry 从 default variant、按资产覆盖、capability 和 operation 汇总，不单独维护。Provider 的上游周期、复权、交易所和 Symbol 映射仍封装在各自适配器中，由离线请求构造测试覆盖，不并入公共 Domain。HTTP 路由由 `routeDefinitions` 统一驱动注册、405 方法检查和内部 adapter 路由识别。
 
-`internal/config/deployment_test.go` 持续核对 Go 默认配置、Compose 注入及默认值与 `.env.example`；本文档的凭据、默认值和回退链区块由 `tools/docgen -check` 复核。跨语言契约夹具及其更新流程见 [AGENTS.md](../../AGENTS.md)。Probes 的目录夹具由 `test_manifest_fixture.py` 从 `gateway/configs/providers` 的 manifest 生成并在 CI 逐条比较。
+Go 默认配置、Compose 注入、`.env.example` 与本文档的凭据、默认值和回退链区块的一致性，以及各 adapter 的环境变量声明与 adapter 文档的配置表，均由 CI 校验；生成制品与夹具的更新流程见 [AGENTS.md](../../AGENTS.md)。
 
 CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行测试与静态检查，`images` 从仓库根目录构建四个镜像。
 
@@ -196,6 +196,7 @@ go vet ./...
 go test ./...
 go test -race ./...
 go build ./cmd/tapehub
+go run ./tools/publicgen -out contracts/public_v1 -check
 go run ./tools/docgen -check
 ```
 

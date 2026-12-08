@@ -2,7 +2,7 @@
 
 服务入口为 `tapehub_adapter_tqsdk.app:app`，容器单 worker，实现 bars、quotes 与 shared 模式内部 quotes SSE。注册与续租、流的受理与帧语义见 [../protocol.md](../protocol.md)；对外可见的错误码、状态与限时时长见 gateway 的 `docs/providers/tqsdk.md`。
 
-下表是 `common/tests/test_deployment.py` 从运行时默认值核对的生成区块，更新命令见根 `AGENTS.md`。
+环境变量在 `environment.py` 声明，默认值与说明见下表；表内区块由 `tools/docgen.py` 生成。
 
 <!-- BEGIN GENERATED: tqsdk-environment -->
 | 变量 | 默认 | 说明 |

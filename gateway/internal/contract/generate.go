@@ -1,13 +1,10 @@
 package contract
 
 import (
-	"bytes"
-	"encoding/json"
-	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/justyycrazy/tapehub/gateway/configs"
+	"github.com/justyycrazy/tapehub/gateway/internal/artifact"
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
@@ -139,56 +136,31 @@ func goldenDocuments(artifact manifestArtifact) map[string]any {
 	}
 }
 
-func writeOrCheck(path string, content []byte, check bool) error {
-	if check {
-		actual, err := os.ReadFile(path)
-		if err != nil {
-			return fmt.Errorf("read generated file %s: %w", path, err)
-		}
-		if !bytes.Equal(actual, content) {
-			return fmt.Errorf("generated file is stale: %s", path)
-		}
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, content, 0o644)
-}
-
-func writeJSONOrCheck(path string, value any, check bool) error {
-	content, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return err
-	}
-	return writeOrCheck(path, append(content, '\n'), check)
-}
-
 func GenerateAll(output, goOutput, pythonOutput string, check bool) error {
-	artifact, err := remoteManifestArtifact()
+	manifests, err := remoteManifestArtifact()
 	if err != nil {
 		return err
 	}
 	files := map[string]any{
-		"manifest.json":                               artifact,
+		"manifest.json":                               manifests,
 		filepath.Join("schemas", "market.json"):       schemaDocuments(),
 		filepath.Join("schemas", "registration.json"): registrationSchema(),
 		filepath.Join("schemas", "health.json"):       healthSchema(),
 		filepath.Join("schemas", "error.json"):        errorSchema(),
-		filepath.Join("golden", "protocol.json"):      goldenDocuments(artifact),
+		filepath.Join("golden", "protocol.json"):      goldenDocuments(manifests),
 	}
 	for name, value := range files {
-		if err := writeJSONOrCheck(filepath.Join(output, name), value, check); err != nil {
+		if err := artifact.WriteJSONOrCheck(filepath.Join(output, name), value, check); err != nil {
 			return err
 		}
 	}
 	if goOutput != "" {
-		if err := writeOrCheck(goOutput, generateGoModels(), check); err != nil {
+		if err := artifact.WriteOrCheck(goOutput, generateGoModels(), check); err != nil {
 			return err
 		}
 	}
 	if pythonOutput != "" {
-		if err := writeOrCheck(pythonOutput, generatePythonModels(), check); err != nil {
+		if err := artifact.WriteOrCheck(pythonOutput, generatePythonModels(), check); err != nil {
 			return err
 		}
 	}

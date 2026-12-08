@@ -45,11 +45,16 @@ func apiDocumentBlocks(root string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	vocabulary, err := readJSON[vocabulary](filepath.Join(root, "contracts", "public_v1", "golden", "vocabulary.json"))
+	contracts := filepath.Join(root, "contracts", "public_v1")
+	vocabulary, err := readJSON[vocabulary](filepath.Join(contracts, "vocabulary.json"))
 	if err != nil {
 		return nil, err
 	}
-	instruments, err := readJSON[instrumentNamespaces](filepath.Join(root, "contracts", "public_v1", "golden", "instrument.json"))
+	fields, err := fieldBlocks(root)
+	if err != nil {
+		return nil, err
+	}
+	instruments, err := readJSON[instrumentNamespaces](filepath.Join(contracts, "instrument.json"))
 	if err != nil {
 		return nil, err
 	}
@@ -91,19 +96,24 @@ func apiDocumentBlocks(root string) (map[string]string, error) {
 		blocks[item.id] = content
 	}
 
+	// SSE 帧由 stream schema 声明：event 常量决定 data 的字段。
+	frames, err := streamFrames(root)
+	if err != nil {
+		return nil, err
+	}
 	eventLabels := map[string]string{
 		"status": "状态通知，取值见下方状态表", "quote": "与快照同构", "heartbeat": "空闲保活，含冷订阅等待期",
 	}
-	events := make([]string, 0, len(contract.StreamEvents))
-	for _, event := range contract.StreamEvents {
-		events = append(events, event.Event)
+	events := make([]string, 0, len(frames))
+	for _, frame := range frames {
+		events = append(events, frame.event)
 	}
 	if err := ensureLabels("SSE event", events, eventLabels); err != nil {
 		return nil, err
 	}
 	rows := [][]string{}
-	for _, event := range contract.StreamEvents {
-		rows = append(rows, []string{event.Event, "`{" + strings.Join(event.Fields, ",") + "}`", eventLabels[event.Event]})
+	for _, frame := range frames {
+		rows = append(rows, []string{frame.event, "`{" + strings.Join(frame.fields, ",") + "}`", eventLabels[frame.event]})
 	}
 	blocks["stream-events"] = table([]string{"event", "data", "语义"}, rows)
 
@@ -263,5 +273,8 @@ func apiDocumentBlocks(root string) (map[string]string, error) {
 		rows = append(rows, []string{code, strconv.Itoa(vocabulary.ErrorStatus[code]), errorLabels[code]})
 	}
 	blocks["error-codes"] = table([]string{"错误码", "HTTP", "含义"}, rows)
+	for id, content := range fields {
+		blocks[id] = content
+	}
 	return blocks, nil
 }

@@ -27,6 +27,10 @@ def json_value(value: Any) -> Any:
 
 def store(name: str, value: Any) -> None:
     """仅在设置 UPDATE_GOLDEN=1 时写入由 Python 负责的夹具。"""
-    if os.getenv("UPDATE_GOLDEN") == "1":
-        text = json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False)
-        (GOLDEN / f"{name}.json").write_text(text + "\n", encoding="utf-8", newline="\n")
+    if os.getenv("UPDATE_GOLDEN") != "1":
+        return
+    # CI 里夹具只能被比较：环境变量一旦残留，所有比较都会变成回写，校验静默失效。
+    if os.getenv("CI"):
+        raise AssertionError("UPDATE_GOLDEN 不能在 CI 中设置")
+    text = json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False)
+    (GOLDEN / f"{name}.json").write_text(text + "\n", encoding="utf-8", newline="\n")

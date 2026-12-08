@@ -14,7 +14,6 @@ import json
 import typing
 from collections.abc import Callable
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -25,14 +24,13 @@ from support import (
     FakeTapeHub,
     error_response,
     json_response,
-    public_api_contract,
     public_query,
     public_request,
     public_sample,
     public_vocabulary,
     quote_payload,
 )
-from tapehub_probes.catalog import HealthResponse, ProviderView, load_snapshot
+from tapehub_probes.catalog import HealthResponse, ProviderView
 from tapehub_probes.executor import (
     ApiError,
     Bar,
@@ -42,7 +40,6 @@ from tapehub_probes.executor import (
     BarsResponse,
     ContractViolation,
     ErrorEnvelope,
-    HeartbeatFrame,
     Quote,
     QuoteData,
     QuoteFrame,
@@ -56,10 +53,7 @@ from tapehub_probes.executor import (
     decode_frame,
 )
 from tapehub_probes.redact import SecretMasker
-from tapehub_probes.schema import ASSET_TYPES, BEIJING, validate_interval
-
-ROOT = Path(__file__).resolve().parents[2]
-SAMPLE = ROOT / "tests" / "fixtures" / "catalog_sample.json"
+from tapehub_probes.schema import BEIJING, validate_interval
 
 
 @dataclasses.dataclass(frozen=True)
@@ -67,11 +61,6 @@ class Examples:
     health: dict[str, Any]
     bars: dict[str, Any]
     error: dict[str, Any]
-
-
-@pytest.fixture(scope="module")
-def contract() -> dict[str, Any]:
-    return public_api_contract()
 
 
 @pytest.fixture(scope="module")
@@ -293,18 +282,6 @@ def test_contract_stream_request_reaches_the_contract_path() -> None:
     assert sent.headers["accept"] == "text/event-stream"
 
 
-def test_sse_frame_contract_matches_models(contract: dict[str, Any]) -> None:
-    models: dict[str, type] = {
-        "status": StatusFrame,
-        "quote": QuoteFrame,
-        "heartbeat": HeartbeatFrame,
-    }
-    definitions = contract["stream_events"]
-    assert [item["event"] for item in definitions] == list(models)
-    for definition in definitions:
-        assert definition["fields"] == list(models[definition["event"]].model_fields)
-
-
 def test_sse_status_contract_matches_stream_status() -> None:
     assert public_vocabulary()["stream_statuses"] == list(typing.get_args(StreamStatus))
 
@@ -459,19 +436,6 @@ def test_provider_view_exposes_the_contract_fields() -> None:
         "default_variant",
         "capabilities",
     }
-
-
-def test_sample_catalog_honours_contract_delivery_semantics() -> None:
-    catalog = load_snapshot(SAMPLE)
-    assert len(catalog.views) == len(catalog.ordered) > 0
-    for view in catalog.ordered:
-        assert set(view.default_variant) <= ASSET_TYPES, view.provider
-        for capability in view.capabilities:
-            if capability.data_type == "quotes":
-                assert set(capability.delivery) <= {"rest", "sse"}, view.provider
-                assert "sse" not in capability.delivery or "rest" in capability.delivery
-            else:
-                assert capability.delivery == ["rest"], view.provider
 
 
 def test_api_key_travels_only_in_the_x_api_key_header() -> None:

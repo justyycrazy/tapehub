@@ -25,7 +25,8 @@
     {
       "name": "provider_capabilities",
       "method": "GET",
-      "path": "/v1/providers/ths/capabilities"
+      "path": "/v1/providers/ths/capabilities",
+      "sample": "provider_capabilities"
     },
     {
       "name": "bars",
@@ -96,7 +97,8 @@
       "query": [
         {"name": "q", "value": "000001"},
         {"name": "asset_type", "value": "index"}
-      ]
+      ],
+      "sample": "resolve"
     },
     {
       "name": "resolve_us_exchange",
@@ -118,20 +120,6 @@
       "method": "GET",
       "path": "/v1/instruments/resolve",
       "query": [{"name": "q", "value": "CU2701"}]
-    }
-  ],
-  "stream_events": [
-    {
-      "event": "status",
-      "fields": ["status", "instrument", "asset_type", "provider", "reason"]
-    },
-    {
-      "event": "quote",
-      "fields": ["instrument", "asset_type", "quote", "provider", "variant", "received_at"]
-    },
-    {
-      "event": "heartbeat",
-      "fields": ["type", "request_id", "ts"]
     }
   ]
 }

@@ -32,9 +32,11 @@ go build ./cmd/tapehub
 go run ./tools/contractgen -out contracts/adapter_v1 -go-out internal/providers/remote/zz_generated_models.go -python-out ../adapters/common/src/tapehub_adapter_common/zz_generated_models.py
 go run ./tools/contractgen -out contracts/adapter_v1 -go-out internal/providers/remote/zz_generated_models.go -python-out ../adapters/common/src/tapehub_adapter_common/zz_generated_models.py -check
 
-# 重新生成公共 API 词表、标的命名空间与响应样本夹具（contracts/public_v1/golden）
-UPDATE_GOLDEN=1 go test ./internal/domain -run TestPublicVocabularyGolden
-UPDATE_GOLDEN=1 go test ./internal/application -run TestPublicInstrumentGolden
+# 更新并检查 public_v1 机器制品（JSON Schema、词表与标的命名空间）
+go run ./tools/publicgen -out contracts/public_v1
+go run ./tools/publicgen -out contracts/public_v1 -check
+
+# 重新生成公共 API 真实响应样本夹具（contracts/public_v1/golden）
 UPDATE_GOLDEN=1 go test ./internal/httpapi -run TestPublicResponseSamplesGolden
 
 # 更新并检查 api.md 与 operations.md 的生成区块
@@ -47,8 +49,9 @@ uv run ruff check .
 uv run ruff format --check .
 uv run pytest
 
-# adapters/ 更新 TqSdk 文档中的配置生成区块
-UPDATE_GOLDEN=1 uv run pytest common/tests/test_deployment.py -k test_tqsdk_document_matches_runtime_defaults
+# adapters/ 更新并检查三家 Provider 文档的配置表区块
+uv run python tools/docgen.py
+uv run python tools/docgen.py --check
 ```
 
 仓库根目录：
@@ -61,9 +64,9 @@ docker compose down
 
 测试必须零外网、零真实凭据、零 `.env` 依赖。上游使用 `httptest.Server` 与本地 WebSocket 模拟；不得为了测试调用付费真实接口。race 环境不可用时如实报告，不得声称已执行。
 
-Go 与 Python 的跨语言契约以 `gateway/contracts/adapter_v1/golden/` 下的共享夹具为准，两侧测试各自对照同一份文件、互不启动对方进程，`go test` 不依赖 Python 环境。`vocabulary`、`instrument_rules`、`operations`、`registration_session` 由 Go 测试写入，`protocol_result` 由 adapters 测试写入，`window` 是人工维护的真值表，`protocol.json` 由 contractgen 生成。确认契约变更无误后，在负责的组件目录设置 `UPDATE_GOLDEN=1` 重新生成，随后另一侧必须对同一夹具通过；不得手改夹具去迁就不一致。公共 API 的请求示例与 SSE 帧字段在 `gateway/contracts/public_v1/api.json` 显式维护；词表、标的命名空间与响应样本夹具 `gateway/contracts/public_v1/golden/` 均由 Go 测试写入，再生成方式相同。
+Go 与 Python 的跨语言契约以 `gateway/contracts/adapter_v1/golden/` 下的共享夹具为准，两侧测试各自对照同一份文件、互不启动对方进程，`go test` 不依赖 Python 环境。`vocabulary`、`instrument_rules`、`operations`、`registration_session` 由 Go 测试写入，`protocol_result` 由 adapters 测试写入，`window` 是人工维护的真值表，`protocol.json` 由 contractgen 生成。确认契约变更无误后，在负责的组件目录设置 `UPDATE_GOLDEN=1` 重新生成，随后另一侧必须对同一夹具通过；不得手改夹具去迁就不一致。更新模式在 `CI` 环境下直接失败，避免环境变量残留把比较变成回写。公共 API 的请求示例在 `gateway/contracts/public_v1/api.json` 显式维护；响应样本夹具 `gateway/contracts/public_v1/golden/` 由 httpapi 测试按 `api.json` 发请求写出，写入前先过同目录的 schema，再生成方式相同。
 
-部署默认值与凭据注入由 `gateway/internal/config/deployment_test.go` 对照根 `compose.yaml` 和 `.env.example` 复核，运维文档的对应区块由 `tools/docgen` 生成；`adapters/common/tests/test_deployment.py` 以 adapter 运行时默认值复核同一组文件，并生成 TqSdk 配置文档区块。
+部署默认值与凭据注入由 `gateway/internal/config/deployment_test.go` 对照根 `compose.yaml` 和 `.env.example` 复核，加载器读取的变量集合与运维文档环境变量表由 `internal/docgen` 的闭环测试保证一致；运维文档的对应区块由 `tools/docgen` 生成。adapters 的环境变量在各 adapter 的 `environment.py` 声明，`tools/docgen.py` 据此生成三家 Provider 文档的配置表并经 `--check` 校验，`test_deployment.py` 以声明的默认值复核同一组文件，并拒绝 compose 注入未声明的变量。
 
 ## 架构边界
 
@@ -82,10 +85,10 @@ adapters: common（DTO、错误、注册生命周期）+ <name>/（SDK 调用与
 - `gateway/internal/providers/`：Port、manifest、注册表和共享组件；`<name>/` 内封装该上游所有特殊行为；`remote/` 是三家 Python Provider 共用的内部 REST/SSE 客户端。Adapter 必须实现 `ValidateOperation`，启动时逐条核对 manifest operation。delivery 只允许 `rest/sse`，SSE 必须有 `QuoteStreamer`；capability `fields` 仅声明标准输出字段，Provider 扩展字段仍由各自响应白名单维护。
 - `gateway/internal/config/`：Provider 凭据只在 `credentialDefinitions` 描述环境变量、Settings 字段和脱敏标记，加载、缺失检查与 `CredentialValues` 不得另建清单。
 - `gateway/cmd/tapehub/`：唯一服务依赖组装入口，负责 embed 配置、通过 `providerRegistrations` 的单一名称/构造器表构造十家适配器和优雅停机，不得用位置索引关联 manifest。
-- `gateway/internal/contract/` 与 `gateway/tools/contractgen/`：定义并生成 `adapter_v1` 规范化 manifest、JSON Schema、协议样本与纯 DTO。生成制品只有 `gateway/contracts/adapter_v1/` 一份（Python 生成模型在 `adapters/common/`），必须经 `-check` 校验，注册时 `manifest_digest` 必填，不得手改生成文件或提供未验证服务通道。
-- `gateway/contracts/public_v1/`、`gateway/internal/publiccontract/` 与 `gateway/internal/docgen/`：`api.json` 声明公共请求示例与 SSE 帧字段，由严格加载器校验；domain、application 和 httpapi 测试分别写出词表、标的命名空间和真实响应样本，响应样本按 `api.json` 发请求并归一易变字段。`tools/docgen` 从这些机器制品、`routing.yaml` 与配置元数据生成 `api.md`、`operations.md` 的受管区块，必须经 `-check` 校验；不得从 Markdown 反向提取契约。
-- `adapters/`：`common/` 定义内部 DTO 和注册生命周期，`akshare/`、`baostock/`、`tqsdk/` 各自封装 SDK 调用、字段/单位/时间映射和运行态；Python 侧不维护公共路由、分页或 manifest。
-- `probes/`：只经公共 REST/SSE API 观察网关（黑盒），在本进程内按用例文件反射调用上游 SDK；只读取自身显式配置（进程环境 / `--env-file`），不读取任何 `.env` 或 `TAPEHUB_*` 部署凭据，不修改 gateway 与 adapters 的文件。其测试只经文件契约读取 `gateway/configs` 与 `gateway/contracts/public_v1`，严格模型与假 TapeHub 的响应形状对照其中的真实响应样本；probes 自身的 YAML 文档示例仍作为同组件可执行文档测试。
+- `gateway/internal/contract/` 与 `gateway/tools/contractgen/`：定义并生成 `adapter_v1` 规范化 manifest、JSON Schema、协议样本与纯 DTO，与 `tools/publicgen` 共用 `internal/artifact` 的写出与逐字节校验。生成制品只有 `gateway/contracts/adapter_v1/` 一份（Python 生成模型在 `adapters/common/`），必须经 `-check` 校验，注册时 `manifest_digest` 必填，不得手改生成文件或提供未验证服务通道。
+- `gateway/contracts/public_v1/`、`gateway/internal/publiccontract/` 与 `gateway/internal/docgen/`：`api.json` 只声明公共请求示例，由严格加载器校验；响应与 SSE 帧的形状、必填与可空只在 `internal/publiccontract` 的 schema 定义中声明，带 JSON tag 的领域类型按反射生成，缺文案即生成失败，枚举取自 Domain 注册表，不得在 schema 之外另写响应字段清单。`tools/publicgen` 从实现导出 schema、词表与标的命名空间，必须经 `-check` 校验；校验库只被 `internal/schematest` 这类测试专用包引用，不得进入服务二进制；httpapi 测试按 `api.json` 发请求产出真实响应样本，归一易变字段并在写入夹具前过 schema。`tools/docgen` 只渲染这些机器制品、`routing.yaml` 与配置元数据，生成 `api.md`、`operations.md` 的受管区块，必须经 `-check` 校验；不得从 Markdown 反向提取契约。
+- `adapters/`：`common/` 定义内部 DTO 和注册生命周期，`akshare/`、`baostock/`、`tqsdk/` 各自封装 SDK 调用、字段/单位/时间映射和运行态；环境变量在各 adapter 的 `environment.py` 用 `IntSetting`/`FloatSetting`/`TextSetting` 声明，默认值与说明只声明一次，`app.py` 只经声明读取；Python 侧不维护公共路由、分页或 manifest。
+- `probes/`：只经公共 REST/SSE API 观察网关（黑盒），在本进程内按用例文件反射调用上游 SDK；只读取自身显式配置（进程环境 / `--env-file`），不读取任何 `.env` 或 `TAPEHUB_*` 部署凭据，不修改 gateway 与 adapters 的文件。其测试只经文件契约读取 `gateway/configs/instrument_rules.yaml` 与 `gateway/contracts/public_v1`，严格模型逐对象对照其中的响应 schema，假 TapeHub 的响应形状对照其中的真实响应样本，离线样例快照由其中的 `capabilities.json` 样本在测试时派生；probes 自身的 YAML 文档示例仍作为同组件可执行文档测试。
 
 ## 能力与路由
 
@@ -118,5 +121,5 @@ adapters: common（DTO、错误、注册生命周期）+ <name>/（SDK 调用与
 - Compose 默认绑定回环地址；私钥只经 `./secrets:/run/secrets:ro` 注入。
 - 代码注释、docstring、文档和 commit message 使用中文；注释简练，可引用文档，不复述文档内容。
 - 每类事实只有一个明确的机器源，文档是可读发布形式；手写架构原则与说明仍以文档为准。文档只描述当前实现，不记录过程变化、日期、编号或提交哈希，不出现本机信息与预设路径。
-- `api.md` 的契约枚举与取值范围只以表格列出。`BEGIN/END GENERATED` 锚点内是生成内容，不得手改；锚点外的标题、散文和链接可自由维护，测试与文档生成不得解析它们来提取契约。
+- `api.md` 的契约枚举与取值范围只以表格列出；响应与 SSE 帧的字段表由 schema 渲染，不在散文中另列字段。`BEGIN/END GENERATED` 锚点内是生成内容，不得手改；锚点外的标题、散文和链接可自由维护，测试与文档生成不得解析它们来提取契约。
 - 修改本文描述的命令、结构或规则时，同步更新本文。

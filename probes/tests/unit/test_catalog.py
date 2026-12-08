@@ -28,9 +28,6 @@ from tapehub_probes.catalog import (
 )
 from tapehub_probes.errors import CatalogError
 
-FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "catalog_sample.json"
-
-
 # ---------------------------------------------------------------------------
 # 契约模型
 # ---------------------------------------------------------------------------
@@ -329,12 +326,12 @@ def test_safe_base_url_drops_everything_but_scheme_host_and_path() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 随仓库分发的离线样例
+# 离线样例快照
 # ---------------------------------------------------------------------------
 
 
-def test_bundled_sample_snapshot_loads_and_is_marked_non_routable() -> None:
-    catalog = load_snapshot(FIXTURE)
+def test_sample_snapshot_loads_and_is_marked_non_routable(sample_snapshot: Path) -> None:
+    catalog = load_snapshot(sample_snapshot)
     assert len(catalog.views) == len(catalog.ordered) > 0
     assert catalog.base_url.endswith(".invalid")
     assert catalog.health is not None and catalog.health.version == "sample-offline"

@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"sort"
 	"testing"
 
 	"github.com/justyycrazy/tapehub/gateway/internal/golden"
@@ -26,13 +25,4 @@ func TestContractVocabularyGolden(t *testing.T) {
 		"adjustments": registryNames(adjustments),
 		"instruments": instruments,
 	})
-}
-
-func registryNames[T ~string](registry map[T]struct{}) []string {
-	names := make([]string, 0, len(registry))
-	for name := range registry {
-		names = append(names, string(name))
-	}
-	sort.Strings(names)
-	return names
 }

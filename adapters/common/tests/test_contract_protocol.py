@@ -2,8 +2,11 @@
 
 import json
 from datetime import datetime
+from pathlib import Path
 from types import SimpleNamespace
 
+import contract_fixtures
+import pytest
 from contract_fixtures import load, store
 from fastapi.testclient import TestClient
 
@@ -107,3 +110,13 @@ def test_protocol_result_matches_fixture() -> None:
         assert stamp.tzinfo is not None
     assert actual == expected
     assert actual["go_registration_accepted"] is True
+
+
+def test_store_refuses_update_in_ci(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """CI 中残留的 UPDATE_GOLDEN 不能把夹具比较变成回写。"""
+    monkeypatch.setattr(contract_fixtures, "GOLDEN", tmp_path)
+    monkeypatch.setenv("UPDATE_GOLDEN", "1")
+    monkeypatch.setenv("CI", "true")
+    with pytest.raises(AssertionError, match="CI"):
+        store("never_written", {"ok": True})
+    assert list(tmp_path.iterdir()) == []

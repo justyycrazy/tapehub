@@ -1,0 +1,289 @@
+{
+  "$defs": {
+    "Quote": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "description": "成交额，单位按上游口径；缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price1": {
+          "description": "第一档卖价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price2": {
+          "description": "第二档卖价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price3": {
+          "description": "第三档卖价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price4": {
+          "description": "第四档卖价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price5": {
+          "description": "第五档卖价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume1": {
+          "description": "第一档卖量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume2": {
+          "description": "第二档卖量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume3": {
+          "description": "第三档卖量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume4": {
+          "description": "第四档卖量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume5": {
+          "description": "第五档卖量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price1": {
+          "description": "第一档买价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price2": {
+          "description": "第二档买价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price3": {
+          "description": "第三档买价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price4": {
+          "description": "第四档买价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price5": {
+          "description": "第五档买价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume1": {
+          "description": "第一档买量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume2": {
+          "description": "第二档买量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume3": {
+          "description": "第三档买量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume4": {
+          "description": "第四档买量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume5": {
+          "description": "第五档买量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "extensions": {
+          "description": "Provider 白名单扩展字段；无扩展为 null",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "last_price": {
+          "description": "最新价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "timestamp": {
+          "description": "快照时刻，统一北京时间",
+          "format": "date-time",
+          "type": "string"
+        },
+        "volume": {
+          "description": "成交量，单位按上游口径；缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "timestamp",
+        "last_price",
+        "bid_price1",
+        "bid_volume1",
+        "bid_price2",
+        "bid_volume2",
+        "bid_price3",
+        "bid_volume3",
+        "bid_price4",
+        "bid_volume4",
+        "bid_price5",
+        "bid_volume5",
+        "ask_price1",
+        "ask_volume1",
+        "ask_price2",
+        "ask_volume2",
+        "ask_price3",
+        "ask_volume3",
+        "ask_price4",
+        "ask_volume4",
+        "ask_price5",
+        "ask_volume5",
+        "volume",
+        "amount",
+        "extensions"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "description": "快照数据",
+      "properties": {
+        "asset_type": {
+          "description": "资产类型",
+          "enum": [
+            "commodity-option",
+            "continuous",
+            "contract",
+            "crypto",
+            "etf",
+            "etf-option",
+            "forex",
+            "index",
+            "index-option",
+            "stock",
+            "weighted-index"
+          ],
+          "type": "string"
+        },
+        "instrument": {
+          "description": "标准代码 `{MARKET}-{EXCHANGE}-{SYMBOL}`，统一大写",
+          "minLength": 1,
+          "type": "string"
+        },
+        "quote": {
+          "$ref": "#/$defs/Quote",
+          "description": "快照；五档盘口无数据时为 null"
+        }
+      },
+      "required": [
+        "instrument",
+        "asset_type",
+        "quote"
+      ],
+      "type": "object"
+    },
+    "meta": {
+      "additionalProperties": false,
+      "description": "归属信息",
+      "properties": {
+        "provider": {
+          "description": "实际执行的 Provider",
+          "minLength": 1,
+          "type": "string"
+        },
+        "received_at": {
+          "description": "网关收到快照的时刻，统一北京时间",
+          "format": "date-time",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "请求追踪 ID，与 `X-Request-ID` 响应头一致",
+          "type": "string"
+        },
+        "variant": {
+          "description": "实际执行的数据变体",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "provider",
+        "variant",
+        "received_at"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "data",
+    "meta"
+  ],
+  "type": "object"
+}

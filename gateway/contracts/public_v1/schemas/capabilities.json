@@ -1,0 +1,252 @@
+{
+  "$defs": {
+    "Capability": {
+      "additionalProperties": false,
+      "properties": {
+        "adjustments": {
+          "description": "支持的复权类型",
+          "items": {
+            "enum": [
+              "hfq",
+              "none",
+              "qfq"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "asset_types": {
+          "description": "适用资产类型",
+          "items": {
+            "enum": [
+              "commodity-option",
+              "continuous",
+              "contract",
+              "crypto",
+              "etf",
+              "etf-option",
+              "forex",
+              "index",
+              "index-option",
+              "stock",
+              "weighted-index"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "data_type": {
+          "description": "数据类型",
+          "enum": [
+            "bars",
+            "quotes"
+          ],
+          "type": "string"
+        },
+        "delivery": {
+          "description": "交付形式，必含 rest，支持流的 Provider 另含 sse",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "exchanges": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": "按市场收窄的交易所范围；未声明时继承公共命名空间",
+          "type": "object"
+        },
+        "fields": {
+          "description": "声明的标准输出字段",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "intervals": {
+          "description": "各周期及其历史深度声明",
+          "items": {
+            "$ref": "#/$defs/IntervalEntry"
+          },
+          "type": "array"
+        },
+        "markets": {
+          "description": "适用市场代码",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "variants": {
+          "description": "可用的数据变体",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "data_type",
+        "markets",
+        "asset_types",
+        "delivery",
+        "variants",
+        "intervals",
+        "adjustments",
+        "fields"
+      ],
+      "type": "object"
+    },
+    "History": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "description": "最晚可查时刻；未声明为 null",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retention_days": {
+          "description": "滚动保留天数；未声明为 null",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "start": {
+          "description": "最早可查时刻；未声明为 null",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "retention_days"
+      ],
+      "type": "object"
+    },
+    "IntervalEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "description": "周期代码",
+          "type": "string"
+        },
+        "history": {
+          "$ref": "#/$defs/History",
+          "description": "历史深度声明"
+        }
+      },
+      "required": [
+        "code",
+        "history"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "description": "全部 Provider 的能力视图",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "description": "能力声明",
+            "items": {
+              "$ref": "#/$defs/Capability"
+            },
+            "type": "array"
+          },
+          "contract_status": {
+            "description": "仅远程 Provider 返回：注册 digest 与 Gateway manifest 的比对结果",
+            "enum": [
+              "verified",
+              "unverified",
+              "mismatch"
+            ],
+            "type": "string"
+          },
+          "default_variant": {
+            "additionalProperties": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "description": "按资产类型的默认 variant",
+            "type": "object"
+          },
+          "enabled": {
+            "description": "当前是否参与路由",
+            "type": "boolean"
+          },
+          "provider": {
+            "description": "Provider 名称",
+            "minLength": 1,
+            "type": "string"
+          },
+          "runtime_status": {
+            "description": "注册与租约状态：直连 Provider 恒为 `unknown`，远程 Provider 为 `unregistered`/`ready`/`expired`",
+            "enum": [
+              "unknown",
+              "unregistered",
+              "ready",
+              "expired"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "enabled",
+          "runtime_status",
+          "default_variant",
+          "capabilities"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "meta": {
+      "additionalProperties": false,
+      "description": "目录元信息",
+      "properties": {
+        "catalog_version": {
+          "description": "能力目录版本，取自 `TAPEHUB_CATALOG_VERSION`",
+          "minLength": 1,
+          "type": "string"
+        },
+        "generated_at": {
+          "description": "目录生成时刻，统一北京时间",
+          "format": "date-time",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "请求追踪 ID，与 `X-Request-ID` 响应头一致",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "generated_at",
+        "catalog_version"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "data",
+    "meta"
+  ],
+  "type": "object"
+}

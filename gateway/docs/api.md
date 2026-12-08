@@ -43,6 +43,38 @@ GET /v1/providers/ths/capabilities
 
 只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。直连 Provider 缺凭据时 `enabled=false`，`runtime_status=unknown`。AkShare/Baostock/TqSdk 由 adapter 注册与心跳租约动态决定：未注册为 `enabled=false`、`runtime_status=unregistered`，租约有效为 `enabled=true`、`runtime_status=ready`，超时为 `enabled=false`、`runtime_status=expired`；override=true 不能绕过租约。远程 Provider 的 `runtime_status` 只表示注册与租约状态，不表示 SDK 或上游会话健康；TqSdk 退避、重建和 FATAL 期间仍可能显示 `ready`，实际请求错误与 `retry_after` 才是该阶段的可重试依据。quotes capability 的 `delivery` 同时声明公共交付形式：支持快照流的 Provider 包含 `rest` 与 `sse`，声明 `sse` 必须具有对应流实现。capability `fields` 仅包含标准输出字段，Provider 特有的 `extensions` 白名单独立维护。catalog v1 的 capability 可选声明 `exchanges: {MARKET: [...]}` 收窄指定市场的交易所范围；未声明时继承 `instrument_rules.yaml` 的公共命名空间，auto 与显式请求都在执行前应用该约束。远程 Provider 另有 `contract_status`：`verified` 表示注册 digest 与 Gateway manifest 一致，`unverified` 表示缺失 digest，`mismatch` 表示不一致；缺失或不匹配均不能执行。
 
+能力响应的字段：
+
+<!-- BEGIN GENERATED: capabilities-response-fields -->
+| 字段 | 类型 | 必有 | 说明 |
+| --- | --- | --- | --- |
+| `data` | array<object> | 是 | 全部 Provider 的能力视图 |
+| `data[].provider` | string | 是 | Provider 名称 |
+| `data[].enabled` | boolean | 是 | 当前是否参与路由 |
+| `data[].runtime_status` | string | 是 | 注册与租约状态：直连 Provider 恒为 `unknown`，远程 Provider 为 `unregistered`/`ready`/`expired` |
+| `data[].default_variant` | object<string> | 是 | 按资产类型的默认 variant |
+| `data[].capabilities` | array<Capability> | 是 | 能力声明 |
+| `data[].capabilities[].data_type` | string | 是 | 数据类型 |
+| `data[].capabilities[].markets` | array<string> | 是 | 适用市场代码 |
+| `data[].capabilities[].asset_types` | array<string> | 是 | 适用资产类型 |
+| `data[].capabilities[].delivery` | array<string> | 是 | 交付形式，必含 rest，支持流的 Provider 另含 sse |
+| `data[].capabilities[].variants` | array<string> | 是 | 可用的数据变体 |
+| `data[].capabilities[].intervals` | array<IntervalEntry> | 是 | 各周期及其历史深度声明 |
+| `data[].capabilities[].intervals[].code` | string | 是 | 周期代码 |
+| `data[].capabilities[].intervals[].history` | History | 是 | 历史深度声明 |
+| `data[].capabilities[].intervals[].history.start` | string \| null | 是 | 最早可查时刻；未声明为 null |
+| `data[].capabilities[].intervals[].history.end` | string \| null | 是 | 最晚可查时刻；未声明为 null |
+| `data[].capabilities[].intervals[].history.retention_days` | integer \| null | 是 | 滚动保留天数；未声明为 null |
+| `data[].capabilities[].adjustments` | array<string> | 是 | 支持的复权类型 |
+| `data[].capabilities[].fields` | array<string> | 是 | 声明的标准输出字段 |
+| `data[].capabilities[].exchanges` | object<array<string>> | 否 | 按市场收窄的交易所范围；未声明时继承公共命名空间 |
+| `data[].contract_status` | string | 否 | 仅远程 Provider 返回：注册 digest 与 Gateway manifest 的比对结果 |
+| `meta` | object | 是 | 目录元信息 |
+| `meta.request_id` | string | 是 | 请求追踪 ID，与 `X-Request-ID` 响应头一致 |
+| `meta.generated_at` | string | 是 | 目录生成时刻，统一北京时间 |
+| `meta.catalog_version` | string | 是 | 能力目录版本，取自 `TAPEHUB_CATALOG_VERSION` |
+<!-- END GENERATED: capabilities-response-fields -->
+
 ## 历史 K 线
 
 <!-- BEGIN GENERATED: bars-request -->
@@ -89,6 +121,37 @@ GET /v1/market/bars?provider=ths&asset_type=stock&instrument=CN-SSE-600000&inter
 ```
 <!-- END GENERATED: bars-response -->
 
+响应字段：
+
+<!-- BEGIN GENERATED: bars-response-fields -->
+| 字段 | 类型 | 必有 | 说明 |
+| --- | --- | --- | --- |
+| `data` | object | 是 | K 线数据 |
+| `data.instrument` | string | 是 | 标准代码 `{MARKET}-{EXCHANGE}-{SYMBOL}`，统一大写 |
+| `data.asset_type` | string | 是 | 资产类型 |
+| `data.interval` | string | 是 | 周期代码 |
+| `data.bars` | array<Bar> | 是 | 按 timestamp 升序的 K 线；空结果为空数组 |
+| `data.bars[].timestamp` | string | 是 | K 线时刻，统一北京时间；证券日/周/月线为该交易日 00:00 |
+| `data.bars[].open` | number \| null | 是 | 开盘价，缺失为 null |
+| `data.bars[].high` | number \| null | 是 | 最高价，缺失为 null |
+| `data.bars[].low` | number \| null | 是 | 最低价，缺失为 null |
+| `data.bars[].close` | number \| null | 是 | 收盘价，缺失为 null |
+| `data.bars[].volume` | number \| null | 是 | 成交量；股票为股，其他资产按上游口径，缺失为 null |
+| `data.bars[].amount` | number \| null | 是 | 成交额，市场原币，不做汇率换算；缺失为 null |
+| `data.bars[].extensions` | object \| null | 是 | Provider 白名单扩展字段；无扩展为 null |
+| `meta` | object | 是 | 分页与归属信息 |
+| `meta.request_id` | string | 是 | 请求追踪 ID，与 `X-Request-ID` 响应头一致 |
+| `meta.provider` | string | 是 | 实际执行的 Provider |
+| `meta.variant` | string | 是 | 实际执行的数据变体 |
+| `meta.source_time` | string \| null | 是 | 上游声明的数据时间；未提供为 null |
+| `meta.received_at` | string | 是 | 网关收到上游响应的时刻，统一北京时间 |
+| `meta.offset` | integer | 是 | 本页起始偏移 |
+| `meta.limit` | integer | 是 | 本页最大条数 |
+| `meta.count` | integer | 是 | 本页 K 线条数 |
+| `meta.partial` | boolean | 是 | 结果是否疑似被上游截断；为 true 时同时给出 warning |
+| `warnings` | array<string> | 是 | 提示信息；无提示为空数组 |
+<!-- END GENERATED: bars-response-fields -->
+
 结果按 timestamp 升序后切片；`partial=true` 表示已识别或达到上游上限的疑似截断，同时返回 warning。不返回 total。
 
 ## 实时快照
@@ -101,7 +164,46 @@ GET /v1/market/quotes?provider=futunn&asset_type=stock&instrument=US-NASDAQ-AAPL
 
 参数只有 `provider`、`asset_type`、`instrument`、`variant`。快照无 interval、adjust、时间范围或分页。THS/Futu/AlphaFeed/TickFlow 是无状态 REST 单次调用；Tushare/AkShare/Baostock 未声明快照能力；Tiingo 与 Twelve Data 使用 WS 订阅缓存，TqSdk shared 模式由 Python adapter 使用共享订阅 Runtime，三者的快照均与 SSE 流同源。冷订阅首包超时均返回 408 `QUOTE_NOT_READY`；TqSdk `per_request` 回滚模式不支持流。
 
-响应 `data` 包含 instrument、asset_type、quote；`meta` 包含 request_id、实际 provider/variant 和 received_at。五档盘口无数据时为 null，不编造。
+响应字段如下；五档盘口无数据时为 null，不编造。
+
+<!-- BEGIN GENERATED: quote-response-fields -->
+| 字段 | 类型 | 必有 | 说明 |
+| --- | --- | --- | --- |
+| `data` | object | 是 | 快照数据 |
+| `data.instrument` | string | 是 | 标准代码 `{MARKET}-{EXCHANGE}-{SYMBOL}`，统一大写 |
+| `data.asset_type` | string | 是 | 资产类型 |
+| `data.quote` | Quote | 是 | 快照；五档盘口无数据时为 null |
+| `data.quote.timestamp` | string | 是 | 快照时刻，统一北京时间 |
+| `data.quote.last_price` | number \| null | 是 | 最新价，缺失为 null |
+| `data.quote.bid_price1` | number \| null | 是 | 第一档买价，缺失为 null |
+| `data.quote.bid_volume1` | number \| null | 是 | 第一档买量，缺失为 null |
+| `data.quote.bid_price2` | number \| null | 是 | 第二档买价，缺失为 null |
+| `data.quote.bid_volume2` | number \| null | 是 | 第二档买量，缺失为 null |
+| `data.quote.bid_price3` | number \| null | 是 | 第三档买价，缺失为 null |
+| `data.quote.bid_volume3` | number \| null | 是 | 第三档买量，缺失为 null |
+| `data.quote.bid_price4` | number \| null | 是 | 第四档买价，缺失为 null |
+| `data.quote.bid_volume4` | number \| null | 是 | 第四档买量，缺失为 null |
+| `data.quote.bid_price5` | number \| null | 是 | 第五档买价，缺失为 null |
+| `data.quote.bid_volume5` | number \| null | 是 | 第五档买量，缺失为 null |
+| `data.quote.ask_price1` | number \| null | 是 | 第一档卖价，缺失为 null |
+| `data.quote.ask_volume1` | number \| null | 是 | 第一档卖量，缺失为 null |
+| `data.quote.ask_price2` | number \| null | 是 | 第二档卖价，缺失为 null |
+| `data.quote.ask_volume2` | number \| null | 是 | 第二档卖量，缺失为 null |
+| `data.quote.ask_price3` | number \| null | 是 | 第三档卖价，缺失为 null |
+| `data.quote.ask_volume3` | number \| null | 是 | 第三档卖量，缺失为 null |
+| `data.quote.ask_price4` | number \| null | 是 | 第四档卖价，缺失为 null |
+| `data.quote.ask_volume4` | number \| null | 是 | 第四档卖量，缺失为 null |
+| `data.quote.ask_price5` | number \| null | 是 | 第五档卖价，缺失为 null |
+| `data.quote.ask_volume5` | number \| null | 是 | 第五档卖量，缺失为 null |
+| `data.quote.volume` | number \| null | 是 | 成交量，单位按上游口径；缺失为 null |
+| `data.quote.amount` | number \| null | 是 | 成交额，单位按上游口径；缺失为 null |
+| `data.quote.extensions` | object \| null | 是 | Provider 白名单扩展字段；无扩展为 null |
+| `meta` | object | 是 | 归属信息 |
+| `meta.request_id` | string | 是 | 请求追踪 ID，与 `X-Request-ID` 响应头一致 |
+| `meta.provider` | string | 是 | 实际执行的 Provider |
+| `meta.variant` | string | 是 | 实际执行的数据变体 |
+| `meta.received_at` | string | 是 | 网关收到快照的时刻，统一北京时间 |
+<!-- END GENERATED: quote-response-fields -->
 
 ## 实时快照流（SSE）
 
@@ -147,6 +249,37 @@ status 帧的取值：
 | `upstream_error` | 上游错误 |
 <!-- END GENERATED: stream-close-reasons -->
 
+各帧 `data` 的字段：
+
+<!-- BEGIN GENERATED: status-frame-fields -->
+| 字段 | 类型 | 必有 | 说明 |
+| --- | --- | --- | --- |
+| `status` | string | 是 | 流状态，取值见状态表 |
+| `instrument` | string | 是 | 订阅的标准代码，统一大写 |
+| `asset_type` | string | 是 | 资产类型 |
+| `provider` | string | 是 | 提供该流的 Provider |
+| `reason` | string | 否 | 仅 `stream_closed` 等带原因的状态出现 |
+<!-- END GENERATED: status-frame-fields -->
+
+<!-- BEGIN GENERATED: quote-frame-fields -->
+| 字段 | 类型 | 必有 | 说明 |
+| --- | --- | --- | --- |
+| `instrument` | string | 是 | 标准代码，统一大写 |
+| `asset_type` | string | 是 | 资产类型 |
+| `quote` | Quote | 是 | 与快照同构 |
+| `provider` | string | 是 | 提供行情的 Provider |
+| `variant` | string | 是 | 实际执行的数据变体 |
+| `received_at` | string | 是 | 网关收到该行情的时刻，统一北京时间 |
+<!-- END GENERATED: quote-frame-fields -->
+
+<!-- BEGIN GENERATED: heartbeat-frame-fields -->
+| 字段 | 类型 | 必有 | 说明 |
+| --- | --- | --- | --- |
+| `type` | string | 是 | 恒为 `heartbeat` |
+| `request_id` | string | 是 | 请求追踪 ID，与 `X-Request-ID` 响应头一致 |
+| `ts` | string | 是 | 心跳时刻，统一北京时间 |
+<!-- END GENERATED: heartbeat-frame-fields -->
+
 `stream_closed` 是最后一个业务帧，reason 见下方原因表。客户端收到 `stream_closed` 或 `idle_unsubscribed` 后应按终结处理，不应把过渡态 `upstream_disconnected` 当成 Provider 已禁用或订阅已失败；正常响应体 EOF 仍用于确认连接结束。
 
 通用语义：冷流首个 `subscribed` 默认最多等待 30 秒（`TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS`），超时以 `stream_closed/quote_not_ready` 结束，心跳不延长该期限；首个 `subscribed` 之后该期限失效。默认 15 秒心跳、300 秒无行情后本地退订、最多 8 客户端；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。上游软订阅上限错误的 details 只返回 `active_count`，不暴露其他客户端的 symbol 列表。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
@@ -178,6 +311,25 @@ GET /v1/instruments/resolve?q=CU2701
 - 支持 `600000.SH`、`sh600000` 等常见前后缀。
 
 解析只做格式推导、清单归属检查和候选类型标注，不验证标的存在；行情请求仍须显式携带 asset_type。合法月份不证明具体合约已经挂牌或仍然有效，品种清单也不代表任一 Provider 的支持范围。品种清单、月份检查和货币对识别配置同时用于本接口与 bars/quotes/stream 的标准码入口校验；Provider 的能力与映射白名单仍独立生效，组合合法不代表任一 Provider 都支持。
+
+响应字段：
+
+<!-- BEGIN GENERATED: resolve-response-fields -->
+| 字段 | 类型 | 必有 | 说明 |
+| --- | --- | --- | --- |
+| `data` | object | 是 | 解析结果 |
+| `data.query` | string | 是 | 解析用的查询串 |
+| `data.ambiguous` | boolean | 是 | 候选是否多于一个 |
+| `data.candidates` | array<object> | 是 | 按格式推导的候选；不验证标的是否存在 |
+| `data.candidates[].instrument` | string | 是 | 标准代码，统一大写 |
+| `data.candidates[].market` | string | 是 | 市场代码 |
+| `data.candidates[].exchange` | string | 是 | 交易所代码 |
+| `data.candidates[].symbol` | string | 是 | 品种代码 |
+| `data.candidates[].asset_type` | string | 是 | 推导出的资产类型 |
+| `meta` | object | 是 | 请求归属信息 |
+| `meta.request_id` | string | 是 | 请求追踪 ID，与 `X-Request-ID` 响应头一致 |
+| `meta.generated_at` | string | 是 | 响应时刻，统一北京时间 |
+<!-- END GENERATED: resolve-response-fields -->
 
 ## 请求规范
 
@@ -301,6 +453,16 @@ Forex/Crypto 的入口识别以 `instrument_rules.yaml` 为准。默认 Forex sy
 }
 ```
 <!-- END GENERATED: error-response -->
+
+<!-- BEGIN GENERATED: error-response-fields -->
+| 字段 | 类型 | 必有 | 说明 |
+| --- | --- | --- | --- |
+| `error` | object | 是 | 统一错误包络；响应头发出前的失败都用它表达 |
+| `error.code` | string | 是 | 错误码，取值与 HTTP 状态见错误码表 |
+| `error.message` | string | 是 | 受控的错误描述，不含上游原始异常与凭据 |
+| `error.request_id` | string | 是 | 请求追踪 ID，与 `X-Request-ID` 响应头一致 |
+| `error.details` | object | 是 | 受控的错误细节，常见键有 `provider`、`reason`、`retry_after`；无细节时为空对象 |
+<!-- END GENERATED: error-response-fields -->
 
 <!-- BEGIN GENERATED: error-codes -->
 | 错误码 | HTTP | 含义 |

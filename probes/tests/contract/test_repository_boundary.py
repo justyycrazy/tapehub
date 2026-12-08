@@ -10,7 +10,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "tapehub_probes"
 CONTRACT_TESTS = ROOT / "tests" / "contract"
-FILE_CONTRACTS = ("gateway/configs", "gateway/contracts/public_v1")
+# gateway 的标的规则 YAML 是统一标准码的唯一事实源；除此之外只读公共契约制品。
+FILE_CONTRACTS = ("gateway/configs/instrument_rules.yaml", "gateway/contracts/public_v1")
+# support.py 是公共契约制品的唯一读取入口，同样纳入扫描。
+SCANNED = (*sorted(CONTRACT_TESTS.glob("test_*.py")), ROOT / "tests" / "support.py")
 BANNED_IMPORT_PREFIXES = ("tapehub_adapter_", "gateway")
 ADAPTERS = "adapters"
 SCOPES = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
@@ -66,7 +69,7 @@ def test_source_never_imports_other_components() -> None:
 def test_contract_tests_reach_gateway_only_through_file_contracts() -> None:
     referenced: list[str] = []
     offenders: list[str] = []
-    for path in sorted(CONTRACT_TESTS.glob("test_*.py")):
+    for path in SCANNED:
         if path == Path(__file__).resolve():
             continue
         text = path.read_text(encoding="utf-8")
