@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/justyycrazy/tapehub/gateway/internal/contract"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
@@ -27,7 +28,7 @@ const (
 	maxColdStreamFailures         = 3
 )
 
-const remoteSubscriptionFailed domain.StreamStatus = "subscription_failed"
+const remoteSubscriptionFailed domain.StreamStatus = contract.ProtocolStatusSubscriptionFailed
 
 var errRemoteStreamTerminated = errors.New("remote adapter terminated quote stream")
 
@@ -311,7 +312,7 @@ func (a *Adapter) readQuoteStream(body io.Reader, buffer *providers.StreamBuffer
 			if err != nil {
 				return err
 			}
-			if eventName == "quote" {
+			if eventName == contract.ProtocolEventQuote {
 				*quoteReceived = true
 			}
 			currentSubscribed = nextSubscribed
@@ -350,13 +351,13 @@ func (a *Adapter) readQuoteStream(body io.Reader, buffer *providers.StreamBuffer
 
 func (a *Adapter) handleStreamFrame(eventName, data string, subscribed bool, buffer *providers.StreamBuffer) (bool, error) {
 	switch eventName {
-	case "heartbeat":
+	case contract.ProtocolEventHeartbeat:
 		var frame streamHeartbeatFrame
 		if err := decodeStrict([]byte(data), &frame); err != nil || frame.Type != "heartbeat" || frame.TS.IsZero() {
 			return subscribed, fmt.Errorf("remote adapter stream returned an invalid heartbeat")
 		}
 		return subscribed, nil
-	case "status":
+	case contract.ProtocolEventStatus:
 		var frame streamStatusFrame
 		if err := decodeStrict([]byte(data), &frame); err != nil {
 			return subscribed, fmt.Errorf("remote adapter stream returned an invalid status")
@@ -376,7 +377,7 @@ func (a *Adapter) handleStreamFrame(eventName, data string, subscribed bool, buf
 		}
 		buffer.Put(domain.StreamEvent{Kind: frame.Status})
 		return subscribed, nil
-	case "quote":
+	case contract.ProtocolEventQuote:
 		if !subscribed {
 			return subscribed, fmt.Errorf("remote adapter stream quote preceded subscription")
 		}

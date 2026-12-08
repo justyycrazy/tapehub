@@ -1,0 +1,91 @@
+{
+  "errors": [
+    {
+      "code": "INVALID_REQUEST",
+      "description": "请求校验失败或请求体超限",
+      "status": 422
+    },
+    {
+      "code": "UNSUPPORTED_CAPABILITY",
+      "description": "请求的 operation 或能力不受 adapter 支持",
+      "status": 422
+    },
+    {
+      "code": "PROVIDER_DISABLED",
+      "description": "Provider 被禁用或凭据不完整",
+      "status": 409
+    },
+    {
+      "code": "PROVIDER_NOT_IMPLEMENTED",
+      "description": "运行前提缺失：SDK 未安装、operation 不可用或能力未实现",
+      "status": 501
+    },
+    {
+      "code": "QUOTE_NOT_READY",
+      "description": "普通 REST 快照在首包超时前未就绪",
+      "status": 408
+    },
+    {
+      "code": "UPSTREAM_RATE_LIMITED",
+      "description": "上游限频",
+      "status": 429
+    },
+    {
+      "code": "CONCURRENCY_LIMIT",
+      "description": "adapter 侧并发或上游在飞请求达到上限",
+      "status": 429
+    },
+    {
+      "code": "UPSTREAM_TIMEOUT",
+      "description": "上游请求超时",
+      "status": 504
+    },
+    {
+      "code": "UPSTREAM_ERROR",
+      "description": "上游其他错误或契约违背",
+      "status": 502
+    }
+  ],
+  "stream_events": [
+    {
+      "data_fields": [
+        "status"
+      ],
+      "description": "订阅状态通知",
+      "event": "status",
+      "statuses": [
+        {
+          "description": "订阅建立、休眠唤醒或代际重订后的首包确认",
+          "status": "subscribed"
+        },
+        {
+          "description": "TqApi 等上游连接异常或 adapter 停机",
+          "status": "upstream_disconnected"
+        },
+        {
+          "description": "Runtime 代际重建中，仍被引用的订阅将自动恢复",
+          "status": "recycling"
+        },
+        {
+          "description": "标的权限/存在性等确定性订阅失败；重试耗尽后的终态，不应重连",
+          "status": "subscription_failed"
+        }
+      ]
+    },
+    {
+      "data_fields": [
+        "quote"
+      ],
+      "description": "与普通 quotes 相同的标准 Quote，不含公共元数据",
+      "event": "quote"
+    },
+    {
+      "data_fields": [
+        "type",
+        "ts"
+      ],
+      "description": "内部连接保活，不是公共客户端事件",
+      "event": "heartbeat"
+    }
+  ]
+}

@@ -16,9 +16,9 @@ TapeHub 的 Python SDK 远程适配器。AkShare、Baostock、TqSdk 分别运行
 
 要求 Python 3.12 和 uv 0.11.24。质量门禁在仓库根目录执行 `just adapters-check`（依赖同步、ruff、文档区块陈旧检查与 pytest）。
 
-测试全部使用 SDK 桩/假 Runtime，零外网、零真实凭据、零 `.env` 依赖。真实行情探针不属于测试门禁。契约测试对照 gateway 的 `contracts/adapter_v1/golden/` 夹具核对词表、标的规则、operation 全组合与 `adapter_v1` 线上编码，两侧测试互不启动对方进程。
+测试全部使用 SDK 桩/假 Runtime，零外网、零真实凭据、零 `.env` 依赖。真实行情探针不属于测试门禁。契约测试对照 gateway 的 `contracts/adapter_v1/golden/` 夹具核对词表、标的规则、operation 全组合与 `adapter_v1` 线上编码；受控错误码与流帧对照 `gateway/contracts/adapter_v1/vocabulary.json` 做双向穷尽比对。两侧测试互不启动对方进程。
 
-`adapter_v1` 生成制品只保存在 `gateway/contracts/adapter_v1/`，由 gateway 的 `tools/contractgen` 生成，更新时在仓库根目录运行 `just gateway-gen-contract`（见 [AGENTS.md](../AGENTS.md)），它同时产出本目录的 `zz_generated_models.py`。线上编码有意变更后，运行 `just adapters-golden-protocol` 更新 `protocol_result.json`。各 adapter 的环境变量在各自的 `environment.py` 声明，Provider 文档的配置表区块由 `just adapters-gen` 生成并经 `just adapters-check` 校验。
+`adapter_v1` 生成制品只保存在 `gateway/contracts/adapter_v1/`，由 gateway 的 `tools/contractgen` 生成，更新时在仓库根目录运行 `just gateway-gen-contract`（见 [AGENTS.md](../AGENTS.md)），它同时产出本目录的 `zz_generated_models.py`。线上编码有意变更后，运行 `just adapters-golden-protocol` 更新 `protocol_result.json`。各 adapter 的环境变量在各自的 `environment.py` 声明，Provider 文档的配置表区块与 `protocol.md` 的错误码对照、帧表区块由 `just adapters-gen` 生成并经 `just adapters-check` 校验。
 
 本机 `/health` 自检示例（在本目录执行；不设置 `TAPEHUB_GATEWAY_URL`，不作为独立部署方式）：
 

@@ -227,8 +227,8 @@ func TestContractProtocolResult(t *testing.T) {
 	if err := decodeStrict(result.Quote, &quote); err != nil || quote.Quote.Timestamp.IsZero() {
 		t.Fatalf("quote contract mismatch: %v, %+v", err, quote)
 	}
-	if len(result.Errors) != 9 {
-		t.Fatalf("error contract count = %d", len(result.Errors))
+	if len(result.Errors) != len(contract.ProtocolErrors()) {
+		t.Fatalf("error contract count = %d, want %d", len(result.Errors), len(contract.ProtocolErrors()))
 	}
 	for _, item := range result.Errors {
 		var envelope errorEnvelope

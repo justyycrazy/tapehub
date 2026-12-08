@@ -1,6 +1,6 @@
 # TapeHub adapter 内部协议 v1
 
-本协议只用于 TapeHub 与三个 Python adapter 的 Compose 内部通信，不是公共 API，不承诺供第三方直接调用。能力目录、auto 选源、公共鉴权、公共错误 envelope 和分页由 TapeHub 负责。
+本协议只用于 TapeHub 与三个 Python adapter 的 Compose 内部通信，不是公共 API，不承诺供第三方直接调用。能力目录、auto 选源、公共鉴权、公共错误 envelope 和分页由 TapeHub 负责。受控错误码对照与 SSE 帧表由 `tools/docgen.py` 从 `adapter_v1` 词表 `vocabulary.json` 生成。
 
 ## 端点
 
@@ -120,14 +120,16 @@ data: {"type":"heartbeat","ts":"2026-11-04T10:15:00+08:00"}
 
 三类帧的契约如下：
 
+<!-- BEGIN GENERATED: protocol-frames -->
 | event | data | 语义 |
 | --- | --- | --- |
-| status | `{"status":"subscribed"}` | 订阅建立、休眠唤醒或代际重订后的首包确认 |
-| status | `{"status":"upstream_disconnected"}` | TqApi 等上游连接异常或 adapter 停机 |
-| status | `{"status":"recycling"}` | Runtime 代际重建中，仍被引用的订阅将自动恢复 |
-| status | `{"status":"subscription_failed"}` | 标的权限/存在性等确定性订阅失败；重试耗尽后的终态，不应重连 |
-| quote | `{"quote":{...}}` | 与普通 quotes 相同的标准 Quote，不含公共元数据 |
-| heartbeat | `{"type":"heartbeat","ts":"...+08:00"}` | 内部连接保活，不是公共客户端事件 |
+| status | `{status:"subscribed"}` | 订阅建立、休眠唤醒或代际重订后的首包确认 |
+| status | `{status:"upstream_disconnected"}` | TqApi 等上游连接异常或 adapter 停机 |
+| status | `{status:"recycling"}` | Runtime 代际重建中，仍被引用的订阅将自动恢复 |
+| status | `{status:"subscription_failed"}` | 标的权限/存在性等确定性订阅失败；重试耗尽后的终态，不应重连 |
+| quote | `{quote}` | 与普通 quotes 相同的标准 Quote，不含公共元数据 |
+| heartbeat | `{type, ts}` | 内部连接保活，不是公共客户端事件 |
+<!-- END GENERATED: protocol-frames -->
 
 每个连接允许 heartbeat 先到达，首个业务帧通常是 `status: subscribed`，有效首包随后以 quote 帧发送；唯一例外是确定性订阅失败可直接发送 `subscription_failed` 终态。休眠唤醒和代际重订也按 `subscribed → quote` 恢复；后续增量只发 quote。`subscription_failed` 只在内部协议使用，Go 将其转换为公共 `stream_closed`（reason=`subscription_failed`）后结束流。`idle_unsubscribed` 是 TapeHub 公共层本地状态，不属于内部协议。
 
@@ -174,7 +176,23 @@ TapeHub 负责：严格 JSON 解码、缺 timestamp loud fail、北京时间归�
 }
 ```
 
-允许的代码/HTTP 组合：`INVALID_REQUEST` 422、`UNSUPPORTED_CAPABILITY` 422、`PROVIDER_DISABLED` 409、`PROVIDER_NOT_IMPLEMENTED` 501、`QUOTE_NOT_READY` 408、`UPSTREAM_RATE_LIMITED` 429、`CONCURRENCY_LIMIT` 429、`UPSTREAM_TIMEOUT` 504、`UPSTREAM_ERROR` 502。Go 只映射白名单组合，其他状态、非 JSON、网络失败统一转成公共 `UPSTREAM_ERROR`；上游原始异常和凭据不得穿透。
+adapter 可返回的错误码及其 HTTP 状态如下，状态与网关的统一错误映射一致：
+
+<!-- BEGIN GENERATED: protocol-errors -->
+| 错误码 | HTTP | 含义 |
+| --- | --- | --- |
+| `INVALID_REQUEST` | 422 | 请求校验失败或请求体超限 |
+| `UNSUPPORTED_CAPABILITY` | 422 | 请求的 operation 或能力不受 adapter 支持 |
+| `PROVIDER_DISABLED` | 409 | Provider 被禁用或凭据不完整 |
+| `PROVIDER_NOT_IMPLEMENTED` | 501 | 运行前提缺失：SDK 未安装、operation 不可用或能力未实现 |
+| `QUOTE_NOT_READY` | 408 | 普通 REST 快照在首包超时前未就绪 |
+| `UPSTREAM_RATE_LIMITED` | 429 | 上游限频 |
+| `CONCURRENCY_LIMIT` | 429 | adapter 侧并发或上游在飞请求达到上限 |
+| `UPSTREAM_TIMEOUT` | 504 | 上游请求超时 |
+| `UPSTREAM_ERROR` | 502 | 上游其他错误或契约违背 |
+<!-- END GENERATED: protocol-errors -->
+
+Go 只映射上表中的组合，其他状态、非 JSON、网络失败统一转成公共 `UPSTREAM_ERROR`；上游原始异常和凭据不得穿透。
 
 `details.retry_after` 使用有限、非负的数值秒数，表示本地建议的最早重试间隔，不保证上游届时恢复；非法类型、负数、NaN/Inf 由 Go 丢弃。`details.reason` 只使用 adapter 定义的受控标识，例如 Baostock 的 `login_count_limit`、`authentication_failed`、`permission_denied`、`blacklisted` 和请求错误原因。TqSdk 权限错误使用 502 `UPSTREAM_ERROR` 加 `permission_denied`，并立即失败同一标的的在途快照和 K 线请求；不将权限问题伪装成请求参数错误或不存在合约。重复权限 WARNING 每 60 秒最多记录一次，窗口内抑制计数随下一条输出；每次请求的受控 `permission_denied` 记录降为 INFO，响应与重试不受限频影响。请求校验失败的 reason 固定为 `request_schema_validation_failed`，请求体超限固定为 `request_body_too_large`。
 

@@ -1,4 +1,4 @@
-"""跨语言契约夹具的读取与比对。夹具位于 gateway/contracts/adapter_v1/golden。"""
+"""跨语言契约制品的读取与比对：夹具在 golden/，词表在 adapter_v1 根目录。"""
 
 from __future__ import annotations
 
@@ -7,7 +7,14 @@ import os
 from pathlib import Path
 from typing import Any
 
-GOLDEN = Path(__file__).resolve().parents[3] / "gateway" / "contracts" / "adapter_v1" / "golden"
+ADAPTER_V1 = Path(__file__).resolve().parents[3] / "gateway" / "contracts" / "adapter_v1"
+GOLDEN = ADAPTER_V1 / "golden"
+VOCABULARY = ADAPTER_V1 / "vocabulary.json"
+
+
+def load_vocabulary() -> Any:
+    """读取 adapter_v1 词表：adapter 可返回的受控错误码、内部 SSE 事件与状态，带说明。"""
+    return json.loads(VOCABULARY.read_text(encoding="utf-8"))
 
 
 def load(name: str) -> Any:

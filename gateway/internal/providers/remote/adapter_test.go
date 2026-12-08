@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/justyycrazy/tapehub/gateway/configs"
+	"github.com/justyycrazy/tapehub/gateway/internal/contract"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
@@ -133,32 +134,20 @@ func TestQuoteMapping(t *testing.T) {
 	}
 }
 
+// 受控错误以 internal/contract 的声明为准：每个码都经真实 HTTP 响应原样映射，状态查 domain 的映射。
 func TestRemoteErrors(t *testing.T) {
-	tests := []struct {
-		status int
-		code   string
-		want   string
-	}{
-		{408, domain.CodeQuoteNotReady, domain.CodeQuoteNotReady},
-		{409, domain.CodeProviderDisabled, domain.CodeProviderDisabled},
-		{422, domain.CodeUnsupportedCapability, domain.CodeUnsupportedCapability},
-		{429, domain.CodeUpstreamRateLimited, domain.CodeUpstreamRateLimited},
-		{429, domain.CodeConcurrencyLimit, domain.CodeConcurrencyLimit},
-		{501, domain.CodeProviderNotImplemented, domain.CodeProviderNotImplemented},
-		{504, domain.CodeUpstreamTimeout, domain.CodeUpstreamTimeout},
-		{502, domain.CodeUpstreamError, domain.CodeUpstreamError},
-	}
-	for _, test := range tests {
-		t.Run(test.code, func(t *testing.T) {
+	for _, item := range contract.ProtocolErrors() {
+		status, _ := domain.ErrorHTTPStatus(item.Code)
+		t.Run(item.Code, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-				writer.WriteHeader(test.status)
-				_ = json.NewEncoder(writer).Encode(map[string]any{"error": map[string]any{"code": test.code, "message": "sensitive raw text", "request_id": "req_internal", "details": map[string]any{"symbol": "SHFE.cu2701", "retry_after": 12.5, "raw": "must not escape"}}})
+				writer.WriteHeader(status)
+				_ = json.NewEncoder(writer).Encode(map[string]any{"error": map[string]any{"code": item.Code, "message": "sensitive raw text", "request_id": "req_internal", "details": map[string]any{"symbol": "SHFE.cu2701", "retry_after": 12.5, "raw": "must not escape"}}})
 			}))
 			defer server.Close()
 			adapter := newBoundAdapter("akshare", akshareManifest(t), server.Client(), server.URL)
 			_, err := adapter.FetchBars(context.Background(), barQuery())
 			var domainErr *domain.Error
-			if !errors.As(err, &domainErr) || domainErr.Code != test.want {
+			if !errors.As(err, &domainErr) || domainErr.Code != item.Code || domainErr.HTTPStatus != status {
 				t.Fatalf("unexpected error %+v", err)
 			}
 			if domainErr.Details["symbol"] != "SHFE.cu2701" {
@@ -167,7 +156,7 @@ func TestRemoteErrors(t *testing.T) {
 			if _, exists := domainErr.Details["raw"]; exists {
 				t.Fatalf("unknown detail escaped %+v", domainErr.Details)
 			}
-			if test.code == domain.CodeUpstreamRateLimited && domainErr.Details["retry_after"] != 12.5 {
+			if item.Code == domain.CodeUpstreamRateLimited && domainErr.Details["retry_after"] != 12.5 {
 				t.Fatalf("retry_after was not preserved %+v", domainErr.Details)
 			}
 		})

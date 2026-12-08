@@ -7,46 +7,30 @@ from types import SimpleNamespace
 
 import contract_fixtures
 import pytest
-from contract_fixtures import load, store
+from contract_fixtures import load, load_vocabulary, store
 from fastapi.testclient import TestClient
 
 from tapehub_adapter_common.app import _error_body, create_app
 from tapehub_adapter_common.base import BaseAdapter
-from tapehub_adapter_common.errors import (
-    ConcurrencyLimitError,
-    InvalidRequestError,
-    ProviderDisabledError,
-    ProviderNotImplementedError,
-    QuoteNotReadyError,
-    UnsupportedCapabilityError,
-    UpstreamError,
-    UpstreamRateLimitedError,
-    UpstreamTimeoutError,
-)
+from tapehub_adapter_common.errors import AdapterError
 from tapehub_adapter_common.models import (
     ADAPTER_PROTOCOL_VERSION,
+    CN_TIMEZONE,
     BarsResult,
     HeartbeatFrame,
     Quote,
     QuoteFrame,
     QuoteResult,
     StatusFrame,
+    StreamStatus,
 )
 from tapehub_adapter_common.registration import RegistrationResponse
 from tapehub_adapter_common.stream import encode_frame
 
 PROTOCOL = load("protocol")
-ERROR_TYPES = {
-    "INVALID_REQUEST": InvalidRequestError,
-    "UNSUPPORTED_CAPABILITY": UnsupportedCapabilityError,
-    "PROVIDER_DISABLED": ProviderDisabledError,
-    "PROVIDER_NOT_IMPLEMENTED": ProviderNotImplementedError,
-    "QUOTE_NOT_READY": QuoteNotReadyError,
-    "UPSTREAM_RATE_LIMITED": UpstreamRateLimitedError,
-    "CONCURRENCY_LIMIT": ConcurrencyLimitError,
-    "UPSTREAM_TIMEOUT": UpstreamTimeoutError,
-    "UPSTREAM_ERROR": UpstreamError,
-}
+VOCABULARY = load_vocabulary()
+# 按继承关系收集全部受控错误：新增异常类不必在这里登记，也逃不过与词表的比对。
+ERROR_TYPES = {cls.code: cls for cls in AdapterError.__subclasses__()}
 
 
 def frame_data(frame) -> dict:
@@ -96,6 +80,34 @@ def protocol_result(session: dict) -> dict:
         "quote": QuoteResult(quote=quote).model_dump(mode="json"),
         "errors": errors,
         "frames": frames,
+    }
+
+
+def test_controlled_errors_match_vocabulary() -> None:
+    """adapter 能抛出的错误与网关接受的受控错误码是同一个集合，HTTP 状态也一致。"""
+    declared = {item["code"]: item["status"] for item in VOCABULARY["errors"]}
+
+    assert {cls.code: cls.status for cls in ERROR_TYPES.values()} == declared
+
+
+def test_stream_frames_match_vocabulary() -> None:
+    """帧的事件名与 data 字段、status 帧的状态取值都同词表一致。"""
+    quote = Quote.model_validate(PROTOCOL["quote"]["quote"])
+    samples = (
+        StatusFrame(status=StreamStatus.SUBSCRIBED),
+        QuoteFrame(quote=quote),
+        HeartbeatFrame(ts=datetime.now(CN_TIMEZONE)),
+    )
+    emitted = {}
+    for sample in samples:
+        frame = frame_data(sample)
+        emitted[frame["event"]] = set(frame["data"])
+    declared = {item["event"]: set(item["data_fields"]) for item in VOCABULARY["stream_events"]}
+
+    assert emitted == declared
+    status_event = next(item for item in VOCABULARY["stream_events"] if item.get("statuses"))
+    assert {status.value for status in StreamStatus} == {
+        item["status"] for item in status_event["statuses"]
     }
 
 

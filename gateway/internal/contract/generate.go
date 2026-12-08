@@ -5,6 +5,7 @@ import (
 
 	"github.com/justyycrazy/tapehub/gateway/configs"
 	"github.com/justyycrazy/tapehub/gateway/internal/artifact"
+	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
@@ -90,7 +91,8 @@ func errorSchema() map[string]any {
 	}
 }
 
-func goldenDocuments(artifact manifestArtifact) map[string]any {
+// goldenDocuments 的 errors 是受控错误的跨语言样本，与词表同源，状态由 domain 的映射给出。
+func goldenDocuments(artifact manifestArtifact, errorSamples []any) map[string]any {
 	return map[string]any{
 		"registration": map[string]any{
 			"provider": "akshare", "instance_id": "adapter_contract", "base_url": "http://tapehub-akshare-adapter:8000",
@@ -113,21 +115,11 @@ func goldenDocuments(artifact manifestArtifact) map[string]any {
 			"ask_price4": nil, "ask_volume4": nil, "ask_price5": nil, "ask_volume5": nil,
 			"volume": nil, "amount": nil, "extensions": nil,
 		}},
-		"errors": []any{
-			map[string]any{"status": 422, "code": "INVALID_REQUEST"},
-			map[string]any{"status": 422, "code": "UNSUPPORTED_CAPABILITY"},
-			map[string]any{"status": 409, "code": "PROVIDER_DISABLED"},
-			map[string]any{"status": 501, "code": "PROVIDER_NOT_IMPLEMENTED"},
-			map[string]any{"status": 408, "code": "QUOTE_NOT_READY"},
-			map[string]any{"status": 429, "code": "UPSTREAM_RATE_LIMITED"},
-			map[string]any{"status": 429, "code": "CONCURRENCY_LIMIT"},
-			map[string]any{"status": 504, "code": "UPSTREAM_TIMEOUT"},
-			map[string]any{"status": 502, "code": "UPSTREAM_ERROR"},
-		},
+		"errors": errorSamples,
 		"frames": []any{
-			map[string]any{"event": "heartbeat", "data": map[string]any{"type": "heartbeat", "ts": "2026-01-05T09:30:00+08:00"}},
-			map[string]any{"event": "status", "data": map[string]any{"status": "subscribed"}},
-			map[string]any{"event": "status", "data": map[string]any{"status": "recycling"}},
+			map[string]any{"event": ProtocolEventHeartbeat, "data": map[string]any{"type": "heartbeat", "ts": "2026-01-05T09:30:00+08:00"}},
+			map[string]any{"event": ProtocolEventStatus, "data": map[string]any{"status": string(domain.StatusSubscribed)}},
+			map[string]any{"event": ProtocolEventStatus, "data": map[string]any{"status": string(domain.StatusRecycling)}},
 		},
 		"invalid": map[string]any{
 			"naive_time": "2026-01-05T09:30:00", "nan": "NaN", "infinity": "Infinity",
@@ -141,13 +133,18 @@ func GenerateAll(output, goOutput, pythonOutput string, check bool) error {
 	if err != nil {
 		return err
 	}
+	vocabulary, errorSamples, err := protocolVocabulary()
+	if err != nil {
+		return err
+	}
 	files := map[string]any{
 		"manifest.json":                               manifests,
+		"vocabulary.json":                             vocabulary,
 		filepath.Join("schemas", "market.json"):       schemaDocuments(),
 		filepath.Join("schemas", "registration.json"): registrationSchema(),
 		filepath.Join("schemas", "health.json"):       healthSchema(),
 		filepath.Join("schemas", "error.json"):        errorSchema(),
-		filepath.Join("golden", "protocol.json"):      goldenDocuments(manifests),
+		filepath.Join("golden", "protocol.json"):      goldenDocuments(manifests, errorSamples),
 	}
 	for name, value := range files {
 		if err := artifact.WriteJSONOrCheck(filepath.Join(output, name), value, check); err != nil {

@@ -198,9 +198,10 @@ func decodeStrict(content []byte, target any) error {
 func remoteError(provider string, status int, content []byte) error {
 	var envelope errorEnvelope
 	if err := decodeStrict(content, &envelope); err == nil {
-		if message, ok := remoteErrorMessage(envelope.Error.Code); ok {
+		// 接受哪些码以 internal/contract 的声明为准；HTTP 状态不在此重复，统一查 domain 的映射。
+		if contract.ProtocolErrorAccepted(envelope.Error.Code) {
 			if expected, _ := domain.ErrorHTTPStatus(envelope.Error.Code); expected == status {
-				return domain.NewError(envelope.Error.Code, message, sanitizeDetails(provider, envelope.Error.Details))
+				return domain.NewError(envelope.Error.Code, remoteErrorMessage(envelope.Error.Code), sanitizeDetails(provider, envelope.Error.Details))
 			}
 		}
 	}
@@ -213,21 +214,24 @@ func remoteError(provider string, status int, content []byte) error {
 	return domain.Upstream(provider, "Remote adapter returned an error response.", map[string]any{"status_code": status})
 }
 
-// remoteErrorMessage 只接受受控的远程错误码；HTTP 状态不在此重复，统一查 domain 的映射。
-func remoteErrorMessage(code string) (string, bool) {
-	messages := map[string]string{
-		domain.CodeInvalidRequest:         "Invalid remote adapter request.",
-		domain.CodeProviderDisabled:       "Remote provider is disabled.",
-		domain.CodeProviderNotImplemented: "Remote provider runtime prerequisite is missing.",
-		domain.CodeUnsupportedCapability:  "Requested capability is not supported by the provider.",
-		domain.CodeUpstreamTimeout:        "Remote adapter upstream request timed out.",
-		domain.CodeUpstreamRateLimited:    "Remote adapter upstream rate limit exceeded.",
-		domain.CodeUpstreamError:          "Remote adapter upstream request failed.",
-		domain.CodeQuoteNotReady:          "Quote snapshot not ready within the first-packet timeout.",
-		domain.CodeConcurrencyLimit:       "Remote adapter execution capacity reached.",
+// remoteMessages 是网关转述受控远程错误码的消息；码的集合见 internal/contract，这里只负责文案。
+var remoteMessages = map[string]string{
+	domain.CodeInvalidRequest:         "Invalid remote adapter request.",
+	domain.CodeProviderDisabled:       "Remote provider is disabled.",
+	domain.CodeProviderNotImplemented: "Remote provider runtime prerequisite is missing.",
+	domain.CodeUnsupportedCapability:  "Requested capability is not supported by the provider.",
+	domain.CodeUpstreamTimeout:        "Remote adapter upstream request timed out.",
+	domain.CodeUpstreamRateLimited:    "Remote adapter upstream rate limit exceeded.",
+	domain.CodeUpstreamError:          "Remote adapter upstream request failed.",
+	domain.CodeQuoteNotReady:          "Quote snapshot not ready within the first-packet timeout.",
+	domain.CodeConcurrencyLimit:       "Remote adapter execution capacity reached.",
+}
+
+func remoteErrorMessage(code string) string {
+	if message, ok := remoteMessages[code]; ok {
+		return message
 	}
-	message, ok := messages[code]
-	return message, ok
+	return "Remote adapter returned a controlled error."
 }
 
 func sanitizeDetails(provider string, input map[string]any) map[string]any {

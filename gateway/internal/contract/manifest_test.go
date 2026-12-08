@@ -74,6 +74,7 @@ func TestGeneratedArtifactsAreDeterministicAndChecked(t *testing.T) {
 	}
 	for _, files := range [][2]string{
 		{filepath.Join(first, "manifest.json"), filepath.Join(second, "manifest.json")},
+		{filepath.Join(first, "vocabulary.json"), filepath.Join(second, "vocabulary.json")},
 		{filepath.Join(first, "schemas", "market.json"), filepath.Join(second, "schemas", "market.json")},
 		{filepath.Join(first, "golden", "protocol.json"), filepath.Join(second, "golden", "protocol.json")},
 		{goFirst, goSecond}, {pythonFirst, pythonSecond},
