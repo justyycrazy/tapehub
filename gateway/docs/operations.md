@@ -121,7 +121,7 @@ CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` �
 
 ## 自定义路由
 
-内置 `configs/routing.yaml` 在编译时嵌入二进制。设置 `TAPEHUB_ROUTING_CONFIG_PATH` 可整体替换，不做合并。Docker 使用外部文件时需自行增加只读挂载并把变量指向容器路径。
+内置 `configs/routing.yaml` 在编译时嵌入二进制。设置 `TAPEHUB_ROUTING_CONFIG_PATH` 可整体替换，不做合并。Compose 已转发同名变量；Docker 使用外部文件时仍需自行增加只读挂载，并把变量指向容器路径。
 
 每条路由显式声明三维 match 与完整 order。启动时校验未知 Provider、重复/空路由、Provider 未声明的组合和能力缺少路由，任何错误都启动失败。routing 的 `match.data_type`、`match.asset_type` 统一经过 Domain 校验，公共命名空间不合法的 market + asset_type 同样启动失败。
 

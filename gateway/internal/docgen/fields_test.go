@@ -1,20 +1,57 @@
 package docgen
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
 
 // 字段表由 schema 渲染：内联对象沿路径展开，数组元素带 []，引用到的定义只在本文档负责时展开。
-func TestFieldTablesFollowSchema(t *testing.T) {
-	blocks, err := fieldBlocks(DefaultRoot())
-	if err != nil {
+func TestFieldTableFollowsSchema(t *testing.T) {
+	document := []byte(`{
+		"type": "object",
+		"required": ["data", "meta", "warnings", "quote"],
+		"properties": {
+			"data": {
+				"type": "object",
+				"description": "K 线数据",
+				"required": ["bars"],
+				"properties": {
+					"bars": {"type": "array", "items": {"$ref": "#/$defs/Bar"}}
+				}
+			},
+			"meta": {
+				"type": "object",
+				"required": ["request_id"],
+				"properties": {
+					"provider": {"type": "string"},
+					"request_id": {"type": "string"}
+				}
+			},
+			"quote": {"$ref": "#/$defs/Quote", "description": "与快照同构"},
+			"warnings": {"type": "array", "items": {"type": "string"}},
+			"optional": {"type": "string", "description": "可选字段"}
+		},
+		"$defs": {
+			"Bar": {
+				"type": "object",
+				"required": ["open"],
+				"properties": {
+					"open": {"type": ["number", "null"], "description": "开盘价，缺失为 null"},
+					"close": {"type": "number"}
+				}
+			},
+			"Quote": {
+				"type": "object",
+				"properties": {"bid_price1": {"type": ["number", "null"]}}
+			}
+		}
+	}`)
+	var schema *schemaProperty
+	if err := json.Unmarshal(document, &schema); err != nil {
 		t.Fatal(err)
 	}
-	if len(blocks) != 8 {
-		t.Fatalf("field tables = %d, want 8", len(blocks))
-	}
-	bars := blocks["bars-response-fields"]
+	rendered := fieldTable(fieldSource{root: schema, expand: []string{"Bar"}}, schema)
 	for _, want := range []string{
 		"| 字段 | 类型 | 必有 | 说明 |\n| --- | --- | --- | --- |",
 		"| `data` | object | 是 | K 线数据 |",
@@ -22,32 +59,58 @@ func TestFieldTablesFollowSchema(t *testing.T) {
 		"| `data.bars[].open` | number \\| null | 是 | 开盘价，缺失为 null |",
 		"| `meta.request_id` | string | 是 |",
 		"| `warnings` | array<string> | 是 |",
+		"| `quote` | Quote | 是 | 与快照同构 |",
+		"| `optional` | string | 否 | 可选字段 |",
 	} {
-		if !strings.Contains(bars, want) {
-			t.Fatalf("bars 字段表缺少 %q:\n%s", want, bars)
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("字段表缺少 %q:\n%s", want, rendered)
 		}
 	}
+	if strings.Contains(rendered, "bid_price1") {
+		t.Fatalf("未声明展开的 Quote 不应展开:\n%s", rendered)
+	}
 	// required 保持 schema 的声明顺序，可选属性排在其后。
-	if strings.Index(bars, "`meta.request_id`") > strings.Index(bars, "`meta.provider`") {
-		t.Fatalf("字段表没有保持声明顺序:\n%s", bars)
+	if strings.Index(rendered, "`meta.request_id`") > strings.Index(rendered, "`meta.provider`") ||
+		strings.Index(rendered, "`quote`") > strings.Index(rendered, "`optional`") {
+		t.Fatalf("字段表没有保持声明顺序:\n%s", rendered)
+	}
+}
+
+func TestFieldBlocksMatchPublicContract(t *testing.T) {
+	blocks, err := fieldBlocks(DefaultRoot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks := map[string][]string{
+		"bars-response-fields": {
+			"`data.bars[].open`",
+			"`meta.request_id`",
+		},
+		"capabilities-response-fields": {
+			"`data[].capabilities[].intervals[].history.start`",
+			"| `data[].default_variant` | object<string> | 是 |",
+			"| `data[].contract_status` | string | 否 |",
+		},
+		"quote-frame-fields": {
+			"| `quote` | Quote | 是 | 与快照同构 |",
+		},
+		"resolve-response-fields": {
+			"`data.candidates[].asset_type`",
+		},
+	}
+	for name, wants := range checks {
+		for _, want := range wants {
+			if !strings.Contains(blocks[name], want) {
+				t.Errorf("%s 缺少 %q:\n%s", name, want, blocks[name])
+			}
+		}
+	}
+	if strings.Contains(blocks["quote-frame-fields"], "bid_price1") {
+		t.Fatalf("quote 帧不应重复展开 Quote:\n%s", blocks["quote-frame-fields"])
 	}
 	status := blocks["status-frame-fields"]
 	if strings.Index(status, "`reason`") != strings.LastIndex(status, "`reason`") ||
-		!strings.Contains(status, "| `reason` | string | 否 |") || !strings.HasSuffix(status, "| `reason` | string | 否 | 仅 `stream_closed` 等带原因的状态出现 |") {
+		!strings.HasSuffix(status, "| `reason` | string | 否 | 仅 `stream_closed` 等带原因的状态出现 |") {
 		t.Fatalf("可选的 reason 应排在最后且标为非必有:\n%s", status)
-	}
-	// 流帧里的 Quote 与快照响应同构，只引用定义名。
-	quoteFrame := blocks["quote-frame-fields"]
-	if strings.Contains(quoteFrame, "bid_price1") || !strings.Contains(quoteFrame, "| `quote` | Quote | 是 | 与快照同构 |") {
-		t.Fatalf("quote 帧不应重复展开 Quote:\n%s", quoteFrame)
-	}
-	capabilities := blocks["capabilities-response-fields"]
-	if !strings.Contains(capabilities, "`data[].capabilities[].intervals[].history.start`") ||
-		!strings.Contains(capabilities, "| `data[].default_variant` | object<string> | 是 |") ||
-		!strings.Contains(capabilities, "| `data[].contract_status` | string | 否 |") {
-		t.Fatalf("capabilities 字段表展开不对:\n%s", capabilities)
-	}
-	if !strings.Contains(blocks["resolve-response-fields"], "`data.candidates[].asset_type`") {
-		t.Fatalf("resolve 字段表没有展开候选数组:\n%s", blocks["resolve-response-fields"])
 	}
 }

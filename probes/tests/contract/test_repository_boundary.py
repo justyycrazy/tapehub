@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import ast
-import re
 from collections.abc import Iterator
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "tapehub_probes"
 CONTRACT_TESTS = ROOT / "tests" / "contract"
-# gateway 的标的规则 YAML 是统一标准码的唯一事实源；除此之外只读公共契约制品。
-FILE_CONTRACTS = ("gateway/configs/instrument_rules.yaml", "gateway/contracts/public_v1")
 # support.py 是公共契约制品的唯一读取入口，同样纳入扫描。
 SCANNED = (*sorted(CONTRACT_TESTS.glob("test_*.py")), ROOT / "tests" / "support.py")
 BANNED_IMPORT_PREFIXES = ("tapehub_adapter_", "gateway")
@@ -66,8 +65,7 @@ def test_source_never_imports_other_components() -> None:
     assert offenders == [], offenders
 
 
-def test_contract_tests_reach_gateway_only_through_file_contracts() -> None:
-    referenced: list[str] = []
+def test_contract_tests_never_reference_adapters() -> None:
     offenders: list[str] = []
     for path in SCANNED:
         if path == Path(__file__).resolve():
@@ -78,9 +76,11 @@ def test_contract_tests_reach_gateway_only_through_file_contracts() -> None:
             for lineno, value in string_literals(ast.parse(text))
             if ADAPTERS in value
         ]
-        for chain in re.findall(r'ROOT\.parent((?:\s*/\s*"[^"]*")+)', text):
-            referenced.append("/".join(re.findall(r'"([^"]*)"', chain)))
     assert offenders == [], offenders
-    assert referenced, "契约测试应当读取 gateway 的配置与公共契约制品"
-    unknown = [item for item in referenced if not item.startswith(FILE_CONTRACTS)]
-    assert unknown == [], unknown
+
+
+def test_runtime_file_guard_rejects_aliased_paths() -> None:
+    gateway = ROOT.parent.joinpath("gateway")
+    target = gateway.joinpath("docs", "api.md")
+    with pytest.raises(AssertionError, match="仓库内非契约路径"):
+        target.read_text(encoding="utf-8")

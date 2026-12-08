@@ -41,9 +41,14 @@ def replace_block(document: str, block: str, content: str) -> str:
     begin, end = f"<!-- BEGIN GENERATED: {block} -->", f"<!-- END GENERATED: {block} -->"
     if document.count(begin) != 1 or document.count(end) != 1:
         raise SystemExit(f"生成区块 {block} 必须各有一个起止标记")
-    prefix, remainder = document.split(begin, 1)
-    _, suffix = remainder.split(end, 1)
-    return f"{prefix}{begin}\n{content}\n{end}{suffix}"
+    start = document.index(begin) + len(begin)
+    finish = document.index(end)
+    if start > finish:
+        raise SystemExit(f"生成区块 {block} 的起止标记顺序错误")
+    inner = document[start:finish]
+    if "<!-- BEGIN GENERATED:" in inner or "<!-- END GENERATED:" in inner:
+        raise SystemExit(f"生成区块 {block} 不得嵌套")
+    return f"{document[:start]}\n{content}\n{document[finish:]}"
 
 
 def generate(*, check: bool) -> list[Path]:

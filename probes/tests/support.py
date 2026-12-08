@@ -39,6 +39,11 @@ PUBLIC_CONTRACTS = ROOT.parent / "gateway" / "contracts" / "public_v1"
 SAMPLE_SNAPSHOT_BASE_URL = "http://sample.invalid"
 SAMPLE_SNAPSHOT_VERSION = "sample-offline"
 
+
+class NetworkAttempted(AssertionError):
+    """测试试图访问网络（含回环上的真实服务）。"""
+
+
 Responder = Callable[[httpx.Request], "httpx.Response | Awaitable[httpx.Response]"]
 
 

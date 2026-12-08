@@ -75,5 +75,7 @@ def test_env_example_lists_exactly_the_credentials_the_cases_reference() -> None
         for case in (*probe.raw, *probe.connection)
         for name in case.requires.env
     }
-    assert referenced <= listed
-    assert {"TAPEHUB_PROBES_BASE_URL", "TAPEHUB_PROBES_API_KEY"} <= listed
+    assert listed == referenced | {
+        "TAPEHUB_PROBES_BASE_URL",
+        "TAPEHUB_PROBES_API_KEY",
+    }

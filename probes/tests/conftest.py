@@ -24,17 +24,14 @@ TESTS_DIR = Path(__file__).resolve().parent
 if str(TESTS_DIR) not in sys.path:  # 让测试模块可以直接 ``import support``
     sys.path.insert(0, str(TESTS_DIR))
 
-from support import sample_snapshot as write_sample_snapshot  # noqa: E402  依赖上面的 sys.path
+from support import NetworkAttempted  # noqa: E402
+from support import sample_snapshot as write_sample_snapshot  # noqa: E402
 
 
 @pytest.fixture(scope="session")
 def sample_snapshot(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """离线样例快照：由 gateway 的真实能力目录样本在测试时派生，整个会话只写一次。"""
     return write_sample_snapshot(tmp_path_factory.mktemp("snapshot") / "capabilities.json")
-
-
-class NetworkAttempted(AssertionError):
-    """测试试图访问网络（含回环上的真实服务）。"""
 
 
 @pytest.fixture(autouse=True)

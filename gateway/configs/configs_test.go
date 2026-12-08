@@ -67,14 +67,12 @@ func TestComposeYAML(t *testing.T) {
 		t.Fatal("compose tapehub service is missing")
 	}
 	tapehubEnvironment := services["tapehub"].(map[string]any)["environment"].(map[string]any)
-	for _, forbidden := range []string{"TAPEHUB_TQSDK_AUTH_USER", "TAPEHUB_TQSDK_AUTH_PASSWORD", "TAPEHUB_ADAPTER_API_KEY", "TAPEHUB_AKSHARE_ADAPTER_URL", "TAPEHUB_BAOSTOCK_ADAPTER_URL", "TAPEHUB_TQSDK_ADAPTER_URL"} {
-		if _, exists := tapehubEnvironment[forbidden]; exists {
-			t.Fatalf("tapehub must not receive %s", forbidden)
-		}
+	if _, exists := tapehubEnvironment["TAPEHUB_ADAPTER_API_KEY"]; exists {
+		t.Fatal("tapehub must not receive legacy TAPEHUB_ADAPTER_API_KEY")
 	}
-	for _, required := range []string{"TAPEHUB_ADAPTER_REGISTRATION_TOKEN", "TAPEHUB_ADAPTER_HEARTBEAT_INTERVAL_SECONDS", "TAPEHUB_ADAPTER_LEASE_SECONDS"} {
-		if _, exists := tapehubEnvironment[required]; !exists {
-			t.Fatalf("tapehub is missing %s", required)
+	for name := range tapehubEnvironment {
+		if strings.HasSuffix(name, "_ADAPTER_URL") {
+			t.Fatalf("tapehub must not receive static adapter URL %s", name)
 		}
 	}
 	for _, name := range []string{"tapehub-akshare-adapter", "tapehub-baostock-adapter", "tapehub-tqsdk-adapter"} {

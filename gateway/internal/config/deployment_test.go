@@ -125,8 +125,30 @@ func TestSpecialDeploymentValues(t *testing.T) {
 			t.Errorf("example %s = %q, want %q", name, example[name], expected)
 		}
 	}
-	if compose["TAPEHUB_ADAPTER_REGISTRATION_TOKEN"] != "${TAPEHUB_ADAPTER_REGISTRATION_TOKEN:-}" || example["TAPEHUB_ADAPTER_REGISTRATION_TOKEN"] != "" {
+	if compose["TAPEHUB_ROUTING_CONFIG_PATH"] != "${TAPEHUB_ROUTING_CONFIG_PATH:-}" {
+		t.Errorf("routing config path compose value = %q, want environment forwarding", compose["TAPEHUB_ROUTING_CONFIG_PATH"])
+	}
+	if compose["TAPEHUB_ADAPTER_REGISTRATION_TOKEN"] != "${TAPEHUB_ADAPTER_REGISTRATION_TOKEN:-}" {
 		t.Error("registration token must default to empty without being hard-coded")
+	}
+	if value, ok := example["TAPEHUB_ADAPTER_REGISTRATION_TOKEN"]; !ok || value != "" {
+		t.Error("registration token must be explicitly listed with an empty default")
+	}
+}
+
+func TestLoaderEnvironmentIsForwardedByCompose(t *testing.T) {
+	asked := map[string]bool{}
+	if _, err := LoadFromLookup(func(name string) (string, bool) {
+		asked[name] = true
+		return "", false
+	}); err != nil {
+		t.Fatal(err)
+	}
+	compose := composeEnvironment(t)
+	for name := range asked {
+		if _, ok := compose[name]; !ok {
+			t.Errorf("loader environment %s is not injected by compose", name)
+		}
 	}
 }
 
@@ -142,6 +164,7 @@ func TestComposeEnvironmentHasExplicitCoverage(t *testing.T) {
 	}
 	covered["TAPEHUB_HTTP_ADDR"] = true
 	covered["TAPEHUB_DEPLOYMENT_MODE"] = true
+	covered["TAPEHUB_ROUTING_CONFIG_PATH"] = true
 	covered["TAPEHUB_ADAPTER_REGISTRATION_TOKEN"] = true
 	for _, definition := range credentialDefinitions {
 		covered["TAPEHUB_"+definition.environment] = true

@@ -10,7 +10,8 @@ import socket
 
 import httpx
 import pytest
-from conftest import NetworkAttempted
+
+from support import NetworkAttempted
 
 
 def test_loopback_connections_are_blocked() -> None:

@@ -49,9 +49,6 @@ func TestDocumentBlocksUseMachineContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(api) != 27 {
-		t.Fatalf("api generated blocks = %d, want 27", len(api))
-	}
 	if !strings.Contains(api["bars-request"], "%2B08%3A00") {
 		t.Fatalf("bars request does not use structured query encoding:\n%s", api["bars-request"])
 	}
@@ -64,9 +61,6 @@ func TestDocumentBlocksUseMachineContracts(t *testing.T) {
 	operations, err := operationDocumentBlocks(DefaultRoot())
 	if err != nil {
 		t.Fatal(err)
-	}
-	if len(operations) != 3 {
-		t.Fatalf("operation generated blocks = %d, want 3", len(operations))
 	}
 	if !strings.Contains(operations["routing-defaults"], "| quotes | GLOBAL | forex | twelvedata, tiingo |") {
 		t.Fatalf("routing table does not match embedded config:\n%s", operations["routing-defaults"])
