@@ -1,0 +1,35 @@
+# 仅接受尚无上游修复的限时风险；可修复漏洞不得加入此文件。
+vulnerabilities:
+  - id: CVE-2026-76642
+    expired_at: 2026-12-31
+    statement: Debian 尚未提供修复；容器以非 root 运行且不执行挂载或 cgroup 管理。到期前复核修复与调用面。
+  - id: CVE-2026-78408
+    expired_at: 2026-12-31
+    statement: Debian 尚未提供修复；容器以非 root 运行且不执行挂载或 cgroup 管理。到期前复核修复与调用面。
+  - id: CVE-2026-78409
+    expired_at: 2026-12-31
+    statement: Debian 尚未提供修复；容器以非 root 运行且不执行挂载。到期前复核修复与调用面。
+  - id: CVE-2026-78410
+    expired_at: 2026-12-31
+    statement: Debian 尚未提供修复；容器以非 root 运行且不执行挂载。到期前复核修复与调用面。
+  - id: CVE-2026-54369
+    expired_at: 2026-12-31
+    statement: Debian 尚未提供修复；服务不暴露 ACL 管理入口且容器非 root。到期前复核修复与调用面。
+  - id: CVE-2025-69720
+    expired_at: 2026-12-31
+    statement: Debian 尚未提供修复；服务不提供终端或 ncurses 输入入口。到期前复核修复与调用面。
+  - id: CVE-2026-119373
+    expired_at: 2026-12-31
+    statement: Debian 尚未提供修复；公共协议不接收 SQL、FTS5 索引或 session changeset。到期前复核修复与 SDK 调用面。
+  - id: CVE-2026-119374
+    expired_at: 2026-12-31
+    statement: Debian 尚未提供修复；公共协议不接收 SQL 或 FTS5 索引。到期前复核修复与 SDK 调用面。
+  - id: CVE-2026-119379
+    expired_at: 2026-12-31
+    statement: Debian 尚未提供修复；公共协议不接收 SQLite session changeset。到期前复核修复与 SDK 调用面。
+  - id: CVE-2026-16742
+    expired_at: 2026-12-31
+    statement: Debian 尚未提供修复；容器不运行 systemd-homed 或 udev，且使用非 root 用户。到期前复核修复与调用面。
+  - id: CVE-2026-9538
+    expired_at: 2026-12-31
+    statement: Debian 暂缓修复；服务不调用 Perl 或 Archive::Tar。到期前复核修复与调用面。

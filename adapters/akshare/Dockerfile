@@ -34,6 +34,7 @@ LABEL org.opencontainers.image.version=$RELEASE_VERSION \
       org.opencontainers.image.source=$RELEASE_SOURCE \
       org.opencontainers.image.licenses=MIT
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends ca-certificates tzdata \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system tapehub \

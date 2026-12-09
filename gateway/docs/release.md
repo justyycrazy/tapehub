@@ -70,7 +70,7 @@ git push origin v0.1.0-rc.1
 tag 触发的工作流按以下顺序执行：
 
 1. 重新执行版本校验、全部质量门禁、race、最低依赖测试、无文档测试、workflow 静态检查和仓库漏洞扫描。
-2. 构建四个带版本与提交标签的镜像，扫描 HIGH/CRITICAL 漏洞，执行完整栈版本、注册、digest 和网关重启冒烟，再生成 SBOM。
+2. 构建四个带版本与提交标签的镜像，扫描 HIGH/CRITICAL 漏洞，执行完整栈版本、注册、digest 和网关重启冒烟，再生成 SBOM。可修复漏洞必须修复后发布；根 `.trivyignore.yaml` 只用于经人工复核且尚无上游修复的限时例外，每项必须说明调用面和 `expired_at`，到期后自动恢复阻断。不得用全局 `ignore-unfixed` 或关闭扫描替代逐项审查。
 3. 在 `release` Environment 获得批准后恢复刚才验收的镜像 tar，拒绝覆盖已有发布，并推送同一批镜像及构建来源证明。
 4. 在全新 runner 中按版本标签拉取，再按 digest 拉取并比较镜像 ID，确认标签与 digest 指向同一制品；随后只使用正式 Compose 执行 `up --no-build` 和完整栈复验。
 5. 远程制品复验通过后才创建 GitHub Release。SemVer 预发布版本自动标记为 prerelease；发布资产附在 Release 中。

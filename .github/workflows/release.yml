@@ -70,6 +70,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
           scan-type: filesystem
           scan-ref: .
           scanners: vuln
@@ -112,7 +113,9 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
           scan-type: image
+          scanners: vuln
           image-ref: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub:${{ env.TAPEHUB_IMAGE_TAG }}
           severity: HIGH,CRITICAL
           ignore-unfixed: false
@@ -122,7 +125,9 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
           scan-type: image
+          scanners: vuln
           image-ref: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-akshare-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
           severity: HIGH,CRITICAL
           ignore-unfixed: false
@@ -132,7 +137,9 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
           scan-type: image
+          scanners: vuln
           image-ref: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-baostock-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
           severity: HIGH,CRITICAL
           ignore-unfixed: false
@@ -142,7 +149,9 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
           scan-type: image
+          scanners: vuln
           image-ref: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-tqsdk-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
           severity: HIGH,CRITICAL
           ignore-unfixed: false
