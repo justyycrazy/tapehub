@@ -537,7 +537,11 @@ def catalog_payload(*views: dict[str, Any]) -> dict[str, Any]:
     """``GET /v1/capabilities`` 响应。"""
     return {
         "data": list(views),
-        "meta": {"request_id": "req_test", "generated_at": NOW.isoformat(), "catalog_version": "1"},
+        "meta": {
+            "request_id": "req_test",
+            "generated_at": NOW.isoformat(),
+            "catalog_version": "v1",
+        },
     }
 
 

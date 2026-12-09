@@ -5,17 +5,20 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   gateway:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
-      - uses: extractions/setup-just@v4
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
           just-version: '1.59.0'
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: 1.27.x
           cache: true
@@ -29,14 +32,16 @@ jobs:
   adapters:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: extractions/setup-just@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
           just-version: '1.59.0'
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           version: 0.11.24
           enable-cache: true
@@ -46,14 +51,16 @@ jobs:
   probes:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: extractions/setup-just@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
           just-version: '1.59.0'
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           version: 0.11.24
           enable-cache: true
@@ -65,19 +72,21 @@ jobs:
   generated:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: extractions/setup-just@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
           just-version: '1.59.0'
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: 1.27.x
           cache: true
           cache-dependency-path: gateway/go.sum
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           version: 0.11.24
           enable-cache: true
@@ -85,18 +94,39 @@ jobs:
             adapters/uv.lock
             probes/uv.lock
       - run: just gen-check
+      - name: 校验发布版本与派生声明
+        shell: bash
+        run: just release-check "$(tr -d '\r\n' < gateway/configs/version.txt)"
+      - name: 检查工作流语法
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/*.yml
       - name: 测试不读取文档
         run: just test-without-docs
 
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: lycheeverse/lychee-action@v2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2
         with:
           fail: true
           args: --no-progress .
           lycheeVersion: v0.24.2
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: 扫描仓库依赖漏洞
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: filesystem
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          skip-dirs: .git
+          timeout: 10m
 
   images:
     runs-on: ubuntu-latest
@@ -105,57 +135,52 @@ jobs:
       TAPEHUB_ADAPTER_REGISTRATION_TOKEN: ci-smoke-registration-token
       TAPEHUB_PORT: 18000
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - run: docker build -f gateway/Dockerfile -t tapehub:dev .
       - run: docker build -f adapters/akshare/Dockerfile -t tapehub-akshare-adapter:dev .
       - run: docker build -f adapters/baostock/Dockerfile -t tapehub-baostock-adapter:dev .
       - run: docker build -f adapters/tqsdk/Dockerfile -t tapehub-tqsdk-adapter:dev .
-      - name: 校验 Compose 配置
-        run: docker compose config --quiet
-      - name: 验证完整栈注册与网关重启恢复
-        shell: bash
+      - name: 扫描网关镜像
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: tapehub:dev
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          timeout: 10m
+      - name: 扫描 AkShare 镜像
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: tapehub-akshare-adapter:dev
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          timeout: 10m
+      - name: 扫描 Baostock 镜像
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: tapehub-baostock-adapter:dev
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          timeout: 10m
+      - name: 扫描 TqSdk 镜像
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: tapehub-tqsdk-adapter:dev
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          timeout: 10m
+      - name: 校验正式与开发 Compose 配置
         run: |
-          set -euo pipefail
-          cleanup() { docker compose down -v --remove-orphans; }
-          trap cleanup EXIT
-          docker compose up --no-build -d
-          python3 - <<'PY'
-          import json
-          import os
-          import subprocess
-          import time
-          import urllib.request
-
-          base_url = f"http://127.0.0.1:{os.environ['TAPEHUB_PORT']}"
-          remote_names = {"akshare", "baostock", "tqsdk"}
-
-
-          def read_json(path):
-              with urllib.request.urlopen(base_url + path, timeout=2) as response:
-                  return json.load(response)
-
-
-          def wait_until_ready():
-              deadline = time.monotonic() + 90
-              while time.monotonic() < deadline:
-                  try:
-                      health = read_json("/health")
-                      catalog = read_json("/v1/capabilities")
-                      remote = [item for item in catalog["data"] if item["provider"] in remote_names]
-                      if health["status"] == "ok" and len(remote) == len(remote_names) and all(
-                          item["enabled"]
-                          and item["runtime_status"] == "ready"
-                          and item["contract_status"] == "verified"
-                          for item in remote
-                      ):
-                          return
-                  except (OSError, ValueError, KeyError):
-                      pass
-                  time.sleep(0.5)
-              raise RuntimeError("完整栈未在期限内达到 ready/verified")
-
-
-          wait_until_ready()
-          subprocess.run(["docker", "compose", "restart", "tapehub"], check=True)
-          wait_until_ready()
-          PY
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.dev.yaml config --quiet
+      - name: 验证完整栈版本、注册与网关重启恢复
+        uses: ./.github/actions/compose-smoke
+        with:
+          compose_files: compose.yaml compose.dev.yaml

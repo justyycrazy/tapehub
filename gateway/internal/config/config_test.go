@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/justyycrazy/tapehub/gateway/configs"
 )
 
 func TestConcurrencyLimitSettings(t *testing.T) {
@@ -245,5 +247,37 @@ func TestDurationEnvironmentRejectsNaN(t *testing.T) {
 				t.Fatalf("%s=NaN unexpectedly succeeded", name)
 			}
 		})
+	}
+}
+
+func TestReleaseVersionCannotBeOverridden(t *testing.T) {
+	settings, err := LoadFromLookup(func(name string) (string, bool) {
+		if name == "TAPEHUB_VERSION" {
+			return "9.9.9", true
+		}
+		return "", false
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.Version != configs.ReleaseVersion {
+		t.Fatalf("Version = %q，应为内嵌发布版本 %q", settings.Version, configs.ReleaseVersion)
+	}
+}
+
+func TestPublicAPIVersionCannotBeOverridden(t *testing.T) {
+	settings, err := LoadFromLookup(func(name string) (string, bool) {
+		switch name {
+		case "TAPEHUB_API_VERSION", "TAPEHUB_CATALOG_VERSION":
+			return "v9", true
+		default:
+			return "", false
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.APIVersion != configs.PublicAPIVersion || settings.CatalogVersion != configs.PublicAPIVersion {
+		t.Fatalf("公共契约版本被环境覆盖：API=%q catalog=%q", settings.APIVersion, settings.CatalogVersion)
 	}
 }

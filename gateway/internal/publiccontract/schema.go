@@ -111,8 +111,8 @@ func healthDocument(_ *definitions) (map[string]any, error) {
 	return object(
 		prop("status", constant("ok"), "恒为 `ok`"),
 		prop("service", constant("tapehub"), "恒为 `tapehub`"),
-		prop("version", nonEmptyString, "服务版本，取自 `TAPEHUB_VERSION`"),
-		prop("api_version", nonEmptyString, "公共 API 版本，取自 `TAPEHUB_API_VERSION`"),
+		prop("version", nonEmptyString, "编译时内嵌的发布版本"),
+		prop("api_version", nonEmptyString, "公共 API 主版本，由 `public_v1` 契约决定"),
 		prop("timestamp", timeSchema, "响应时刻，统一北京时间"),
 	), nil
 }
@@ -195,7 +195,7 @@ func catalogMeta() map[string]any {
 	return object(
 		requestID,
 		prop("generated_at", timeSchema, "目录生成时刻，统一北京时间"),
-		prop("catalog_version", nonEmptyString, "能力目录版本，取自 `TAPEHUB_CATALOG_VERSION`"),
+		prop("catalog_version", nonEmptyString, "能力目录所属公共 API 主版本，由 `public_v1` 契约决定"),
 	)
 }
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	"os"
@@ -18,13 +19,53 @@ type fileUpdate struct {
 
 func main() {
 	root := flag.String("root", "..", "仓库根目录")
-	version := flag.String("version", "", "新的 SemVer 发布版本")
+	version := flag.String("version", "", "SemVer 发布版本")
+	tag := flag.String("tag", "", "可选的 Git 发布标签，格式为 v<SemVer>")
+	check := flag.Bool("check", false, "只校验版本及派生声明，不写文件")
+	output := flag.String("output", "", "可选的发布元数据输出文件")
 	flag.Parse()
-	if err := update(*root, *version); err != nil {
+	info, err := resolveRelease(*version, *tag)
+	if err == nil {
+		if *check {
+			err = checkVersion(*root, info.Version)
+		} else {
+			err = update(*root, info.Version)
+		}
+	}
+	if err == nil && *output != "" {
+		err = writeReleaseMetadata(*output, info)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	fmt.Printf("发布版本及派生文件已更新为 %s\n", strings.TrimSpace(*version))
+	if *check {
+		fmt.Printf("发布版本 %s 及派生声明校验通过\n", info.Version)
+		return
+	}
+	fmt.Printf("发布版本及派生文件已更新为 %s\n", info.Version)
+}
+
+func resolveRelease(version, tag string) (configs.ReleaseInfo, error) {
+	version = strings.TrimSpace(version)
+	tag = strings.TrimSpace(tag)
+	if tag != "" {
+		if !strings.HasPrefix(tag, "v") {
+			return configs.ReleaseInfo{}, fmt.Errorf("Git 发布标签 %q 必须采用 v<SemVer> 格式", tag)
+		}
+		tagVersion := strings.TrimPrefix(tag, "v")
+		if _, err := configs.DescribeRelease(tagVersion); err != nil {
+			return configs.ReleaseInfo{}, fmt.Errorf("Git 发布标签无效: %w", err)
+		}
+		if version != "" && version != tagVersion {
+			return configs.ReleaseInfo{}, fmt.Errorf("Git 发布标签 %q 与发布版本 %q 不一致", tag, version)
+		}
+		version = tagVersion
+	}
+	if version == "" {
+		return configs.ReleaseInfo{}, fmt.Errorf("必须提供发布版本或 Git 发布标签")
+	}
+	return configs.DescribeRelease(version)
 }
 
 func update(root, version string) error {
@@ -33,7 +74,7 @@ func update(root, version string) error {
 		return err
 	}
 	version = strings.TrimSpace(version)
-	if err := configs.ValidateReleaseVersion(version); err != nil {
+	if _, err := configs.DescribeRelease(version); err != nil {
 		return err
 	}
 	updates, err := planUpdates(root, version)
@@ -48,7 +89,36 @@ func update(root, version string) error {
 	return nil
 }
 
+func checkVersion(root, version string) error {
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return err
+	}
+	info, err := configs.DescribeRelease(strings.TrimSpace(version))
+	if err != nil {
+		return err
+	}
+	updates, err := planUpdates(root, info.Version)
+	if err != nil {
+		return err
+	}
+	for _, item := range updates {
+		content, err := os.ReadFile(item.path)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(content, item.content) {
+			return fmt.Errorf("%s 与发布版本 %s 不一致", item.path, info.Version)
+		}
+	}
+	return nil
+}
+
 func planUpdates(root, version string) ([]fileUpdate, error) {
+	info, err := configs.DescribeRelease(version)
+	if err != nil {
+		return nil, err
+	}
 	versionPath := filepath.Join(root, "gateway", "configs", "version.txt")
 	if _, err := os.Stat(versionPath); err != nil {
 		return nil, err
@@ -68,13 +138,17 @@ func planUpdates(root, version string) ([]fileUpdate, error) {
 		}
 		updates = append(updates, fileUpdate{path: filepath.Join(root, filepath.FromSlash(name)), content: content})
 	}
+	compose, err := replaceAllFromFile(root, "compose.yaml", regexp.MustCompile(`\$\{TAPEHUB_IMAGE_TAG:-[^}]*\}`), "${TAPEHUB_IMAGE_TAG:-"+info.ImageTag+"}", 4)
+	if err != nil {
+		return nil, err
+	}
+	updates = append(updates, fileUpdate{path: filepath.Join(root, "compose.yaml"), content: compose})
 	for _, item := range []struct {
 		name        string
 		pattern     *regexp.Regexp
 		replacement string
 	}{
-		{"compose.yaml", regexp.MustCompile(`^TAPEHUB_VERSION:\s*"\$\{TAPEHUB_VERSION:-[^"]*"\s*$`), fmt.Sprintf("TAPEHUB_VERSION: \"${TAPEHUB_VERSION:-%s}\"", version)},
-		{".env.example", regexp.MustCompile(`^TAPEHUB_VERSION\s*=\s*[^#\s]+$`), "TAPEHUB_VERSION=" + version},
+		{".env.example", regexp.MustCompile(`^TAPEHUB_IMAGE_TAG\s*=\s*[^#\s]+$`), "TAPEHUB_IMAGE_TAG=" + info.ImageTag},
 		{"probes/src/tapehub_probes/__init__.py", regexp.MustCompile(`^__version__\s*=\s*"[^"]*"$`), fmt.Sprintf("__version__ = %q", version)},
 		{"adapters/common/src/tapehub_adapter_common/app.py", regexp.MustCompile(`^version:\s*str\s*=\s*"[^"]*"\s*,?$`), fmt.Sprintf("version: str = %q,", version)},
 	} {
@@ -100,6 +174,19 @@ func replaceFromFile(root, name, section string, pattern *regexp.Regexp, replace
 	return []byte(updated), nil
 }
 
+func replaceAllFromFile(root, name string, pattern *regexp.Regexp, replacement string, count int) ([]byte, error) {
+	path := filepath.Join(root, filepath.FromSlash(name))
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	matches := pattern.FindAllIndex(content, -1)
+	if len(matches) != count {
+		return nil, fmt.Errorf("%s: 目标镜像标签数量为 %d，应为 %d", name, len(matches), count)
+	}
+	return pattern.ReplaceAll(content, []byte(replacement)), nil
+}
+
 func replaceLine(content, section string, pattern *regexp.Regexp, replacement string) (string, error) {
 	lines := strings.SplitAfter(content, "\n")
 	currentSection := ""
@@ -123,6 +210,18 @@ func replaceLine(content, section string, pattern *regexp.Regexp, replacement st
 		return "", fmt.Errorf("目标赋值行数量为 %d，应为 1", matches)
 	}
 	return strings.Join(lines, ""), nil
+}
+
+func writeReleaseMetadata(path string, info configs.ReleaseInfo) error {
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(file, "version=%s\nimage_tag=%s\nprerelease=%t\n", info.Version, info.ImageTag, info.Prerelease); err != nil {
+		file.Close()
+		return err
+	}
+	return file.Close()
 }
 
 func writeAtomic(path string, content []byte) error {

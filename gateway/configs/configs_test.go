@@ -26,6 +26,31 @@ func TestReleaseVersionFormat(t *testing.T) {
 	}
 }
 
+func TestReleaseIdentity(t *testing.T) {
+	tests := []struct {
+		version    string
+		imageTag   string
+		prerelease bool
+	}{
+		{version: "0.2.0", imageTag: "0.2.0"},
+		{version: "0.2.0-rc.1", imageTag: "0.2.0-rc.1", prerelease: true},
+		{version: "0.2.0+build.5", imageTag: "0.2.0.build.5"},
+		{version: "0.2.0-rc.1+build.5", imageTag: "0.2.0-rc.1.build.5", prerelease: true},
+	}
+	for _, test := range tests {
+		info, err := configs.DescribeRelease(test.version)
+		if err != nil {
+			t.Fatalf("DescribeRelease(%q): %v", test.version, err)
+		}
+		if info.Version != test.version || info.ImageTag != test.imageTag || info.Prerelease != test.prerelease {
+			t.Errorf("DescribeRelease(%q) = %+v", test.version, info)
+		}
+	}
+	if _, err := configs.DescribeRelease("0.2.0+" + strings.Repeat("a", 128)); err == nil {
+		t.Fatal("超过 Docker 上限的 OCI 标签未被拒绝")
+	}
+}
+
 func TestEmbeddedConfiguration(t *testing.T) {
 	entries, err := fs.ReadDir(configs.FS, "providers")
 	if err != nil {

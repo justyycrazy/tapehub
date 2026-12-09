@@ -2,7 +2,7 @@
 #
 # 配方是质量命令与再生成顺序的唯一可执行来源：CI 与文档只引用配方名，不在别处重复命令清单。
 # 配方只做薄封装，各组件的工具链仍彼此隔离；只有汇总配方需要全部工具链。
-# 依赖镜像构建工具、Compose 或链接检查器的门禁只存在于 ci.yml。
+# 依赖镜像构建工具、Compose 或链接检查器的门禁只存在于 ci.yml 与 release.yml。
 #
 # adapter golden 与公共响应示例的更新不进入 gen：确认契约变更无误后分别用 golden / examples 配方更新，
 # 公共响应示例会进入 api.md，更新后必须再运行 gateway-gen-docs。
@@ -31,6 +31,11 @@ release-version VERSION:
     just adapters-golden-protocol
     just gen
     just gen-check
+
+# 只读校验发布版本、Git 标签和派生声明；可选输出供 Release 工作流使用
+[group('汇总')]
+release-check VERSION TAG="" OUTPUT="":
+    @go -C gateway run ./tools/releaseversion -root .. -version "{{VERSION}}" -tag "{{TAG}}" -check -output "{{OUTPUT}}"
 
 # 把工作树导出到临时目录、删除全部 Markdown 后重跑三个组件的测试，证明测试不读取文档；
 # 经 Git 清单只导出清单生成时仍存在的普通文件，不需要外部 shell 工具

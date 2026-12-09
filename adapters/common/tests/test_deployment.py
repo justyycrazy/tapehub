@@ -24,8 +24,8 @@ WIRING = frozenset(
 )
 
 
-def compose_services() -> dict[str, object]:
-    document = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+def compose_services(path: Path = COMPOSE) -> dict[str, object]:
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert isinstance(document, dict) and isinstance(document.get("services"), dict)
     return document["services"]
 
@@ -102,3 +102,33 @@ def test_tqsdk_credentials_never_enter_gateway_environment() -> None:
     gateway = service_environment(compose_services(), "tapehub")
     assert "TAPEHUB_TQSDK_AUTH_USER" not in gateway
     assert "TAPEHUB_TQSDK_AUTH_PASSWORD" not in gateway
+
+
+def test_release_and_development_images() -> None:
+    release = compose_services()
+    development = compose_services(ROOT / "compose.dev.yaml")
+    version = (ROOT / "gateway/configs/version.txt").read_text(encoding="utf-8").strip()
+    image_tag = version.replace("+", ".")
+    dockerfiles = {
+        "tapehub-akshare-adapter": "adapters/akshare/Dockerfile",
+        "tapehub-baostock-adapter": "adapters/baostock/Dockerfile",
+        "tapehub-tqsdk-adapter": "adapters/tqsdk/Dockerfile",
+    }
+    for name, dockerfile in dockerfiles.items():
+        release_service = release[name]
+        assert isinstance(release_service, dict)
+        assert "build" not in release_service
+        expected = (
+            f"${{TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}}/{name}:"
+            f"${{TAPEHUB_IMAGE_TAG:-{image_tag}}}"
+        )
+        assert release_service["image"] == expected
+
+        development_service = development[name]
+        assert isinstance(development_service, dict)
+        assert development_service["image"] == f"{name}:dev"
+        build = development_service["build"]
+        assert isinstance(build, dict)
+        assert build["context"] == "."
+        assert build["dockerfile"] == dockerfile
+        assert "UV_INDEX" in build["args"]

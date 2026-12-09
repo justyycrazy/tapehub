@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/justyycrazy/tapehub/gateway/configs"
 	"gopkg.in/yaml.v3"
 )
 
@@ -18,7 +19,15 @@ func repositoryRoot() string {
 	return filepath.Join(filepath.Dir(file), "..", "..", "..")
 }
 
+type composeBuild struct {
+	Context    string            `yaml:"context"`
+	Dockerfile string            `yaml:"dockerfile"`
+	Args       map[string]string `yaml:"args"`
+}
+
 type composeService struct {
+	Image           string         `yaml:"image"`
+	Build           *composeBuild  `yaml:"build"`
 	Environment     map[string]any `yaml:"environment"`
 	Ports           []any          `yaml:"ports"`
 	StopGracePeriod string         `yaml:"stop_grace_period"`
@@ -26,7 +35,12 @@ type composeService struct {
 
 func composeServices(t *testing.T) map[string]composeService {
 	t.Helper()
-	content, err := os.ReadFile(filepath.Join(repositoryRoot(), "compose.yaml"))
+	return readComposeServices(t, "compose.yaml")
+}
+
+func readComposeServices(t *testing.T, name string) map[string]composeService {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join(repositoryRoot(), name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,6 +248,53 @@ func TestComposeStackShape(t *testing.T) {
 			if _, exists := service.Environment[required]; !exists {
 				t.Fatalf("%s is missing %s", name, required)
 			}
+		}
+	}
+}
+
+func TestComposeReleaseAndDevelopmentImages(t *testing.T) {
+	release := composeServices(t)
+	development := readComposeServices(t, "compose.dev.yaml")
+	info, err := configs.DescribeRelease(configs.ReleaseVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	services := map[string]struct {
+		dockerfile string
+		argument   string
+	}{
+		"tapehub":                  {dockerfile: "gateway/Dockerfile", argument: "GOPROXY"},
+		"tapehub-akshare-adapter":  {dockerfile: "adapters/akshare/Dockerfile", argument: "UV_INDEX"},
+		"tapehub-baostock-adapter": {dockerfile: "adapters/baostock/Dockerfile", argument: "UV_INDEX"},
+		"tapehub-tqsdk-adapter":    {dockerfile: "adapters/tqsdk/Dockerfile", argument: "UV_INDEX"},
+	}
+	for name, expected := range services {
+		releaseService, ok := release[name]
+		if !ok {
+			t.Fatalf("正式 Compose 缺少服务 %s", name)
+		}
+		if releaseService.Build != nil {
+			t.Errorf("正式 Compose 服务 %s 不得包含 build", name)
+		}
+		expectedImage := "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/" + name + ":${TAPEHUB_IMAGE_TAG:-" + info.ImageTag + "}"
+		if releaseService.Image != expectedImage {
+			t.Errorf("正式镜像 = %q，应为 %q", releaseService.Image, expectedImage)
+		}
+		developmentService, ok := development[name]
+		if !ok {
+			t.Fatalf("开发 Compose 缺少服务 %s", name)
+		}
+		if developmentService.Image != name+":dev" {
+			t.Errorf("开发镜像 = %q，应为 %s:dev", developmentService.Image, name)
+		}
+		if developmentService.Build == nil {
+			t.Fatalf("开发 Compose 服务 %s 缺少 build", name)
+		}
+		if developmentService.Build.Context != "." || developmentService.Build.Dockerfile != expected.dockerfile {
+			t.Errorf("开发构建 = %+v", developmentService.Build)
+		}
+		if _, ok := developmentService.Build.Args[expected.argument]; !ok {
+			t.Errorf("开发构建 %s 缺少参数 %s", name, expected.argument)
 		}
 	}
 }

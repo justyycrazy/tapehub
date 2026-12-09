@@ -1,0 +1,14 @@
+name: TapeHub 完整栈冒烟
+description: 验证四容器版本、adapter 注册和网关重启恢复，不访问真实行情上游
+inputs:
+  compose_files:
+    description: 按空格分隔的 Compose 覆盖文件；空值只使用根 compose.yaml
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        COMPOSE_FILES: ${{ inputs.compose_files }}
+      run: python3 "${GITHUB_ACTION_PATH}/smoke.py"

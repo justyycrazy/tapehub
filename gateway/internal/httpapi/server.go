@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/justyycrazy/tapehub/gateway/configs"
 	"github.com/justyycrazy/tapehub/gateway/internal/application"
 	"github.com/justyycrazy/tapehub/gateway/internal/config"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
@@ -22,7 +23,10 @@ import (
 
 type contextKey string
 
-const requestIDKey contextKey = "request_id"
+const (
+	requestIDKey      contextKey = "request_id"
+	publicRoutePrefix            = "/" + configs.PublicAPIVersion
+)
 
 type Server struct {
 	settings    config.Settings
@@ -54,12 +58,12 @@ type routeDefinition struct {
 
 var routeDefinitions = []routeDefinition{
 	{method: http.MethodGet, pattern: "/health", handler: (*Server).health},
-	{method: http.MethodGet, pattern: "/v1/capabilities", handler: (*Server).capabilities},
-	{method: http.MethodGet, pattern: "/v1/providers/{provider}/capabilities", handler: (*Server).providerCapabilities},
-	{method: http.MethodGet, pattern: "/v1/market/bars", handler: (*Server).bars},
-	{method: http.MethodGet, pattern: "/v1/market/quotes", handler: (*Server).quotes},
-	{method: http.MethodGet, pattern: "/v1/market/quotes/stream", handler: (*Server).quoteStream},
-	{method: http.MethodGet, pattern: "/v1/instruments/resolve", handler: (*Server).resolveInstruments},
+	{method: http.MethodGet, pattern: publicRoutePrefix + "/capabilities", handler: (*Server).capabilities},
+	{method: http.MethodGet, pattern: publicRoutePrefix + "/providers/{provider}/capabilities", handler: (*Server).providerCapabilities},
+	{method: http.MethodGet, pattern: publicRoutePrefix + "/market/bars", handler: (*Server).bars},
+	{method: http.MethodGet, pattern: publicRoutePrefix + "/market/quotes", handler: (*Server).quotes},
+	{method: http.MethodGet, pattern: publicRoutePrefix + "/market/quotes/stream", handler: (*Server).quoteStream},
+	{method: http.MethodGet, pattern: publicRoutePrefix + "/instruments/resolve", handler: (*Server).resolveInstruments},
 	{method: http.MethodPost, pattern: "/internal/v1/adapters/register", handler: (*Server).registerAdapter, internal: true},
 	{method: http.MethodPost, pattern: "/internal/v1/adapters/heartbeat", handler: (*Server).heartbeatAdapter, internal: true},
 	{method: http.MethodPost, pattern: "/internal/v1/adapters/unregister", handler: (*Server).unregisterAdapter, internal: true},
@@ -83,7 +87,7 @@ func knownRoute(path string) (string, bool) {
 			return route.method, true
 		}
 	}
-	rest, ok := strings.CutPrefix(path, "/v1/providers/")
+	rest, ok := strings.CutPrefix(path, publicRoutePrefix+"/providers/")
 	if !ok {
 		return "", false
 	}
@@ -222,9 +226,9 @@ func (s *Server) writeError(writer http.ResponseWriter, request *http.Request, e
 	if domainErr.HTTPStatus >= 500 {
 		dataType := ""
 		switch request.URL.Path {
-		case "/v1/market/bars":
+		case publicRoutePrefix + "/market/bars":
 			dataType = "bars"
-		case "/v1/market/quotes", "/v1/market/quotes/stream":
+		case publicRoutePrefix + "/market/quotes", publicRoutePrefix + "/market/quotes/stream":
 			dataType = "quotes"
 		}
 		attributes := []any{

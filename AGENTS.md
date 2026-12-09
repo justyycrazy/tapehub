@@ -25,9 +25,9 @@ just gen        # 按依赖顺序重新生成全部生成物
 just gen-check  # 只校验生成物与文档受管区块是否陈旧
 ```
 
-统一修改发布版本时必须使用根 README 记载的 `just release-version <版本>` 入口，不得逐组件手改版本值。修改机器源或生成逻辑后先运行 `just gen`，再用 `just gen-check` 复核；校验不得回写。生成文件和 `BEGIN/END GENERATED` 区块不得手改，停用生成器时必须同时删除对应锚点。通用生成规则见[根 README](README.md#开发与测试)。
+统一修改发布版本时必须使用根 README 记载的 `just release-version <版本>` 入口，不得逐组件手改版本值；发布前用 `just release-check <版本> [Git标签]` 只读复核，不得让校验回写。修改机器源或生成逻辑后先运行 `just gen`，再用 `just gen-check` 复核；校验不得回写。生成文件和 `BEGIN/END GENERATED` 区块不得手改，停用生成器时必须同时删除对应锚点。通用生成规则见[根 README](README.md#开发与测试)。
 
-镜像构建、Compose 完整栈冒烟和链接检查按 [CI 工作流](.github/workflows/ci.yml) 执行；本机工具不可用时如实报告，不得把未执行写成通过。race 环境不可用时同样如实报告。
+镜像构建、Compose 完整栈冒烟和链接检查按 [CI 工作流](.github/workflows/ci.yml) 执行；正式发布只能由 `v<SemVer>` tag 触发 [Release 工作流](.github/workflows/release.yml)，手动触发仅允许 dry-run，不得覆盖已有同版本镜像。本机工具不可用时如实报告，不得把未执行写成通过。race 环境不可用时同样如实报告。
 
 ## 测试与凭据红线
 

@@ -36,7 +36,7 @@ from tapehub_probes.errors import CatalogError
 def test_catalog_response_parses_provider_views() -> None:
     parsed = CatalogResponse.model_validate(catalog_payload(DEMO_VIEW, MULTI_VIEW))
     assert [view.provider for view in parsed.data] == ["demo", "multi"]
-    assert parsed.meta.catalog_version == "1"
+    assert parsed.meta.catalog_version == "v1"
     assert parsed.meta.generated_at.tzinfo is not None
     bars = [cap for cap in parsed.data[0].capabilities if cap.data_type == "bars"]
     assert bars[0].intervals[0].code == "PT1M"
@@ -261,7 +261,7 @@ SNAPSHOT_MINIMUM = {
     "catalog_meta": {
         "request_id": "r",
         "generated_at": "2026-01-01T00:00:00+08:00",
-        "catalog_version": "1",
+        "catalog_version": "v1",
     },
     "providers": [],
 }

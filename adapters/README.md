@@ -29,12 +29,12 @@ curl http://127.0.0.1:8101/health
 
 ## Docker
 
-三个 adapter 镜像由仓库根目录的 Compose 从根上下文构建，按 profile 启用。构建参数 `UV_INDEX` 是镜像的依赖下载源，默认官方 PyPI，可在环境变量或 `.env` 中换成镜像，依赖的版本与哈希仍取自 `uv.lock`。在仓库根目录执行：
+正式发布时三个 adapter 与网关共用根 Compose 的 `TAPEHUB_IMAGE_REGISTRY` 和 `TAPEHUB_IMAGE_TAG`，按 profile 拉取同版本镜像。开发构建由 `compose.dev.yaml` 提供根上下文和 Dockerfile；构建参数 `UV_INDEX` 是依赖下载源，默认官方 PyPI，可在环境变量或 `.env` 中换成镜像，依赖的版本与哈希仍取自 `uv.lock`。在仓库根目录执行：
 
 ```bash
 cp .env.example .env
 # 仅按需选择 akshare、baostock、tqsdk
-docker compose --profile akshare up --build -d
+docker compose -f compose.yaml -f compose.dev.yaml --profile akshare up --build -d
 ```
 
 adapter 仅支持随栈部署：随 Compose 栈启动并固定接入同栈网关，不独立运行，也不接入其他 TapeHub。连同网关启动完整栈时，只需在仓库根目录的 `.env` 设置：

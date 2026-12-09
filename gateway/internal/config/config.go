@@ -90,9 +90,6 @@ type settingDefinition struct {
 }
 
 var settingDefinitions = []settingDefinition{
-	textSetting("VERSION", "`/health` 服务版本", func(settings *Settings) *string { return &settings.Version }),
-	textSetting("API_VERSION", "`/health` API 版本", func(settings *Settings) *string { return &settings.APIVersion }),
-	textSetting("CATALOG_VERSION", "能力目录版本", func(settings *Settings) *string { return &settings.CatalogVersion }),
 	{
 		environment: "DEPLOYMENT_MODE", description: "仅接受 `single`", deploy: deployFixed, compose: "single",
 		apply: applyDeploymentMode, defaultValue: func(settings Settings) string { return settings.DeploymentMode },
@@ -255,7 +252,7 @@ func Load() (Settings, error) { return LoadFromLookup(os.LookupEnv) }
 func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 	settings := Settings{
 		// Version 默认值取自内嵌的 configs/version.txt，它是全仓库发布版本号的单一事实源。
-		Version: configs.ReleaseVersion, APIVersion: "v1", CatalogVersion: "1", DeploymentMode: "single",
+		Version: configs.ReleaseVersion, APIVersion: configs.PublicAPIVersion, CatalogVersion: configs.PublicAPIVersion, DeploymentMode: "single",
 		ListenAddress: "127.0.0.1:8000", MaxLimit: 5000,
 		ProviderEnabledOverrides: map[string]bool{}, TiingoSubscriptionLimit: 8,
 		TwelvedataSubscriptionLimit: 8,

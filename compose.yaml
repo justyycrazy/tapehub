@@ -1,19 +1,11 @@
 # 完整栈的构建、adapter 接入与安全边界见 gateway/docs/operations.md。
 services:
   tapehub:
-    build:
-      context: .
-      dockerfile: gateway/Dockerfile
-      args:
-        GOPROXY: "${GOPROXY:-https://proxy.golang.org,direct}"
-    image: tapehub:dev
+    image: "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/tapehub:${TAPEHUB_IMAGE_TAG:-0.1.0}"
     ports:
       - "${TAPEHUB_BIND_HOST:-127.0.0.1}:${TAPEHUB_PORT:-8000}:8000"
     environment:
       TAPEHUB_HTTP_ADDR: ":8000"
-      TAPEHUB_VERSION: "${TAPEHUB_VERSION:-0.1.0}"
-      TAPEHUB_API_VERSION: "${TAPEHUB_API_VERSION:-v1}"
-      TAPEHUB_CATALOG_VERSION: "${TAPEHUB_CATALOG_VERSION:-1}"
       TAPEHUB_DEPLOYMENT_MODE: single
       TAPEHUB_MAX_LIMIT: "${TAPEHUB_MAX_LIMIT:-5000}"
       TAPEHUB_API_KEYS: "${TAPEHUB_API_KEYS:-[]}"
@@ -57,12 +49,7 @@ services:
   # 以下三个 adapter 仅支持随栈部署：随 Compose 栈启动并固定接入同栈网关 http://tapehub:8000；
   # 网关地址与各自的上报地址在此写死，不独立运行，也不接入外部 TapeHub。
   tapehub-akshare-adapter:
-    build:
-      context: .
-      dockerfile: adapters/akshare/Dockerfile
-      args:
-        UV_INDEX: "${UV_INDEX:-https://pypi.org/simple}"
-    image: tapehub-akshare-adapter:dev
+    image: "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/tapehub-akshare-adapter:${TAPEHUB_IMAGE_TAG:-0.1.0}"
     profiles: [akshare]
     environment:
       TAPEHUB_GATEWAY_URL: "http://tapehub:8000"
@@ -83,12 +70,7 @@ services:
       start_period: 5s
 
   tapehub-baostock-adapter:
-    build:
-      context: .
-      dockerfile: adapters/baostock/Dockerfile
-      args:
-        UV_INDEX: "${UV_INDEX:-https://pypi.org/simple}"
-    image: tapehub-baostock-adapter:dev
+    image: "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/tapehub-baostock-adapter:${TAPEHUB_IMAGE_TAG:-0.1.0}"
     profiles: [baostock]
     environment:
       TAPEHUB_GATEWAY_URL: "http://tapehub:8000"
@@ -108,12 +90,7 @@ services:
       start_period: 5s
 
   tapehub-tqsdk-adapter:
-    build:
-      context: .
-      dockerfile: adapters/tqsdk/Dockerfile
-      args:
-        UV_INDEX: "${UV_INDEX:-https://pypi.org/simple}"
-    image: tapehub-tqsdk-adapter:dev
+    image: "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/tapehub-tqsdk-adapter:${TAPEHUB_IMAGE_TAG:-0.1.0}"
     profiles: [tqsdk]
     environment:
       TAPEHUB_GATEWAY_URL: "http://tapehub:8000"

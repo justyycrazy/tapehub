@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/justyycrazy/tapehub/gateway/configs"
 	"github.com/justyycrazy/tapehub/gateway/internal/application"
 	"github.com/justyycrazy/tapehub/gateway/internal/config"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
@@ -1010,6 +1011,18 @@ func TestClientRateLimitResponseAndHealthExemption(t *testing.T) {
 	for range 2 {
 		if response := request("/health"); response.Code != http.StatusOK {
 			t.Fatalf("health status = %d", response.Code)
+		}
+	}
+}
+
+func TestPublicRoutesUsePublicAPIVersion(t *testing.T) {
+	prefix := "/" + configs.PublicAPIVersion + "/"
+	for _, route := range routeDefinitions {
+		if route.internal || route.pattern == "/health" {
+			continue
+		}
+		if !strings.HasPrefix(route.pattern, prefix) {
+			t.Errorf("公共路由 %s 未使用公共契约前缀 %s", route.pattern, prefix)
 		}
 	}
 }

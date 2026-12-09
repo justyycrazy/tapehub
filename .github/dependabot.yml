@@ -1,0 +1,34 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: gomod
+    directory: /gateway
+    schedule:
+      interval: weekly
+  - package-ecosystem: uv
+    directory: /adapters
+    schedule:
+      interval: weekly
+  - package-ecosystem: uv
+    directory: /probes
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /gateway
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /adapters/akshare
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /adapters/baostock
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /adapters/tqsdk
+    schedule:
+      interval: weekly

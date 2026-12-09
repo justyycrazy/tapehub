@@ -72,7 +72,7 @@ GET /v1/providers/ths/capabilities
 | `meta` | object | 是 | 目录元信息 |
 | `meta.request_id` | string | 是 | 请求追踪 ID，与 `X-Request-ID` 响应头一致 |
 | `meta.generated_at` | string | 是 | 目录生成时刻，统一北京时间 |
-| `meta.catalog_version` | string | 是 | 能力目录版本，取自 `TAPEHUB_CATALOG_VERSION` |
+| `meta.catalog_version` | string | 是 | 能力目录所属公共 API 主版本，由 `public_v1` 契约决定 |
 <!-- END GENERATED: capabilities-response-fields -->
 
 ## 历史 K 线

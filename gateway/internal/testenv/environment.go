@@ -297,7 +297,7 @@ func New(options Options) (_ *Environment, returnErr error) {
 	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), 0o600); err != nil {
 		return nil, err
 	}
-	settings := config.Settings{Version: "test", APIVersion: "v1", CatalogVersion: "1", DeploymentMode: "single", MaxLimit: 5000,
+	settings := config.Settings{Version: "test", APIVersion: configs.PublicAPIVersion, CatalogVersion: configs.PublicAPIVersion, DeploymentMode: "single", MaxLimit: 5000,
 		APIKeys: []string{"client-key"}, ProviderEnabledOverrides: options.Overrides, AdapterRegistrationToken: "adapter-test-token",
 		AdapterHeartbeatInterval: 50 * time.Millisecond, AdapterLease: time.Hour,
 		THSAPIKey: "ths-key", FutunnAppKey: "futunn-app", FutunnPrivateKeyPath: keyPath, TiingoAPIKey: "tiingo-key",

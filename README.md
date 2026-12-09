@@ -23,9 +23,11 @@ TapeHub 实现历史 K 线、实时快照、Tiingo/Twelve Data/TqSdk 实时快�
 
 - [gateway/docs/api.md](gateway/docs/api.md)：端点、参数、时间/分页约定、SSE 与错误码。
 - [gateway/docs/operations.md](gateway/docs/operations.md)：Docker 与本机运行、环境变量和安全边界。
+- [gateway/docs/release.md](gateway/docs/release.md)：发布候选、真实上游验收、镜像发布及整套升级回滚。
 - [gateway/docs/providers/](gateway/docs/providers/)：十家上游的能力、代码映射与上游行为。
 - [adapters/docs/protocol.md](adapters/docs/protocol.md)：网关与 Python adapter 的内部协议。
 - [probes/docs/probes.md](probes/docs/probes.md)：探针文件格式与判定语义；[probes/docs/runbook.md](probes/docs/runbook.md)：真实运行手册。
+- [SECURITY.md](SECURITY.md)：支持范围、私密漏洞报告和公网部署边界。
 
 ## Docker 快速开始
 
@@ -36,7 +38,8 @@ cp .env.example .env
 # 使用 Futu 时，把未加密 Ed25519/RSA 私钥放到：
 # secrets/futunn_private_key.pem
 
-docker compose up --build -d
+docker compose pull
+docker compose up --no-build -d
 docker compose ps
 curl http://127.0.0.1:8000/health
 
@@ -45,7 +48,15 @@ curl http://127.0.0.1:8000/health
 # TAPEHUB_ADAPTER_REGISTRATION_TOKEN=请替换为随机共享令牌
 ```
 
-所有镜像都以仓库根目录为构建上下文。adapter 启动后主动向 TapeHub 注册，可随时独立上下线；TapeHub 会在租约到期后停止选源，并在 adapter 恢复注册后自动启用，无需修改配置或重启。adapter 不发布宿主机端口；TqSdk 账户只注入 `tapehub-tqsdk-adapter`，配置项见 `.env.example`。
+正式 Compose 从 GHCR 拉取四个同版本的 `linux/amd64` 镜像，不含源码构建配置。`.env` 中的 `TAPEHUB_IMAGE_REGISTRY` 和 `TAPEHUB_IMAGE_TAG` 同时作用于网关与三个 adapter；默认标签由 `version.txt` 派生，升级和回滚必须整套进行。发布流程与验收证据要求见[发布文档](gateway/docs/release.md)。
+
+adapter 启动后主动向 TapeHub 注册，可随时独立上下线；TapeHub 会在租约到期后停止选源，并在 adapter 恢复注册后自动启用，无需修改配置或重启。adapter 不发布宿主机端口；TqSdk 账户只注入 `tapehub-tqsdk-adapter`，配置项见 `.env.example`。
+
+从源码构建开发镜像时使用覆盖层，所有镜像仍以仓库根目录为构建上下文：
+
+```bash
+docker compose -f compose.yaml -f compose.dev.yaml up --build -d
+```
 
 Compose 默认只发布到 `127.0.0.1:8000`，容器内服务监听 `:8000`。`./secrets` 以只读方式挂载到 `/run/secrets`，私钥不会进入镜像。停止服务：
 
@@ -57,9 +68,9 @@ docker compose down
 
 质量门禁与再生成统一经根目录的 `justfile` 执行（需先安装 just）：`just check` 跑三个组件的全部检查，`just gen` 按依赖顺序重新生成全部生成物，`just gen-check` 只校验生成物与文档是否陈旧；各组件也有只用自身工具链的 `gateway-check`、`adapters-check`、`probes-check`。公共响应示例由 `gateway-examples-public` 显式更新，`gateway-public-compat` 负责 PR 的响应 schema 基线兼容性检查，`test-without-docs` 在删除全部 Markdown 的副本上重跑三个组件的测试，证明测试不读取文档。完整配方用 `just --list` 查看；再生成依赖顺序由根 `justfile` 的 `gen` 配方维护。
 
-统一修改发布版本时使用 `just release-version <版本>`，接受 SemVer 正式版、预发布版与构建元数据。该入口统一更新版本文件、Compose、配置模板、Python 包、adapter 默认值和 probes 运行时版本，并刷新派生锁文件、相关夹具、公开示例与文档；完成后仍需运行 `just check`。
+统一修改发布版本时使用 `just release-version <版本>`，接受 SemVer 正式版、预发布版与构建元数据。该入口统一更新版本文件、Compose 镜像标签、配置模板、Python 包、adapter 默认值和 probes 运行时版本，并刷新派生锁文件、相关夹具、公开示例与文档；完成后仍需运行 `just check`。`just release-check <版本> [Git标签]` 只读校验版本及派生声明；服务 `/health` 版本由构建内容决定，不再接受 `TAPEHUB_VERSION` 环境覆盖。
 
-配方只做薄封装；Windows 使用 `cmd.exe`，其他平台使用 just 默认 shell，shell 专用操作由对应组件的 Go/Python 标准库工具承担。镜像构建、Compose 完整栈冒烟和链接检查只存在于 [CI 工作流](.github/workflows/ci.yml)。
+配方只做薄封装；Windows 使用 `cmd.exe`，其他平台使用 just 默认 shell，shell 专用操作由对应组件的 Go/Python 标准库工具承担。镜像构建、Compose 完整栈冒烟、漏洞扫描和链接检查由 [CI 工作流](.github/workflows/ci.yml) 执行；tag 驱动的制品发布及远程拉取复验见 [Release 工作流](.github/workflows/release.yml)。
 
 文档中的 `BEGIN/END GENERATED` 内容不得手改，每个锚点必须仍有对应生成器；修改机器源后先运行 `just gen`，校验只比较不回写。测试不读取 Markdown，`test-without-docs` 会在独立副本中复核这一边界。
 

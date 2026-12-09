@@ -3,7 +3,7 @@
   "additionalProperties": false,
   "properties": {
     "api_version": {
-      "description": "公共 API 版本，取自 `TAPEHUB_API_VERSION`",
+      "description": "公共 API 主版本，由 `public_v1` 契约决定",
       "minLength": 1,
       "type": "string"
     },
@@ -21,7 +21,7 @@
       "type": "string"
     },
     "version": {
-      "description": "服务版本，取自 `TAPEHUB_VERSION`",
+      "description": "编译时内嵌的发布版本",
       "minLength": 1,
       "type": "string"
     }

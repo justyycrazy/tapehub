@@ -6,10 +6,11 @@ TapeHub 的 Go 网关：对外提供 REST/SSE API，通过适配器接入行情�
 
 - [docs/api.md](docs/api.md)：端点、参数、时间/分页约定、SSE 与错误码。
 - [docs/operations.md](docs/operations.md)：Go/Docker 运行、环境变量和安全边界。
+- [docs/release.md](docs/release.md)：版本校验、真实上游验收、镜像发布及整套升级回滚。
 - [docs/providers/](docs/providers/)：十家上游的能力、代码映射与上游行为（含 akshare/baostock/tqsdk）。
 - [../adapters/docs/protocol.md](../adapters/docs/protocol.md)：网关与 Python adapter 的内部协议。
 
-Docker 部署与完整栈的启动方式见[仓库根目录 README](../README.md#docker-快速开始)；本目录的 `Dockerfile` 以仓库根目录为构建上下文。
+正式镜像部署见[仓库根目录 README](../README.md#docker-快速开始)，发布流程见[发布文档](docs/release.md)。源码开发构建使用根目录的 `compose.yaml` 与 `compose.dev.yaml`；本目录的 `Dockerfile` 以仓库根目录为构建上下文。
 
 ## 本机 Go 开发
 
