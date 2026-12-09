@@ -26,7 +26,8 @@ LABEL org.opencontainers.image.version=$RELEASE_VERSION \
       org.opencontainers.image.source=$RELEASE_SOURCE \
       org.opencontainers.image.licenses=MIT
 
-RUN apk add --no-cache ca-certificates tzdata wget \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates tzdata wget \
     && addgroup -S tapehub \
     && adduser -S -G tapehub tapehub
 COPY --from=build /out/tapehub /usr/local/bin/tapehub
