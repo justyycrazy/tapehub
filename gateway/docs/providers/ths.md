@@ -65,7 +65,7 @@ Go 标准库 HTTP 直连 `https://fuyao.aicubes.cn`，通过 `X-api-key` 认证�
 
 ## 上游行为
 
-- 业务结果通常 HTTP 200，以信封 `code` 表达：0 成功，4001→`UPSTREAM_RATE_LIMITED`，其他非零→`UPSTREAM_ERROR`（携截断 upstream_code/message）。非 2xx、非 JSON、data/item 形态错误同样 loud 失败。
+- 业务结果通常 HTTP 200，以信封 `code` 表达：0 成功，HTTP 429 或业务码 4001→`UPSTREAM_RATE_LIMITED`，其他非零→`UPSTREAM_ERROR`（携截断 upstream_code/message）。其他非 2xx、非 JSON、data/item 形态错误同样 loud 失败。
 - bars 行兼容 `date_ms` 和 `timestamp` 时间键；缺时间字段为契约违背，合法 `item=[]` 返回空批。
 - A 股个股窗口跨度限制 10 年；指数/ETF 声明最近约 5 年滚动窗口。已摘牌合约可能返回 3001，期权单点/暂时性数据缺口可能返回 5003，均不吞错。
 - 快照 timestamp 是上游响应组装时刻，盘后可为请求时刻，不冒充最后成交时间。

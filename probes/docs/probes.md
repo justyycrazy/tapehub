@@ -579,7 +579,9 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
    `UNSUPPORTED_CAPABILITY`、429 `STREAM_LIMIT_REACHED`）在响应头发出前以统一错误包络返回；
 2. **首业务状态**：`first_status_timeout_s` 内收到 `status=subscribed`。心跳帧照常计数并跳过；
    收到其他业务事件即失败；`stream_closed` 为明确终态，失败信息保留其可选 `reason`；
-3. **首个 quote**：`first_quote_timeout_s` 内收到 `quote` 帧；
+3. **首个 quote**：`first_quote_timeout_s` 内收到 `quote` 帧。收到 `recycling` 或
+   `upstream_disconnected` 后进入过渡状态，必须先收到恢复的 `subscribed` 才能接受 quote；
+   `stream_closed` 仍按终态失败并保留 `reason`，其他非预期业务事件同样失败；
 4. **归属**：`quote` 帧的 `provider` / `variant` / `instrument` / `asset_type` 与请求一致，帧结构
    符合公共契约；
 5. **释放**：主动关闭迭代器并关闭连接，`released=true`。
@@ -668,8 +670,8 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 搜索区间是 `[earliest, min(目标窗口 end, 当前时刻, 声明的 history.end)]`。
 
 1. **声明抽验（快路径）**。目录声明了预期起点（`history.start`，或按
-   `history.retention_days` 从今天回推）且 `earliest` 不晚于它时，用一次全窗口调用直接读首页
-   首根。首根与声明按**日历月**比较：
+   `history.retention_days` 从今天回推）且 `earliest` 不晚于它时，用一次声明窗口调用（从 `earliest`
+   到声明起点所在日历月的月末）直接读首页首根。首根与声明按**日历月**比较：
    - 同月 → `compatible`；首根月早于声明月 → `under_claim`（声明是保守上界，成立）。
      两种都判「声明抽验通过」，整条 case 只花 1 次调用。
    - 首根月晚于声明月 → `over_claim`，或窗口内无数据 → 降级到慢路径。
@@ -823,6 +825,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
       "provider": "ths",
       "started_at": "…", "finished_at": "…",
       "catalog_present": true, "catalog_enabled": true, "catalog_runtime_status": "…",
+      "catalog_contract_status": "verified",
       "catalog_view": {"provider": "ths", "enabled": true, "capabilities": []},  // 该 Provider 的完整目录视图
       "chain_skip_reason": null,
       "aborted": null,                          // 段异常中止的原因（配置错误 / 被中断）

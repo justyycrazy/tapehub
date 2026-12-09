@@ -1,5 +1,4 @@
-// Package golden 维护 adapter 契约夹具的测试读写与 public_v1 公开示例的比较和显式写出。
-// JSON 按值比较（忽略键序与数字写法）；公开示例的比较不接受 golden 更新开关。
+// Package golden 维护 adapter 契约夹具与 public_v1 公开示例的读写。
 package golden
 
 import (
@@ -14,19 +13,19 @@ import (
 	"testing"
 )
 
-// Check 比较 v 与 adapter_v1 夹具；设置 UPDATE_GOLDEN=1 时改为把 v 写入夹具。
+// Check 的夹具更新流程见 AGENTS.md。
 func Check(t testing.TB, name string, v any) {
 	t.Helper()
 	check(t, adapterDir(), name, v)
 }
 
-// CheckPublicExample 比较公共 API 示例；公开示例是契约制品，不受 golden 更新开关影响。
+// CheckPublicExample 的比较规则见 AGENTS.md。
 func CheckPublicExample(t testing.TB, name string, v any) {
 	t.Helper()
 	checkPublicExample(t, publicExamplesDir(), name, v)
 }
 
-// WritePublicExample 由独立生成工具显式写出公共 API 示例；CI 中只能比较，不能生成。
+// WritePublicExample 的调用入口与 CI 限制见 AGENTS.md。
 func WritePublicExample(dir, name string, v any) error {
 	return writePublicExample(dir, name, v)
 }
@@ -103,7 +102,7 @@ func writePublicExample(dir, name string, v any) error {
 	return nil
 }
 
-// updateRequested 报告是否处于更新模式；CI 里夹具只能被比较，环境变量一旦残留就会让所有比较变成回写。
+// updateRequested 的 CI 防护见 AGENTS.md。
 func updateRequested(name string) (bool, error) {
 	if os.Getenv("UPDATE_GOLDEN") != "1" {
 		return false, nil

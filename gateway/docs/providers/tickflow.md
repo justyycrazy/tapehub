@@ -6,7 +6,7 @@
 
 - 接入方式：REST API（`GET https://api.tickflow.org/v1/klines` / `GET /v1/quotes`），官方文档 <https://docs.tickflow.org/zh-hans/>；
 - Go 实现：直连 REST，经共享 `http.Client` 与 `context.Context`；认证经 `X-Api-Key` 请求头（上游唯一认证方式）；
-- 凭据：`TAPEHUB_TICKFLOW_API_KEY`，只经内存使用。未配置时不启用（能力目录仍可见 `enabled=false`），显式请求返回 `PROVIDER_DISABLED`；环境变量全表见[运维文档](../operations.md#环境变量)；
+- 凭据：`TAPEHUB_TICKFLOW_API_KEY`，只经内存使用。未配置时默认不启用（能力目录仍可见 `enabled=false`），显式请求返回 `PROVIDER_DISABLED`；环境变量全表见[运维文档](../operations.md#环境变量)；
 - 变体体系：单接口 Provider，变体与 `default_variant` 均为 `tickflow`；缺省请求即可路由，也可显式传 `variant=tickflow`。
 
 ## 能力声明

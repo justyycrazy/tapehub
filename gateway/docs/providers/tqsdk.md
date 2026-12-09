@@ -55,10 +55,7 @@ bars 调用 `get_kline_serial`，quotes 调用 `get_quote`。上游 bars 无成�
 
 ## 标的与参数
 
-- SHFE/INE/DCE/GFEX 品种段小写；CFFEX 保持大写；CZCE 单一合约四位年月还原为上游三位，如 `CN-CZCE-MA2701 → CZCE.MA701`。
-- 主连为 `KQ.m@交易所.品种`，加权指数为 `KQ.i@交易所.品种`。
-- 证券/指数/ETF 为 `SSE.600000` 形式；ETF 期权数字码直拼。
-- 结构期权按交易所还原：SHFE/INE 品种小写无连字符；DCE/GFEX 品种小写并加连字符；CZCE 大写三位月码；CFFEX 大写加连字符。
+标准码到上游 symbol 的交易所改写、主连/加权指数前缀与期权原生符号模板见 [adapter 运行说明的实现事实表](../../../adapters/docs/providers/tqsdk.md#实现事实)；证券、指数、ETF 及 ETF 期权数字码按交易所与原始数字码直拼。
 - 周期与复权的上游参数见 [adapter 运行说明的事实表](../../../adapters/docs/providers/tqsdk.md#实现事实)，全部显式传递。
 
 K 线固定取最新 N 根（N 见事实表），再按请求闭区间过滤。取满 N 根且最早一根仍晚于 start 时 `partial=true`；Go 重新复核窗口、升序和分页。bars datetime 为纳秒 epoch，quotes datetime 为北京时间墙钟，最终统一 `+08:00`。`datetime <= 0` 的上游填充行直接丢弃；常驻 K 线序列组合达到 `TAPEHUB_TQSDK_KLINE_SERIES_LIMIT` 时触发代际回收。

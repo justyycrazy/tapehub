@@ -16,7 +16,7 @@ from tapehub_adapter_common.models import QuoteFrame, StatusFrame
 
 
 class BaseAdapter:
-    def __init__(self, name: str, *, max_inflight: int = 4) -> None:
+    def __init__(self, name: str, *, max_inflight: int) -> None:
         if max_inflight < 1:
             raise ValueError("max_inflight must be positive")
         self.name = name

@@ -7,9 +7,16 @@ import threading
 import time
 from typing import Any
 
+from tapehub_adapter_baostock.environment import (
+    CALL_TIMEOUT_SECONDS,
+    IDLE_RELOGIN_SECONDS,
+    MAX_INFLIGHT,
+    SOCKET_TIMEOUT_SECONDS,
+)
 from tapehub_adapter_baostock.request_mapper import build_request
 from tapehub_adapter_baostock.response_mapper import to_standard_bars
 from tapehub_adapter_common.base import BaseAdapter
+from tapehub_adapter_common.config import declared_default
 from tapehub_adapter_common.errors import (
     AdapterError,
     InvalidRequestError,
@@ -97,11 +104,14 @@ class _Session:
     def __init__(
         self,
         *,
-        socket_timeout: float,
-        call_timeout: float,
-        idle_relogin: float = 0.0,
+        socket_timeout: float | None = None,
+        call_timeout: float | None = None,
+        idle_relogin: float | None = None,
         clock: Any = time.monotonic,
     ) -> None:
+        socket_timeout = declared_default(socket_timeout, SOCKET_TIMEOUT_SECONDS)
+        call_timeout = declared_default(call_timeout, CALL_TIMEOUT_SECONDS)
+        idle_relogin = declared_default(idle_relogin, IDLE_RELOGIN_SECONDS)
         if not socket_timeout < call_timeout:
             raise ValueError("socket_timeout must be less than call_timeout")
         if idle_relogin < 0:
@@ -318,7 +328,7 @@ def _configure_timeouts(
 
 
 # 进程内唯一的上游会话：SDK 的会话 socket 是模块级全局量，不能按 adapter 实例隔离。
-_SESSION = _Session(socket_timeout=20.0, call_timeout=30.0)
+_SESSION = _Session()
 # 会话锁的模块级别名：请求全程持有；替换会话对象时随之替换。
 _SESSION_LOCK = _SESSION.lock
 
@@ -332,7 +342,7 @@ def _stalled_error(exc: _Stalled) -> UpstreamTimeoutError:
     logger.warning("baostock upstream did not answer in time: %s", exc)
     return UpstreamTimeoutError(
         "baostock upstream did not answer in time.",
-        details={"provider": "baostock", "reason": "upstream_timeout"},
+        details={"provider": "baostock", "reason": Reason.UPSTREAM_TIMEOUT},
     )
 
 
@@ -349,13 +359,17 @@ class BaostockAdapter(BaseAdapter):
     def __init__(
         self,
         *,
-        max_inflight: int = 4,
-        socket_timeout: float = 20.0,
-        call_timeout: float = 30.0,
-        idle_relogin: float = 180.0,
+        max_inflight: int | None = None,
+        socket_timeout: float | None = None,
+        call_timeout: float | None = None,
+        idle_relogin: float | None = None,
     ) -> None:
-        super().__init__("baostock", max_inflight=max_inflight)
-        _configure_timeouts(socket_timeout, call_timeout, idle_relogin)
+        super().__init__("baostock", max_inflight=declared_default(max_inflight, MAX_INFLIGHT))
+        _configure_timeouts(
+            declared_default(socket_timeout, SOCKET_TIMEOUT_SECONDS),
+            declared_default(call_timeout, CALL_TIMEOUT_SECONDS),
+            declared_default(idle_relogin, IDLE_RELOGIN_SECONDS),
+        )
 
     async def fetch_bars(self, query: BarQuery, cancel_event: Any = None) -> BarsResult:
         return await self.call_in_thread(self._fetch_sync, query, cancel_event)

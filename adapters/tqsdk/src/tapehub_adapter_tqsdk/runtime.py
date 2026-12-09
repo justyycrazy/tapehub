@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
+from tapehub_adapter_common.config import declared_default
 from tapehub_adapter_common.errors import (
     AdapterError,
     ConcurrencyLimitError,
@@ -30,7 +31,6 @@ from tapehub_adapter_tqsdk.environment import (
     MAX_INFLIGHT_FETCH,
     SUBSCRIPTION_LIMIT,
     SUBSCRIPTION_LINGER_SECONDS,
-    declared_default,
 )
 
 _WATCHDOG_STREAK_LIMIT = 3

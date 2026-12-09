@@ -6,7 +6,7 @@
 
 - 接入方式：历史 K 线走官方 REST API（`GET https://api.twelvedata.com/time_series`），快照与实时流走官方 WebSocket API（`wss://ws.twelvedata.com/v1/quotes/price`），官方文档 <https://twelvedata.com/docs/>；
 - Go 实现：直连 REST + WebSocket，经共享 `http.Client` 与 `context.Context`；REST 认证经 `Authorization: apikey <key>` 请求头（官方文档推荐的两种形态之一，Key 不进入 URL 与日志），WS 认证经连接 URI 查询参数 `apikey`（上游 WS 约定，错误日志脱敏）；
-- 凭据变量：`TAPEHUB_TWELVEDATA_API_KEY`（历史与实时共用；只经内存使用，绝不写日志）；未配置不启用——能力目录仍可见（`enabled=false`），auto 路由跳过，显式请求返回 `PROVIDER_DISABLED`；
+- 凭据变量：`TAPEHUB_TWELVEDATA_API_KEY`（历史与实时共用；只经内存使用，绝不写日志）；未配置时默认不启用——能力目录仍可见（`enabled=false`），auto 路由跳过，显式请求返回 `PROVIDER_DISABLED`；
 - 变体体系：单接口 Provider，`variants` 与 `default_variant` 均为 `twelvedata`——缺省请求即可路由，也可显式传 `variant=twelvedata`；
 - 本文只记录本 Provider 专属行为：跨 Provider 通用 API 约定见 [api.md](../api.md)，环境变量全表见[运维文档](../operations.md#环境变量)，缺省回退链以 `configs/routing.yaml` 为准，其可读形式见[内置回退链](../operations.md#内置回退链)。
 

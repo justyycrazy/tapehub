@@ -292,7 +292,7 @@ func apiDocumentBlocks(root string) (map[string]string, error) {
 		"CLIENT_RATE_LIMITED":         "入站固定窗口限流",
 		"UPSTREAM_SUBSCRIPTION_LIMIT": "Tiingo/Twelve Data 并发订阅 symbol 达到软上限",
 		"NOT_FOUND":                   "未知路径",
-		"METHOD_NOT_ALLOWED":          "已知路径但方法不匹配，响应携带 `Allow: GET`",
+		"METHOD_NOT_ALLOWED":          "已知路径但方法不匹配，响应携带端点允许的 `Allow` 方法",
 	}
 	errorCodes := make([]string, 0, len(vocabulary.ErrorStatus))
 	for code := range vocabulary.ErrorStatus {

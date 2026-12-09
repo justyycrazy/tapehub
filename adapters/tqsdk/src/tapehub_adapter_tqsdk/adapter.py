@@ -7,6 +7,7 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 from tapehub_adapter_common.base import BaseAdapter
+from tapehub_adapter_common.config import declared_default
 from tapehub_adapter_common.errors import (
     AdapterError,
     ProviderDisabledError,
@@ -37,7 +38,6 @@ from tapehub_adapter_tqsdk.environment import (
     STREAM_QUEUE_SIZE,
     SUBSCRIPTION_LIMIT,
     SUBSCRIPTION_LINGER_SECONDS,
-    declared_default,
 )
 from tapehub_adapter_tqsdk.request_mapper import UPSTREAM_MAX_BARS, build_request, quote_symbol
 from tapehub_adapter_tqsdk.response_mapper import to_standard_bars, to_standard_quote

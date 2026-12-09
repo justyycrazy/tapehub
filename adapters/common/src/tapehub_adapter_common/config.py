@@ -3,6 +3,7 @@
 import math
 import os
 from dataclasses import dataclass
+from typing import Any, overload
 
 
 def env_int(name: str, default: int, *, minimum: int = 1) -> int:
@@ -87,3 +88,19 @@ class TextSetting:
 
 
 Setting = IntSetting | FloatSetting | TextSetting
+
+
+@overload
+def declared_default(value: int | None, setting: IntSetting) -> int: ...
+
+
+@overload
+def declared_default(value: float | None, setting: FloatSetting) -> float: ...
+
+
+@overload
+def declared_default(value: str | None, setting: TextSetting) -> str: ...
+
+
+def declared_default(value: Any, setting: Setting) -> Any:
+    return setting.default if value is None else value

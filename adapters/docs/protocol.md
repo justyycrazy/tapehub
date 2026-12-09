@@ -25,7 +25,7 @@ POST /internal/v1/adapters/unregister
 
 ## 注册与心跳租约
 
-adapter 设置 `TAPEHUB_GATEWAY_URL` 后启动后台注册监督器；未设置时不注册，只用于本机 `/health` 自检，不作为独立部署方式。每次进程启动生成新的 `instance_id`，上报 TapeHub 可访问的 `TAPEHUB_ADVERTISE_URL`：
+adapter 设置 `TAPEHUB_GATEWAY_URL` 后启动后台注册监督器；未设置时不注册，只用于本机 `/health` 自检，不作为独立部署方式。每次进程启动生成新的 `instance_id`，上报 TapeHub 可访问的 `TAPEHUB_ADVERTISE_URL`。`TAPEHUB_ADAPTER_MANIFEST_PATH` 指定注册时读取的 `manifest.json`，缺省为相对进程工作目录的 `../gateway/contracts/adapter_v1/manifest.json`；镜像内由 Dockerfile 固定，不作为 Compose 的可调配置：
 
 <!-- BEGIN GENERATED: protocol-registration-request -->
 ```json
@@ -208,7 +208,7 @@ adapter 可返回的错误码及其 HTTP 状态如下，状态与网关的统一
 
 Go 只映射上表中的组合，其他状态、非 JSON、网络失败统一转成公共 `UPSTREAM_ERROR`；上游原始异常和凭据不得穿透。
 
-`details.retry_after` 使用有限、非负的数值秒数，表示本地建议的最早重试间隔，不保证上游届时恢复；非法类型、负数、NaN/Inf 由 Go 丢弃。`details.reason` 只使用 adapter 定义的受控标识，例如 Baostock 的 `login_count_limit`、`authentication_failed`、`permission_denied`、`blacklisted` 和请求错误原因（上游错误码对照见 [providers/baostock.md](providers/baostock.md#实现事实)）。TqSdk 权限错误使用 502 `UPSTREAM_ERROR` 加 `permission_denied`，并立即失败同一标的的在途快照和 K 线请求；不将权限问题伪装成请求参数错误或不存在合约。重复权限 WARNING 按固定窗口限频（窗口见 [providers/tqsdk.md](providers/tqsdk.md#实现事实) 的事实表），窗口内抑制计数随下一条输出；每次请求的受控 `permission_denied` 记录使用 INFO，响应与重试不受限频影响。请求校验失败的 reason 固定为 `request_schema_validation_failed`，请求体超限固定为 `request_body_too_large`。
+`details.retry_after` 使用有限、非负的数值秒数，表示本地建议的最早重试间隔，不保证上游届时恢复；非法类型、负数、NaN/Inf 由 Go 丢弃。`details.reason` 只使用 adapter 定义的受控标识，例如 Baostock 的 `login_count_limit`、`authentication_failed`、`permission_denied`、`blacklisted`、`upstream_timeout` 和请求错误原因（上游错误码对照见 [providers/baostock.md](providers/baostock.md#实现事实)）。TqSdk 权限错误使用 502 `UPSTREAM_ERROR` 加 `permission_denied`，并立即失败同一标的的在途快照和 K 线请求；不将权限问题伪装成请求参数错误或不存在合约。重复权限 WARNING 按固定窗口限频（窗口见 [providers/tqsdk.md](providers/tqsdk.md#实现事实) 的事实表），窗口内抑制计数随下一条输出；每次请求的受控 `permission_denied` 记录使用 INFO，响应与重试不受限频影响。请求校验失败的 reason 固定为 `request_schema_validation_failed`，请求体超限固定为 `request_body_too_large`。
 
 `INVALID_REQUEST` 与 `CONCURRENCY_LIMIT` 属预期控制流，adapter 以 INFO 记录；409、408 和 5xx 以 WARNING 记录，避免 429 重试风暴淹没配置及上游告警。日志级别不改变错误响应体。错误日志仅额外输出 `common/reasons.py` 统一注册的 reason 和有限非负数值 `retry_after`，未注册 reason、异常正文、URL、完整行情响应和凭据不进入日志；未预期异常在请求边界转换为受控 502，只记录异常类型名，不向 uvicorn stderr 重抛 traceback。TqSdk 进入 FATAL 时公共 details.reason 固定为 `runtime_fatal`，异常摘要只在 adapter 内部脱敏日志中出现，且状态首次进入 FATAL 时记录一次。
 

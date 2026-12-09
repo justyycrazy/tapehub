@@ -37,7 +37,7 @@ type ProtocolFrame struct {
 	Statuses    []ProtocolStatus
 }
 
-// 受控错误、内部帧与状态只在这里声明：remote 的接受规则、adapter_v1 词表、跨语言样本与协议文档都由它派生。
+// 声明关系与生成流程见 AGENTS.md。
 var (
 	protocolErrors = []ProtocolError{
 		{Code: domain.CodeInvalidRequest, Description: "请求校验失败或请求体超限"},

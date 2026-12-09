@@ -23,7 +23,7 @@ from tapehub_adapter_common.reasons import Reason
 
 class ErrorAdapter(BaseAdapter):
     def __init__(self, error: AdapterError) -> None:
-        super().__init__("akshare")
+        super().__init__("akshare", max_inflight=1)
         self.error = error
 
     async def fetch_bars(self, query: BarQuery, cancel_event: Any = None) -> Any:
@@ -116,11 +116,12 @@ def test_adapter_error_log_drops_unsafe_reason_and_retry_after(
         == "request_schema_validation_failed"
     )
     assert _safe_log_reason(Reason.RUNTIME_FATAL) == "runtime_fatal"
+    assert _safe_log_reason(Reason.UPSTREAM_TIMEOUT) == "upstream_timeout"
 
 
 class UnexpectedAdapter(BaseAdapter):
     def __init__(self) -> None:
-        super().__init__("akshare")
+        super().__init__("akshare", max_inflight=1)
         self.cancel_event: Any = None
         self.cancelled = threading.Event()
 

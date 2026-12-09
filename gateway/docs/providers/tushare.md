@@ -10,7 +10,7 @@ Tushare Pro 官方数据源接入：CN 个股日/周/月三复权 K 线、CN 指
   - 指数：`index_daily` / `index_weekly` / `index_monthly`（官方枚举 I=沪深指数）；
   - ETF/期货/期权：`fund_daily` / `fut_daily` / `opt_daily`；
 - Go 实现：直连 REST，经共享 `http.Client` 与 `context.Context`；token 在请求体 JSON 中传递，不写入日志或错误响应；
-- 凭据：`TAPEHUB_TUSHARE_TOKEN`；未配置时不启用（能力目录仍可见 `enabled=false`），显式请求返回 `PROVIDER_DISABLED`；上游接口可用性受账户积分约束（fut_daily、opt_daily 与指数日线要求 2000 积分，fund_daily 要求 5000 积分）；
+- 凭据：`TAPEHUB_TUSHARE_TOKEN`；未配置时默认不启用（能力目录仍可见 `enabled=false`），显式请求返回 `PROVIDER_DISABLED`；上游接口可用性受账户积分约束（fut_daily、opt_daily 与指数日线要求 2000 积分，fund_daily 要求 5000 积分）；
 - 变体体系：单接口体系 Provider，变体与 `default_variant` 均为 `tushare`。
 
 ## 能力声明

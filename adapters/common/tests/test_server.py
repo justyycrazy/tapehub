@@ -1,7 +1,6 @@
 import asyncio
 import json
 import threading
-import time
 from types import SimpleNamespace
 from typing import Any
 
@@ -110,28 +109,31 @@ def test_uvicorn_active_stream_finishes_before_shutdown() -> None:
 def test_prepare_shutdown_reuses_one_absolute_deadline(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(adapter_app, "_PREPARE_SHUTDOWN_TIMEOUT", 0.05)
+    monkeypatch.setattr(adapter_app, "_PREPARE_SHUTDOWN_TIMEOUT", 1.0)
+    timeouts: list[float] = []
+
+    async def record_wait(awaitable: Any, timeout: float) -> None:
+        timeouts.append(timeout)
+        await awaitable
+        raise TimeoutError
+
+    monkeypatch.setattr(adapter_app.asyncio, "wait_for", record_wait)
 
     class Adapter:
         def __init__(self) -> None:
             self.stopped = False
 
         def shutdown(self) -> None:
-            time.sleep(0.2)
             self.stopped = True
 
     adapter = Adapter()
     app = create_app("tapehub-akshare-adapter", adapter)
 
-    async def scenario() -> tuple[float, float]:
-        started = time.monotonic()
+    async def scenario() -> None:
         await app.state.prepare_shutdown()
-        first = time.monotonic() - started
-        started = time.monotonic()
         await app.state.prepare_shutdown()
-        return first, time.monotonic() - started
 
-    first, second = asyncio.run(scenario())
-    assert 0.02 <= first < 0.15
-    assert second < 0.03
+    asyncio.run(scenario())
+    assert len(timeouts) == 2
+    assert 0 < timeouts[1] <= timeouts[0] <= 1.0
     assert adapter.stopped

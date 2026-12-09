@@ -6,7 +6,7 @@ Baostock 官方 Python SDK 由 `tapehub-baostock-adapter` 单进程容器承载�
 
 - adapter 向 TapeHub 注册且心跳租约有效时启用；Compose 同时启用 `baostock` profile 和配置共享注册令牌，TapeHub 不配置 adapter URL。
 - 免费上游无需凭据；单 variant `baostock`。只支持 bars，不支持 quotes/SSE。
-- 全部组合调用 `query_history_k_data_plus`，组合与历史覆盖见下方能力声明。`exchanges` 收窄只在部分组合上声明（见能力表的 exchanges 列），被收窄掉的交易所（如 BSE）在选源和显式 operation 解析阶段即被拒绝，不会进入 auto 执行链。
+- 全部组合调用 `query_history_k_data_plus`，组合与历史覆盖见下方能力声明。`exchanges` 收窄以能力表的 exchanges 列为准，被收窄掉的交易所（如 BSE）在选源和显式 operation 解析阶段即被拒绝，不会进入 auto 执行链。
 
 ## 能力声明
 

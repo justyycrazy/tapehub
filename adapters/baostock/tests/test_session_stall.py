@@ -97,6 +97,7 @@ def test_blackholed_connection_times_out_and_releases_the_thread(
     assert time.monotonic() - started < THREAD_GRACE
     kind, value = outcome[0]
     assert kind == "error" and isinstance(value, UpstreamTimeoutError)
+    assert value.details["reason"] == "upstream_timeout"
     # 读超时触发一次重登录 + 重试；重试同样超时，最终以 UPSTREAM_TIMEOUT 结束。
     assert stub.login_count == 2
     # 卡住的旧 socket 已被关闭，不会泄漏。

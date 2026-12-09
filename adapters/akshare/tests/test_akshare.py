@@ -15,7 +15,9 @@ from akshare.utils.http import Push2RateLimitError
 from fastapi.testclient import TestClient
 from stub_akshare import SIGNATURES, StubAkshare
 
+from tapehub_adapter_akshare import environment
 from tapehub_adapter_akshare.adapter import AkshareAdapter
+from tapehub_adapter_akshare.circuit import EastmoneyCircuit
 from tapehub_adapter_akshare.request_mapper import build_request
 from tapehub_adapter_akshare.response_mapper import OPERATIONS
 from tapehub_adapter_common.app import create_app
@@ -64,6 +66,20 @@ def em_rows(days: list[str]) -> list[dict[str, Any]]:
         }
         for day in days
     ]
+
+
+def test_unspecified_options_fall_back_to_declared_defaults() -> None:
+    service = AkshareAdapter()
+    circuit = EastmoneyCircuit()
+
+    assert service._thread_limiter.total_tokens == environment.MAX_INFLIGHT.default
+    assert circuit._failure_threshold == environment.EASTMONEY_FAILURE_THRESHOLD.default
+    assert circuit._cooldown_seconds == environment.EASTMONEY_COOLDOWN_SECONDS.default
+    assert circuit._repeat_cooldown_seconds == environment.EASTMONEY_REPEAT_COOLDOWN_SECONDS.default
+    assert (
+        circuit._half_open_timeout_seconds
+        == environment.EASTMONEY_HALF_OPEN_TIMEOUT_SECONDS.default
+    )
 
 
 def test_em_stock_mapping(monkeypatch: pytest.MonkeyPatch, stub: StubAkshare) -> None:

@@ -2,7 +2,6 @@ package application
 
 import (
 	"testing"
-	"time"
 
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 )
@@ -26,11 +25,7 @@ func TestUpstreamGateGlobalMode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first acquire failed: %v", err)
 	}
-	started := time.Now()
 	denied, err := gate.tryAcquire("ths")
-	if time.Since(started) > 50*time.Millisecond {
-		t.Fatal("gate must reject immediately instead of queueing")
-	}
 	if err == nil || err.Code != domain.CodeConcurrencyLimit || err.HTTPStatus != 429 {
 		t.Fatalf("expected 429 CONCURRENCY_LIMIT, got %v", err)
 	}

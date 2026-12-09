@@ -1,7 +1,6 @@
 """标准标的与查询参数到 TqSdk 原生形式的映射。"""
 
 import re
-from collections.abc import Callable
 from typing import Any
 
 from tapehub_adapter_common.errors import UnsupportedCapabilityError
@@ -32,12 +31,25 @@ def _rewrite_czce_symbol(symbol: str) -> str:
     return f"{product}{year[1]}{month}"
 
 
-_SYMBOL_REWRITES: dict[str, Callable[[str], str]] = {
-    "SHFE": str.lower,
-    "INE": str.lower,
-    "DCE": str.lower,
-    "GFEX": str.lower,
-    "CZCE": _rewrite_czce_symbol,
+_SYMBOL_REWRITES = {
+    "SHFE": "lower",
+    "INE": "lower",
+    "DCE": "lower",
+    "GFEX": "lower",
+    "CZCE": "czce-month",
+}
+_OPTION_FORMATS = {
+    "SHFE": "{product_lower}{year}{month}{cp}{strike}",
+    "INE": "{product_lower}{year}{month}{cp}{strike}",
+    "CZCE": "{product}{short_year}{month}{cp}{strike}",
+    "DCE": "{product_lower}{year}{month}-{cp}-{strike}",
+    "GFEX": "{product_lower}{year}{month}-{cp}-{strike}",
+    "CFFEX": "{product}{year}{month}-{cp}-{strike}",
+}
+_ETF_OPTION_EXCHANGES = frozenset({"SSE", "SZSE"})
+_ASSET_PREFIXES = {
+    AssetType.CONTINUOUS: "KQ.m@",
+    AssetType.WEIGHTED_INDEX: "KQ.i@",
 }
 
 
@@ -58,31 +70,38 @@ def _option_native_symbol(query: BarQuery | QuoteQuery) -> str:
         raise _unsupported(query, "invalid unified option symbol")
     product, year, month, cp, strike = matched.groups()
     exchange = query.instrument.exchange
-    if exchange in ("SHFE", "INE"):
-        return f"{product.lower()}{year}{month}{cp}{strike}"
-    if exchange == "CZCE":
-        return f"{product}{year[1]}{month}{cp}{strike}"
-    if exchange in ("DCE", "GFEX"):
-        return f"{product.lower()}{year}{month}-{cp}-{strike}"
-    if exchange == "CFFEX":
-        return f"{product}{year}{month}-{cp}-{strike}"
-    raise _unsupported(query, f"option exchange {exchange!r} is not supported")
+    template = _OPTION_FORMATS.get(exchange)
+    if template is None:
+        raise _unsupported(query, f"option exchange {exchange!r} is not supported")
+    return template.format(
+        product=product,
+        product_lower=product.lower(),
+        year=year,
+        short_year=year[1],
+        month=month,
+        cp=cp,
+        strike=strike,
+    )
 
 
 def upstream_symbol(query: BarQuery | QuoteQuery) -> str:
     instrument: Instrument = query.instrument
-    symbol = _SYMBOL_REWRITES.get(instrument.exchange, lambda value: value)(instrument.symbol)
+    rewrite = _SYMBOL_REWRITES.get(instrument.exchange)
+    if rewrite == "lower":
+        symbol = instrument.symbol.lower()
+    elif rewrite == "czce-month":
+        symbol = _rewrite_czce_symbol(instrument.symbol)
+    else:
+        symbol = instrument.symbol
     base = f"{instrument.exchange}.{symbol}"
     if query.asset_type is AssetType.CONTRACT:
         return base
-    if query.asset_type is AssetType.CONTINUOUS:
-        return f"KQ.m@{base}"
-    if query.asset_type is AssetType.WEIGHTED_INDEX:
-        return f"KQ.i@{base}"
+    if query.asset_type in _ASSET_PREFIXES:
+        return f"{_ASSET_PREFIXES[query.asset_type]}{base}"
     if query.asset_type in (AssetType.STOCK, AssetType.INDEX, AssetType.ETF):
         return base
     if query.asset_type in _OPTION_ASSET_TYPES:
-        if instrument.exchange in ("SSE", "SZSE"):
+        if instrument.exchange in _ETF_OPTION_EXCHANGES:
             return f"{instrument.exchange}.{instrument.symbol}"
         return f"{instrument.exchange}.{_option_native_symbol(query)}"
     raise _unsupported(query, f"asset type {query.asset_type.value!r} is not supported")

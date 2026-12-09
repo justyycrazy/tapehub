@@ -21,7 +21,7 @@ import (
 
 const (
 	defaultStreamQueueSize = 64
-	// 流的时限与上限取 internal/contract 的协议声明，词表与协议文档同源。
+	// 协议参数来源见 AGENTS.md。
 	defaultStreamReconnectBackoff = contract.ProtocolStreamReconnectBackoff
 	maxStreamReconnectBackoff     = contract.ProtocolStreamReconnectBackoffMax
 	defaultStreamReadTimeout      = contract.ProtocolStreamReadWatchdog

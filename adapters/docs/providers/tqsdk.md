@@ -25,7 +25,7 @@
 
 ## 实现事实
 
-Runtime 的退避、阈值、限频窗口与回收时刻，以及周期、复权、extensions 映射，取值都在模块常量里声明一次；下表由 `tools/docgen.py` 直接读这些声明生成。本文其余文字只描述行为，取值以表为准。
+Runtime 的退避、阈值、限频窗口与回收时刻，以及标的、周期、复权、extensions 映射，取值都在模块常量里声明一次；下表由 `tools/docgen.py` 直接读这些声明生成。本文其余文字只描述行为，取值以表为准。
 
 <!-- BEGIN GENERATED: tqsdk-facts -->
 | 项目 | 取值 |
@@ -33,9 +33,13 @@ Runtime 的退避、阈值、限频窗口与回收时刻，以及周期、复权
 | 单次 K 线请求固定取最新 N 根，再按请求闭区间过滤 | `5000` |
 | 周期到上游 K 线持续秒数的映射 | `P1D` → 86400、`PT15M` → 900、`PT1H` → 3600、`PT1M` → 60、`PT30M` → 1800、`PT5M` → 300 |
 | 复权到上游 adj_type 的映射 | `hfq` → `B`、`none` → None、`qfq` → `F` |
+| 交易所的 symbol 改写规则 | `CZCE` → `czce-month`、`DCE` → `lower`、`GFEX` → `lower`、`INE` → `lower`、`SHFE` → `lower` |
+| 主连与加权指数的上游前缀 | `continuous` → `KQ.m@`、`weighted-index` → `KQ.i@` |
+| 结构期权原生符号模板 | `CFFEX` → `{product}{year}{month}-{cp}-{strike}`、`CZCE` → `{product}{short_year}{month}{cp}{strike}`、`DCE` → `{product_lower}{year}{month}-{cp}-{strike}`、`GFEX` → `{product_lower}{year}{month}-{cp}-{strike}`、`INE` → `{product_lower}{year}{month}{cp}{strike}`、`SHFE` → `{product_lower}{year}{month}{cp}{strike}` |
+| ETF 期权数字码直拼的交易所 | `SSE`、`SZSE` |
 | bars extensions 白名单 | `open_oi`、`close_oi` |
 | quotes extensions 白名单 | `open`、`highest`、`lowest`、`average`、`pre_settlement`、`pre_close`、`open_interest`、`pre_open_interest`、`upper_limit`、`lower_limit` |
-| 网关注入的快照 extensions 字段 | `snapshot_age_ms` |
+| adapter 注入的快照 extensions 字段 | `snapshot_age_ms` |
 | Runtime 持续非 READY 超过该时长后由适配器替换 | `2` 分钟 |
 | 转 FATAL 后允许新 Runtime 的指数冷却起点 | `2` 秒 |
 | 转 FATAL 后指数冷却的上限 | `1` 分钟 |

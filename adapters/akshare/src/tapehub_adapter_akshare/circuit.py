@@ -5,6 +5,13 @@ import threading
 import time
 from collections.abc import Callable
 
+from tapehub_adapter_akshare.environment import (
+    EASTMONEY_COOLDOWN_SECONDS,
+    EASTMONEY_FAILURE_THRESHOLD,
+    EASTMONEY_HALF_OPEN_TIMEOUT_SECONDS,
+    EASTMONEY_REPEAT_COOLDOWN_SECONDS,
+)
+from tapehub_adapter_common.config import declared_default
 from tapehub_adapter_common.errors import AdapterError, UpstreamError, UpstreamRateLimitedError
 from tapehub_adapter_common.reasons import Reason
 
@@ -15,12 +22,20 @@ class EastmoneyCircuit:
     def __init__(
         self,
         *,
-        failure_threshold: int = 3,
-        cooldown_seconds: float = 300.0,
-        repeat_cooldown_seconds: float = 2400.0,
-        half_open_timeout_seconds: float = 30.0,
+        failure_threshold: int | None = None,
+        cooldown_seconds: float | None = None,
+        repeat_cooldown_seconds: float | None = None,
+        half_open_timeout_seconds: float | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        failure_threshold = declared_default(failure_threshold, EASTMONEY_FAILURE_THRESHOLD)
+        cooldown_seconds = declared_default(cooldown_seconds, EASTMONEY_COOLDOWN_SECONDS)
+        repeat_cooldown_seconds = declared_default(
+            repeat_cooldown_seconds, EASTMONEY_REPEAT_COOLDOWN_SECONDS
+        )
+        half_open_timeout_seconds = declared_default(
+            half_open_timeout_seconds, EASTMONEY_HALF_OPEN_TIMEOUT_SECONDS
+        )
         if failure_threshold < 1:
             raise ValueError("failure_threshold must be positive")
         if cooldown_seconds <= 0 or repeat_cooldown_seconds <= 0 or half_open_timeout_seconds <= 0:

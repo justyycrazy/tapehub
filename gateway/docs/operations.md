@@ -44,7 +44,7 @@ go run ./cmd/tapehub
 | twelvedata | `TAPEHUB_TWELVEDATA_API_KEY` |
 <!-- END GENERATED: provider-credentials -->
 
-凭据缺失不阻止启动：能力目录保留 `enabled=false`，auto 路由跳过，显式请求返回 `PROVIDER_DISABLED` 并列出缺失变量。上述 Provider 凭据统一由 `internal/config` 的 `credentialDefinitions` 描述，环境变量加载、缺失检查和日志脱敏值收集共用该表；私钥路径是必需配置但不作为秘密值收集。
+凭据缺失不阻止启动：能力目录默认保留 `enabled=false`，auto 路由跳过，显式请求返回 `PROVIDER_DISABLED` 并列出缺失变量；`override=true` 可改变目录启用状态，但不会补齐运行前提。上述 Provider 凭据统一由 `internal/config` 的 `credentialDefinitions` 描述，环境变量加载、缺失检查和日志脱敏值收集共用该表；私钥路径是必需配置但不作为秘密值收集。
 
 `TAPEHUB_PROVIDER_ENABLED_OVERRIDES` 是 JSON 对象，例如 `{"ths":false,"tiingo":true}`。`false` 始终禁用；直连 Provider 的 `true` 不会伪造凭据，远程 Provider 的 `true` 也不能绕过注册租约。实际请求仍可能返回 `PROVIDER_NOT_IMPLEMENTED`。启用覆盖和 `TAPEHUB_PROVIDER_CONCURRENCY_LIMITS` 中的 Provider 名称都会在 Registry 启动组装时校验，未知名称直接启动失败。
 
@@ -163,7 +163,7 @@ CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` �
 
 ## 标的解析规则
 
-内置 `configs/instrument_rules.yaml` 在编译时嵌入二进制，是统一标准码的命名空间、编码格式、品种归属和资产类型推导的唯一事实来源。规则文件的 `version` 必须为 1；`standard_instruments` 声明 market/exchange/asset_type 组合，`aliases` 声明别名及 symbol 形状，`cn_security` 声明市场、symbol 正则和号段，`cn_futures`、`cn_options` 声明衍生品正则、类型和品种清单，`hk_stock`、`us_stock` 声明市场、默认类型和识别参数，`forex`、`crypto` 声明货币对正则、命名空间及币种约束。Go 只保留三段式词法、正则编译、候选生成和通用校验算法，不在 Domain 另存市场、交易所或品种白名单。
+内置 `configs/instrument_rules.yaml` 在编译时嵌入二进制，是统一标准码的命名空间、编码格式、品种归属和资产类型推导的唯一事实来源。规则文件的 `version` 必须为 1；`standard_instruments` 声明 market/exchange/asset_type 组合，`aliases` 声明别名及 symbol 形状，`cn_security` 声明市场、symbol 正则和号段，`cn_futures`、`cn_options` 声明衍生品正则、类型和品种清单，`hk_stock`、`us_stock` 声明市场、默认类型和识别参数；`forex` 声明货币对正则、命名空间、币种约束及 base/quote 去重，`crypto` 声明自身的货币对正则与命名空间，不接受币种清单配置。Go 只保留三段式词法、正则编译、候选生成和通用校验算法，不在 Domain 另存市场、交易所或品种白名单。
 
 三段式标准码的拼接统一由 Domain 的 `FormatInstrumentCode` 负责，`Instrument.Code()` 与候选生成共用该入口。资产、数据、复权类型分别只在 Domain 的 `assetTypes`、`dataTypes`、`adjustments` 注册表声明：程序内固定引用使用对应的 `Must...`，HTTP 参数和 YAML 等外部输入使用对应的 `Parse...`。周期统一使用 `ValidateInterval`，日内判断由周期结构推导。Provider manifest 的 capability、operation、default variant override 以及 routing match 均在启动加载时经过同一校验，未知域值会启动失败。
 

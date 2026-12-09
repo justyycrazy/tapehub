@@ -77,7 +77,7 @@ const (
 	deployOptional
 )
 
-// settingDefinition 描述一个普通环境变量：读取、部署形态与运维文档表都由它派生。
+// settingDefinition 的部署与文档规则见 AGENTS.md。
 type settingDefinition struct {
 	environment  string // 不含 TAPEHUB_ 前缀
 	description  string // 运维文档环境变量表的说明
@@ -249,7 +249,7 @@ func applyConcurrencyLimits(settings *Settings, value string) error {
 
 func Load() (Settings, error) { return LoadFromLookup(os.LookupEnv) }
 
-// LoadFromLookup 只读取 settingDefinitions 与 credentialDefinitions 声明的变量。
+// LoadFromLookup 的声明范围见 AGENTS.md。
 func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 	settings := Settings{
 		Version: "0.2.0", APIVersion: "v1", CatalogVersion: "1", DeploymentMode: "single",

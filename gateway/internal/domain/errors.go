@@ -46,7 +46,6 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error { return e.Cause }
 
-// errorHTTPStatus 是错误码到 HTTP 状态的唯一映射。
 var errorHTTPStatus = map[string]int{
 	CodeInvalidRequest:              422,
 	CodeUnauthorized:                401,

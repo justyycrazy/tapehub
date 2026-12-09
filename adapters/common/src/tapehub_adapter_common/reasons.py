@@ -29,6 +29,7 @@ class Reason(StrEnum):
     DUPLICATE_INDICATOR = "duplicate_indicator"
     REQUEST_SCHEMA_VALIDATION_FAILED = "request_schema_validation_failed"
     REQUEST_BODY_TOO_LARGE = "request_body_too_large"
+    UPSTREAM_TIMEOUT = "upstream_timeout"
 
 
 LOG_SAFE_REASONS = frozenset(Reason)

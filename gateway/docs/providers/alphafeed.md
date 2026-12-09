@@ -6,7 +6,7 @@
 
 - 接入方式：官方 REST API（`GET https://api.alphafeed.org/v1/klines` / `GET /v1/quotes`），官方文档 <https://docs.alphafeed.org/zh-hans/>；
 - Go 实现：直连 REST，经共享 `http.Client` 与 `context.Context`；认证经 `X-API-Key` 请求头（上游另支持 `api_key` 查询参数，网关不使用，Key 不进入 URL 与日志）；
-- 凭据：`TAPEHUB_ALPHAFEED_API_KEY`，只经内存使用。未配置时不启用（能力目录仍可见 `enabled=false`），显式请求返回 `PROVIDER_DISABLED`；环境变量全表见[运维文档](../operations.md#环境变量)；
+- 凭据：`TAPEHUB_ALPHAFEED_API_KEY`，只经内存使用。未配置时默认不启用（能力目录仍可见 `enabled=false`），显式请求返回 `PROVIDER_DISABLED`；环境变量全表见[运维文档](../operations.md#环境变量)；
 - 变体体系：单接口 Provider，变体与 `default_variant` 均为 `alphafeed`；缺省请求即可路由，也可显式传 `variant=alphafeed`。
 
 ## 能力声明

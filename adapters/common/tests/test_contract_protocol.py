@@ -49,7 +49,9 @@ def frame_data(frame) -> dict:
 def protocol_result(session: dict) -> dict:
     """按协议样本构造注册、数据、错误与流帧的线上编码。"""
     go_registration = RegistrationResponse.model_validate(session)
-    with TestClient(create_app("tapehub-akshare-adapter", BaseAdapter("akshare"))) as client:
+    with TestClient(
+        create_app("tapehub-akshare-adapter", BaseAdapter("akshare", max_inflight=1))
+    ) as client:
         health = client.get("/health").json()
     # 健康时刻使用合成值，避免夹具随生成时间变化。
     health["timestamp"] = datetime(2026, 1, 1, tzinfo=CN_TIMEZONE).isoformat()

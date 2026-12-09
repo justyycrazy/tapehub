@@ -30,7 +30,7 @@ GET /health
 
 `TAPEHUB_CLIENT_RATE_LIMIT_PER_MINUTE` 大于 0 时启用每身份 60 秒固定窗口限流。身份为命中的 API Key，未配置白名单时为 anonymous；超限返回 429 `CLIENT_RATE_LIMITED` 和 `Retry-After`。`/health` 豁免。
 
-未知路径与方法不匹配同样返回统一错误包络：鉴权开启时未知路径先做鉴权（无有效 key 返回 401），通过后返回 404 `NOT_FOUND`；已知路径但方法不匹配返回 405 `METHOD_NOT_ALLOWED` 并携带 `Allow: GET`。已知路径带多余尾斜杠同样 404；双斜杠等非规范路径仍由 mux 重定向清洗。
+未知路径与方法不匹配同样返回统一错误包络：鉴权开启时未知路径先做鉴权（无有效 key 返回 401），通过后返回 404 `NOT_FOUND`；已知路径但方法不匹配返回 405 `METHOD_NOT_ALLOWED`，并携带该端点允许的 `Allow` 方法（公共端点为 GET，内部注册端点为 POST）。已知路径带多余尾斜杠同样 404；双斜杠等非规范路径仍由 mux 重定向清洗。
 
 ## 能力目录
 
@@ -41,7 +41,7 @@ GET /v1/providers/ths/capabilities
 ```
 <!-- END GENERATED: capabilities-requests -->
 
-只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。直连 Provider 缺凭据时 `enabled=false`，`runtime_status=unknown`。AkShare/Baostock/TqSdk 由 adapter 注册与心跳租约动态决定：未注册为 `enabled=false`、`runtime_status=unregistered`，租约有效为 `enabled=true`、`runtime_status=ready`，超时为 `enabled=false`、`runtime_status=expired`；override=true 不能绕过租约。远程 Provider 的 `runtime_status` 只表示注册与租约状态，不表示 SDK 或上游会话健康；TqSdk 退避、重建和 FATAL 期间仍可能显示 `ready`，实际请求错误与 `retry_after` 才是该阶段的可重试依据。quotes capability 的 `delivery` 同时声明公共交付形式：支持快照流的 Provider 包含 `rest` 与 `sse`，声明 `sse` 必须具有对应流实现。capability `fields` 仅包含标准输出字段，Provider 特有的 `extensions` 白名单独立维护。catalog v1 的 capability 可选声明 `exchanges: {MARKET: [...]}` 收窄指定市场的交易所范围；未声明时继承 `instrument_rules.yaml` 的公共命名空间，auto 与显式请求都在执行前应用该约束。远程 Provider 另有 `contract_status`：`verified` 表示注册 digest 与 Gateway manifest 一致，`unverified` 表示缺失 digest，`mismatch` 表示不一致；缺失或不匹配均不能执行。
+只读取本地目录，支持 `provider`、`data_type`、`market`、`asset_type`、`interval`、`variant` 过滤。每条 Provider 数据包含 `enabled`、`runtime_status`、按资产类型的 `default_variant` 和 capabilities。直连 Provider 缺凭据且未以 `override=true` 显式覆盖时 `enabled=false`，`runtime_status=unknown`；覆盖启用不会补齐凭据，执行仍受实际运行前提约束。AkShare/Baostock/TqSdk 由 adapter 注册与心跳租约动态决定：未注册为 `enabled=false`、`runtime_status=unregistered`，租约有效为 `enabled=true`、`runtime_status=ready`，超时为 `enabled=false`、`runtime_status=expired`；override=true 不能绕过租约。远程 Provider 的 `runtime_status` 只表示注册与租约状态，不表示 SDK 或上游会话健康；TqSdk 退避、重建和 FATAL 期间仍可能显示 `ready`，实际请求错误与 `retry_after` 才是该阶段的可重试依据。quotes capability 的 `delivery` 同时声明公共交付形式：支持快照流的 Provider 包含 `rest` 与 `sse`，声明 `sse` 必须具有对应流实现。capability `fields` 仅包含标准输出字段，Provider 特有的 `extensions` 白名单独立维护。catalog v1 的 capability 可选声明 `exchanges: {MARKET: [...]}` 收窄指定市场的交易所范围；未声明时继承 `instrument_rules.yaml` 的公共命名空间，auto 与显式请求都在执行前应用该约束。远程 Provider 另有 `contract_status`：`verified` 表示注册 digest 与 Gateway manifest 一致，`unverified` 表示缺失 digest，`mismatch` 表示不一致；缺失或不匹配均不能执行。
 
 能力响应的字段：
 
@@ -510,7 +510,7 @@ Forex 允许的币种：
 | CLIENT_RATE_LIMITED | 429 | 入站固定窗口限流 |
 | CONCURRENCY_LIMIT | 429 | 网关侧在飞上游调用达到上限（可按 Provider 分组），或 Python adapter/TqSdk Runtime 侧在飞请求达到上限 |
 | INVALID_REQUEST | 422 | 参数或标准代码校验失败 |
-| METHOD_NOT_ALLOWED | 405 | 已知路径但方法不匹配，响应携带 `Allow: GET` |
+| METHOD_NOT_ALLOWED | 405 | 已知路径但方法不匹配，响应携带端点允许的 `Allow` 方法 |
 | NOT_FOUND | 404 | 未知路径 |
 | NO_PROVIDER_AVAILABLE | 409 | auto 无可用候选 |
 | PROVIDER_DISABLED | 409 | Provider 被禁用、凭据不完整，或远程 adapter 未注册/租约过期（后两者 `details.reason` 为 `adapter_not_registered` 或 `adapter_heartbeat_expired`） |

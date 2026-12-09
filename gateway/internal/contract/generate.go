@@ -91,7 +91,7 @@ func errorSchema() map[string]any {
 	}
 }
 
-// goldenDocuments 的 errors 是受控错误的跨语言样本，与词表同源，状态由 domain 的映射给出。
+// goldenDocuments 的样本与词表关系见 AGENTS.md。
 func goldenDocuments(artifact manifestArtifact, errorSamples []any) map[string]any {
 	return map[string]any{
 		"registration": map[string]any{

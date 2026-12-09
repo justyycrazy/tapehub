@@ -29,8 +29,9 @@ htmlcov/
 /probes/results/
 /probes/snapshots/*.json
 
-# 本地工具缓存
+# 本地工具缓存与中断残留
 /.zcode/
+.docgen-*
 
 # 编辑器与操作系统
 .DS_Store

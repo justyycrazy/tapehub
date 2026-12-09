@@ -7,9 +7,17 @@ from typing import Any
 import requests
 
 from tapehub_adapter_akshare.circuit import EastmoneyCircuit
+from tapehub_adapter_akshare.environment import (
+    EASTMONEY_COOLDOWN_SECONDS,
+    EASTMONEY_FAILURE_THRESHOLD,
+    EASTMONEY_HALF_OPEN_TIMEOUT_SECONDS,
+    EASTMONEY_REPEAT_COOLDOWN_SECONDS,
+    MAX_INFLIGHT,
+)
 from tapehub_adapter_akshare.request_mapper import build_request
 from tapehub_adapter_akshare.response_mapper import to_standard_bars
 from tapehub_adapter_common.base import BaseAdapter
+from tapehub_adapter_common.config import declared_default
 from tapehub_adapter_common.errors import (
     AdapterError,
     InvalidRequestError,
@@ -23,19 +31,23 @@ class AkshareAdapter(BaseAdapter):
     def __init__(
         self,
         *,
-        max_inflight: int = 4,
-        failure_threshold: int = 3,
-        cooldown_seconds: float = 300.0,
-        repeat_cooldown_seconds: float = 2400.0,
-        half_open_timeout_seconds: float = 30.0,
+        max_inflight: int | None = None,
+        failure_threshold: int | None = None,
+        cooldown_seconds: float | None = None,
+        repeat_cooldown_seconds: float | None = None,
+        half_open_timeout_seconds: float | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        super().__init__("akshare", max_inflight=max_inflight)
+        super().__init__("akshare", max_inflight=declared_default(max_inflight, MAX_INFLIGHT))
         self._circuit = EastmoneyCircuit(
-            failure_threshold=failure_threshold,
-            cooldown_seconds=cooldown_seconds,
-            repeat_cooldown_seconds=repeat_cooldown_seconds,
-            half_open_timeout_seconds=half_open_timeout_seconds,
+            failure_threshold=declared_default(failure_threshold, EASTMONEY_FAILURE_THRESHOLD),
+            cooldown_seconds=declared_default(cooldown_seconds, EASTMONEY_COOLDOWN_SECONDS),
+            repeat_cooldown_seconds=declared_default(
+                repeat_cooldown_seconds, EASTMONEY_REPEAT_COOLDOWN_SECONDS
+            ),
+            half_open_timeout_seconds=declared_default(
+                half_open_timeout_seconds, EASTMONEY_HALF_OPEN_TIMEOUT_SECONDS
+            ),
             clock=clock,
         )
 

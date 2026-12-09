@@ -6,7 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 from stub_baostock import StubBaostock, StubResultData
 
-from tapehub_adapter_baostock.adapter import BaostockAdapter
+from tapehub_adapter_baostock import environment
+from tapehub_adapter_baostock.adapter import BaostockAdapter, _Session
 from tapehub_adapter_common.app import create_app
 from tapehub_adapter_common.errors import (
     InvalidRequestError,
@@ -62,6 +63,16 @@ def rows(days: list[str]) -> list[dict[str, Any]]:
 
 def install(monkeypatch: pytest.MonkeyPatch, stub: StubBaostock) -> None:
     monkeypatch.setitem(sys.modules, "baostock", stub)
+
+
+def test_unspecified_options_fall_back_to_declared_defaults() -> None:
+    service = BaostockAdapter()
+    session = _Session()
+
+    assert service._thread_limiter.total_tokens == environment.MAX_INFLIGHT.default
+    assert session.socket_timeout == environment.SOCKET_TIMEOUT_SECONDS.default
+    assert session.call_timeout == environment.CALL_TIMEOUT_SECONDS.default
+    assert session.idle_relogin == environment.IDLE_RELOGIN_SECONDS.default
 
 
 def test_daily_mapping_and_explicit_params(

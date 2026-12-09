@@ -10,7 +10,7 @@ from tapehub_adapter_common.models import BarQuery, BarsResult
 
 class RecordingAdapter(BaseAdapter):
     def __init__(self) -> None:
-        super().__init__("akshare")
+        super().__init__("akshare", max_inflight=1)
         self.calls = 0
 
     async def fetch_bars(self, query: BarQuery, cancel_event: Any = None) -> BarsResult:

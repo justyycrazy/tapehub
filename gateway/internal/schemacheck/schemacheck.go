@@ -18,6 +18,8 @@ import (
 // ErrInvalid 表示值不符合已加载的 Schema；Schema 加载和编译错误不属于此类。
 var ErrInvalid = errors.New("值不符合 public_v1 schema")
 
+const schemaBase = "file:///public_v1/schemas/"
+
 var (
 	once    sync.Once
 	schemas map[string]*jsonschema.Schema
@@ -32,7 +34,7 @@ func (offlineLoader) Load(string) (any, error) {
 }
 
 func compile() (map[string]*jsonschema.Schema, error) {
-	// 相对本文件定位 contracts/public_v1/schemas；不能依赖工作目录，代价是 go test -trimpath 下不可用。
+	// 文件定位和资源 URL 均不依赖工作目录；go test -trimpath 下文件定位不可用。
 	_, file, _, _ := runtime.Caller(0)
 	dir := filepath.Join(filepath.Dir(file), "..", "..", "contracts", "public_v1", "schemas")
 	entries, err := os.ReadDir(dir)
@@ -55,7 +57,7 @@ func compile() (map[string]*jsonschema.Schema, error) {
 		if err != nil {
 			return nil, fmt.Errorf("decode schema %s: %w", entry.Name(), err)
 		}
-		if err := compiler.AddResource(entry.Name(), document); err != nil {
+		if err := compiler.AddResource(schemaBase+entry.Name(), document); err != nil {
 			return nil, fmt.Errorf("add schema %s: %w", entry.Name(), err)
 		}
 		names = append(names, strings.TrimSuffix(entry.Name(), ".json"))
@@ -63,7 +65,7 @@ func compile() (map[string]*jsonschema.Schema, error) {
 	slices.Sort(names)
 	schemas := map[string]*jsonschema.Schema{}
 	for _, name := range names {
-		schema, err := compiler.Compile(name + ".json")
+		schema, err := compiler.Compile(schemaBase + name + ".json")
 		if err != nil {
 			return nil, fmt.Errorf("compile schema %s: %w", name, err)
 		}
