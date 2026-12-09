@@ -1,4 +1,4 @@
-# TqSdk 能力声明；上游细节见 docs/providers/tqsdk.md。
+# TqSdk 能力声明；上游细节见 gateway/docs/providers/tqsdk.md。
 provider: tqsdk
 default_variant: tqsdk
 

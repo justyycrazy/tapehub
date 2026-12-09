@@ -21,7 +21,7 @@ _QUOTE_EXTENSIONS = (
     "upper_limit",
     "lower_limit",
 )
-# adapter 注入快照 extensions 的字段名：读取时刻距 Runtime 收到该行情的毫秒数，不属于上游白名单。
+# 字段发布口径见 adapters/docs/providers/tqsdk.md。
 _SNAPSHOT_AGE_EXTENSION = "snapshot_age_ms"
 
 

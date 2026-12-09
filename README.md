@@ -25,12 +25,12 @@ TapeHub 实现历史 K 线、实时快照、Tiingo/Twelve Data/TqSdk 实时快�
 - [gateway/docs/operations.md](gateway/docs/operations.md)：Docker 与本机运行、环境变量和安全边界。
 - [gateway/docs/providers/](gateway/docs/providers/)：十家上游的能力、代码映射与上游行为。
 - [adapters/docs/protocol.md](adapters/docs/protocol.md)：网关与 Python adapter 的内部协议。
-- [probes/docs/probes.md](probes/docs/probes.md)：探针文件格式、判定语义与真实运行手册。
+- [probes/docs/probes.md](probes/docs/probes.md)：探针文件格式与判定语义；[probes/docs/runbook.md](probes/docs/runbook.md)：真实运行手册。
 - [AGENTS.md](AGENTS.md)：开发边界与测试命令。
 
 ## Docker 快速开始
 
-要求 Docker 与 Docker Compose，在仓库根目录执行。复制配置模板，按需填写凭据；七家直连 Provider 的凭据都可以留空，服务仍会启动，对应 Provider 在能力目录中显示 `enabled=false`。三家 Python Provider 由 adapter 注册和心跳租约动态启用，TapeHub 不配置 adapter 地址。
+要求 Docker 与 Docker Compose，在仓库根目录执行。复制配置模板，按需填写凭据；七家直连 Provider 的凭据都可以留空，服务仍会启动，对应 Provider 在能力目录中显示 `enabled=false`。三家 Python Provider 由 adapter 注册和心跳租约动态启用，TapeHub 不配置 adapter 地址。示例中的 `cp` 使用 POSIX shell；Windows PowerShell 可执行 `Copy-Item .env.example .env`，其余 Docker Compose 命令相同。
 
 ```bash
 cp .env.example .env

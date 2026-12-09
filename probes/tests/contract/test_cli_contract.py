@@ -628,7 +628,7 @@ def test_real_run_writes_versioned_evidence_and_report(
     assert len(availability) == 4
     assert all(len(case["observation"]["samples"]) == 3 for case in availability)
     (quote,) = [case for case in provider["cases"] if case["kind"] == "quote_availability"]
-    assert isinstance(quote["observation"]["quote"], dict)  # 最多 1 条 quote 样本
+    assert isinstance(quote["observation"]["quote"], dict)  # quote 保留当前快照对象
 
     assert markdown.startswith("# TapeHub Provider 探针报告")
     for needle in ("## demo", "### 已确认（confirmed）", "## 口径与纪律", "- 退出码：0"):

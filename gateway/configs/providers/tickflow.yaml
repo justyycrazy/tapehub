@@ -1,5 +1,5 @@
 # TickFlow（tickflow）能力声明与内部操作映射。
-# 映射细则与上游行为见 docs/providers/tickflow.md。
+# 映射细则与上游行为见 gateway/docs/providers/tickflow.md。
 # 官方文档：https://docs.tickflow.org/zh-hans/
 # REST 契约：GET /v1/klines、GET /v1/quotes，认证经 X-Api-Key 请求头。
 provider: tickflow

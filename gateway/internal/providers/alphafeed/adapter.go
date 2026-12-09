@@ -95,7 +95,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	if err != nil {
 		return domain.BarBatch{}, err
 	}
-	// 达到上游单次上限时无法确认是否被截断，标记 partial
+	// 截断判定口径见 gateway/docs/providers/alphafeed.md。
 	partial := false
 	if columns, ok := payloadColumnCount(payload); ok {
 		partial = columns >= UpstreamMaxCount
@@ -128,7 +128,7 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 	return result, nil
 }
 
-// call 执行上游 GET；错误映射见 docs/providers/alphafeed.md。
+// call 的错误映射见 gateway/docs/providers/alphafeed.md。
 func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {

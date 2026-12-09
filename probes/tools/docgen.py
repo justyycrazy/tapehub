@@ -1,4 +1,4 @@
-"""从独立 YAML 示例与 pydantic 模型生成 Probes 文档中的受管区块。
+"""从独立 YAML 示例、pydantic 模型与实现常量生成 Probes 文档中的受管区块。
 
 在 probes/ 下执行：不带参数时更新区块，--check 只比对并在区块陈旧时以非零状态退出。
 """
@@ -21,13 +21,14 @@ from typing import Any, get_args, get_origin
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
 
-from tapehub_probes import schema
+from tapehub_probes import executor, raw, report, schema
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCUMENT = ROOT / "docs" / "probes.md"
 DOCUMENT_NAME = "docs/probes.md"
 EXAMPLE_BLOCK = "probe-file-example"
 ALIAS_BLOCK = "probe-file-type-aliases"
+RUNTIME_LIMITS_BLOCK = "probe-runtime-limits"
 # 文档里的全部起止标记；区块名用来确认每个锚点都还有生成器。
 MARKER = re.compile(r"<!-- (?:BEGIN|END) GENERATED: ([^>]+) -->")
 
@@ -284,16 +285,32 @@ def write_atomic(path: Path, content: str) -> None:
         raise
 
 
+def runtime_limits_table() -> str:
+    rows = [
+        ("每 case 的 bar 样本", report.SAMPLE_BAR_LIMIT, "根"),
+        ("raw 样本的列表项或映射键", raw.RAW_SAMPLE_LIMIT, "项"),
+        ("raw 结果的裁剪深度", raw._DEPTH_LIMIT, "层"),
+        ("raw 结果的单个字符串", raw._STRING_LIMIT, "字符"),
+        ("公共 SSE 单行与完整帧", executor.MAX_SSE_FRAME_BYTES // (1 << 20), "MiB"),
+    ]
+    lines = ["| 项目 | 上限 |", "| --- | --- |"]
+    lines.extend(f"| {label} | `{value}` {unit} |" for label, value, unit in rows)
+    return "\n".join(lines)
+
+
 def block_ids() -> list[str]:
-    return sorted([EXAMPLE_BLOCK, ALIAS_BLOCK, *(name for name, _ in FIELD_TABLES)])
+    return sorted(
+        [EXAMPLE_BLOCK, ALIAS_BLOCK, RUNTIME_LIMITS_BLOCK, *(name for name, _ in FIELD_TABLES)]
+    )
 
 
 def blocks(root: Path) -> dict[str, str]:
-    """全部受管区块的内容：独立示例、类型别名表与各模型的字段表。"""
+    """全部受管区块的内容：独立示例、类型别名表、字段表与运行期上限。"""
     example = (root / "examples" / "demo.yaml").read_text(encoding="utf-8").replace("\r\n", "\n")
     content = {
         EXAMPLE_BLOCK: f"```yaml\n{example.strip('\n')}\n```",
         ALIAS_BLOCK: literal_alias_table(),
+        RUNTIME_LIMITS_BLOCK: runtime_limits_table(),
     }
     content.update({name: field_table(model) for name, model in FIELD_TABLES})
     return content

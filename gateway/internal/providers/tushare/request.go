@@ -42,7 +42,7 @@ func suffix(exchange string, table map[string]string) (string, error) {
 	return code, nil
 }
 
-// 结构期权的统一式；原生符号逐所还原规则见 docs/providers/tushare.md。
+// 原生符号还原规则见 gateway/docs/providers/tushare.md。
 var optionSymbolRE = regexp.MustCompile(`^([A-Z]+)(\d{2})(\d{2})([CP])(\d+(?:\.\d+)?)$`)
 
 func optionNativeSymbol(instrument domain.Instrument) (string, error) {
@@ -62,7 +62,7 @@ func optionNativeSymbol(instrument domain.Instrument) (string, error) {
 	}
 }
 
-// TSCode 把标准标的映射为 tushare ts_code，规则见 docs/providers/tushare.md。
+// TSCode 的映射规则见 gateway/docs/providers/tushare.md。
 func TSCode(query domain.BarQuery) (string, error) {
 	var table map[string]string
 	switch query.AssetType {
@@ -134,15 +134,13 @@ func planProBar(query domain.BarQuery, tsCode, startDate, endDate string) ([]Cal
 	}
 	params := map[string]any{"ts_code": tsCode, "start_date": startDate, "end_date": endDate}
 	calls := []Call{{APIName: apiName(query.AssetType, freq), Params: params}}
-	// 仅股票复权：qfq/hfq 另调 adj_factor
 	if query.AssetType == domain.MustAssetType("stock") && query.Adjust != domain.MustAdjust("none") {
 		calls = append(calls, Call{APIName: "adj_factor", Params: map[string]any{"ts_code": tsCode, "start_date": startDate, "end_date": endDate}})
 	}
 	return calls, nil
 }
 
-// PlanCalls 按 operation 生成 REST 调用序列；pro_bar 是网关内部名，
-// 实际调用对应的数据接口。
+// PlanCalls 的调用规划见 gateway/docs/providers/tushare.md。
 func PlanCalls(operation string, query domain.BarQuery) ([]Call, error) {
 	definition, ok := operationDefinitions[operation]
 	if !ok {

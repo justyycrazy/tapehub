@@ -1,4 +1,4 @@
-# AkShare 能力声明；上游细节见 docs/providers/akshare.md。
+# AkShare 能力声明；上游细节见 gateway/docs/providers/akshare.md。
 provider: akshare
 default_variant: eastmoney
 default_variant_by_asset:

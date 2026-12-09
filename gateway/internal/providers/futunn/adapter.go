@@ -249,7 +249,7 @@ func klinePage(payload map[string]any) ([]map[string]any, int, string, error) {
 }
 
 func partialResult(rawCount int, pageToken string) bool {
-	// 截断判定口径见 docs/providers/futunn.md。
+	// 截断判定口径见 gateway/docs/providers/futunn.md。
 	return pageToken != "" || rawCount >= observedUpstreamBarLimit-1
 }
 func (a *Adapter) Close() error { a.client.CloseIdleConnections(); return nil }

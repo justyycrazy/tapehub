@@ -509,8 +509,7 @@ func (r *Runtime) attach(conn *websocket.Conn) bool {
 	return true
 }
 
-// sendSubscribe 在当前连接上为 symbol 发出 subscribe。冷订阅的直发与重连后的 resubscribe 都走这里，
-// 同一连接上每个 symbol 只发一帧，否则上游会对重复的订阅回两份快照。
+// sendSubscribe 的订阅去重规则见 gateway/docs/providers/tiingo.md。
 func (r *Runtime) sendSubscribe(symbol string) error {
 	r.mu.Lock()
 	conn, closed := r.conn, r.closed

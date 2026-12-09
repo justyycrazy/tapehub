@@ -122,7 +122,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	if err != nil {
 		return domain.BarBatch{}, err
 	}
-	// 返回数量达到上限且最早一根仍晚于 start 时更早数据取不到，标记 partial
+	// 截断判定口径见 gateway/docs/providers/twelvedata.md。
 	partial := false
 	if len(barList) >= UpstreamMaxBars {
 		earliest := barList[0].Timestamp
@@ -271,7 +271,7 @@ func (a *Adapter) runtimeFor() (*Runtime, error) {
 	return runtime, nil
 }
 
-// call 执行上游 GET，以 Authorization 请求头认证；错误映射见 docs/providers/twelvedata.md。
+// call 的错误映射见 gateway/docs/providers/twelvedata.md。
 func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {

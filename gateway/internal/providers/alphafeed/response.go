@@ -16,8 +16,7 @@ var quoteTopNumeric = []string{"prev_close", "open", "high", "low"}
 var quoteExtString = []string{"name"}
 var quoteExtNumeric = []string{"amplitude", "change_amount", "change_pct", "turnover_rate"}
 
-// dataColumns 提取列式 K 线数据，兼容 data 包装与直接列式；
-// 多 key 批量包装无法判定唯一标的，显式拒绝。
+// dataColumns 的响应形态约束见 gateway/docs/providers/alphafeed.md。
 func dataColumns(payload any) (map[string]any, error) {
 	if payloadMap, ok := payload.(map[string]any); ok {
 		if data, ok := payloadMap["data"].(map[string]any); ok {
@@ -70,7 +69,6 @@ func standardBars(payload any, query domain.BarQuery) ([]domain.Bar, error) {
 	}
 	stamps, _ := columns["timestamp"].([]any)
 	count := len(stamps)
-	// 身份与主字段列必须等长齐全：缺失/不齐属上游契约违背，loud 失败
 	for _, field := range []string{"open", "high", "low", "close", "volume", "amount"} {
 		values, ok := columns[field].([]any)
 		if !ok || len(values) != count {
@@ -129,7 +127,6 @@ func standardQuote(payload any) (domain.Quote, error) {
 		return domain.Quote{}, err
 	}
 	if len(entries) == 0 {
-		// 空 data 属契约违背，不静默返回空快照
 		return domain.Quote{}, domain.Upstream("alphafeed", "alphafeed quotes payload has an empty data array.", nil)
 	}
 	entry, ok := entries[0].(map[string]any)

@@ -1,5 +1,5 @@
 # 富途 OpenAPI（futunn）能力声明与内部操作映射。
-# 映射细则与上游行为见 docs/providers/futunn.md。
+# 映射细则与上游行为见 gateway/docs/providers/futunn.md。
 # 官方文档：
 #   https://open.futunn.com/zh-cn/api/overview/getting-started
 #   https://open.futunn.com/zh-cn/api/overview/api-authority

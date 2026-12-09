@@ -51,6 +51,8 @@ def protocol_result(session: dict) -> dict:
     go_registration = RegistrationResponse.model_validate(session)
     with TestClient(create_app("tapehub-akshare-adapter", BaseAdapter("akshare"))) as client:
         health = client.get("/health").json()
+    # 健康时刻使用合成值，避免夹具随生成时间变化。
+    health["timestamp"] = datetime(2026, 1, 1, tzinfo=CN_TIMEZONE).isoformat()
     errors = []
     for item in PROTOCOL["errors"]:
         error = ERROR_TYPES[item["code"]](

@@ -98,7 +98,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 			factors = parsed
 		}
 	}
-	// 上游按日期过滤，这里按闭区间 [start, end] 精确复核统一时间语义
+	// 时间窗口语义见 gateway/docs/api.md。
 	barList, err := StandardBars(operation, query, rows, factors)
 	if err != nil {
 		return domain.BarBatch{}, err
@@ -111,13 +111,12 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	return domain.BarBatch{Instrument: query.Instrument, Interval: query.Interval, Bars: providers.PaginateBars(barList, query.Offset, query.Limit), Provider: "tushare", ReceivedAt: time.Now().In(domain.Beijing), Offset: query.Offset, Limit: query.Limit, Partial: partial}, nil
 }
 
-// FetchQuote tushare 未声明 quotes 能力：路由层不会选择本适配器处理快照；
-// 此实现仅满足 Adapter 接口，显式拒绝而不做任何上游调用。
+// FetchQuote 仅满足 Adapter 接口；能力边界见 gateway/docs/providers/tushare.md。
 func (a *Adapter) FetchQuote(_ context.Context, _ domain.QuoteQuery) (domain.Quote, error) {
 	return domain.Quote{}, domain.Unsupported("tushare", "Requested capability is not supported by tushare.")
 }
 
-// call 提交 POST {api_name, token, params}；错误映射见 docs/providers/tushare.md。
+// call 的错误映射见 gateway/docs/providers/tushare.md。
 func (a *Adapter) call(ctx context.Context, call Call) (map[string]any, error) {
 	body, err := json.Marshal(map[string]any{"api_name": call.APIName, "token": a.settings.TushareToken, "params": call.Params})
 	if err != nil {

@@ -126,7 +126,7 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 	return result, nil
 }
 
-// call 执行上游 GET；错误映射见 docs/providers/tickflow.md。
+// call 的错误映射见 gateway/docs/providers/tickflow.md。
 func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {

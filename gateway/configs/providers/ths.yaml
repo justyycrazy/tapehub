@@ -1,5 +1,5 @@
 # 同花顺金融数据 API（ths）能力声明与内部操作映射。
-# 映射细则与上游行为见 docs/providers/ths.md。
+# 映射细则与上游行为见 gateway/docs/providers/ths.md。
 # 官方文档：
 #   https://fuyao.aicubes.cn/docs/api-reference/overview/
 #   https://fuyao.aicubes.cn/docs/api-reference/prices/
@@ -56,7 +56,7 @@ capabilities:
     adjustments: [none]
     fields: [open, high, low, close, volume, amount]
 
-  # 期权合约（commodity-option / index-option / etf-option，归属见 docs/api.md「asset_type」；
+  # 期权合约（commodity-option / index-option / etf-option，归属见 gateway/docs/api.md「asset_type」；
   # 三子类能力同构，仅日 K、time_period=day_1）
   - data_type: bars
     markets: [CN]

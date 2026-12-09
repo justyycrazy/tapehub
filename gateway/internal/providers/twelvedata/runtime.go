@@ -14,7 +14,7 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
-// 连接治理参数，取值依据见 docs/providers/twelvedata.md。
+// 连接治理参数的取值依据见 gateway/docs/providers/twelvedata.md。
 const (
 	wsHeartbeat      = 10 * time.Second
 	reconnectBackoff = 2 * time.Second
@@ -519,8 +519,7 @@ func (r *Runtime) attach(conn *websocket.Conn) bool {
 	return true
 }
 
-// sendSubscribe 在当前连接上为 symbol 发出 subscribe。冷订阅的直发与重连后的 resubscribe 都走这里，
-// 同一连接上每个 symbol 只发一帧，否则上游会对重复的订阅回两份快照。
+// sendSubscribe 的订阅去重规则见 gateway/docs/providers/twelvedata.md。
 func (r *Runtime) sendSubscribe(symbol string) error {
 	r.mu.Lock()
 	conn, closed := r.conn, r.closed

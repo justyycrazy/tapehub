@@ -8,7 +8,7 @@ import (
 
 const defaultProviderConcurrency = 4
 
-// upstreamGate 的容量与拒绝语义见 docs/operations.md。
+// upstreamGate 的容量与拒绝语义见 gateway/docs/operations.md。
 // limit<=0 且无分组时闸门关闭。
 type upstreamGate struct {
 	mu          sync.Mutex

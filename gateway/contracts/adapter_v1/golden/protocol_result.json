@@ -210,7 +210,7 @@
     "api_version": "adapter_v1",
     "service": "tapehub-akshare-adapter",
     "status": "ok",
-    "timestamp": "2026-12-05T20:30:07.522690+08:00",
+    "timestamp": "2026-01-01T00:00:00+08:00",
     "version": "0.1.0"
   },
   "protocol_version": "adapter_v1",

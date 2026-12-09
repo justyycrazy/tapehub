@@ -1,7 +1,7 @@
 # 探针框架规范
 
 本文是 `tapehub-probes` 的使用与维护规范：边界、命令、探针文件格式、case 展开规则、
-判定语义、纪律与真实运行手册。修改实现时必须同步更新本文。
+判定语义与纪律。真实运行步骤见[运行手册](runbook.md)。修改实现时必须同步更新本文。
 
 - [定位与边界](#定位与边界)
 - [两条探针路径](#两条探针路径)
@@ -756,8 +756,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 
 **证据**
 
-- 每 case 至多 3 根 bar 样本、1 条 quote 样本。raw 的样本至多 3 行、限深 3 层、字符串截断，
-  任意对象只留类型说明。
+- bar 与 raw 样本按[运行期上限](#运行期上限)裁剪；quote 只保留当前快照对象，任意对象只留类型说明。
 - 本地前提只记布尔值或 `null`（dry-run 不探测模块安装情况）。
 - 写盘是原子的（同目录临时文件 + 替换），不会留下半份文件或非法 JSON。
 
@@ -770,9 +769,23 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 - **释放是硬性要求**：声明了 `client` 的 raw case 必须声明 `close`；connection 必须声明
   `close`。成功、失败、超时、预算耗尽、取消——所有路径都尽力释放，释放动作受保护以免被
   取消打断。未释放的实例数进证据，`connection` 有未释放实例即判 `failed`。
-- 有界：每条 raw case 至多 20 次调用；每轮至多 8 个并发；轮数 1..10；实例数受子预算约束。
-- 公共 SSE 按原始字节限制单行，并在解码器累计限制完整帧，二者上限均为 1 MiB；超限记契约违背并释放连接，不回显帧内容。
+- raw 调用次数以及 connection 轮数与并发见 [raw](#raw)、[connection](#connection) 字段表；实例预算见随后的 `connection_budget` 字段表。
+- 公共 SSE 按原始字节限制单行，并在解码器累计限制完整帧，上限见[运行期上限](#运行期上限)；超限记契约违背并释放连接，不回显帧内容。
 - 探针不开放任何网络端口，不是一个服务。
+
+### 运行期上限
+
+下表由 `tools/docgen.py` 直接读取实现常量生成。
+
+<!-- BEGIN GENERATED: probe-runtime-limits -->
+| 项目 | 上限 |
+| --- | --- |
+| 每 case 的 bar 样本 | `3` 根 |
+| raw 样本的列表项或映射键 | `3` 项 |
+| raw 结果的裁剪深度 | `3` 层 |
+| raw 结果的单个字符串 | `120` 字符 |
+| 公共 SSE 单行与完整帧 | `1` MiB |
+<!-- END GENERATED: probe-runtime-limits -->
 
 ---
 
@@ -883,7 +896,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 
 | 层 | 内容 |
 | --- | --- |
-| `tests/unit/` | schema、catalog、loader、analysis、redact、report、executor、runner、raw、文档生成器，以及对十份真实用例文件的离线冒烟 |
+| `tests/unit/` | schema、catalog、loader、analysis、redact、report、executor、runner、raw、文档生成器，以及对 `cases/` 真实用例文件的离线冒烟 |
 | `tests/contract/` | 公共 API 契约（请求、响应 schema、词表与真实响应样本统一读取 `gateway/contracts/public_v1`，不解析 Markdown；严格模型逐对象对照 schema）、CLI 闸门 / 退出码 / 零网络 / 段隔离 / 配置来源 / 快照、零网络守卫自检、独立 YAML 示例可执行 |
 
 - HTTP 一律经 `httpx.MockTransport` 走内存版 TapeHub（`tests/support.py`），SSE 用预置帧
@@ -892,7 +905,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
   运行真实的 TapeHub（框架默认地址），测试一旦漏接 MockTransport 就会打到它。唯一放行的
   是 asyncio 在 Windows 上创建事件循环自管道时的内部 socketpair；httpx 的真实传输层另行
   封死作为第二道防线。
-- 十份用例文件的冒烟测试把「今天」固定为常量，避免用例里的合约到期后测试随时间失效；
+- `cases/` 用例文件的冒烟测试把「今天」固定为常量，避免用例里的合约到期后测试随时间失效；
   它们按离线样例目录展开。**样例目录只是离线替身**：测试时由 gateway 的真实响应样本
   `gateway/contracts/public_v1/examples/capabilities.json` 派生并写成临时快照，仓库不另存目录拷贝。
 
@@ -919,7 +932,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 
 ## Provider 用例概览
 
-`cases/` 下十份用例均为 `version: 1`：文件级不声明凭据，raw / connection 的本地前提逐 case
+`cases/` 下的真实用例遵守本文字段与判定规则：文件级不声明凭据，raw / connection 的本地前提逐 case
 写明；错误指纹与负闸门类 raw 用例一律 `assert: false` 只观察，`limit_truncation` 只观察；
 `history_depth.targets` 不含合约 / 期权。每份文件的节流间隔、预算及其最坏构成推导写在文件
 头部注释。

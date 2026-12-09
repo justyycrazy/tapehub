@@ -1,5 +1,5 @@
 # Tushare（tushare）能力声明与内部操作映射。
-# 映射细则与上游行为见 docs/providers/tushare.md。
+# 映射细则与上游行为见 gateway/docs/providers/tushare.md。
 # 官方文档：https://tushare.pro/document/2
 # REST 契约：POST https://api.tushare.pro 提交 JSON {api_name, token, params}。
 # pro_bar/fut_daily/fund_daily/opt_daily 是网关内部 operation 名；上游 pro_bar 仅存在于 SDK，
@@ -46,7 +46,7 @@ capabilities:
     adjustments: [none]
     fields: [open, high, low, close, volume, amount]
 
-  # 期权单一合约（commodity-option / index-option / etf-option，归属见 docs/api.md「asset_type」）：
+  # 期权单一合约（commodity-option / index-option / etf-option，归属见 gateway/docs/api.md「asset_type」）：
   # opt_daily，仅日线、无复权；合约级数据随挂牌起、随摘牌止，history.start 为 null
   - data_type: bars
     markets: [CN]

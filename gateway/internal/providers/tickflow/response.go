@@ -16,8 +16,7 @@ var quoteTopNumeric = []string{"prev_close", "open", "high", "low"}
 var quoteExtString = []string{"name"}
 var quoteExtNumeric = []string{"amplitude", "change_amount", "change_pct", "turnover_rate"}
 
-// dataColumns 提取列式 K 线数据，兼容 data 包装与直接列式；
-// 多 key 批量包装无法判定唯一标的，显式拒绝。
+// dataColumns 的响应形态约束见 gateway/docs/providers/tickflow.md。
 func dataColumns(payload any) (map[string]any, error) {
 	if payloadMap, ok := payload.(map[string]any); ok {
 		if data, ok := payloadMap["data"].(map[string]any); ok {
@@ -116,7 +115,6 @@ func quoteEntries(payload any) ([]any, error) {
 		return nil, domain.Upstream("tickflow", "tickflow quotes payload has no data array.", nil)
 	}
 	if items, ok := payload.([]any); ok {
-		// 兼容 {data: [...]} 包装与裸数组
 		return items, nil
 	}
 	return nil, domain.Upstream("tickflow", "tickflow quotes payload has no data array.", nil)

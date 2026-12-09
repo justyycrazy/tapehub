@@ -523,7 +523,8 @@ def render_markdown(evidence: RunEvidence) -> str:
         "不从聚合响应反推上游单次请求上限。",
         "chain 探针是目标 TapeHub 公共交付链路的黑盒验证；"
         "raw / connection 是探针本机的独立上游实验，不是 adapter 内部 Runtime 测试。",
-        "凭据值不进入日志与证据；环境前提只记布尔值。bars 样本每 case 最多 3 根，quote 最多 1 条。",
+        f"凭据值不进入日志与证据；环境前提只记布尔值。bars 样本每 case 最多 {SAMPLE_BAR_LIMIT} 根，"
+        "quote 只保留当前快照对象。",
         "探针永不自动修改 TapeHub manifest、路由或文档；回填由人工确认后单独提交。",
     ):
         lines.append(f"- {note}")

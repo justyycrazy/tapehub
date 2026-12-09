@@ -5,6 +5,8 @@
 > 真实运行会发起真实行情 / SDK 调用并**消耗上游配额**。以下命令由使用者在确认目标与
 > 预算后**显式执行**；框架不会自行发起任何真实调用。
 
+环境变量示例使用 POSIX shell。PowerShell 可执行 `$env:TAPEHUB_PROBES_BASE_URL = 'http://127.0.0.1:8000'`，cmd 可执行 `set TAPEHUB_PROBES_BASE_URL=http://127.0.0.1:8000`；`uv` 命令在各平台相同。
+
 1. **确认目标**。目标 TapeHub 已启动且可达；按需配置入站 Key：
 
    ```bash

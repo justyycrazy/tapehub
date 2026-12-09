@@ -1,5 +1,5 @@
 # Tiingo（tiingo）能力声明与内部操作映射。
-# 映射细则与上游行为见 docs/providers/tiingo.md。
+# 映射细则与上游行为见 gateway/docs/providers/tiingo.md。
 # 官方文档：
 #   https://www.tiingo.com/documentation/general/connecting
 #   https://www.tiingo.com/documentation/crypto

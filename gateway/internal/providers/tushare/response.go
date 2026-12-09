@@ -9,7 +9,7 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
-// 量额与复权口径见 docs/providers/tushare.md。
+// 量额与复权口径见 gateway/docs/providers/tushare.md。
 const (
 	dailyVolumeScale      = 100.0
 	dailyAmountScale      = 1000.0
@@ -77,7 +77,7 @@ func extensions(row map[string]any, whitelist []string) map[string]any {
 }
 
 // proBar 映射股票/指数/ETF 行（fund_daily 同构复用）。
-// 复权、量额与原始价扩展字段口径见 docs/providers/tushare.md。
+// 复权、量额与原始价扩展字段口径见 gateway/docs/providers/tushare.md。
 func proBar(rows []map[string]any, factors []map[string]any, query domain.BarQuery) ([]domain.Bar, error) {
 	type entry struct {
 		row       map[string]any
@@ -118,7 +118,7 @@ func proBar(rows []map[string]any, factors []map[string]any, query domain.BarQue
 		if len(entries) > 0 && latestFactor <= 0 {
 			return nil, domain.Upstream("tushare", "tushare returned a non-positive latest adjustment factor.", map[string]any{"field": "adj_factor"})
 		}
-		// bfill：升序缺失因子取其后最近交易日因子；无因子处保持 null
+		// 因子合并规则见 gateway/docs/providers/tushare.md。
 		var next *float64
 		for index := len(entries) - 1; index >= 0; index-- {
 			if value, ok := factorByDate[entries[index].timestamp.Format("20060102")]; ok {
@@ -139,7 +139,7 @@ func proBar(rows []map[string]any, factors []map[string]any, query domain.BarQue
 		}
 	}
 
-	// extensions 先按原始价（adjustment 只作用于 OHLC）
+	// 扩展字段口径见 gateway/docs/providers/tushare.md。
 	rawRows := make([]map[string]any, len(entries))
 	for index := range entries {
 		if _, ok := entries[index].row["pre_close"]; ok {

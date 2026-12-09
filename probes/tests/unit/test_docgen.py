@@ -211,3 +211,23 @@ def test_every_table_model_is_fully_documented() -> None:
 
     assert len(tables) == len(docgen.FIELD_TABLES)
     assert all(table.startswith("| 字段 | 类型 | 默认 | 约束 | 说明 |") for table in tables)
+
+
+def test_runtime_limits_table_reads_implementation_constants(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(docgen.report, "SAMPLE_BAR_LIMIT", 7)
+    monkeypatch.setattr(docgen.raw, "RAW_SAMPLE_LIMIT", 9)
+    monkeypatch.setattr(docgen.raw, "_DEPTH_LIMIT", 11)
+    monkeypatch.setattr(docgen.raw, "_STRING_LIMIT", 13)
+    monkeypatch.setattr(docgen.executor, "MAX_SSE_FRAME_BYTES", 3 << 20)
+
+    assert docgen.runtime_limits_table() == (
+        "| 项目 | 上限 |\n"
+        "| --- | --- |\n"
+        "| 每 case 的 bar 样本 | `7` 根 |\n"
+        "| raw 样本的列表项或映射键 | `9` 项 |\n"
+        "| raw 结果的裁剪深度 | `11` 层 |\n"
+        "| raw 结果的单个字符串 | `13` 字符 |\n"
+        "| 公共 SSE 单行与完整帧 | `3` MiB |"
+    )

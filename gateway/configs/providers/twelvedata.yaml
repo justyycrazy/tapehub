@@ -1,5 +1,5 @@
 # Twelve Data（twelvedata）能力声明与内部操作映射。
-# 映射细则与上游行为见 docs/providers/twelvedata.md。
+# 映射细则与上游行为见 gateway/docs/providers/twelvedata.md。
 # 官方文档：https://twelvedata.com/docs/
 # bars 走 REST：GET /time_series，认证经 Authorization: apikey <key> 请求头（Key 不进入 URL 与日志）。
 # 快照与 SSE 流走 WS 订阅（wss://ws.twelvedata.com/v1/quotes/price），快照与流同源缓存。

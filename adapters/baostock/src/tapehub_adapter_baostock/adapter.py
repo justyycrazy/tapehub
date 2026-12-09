@@ -397,8 +397,7 @@ class BaostockAdapter(BaseAdapter):
             return result
         if result is not None and not _recoverable(_error_code(result)):
             raise _upstream_error("baostock query failed.", result)
-        # socket 超时或网络类错误码：作废会话，重登录后重试一次。
-        # 总时限已到期时不再重试——看门狗刚关闭了会话，重登录只会再卡一次。
+        # 会话恢复与总时限规则见 gateway/docs/providers/baostock.md。
         _raise_if_cancelled(cancel_event)
         if _SESSION.expired():
             raise _Stalled("call timeout exceeded before retry")
@@ -415,8 +414,7 @@ class BaostockAdapter(BaseAdapter):
     def _collect_rows(self, result: Any, cancel_event: Any = None) -> list[dict[str, Any]]:
         fields = list(getattr(result, "fields", None) or [])
         rows: list[dict[str, Any]] = []
-        # 满页时 next() 会向服务器请求下一页，同样受 socket 超时与看门狗保护；
-        # 取下一页失败由 _page_fetch_failed 识别。
+        # SDK 翻页失败识别见 adapters/docs/providers/baostock.md。
         while True:
             page = getattr(result, "data", None)
             if not _SESSION.run(result.next):

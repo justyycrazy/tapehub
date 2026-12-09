@@ -148,8 +148,7 @@ func TestStockRequestAndResponseMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// qfq 触发两跳：daily 数据 + adj_factor 因子；REST 数据接口无 adj 参数，
-	// 复权由 adj_factor 换算（见 docs/providers/tushare.md）
+	// 两跳调用与复权规则见 gateway/docs/providers/tushare.md；这里记录实际请求。
 	if len(seen) != 2 || seen[0].Token != "test-token" || seen[0].APIName != "daily" || seen[1].APIName != "adj_factor" {
 		t.Fatalf("unexpected calls %+v", seen)
 	}

@@ -1,4 +1,4 @@
-# Baostock 能力声明；上游细节见 docs/providers/baostock.md。
+# Baostock 能力声明；上游细节见 gateway/docs/providers/baostock.md。
 provider: baostock
 default_variant: baostock
 

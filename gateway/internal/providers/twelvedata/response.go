@@ -15,8 +15,7 @@ var newYorkZone, newYorkErr = time.LoadLocation("America/New_York")
 // wsExtensionFields 是 WS price 事件 extensions 的字符串白名单。
 var wsExtensionFields = []string{"currency_base", "currency_quote", "exchange", "type"}
 
-// DisplayZone 上游 datetime 墙钟的显示时区：外汇 Sydney、加密货币 UTC、
-// 美股 New York。
+// DisplayZone 的时区口径见 gateway/docs/providers/twelvedata.md。
 func DisplayZone(asset domain.AssetType) (*time.Location, error) {
 	if sydneyErr != nil || newYorkErr != nil {
 		return nil, domain.Upstream("twelvedata", "timezone database is unavailable.", nil)
@@ -40,7 +39,7 @@ func barTimestamp(value any, zone *time.Location) (time.Time, error) {
 		return time.Time{}, domain.Upstream("twelvedata", "twelvedata row has no valid datetime.", map[string]any{"field": "datetime"})
 	}
 	text = strings.TrimSpace(text)
-	// 日线/周线/月线上游强制返回交易所本地 date-only 时间（零点）
+	// 时间解析口径见 gateway/docs/providers/twelvedata.md。
 	for _, layout := range []string{"2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02"} {
 		if parsed, err := time.ParseInLocation(layout, text, zone); err == nil {
 			return parsed.In(domain.Beijing), nil
@@ -74,15 +73,14 @@ func standardBars(payload map[string]any, asset domain.AssetType) ([]domain.Bar,
 			High:      providers.Float(row["high"]),
 			Low:       providers.Float(row["low"]),
 			Close:     providers.Float(row["close"]),
-			Volume:    providers.Float(row["volume"]), // 外汇/加密通常缺失 → null
-			Amount:    nil,                            // 上游无成交额字段
+			Volume:    providers.Float(row["volume"]),
+			Amount:    nil,
 		})
 	}
 	return result, nil
 }
 
-// wsPriceToQuote 把 WS price 事件映射为标准 Quote；
-// Runtime 注入的 _arrival 换算为网关计算的快照年龄字段。
+// wsPriceToQuote 的字段口径见 gateway/docs/providers/twelvedata.md。
 func wsPriceToQuote(payload map[string]any) (domain.Quote, error) {
 	seconds, ok := providers.Int64(payload["timestamp"])
 	if !ok {

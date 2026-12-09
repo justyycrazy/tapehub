@@ -24,12 +24,9 @@ Compose 默认发布 `${TAPEHUB_BIND_HOST:-127.0.0.1}:${TAPEHUB_PORT:-8000}`。�
 
 ```bash
 go run ./cmd/tapehub
-# 或
-go build -o tapehub ./cmd/tapehub
-./tapehub
 ```
 
-程序只读取环境变量，不自动加载 `.env`。POSIX shell 可执行 `set -a; source ../.env; set +a` 后启动。默认监听 `127.0.0.1:8000`，容器镜像默认 `:8000`。
+程序只读取环境变量，不自动加载 `.env`。上述最小启动命令不依赖 shell；POSIX shell 也可执行 `set -a; source ../.env; set +a` 后启动，其他 shell 按各自语法设置环境变量即可。默认监听 `127.0.0.1:8000`，容器镜像默认 `:8000`。
 
 ## Provider 启用与动态注册
 

@@ -9,6 +9,7 @@
 #
 # 本地 .env 含真实凭据，绝不进入配方进程。
 set dotenv-load := false
+set windows-shell := ["cmd.exe", "/C"]
 
 # 三个组件的全部质量门禁；不含需要 CGO 的 race 测试
 [group('汇总')]
@@ -23,21 +24,11 @@ gen: gateway-gen-contract gateway-gen-public adapters-gen probes-gen gateway-gen
 gen-check: gateway-gen-check adapters-gen-check probes-gen-check
 
 # 把工作树导出到临时目录、删除全部 Markdown 后重跑三个组件的测试，证明测试不读取文档；
-# 需要 bash 与 tar，只导出清单生成时仍存在的文件
+# 经 Git 清单只导出清单生成时仍存在的普通文件，不需要外部 shell 工具
 [group('汇总')]
+[working-directory: 'gateway']
 test-without-docs:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-    git ls-files -c -o --exclude-standard -z | while IFS= read -r -d '' path; do
-      if [ -e "$path" ]; then printf '%s\0' "$path"; fi
-    done | tar --null -T - -cf - | tar -xf - -C "$tmp"
-    (cd "$tmp/adapters" && uv sync --locked)
-    (cd "$tmp/probes" && uv sync --locked)
-    find "$tmp" -name '*.md' -not -path '*/.venv/*' -delete
-    (cd "$tmp/gateway" && go test -count=1 ./...)
-    (cd "$tmp/adapters" && uv run --no-sync pytest)
-    (cd "$tmp/probes" && uv run --no-sync pytest)
+    go run ./tools/testwithoutdocs
 
 # 以镜像源填充两个 Python 虚拟环境，不改动 uv.lock；uv 的下载地址只认锁文件，镜像需经此配方使用
 [group('汇总')]
@@ -65,7 +56,7 @@ gateway-check: gateway-gen-check gateway-code-check
 [group('gateway')]
 [working-directory: 'gateway']
 gateway-code-check:
-    @files="$(gofmt -l cmd configs internal tools)"; test -z "$files" || { echo "未格式化：$files"; exit 1; }
+    @go run ./tools/gofmtcheck cmd configs internal tools
     @go vet ./...
     @go test -cover ./...
     @go build ./cmd/tapehub
@@ -96,9 +87,10 @@ gateway-gen-docs:
 
 # 更新 Go 侧 adapter_v1 夹具；随后运行 adapters-check 复核另一侧
 [group('gateway')]
+[env("UPDATE_GOLDEN", "1")]
 [working-directory: 'gateway']
 gateway-golden-adapter:
-    UPDATE_GOLDEN=1 go test ./internal/domain/ ./internal/application/ ./internal/providers/...
+    go test ./internal/domain/ ./internal/application/ ./internal/providers/...
 
 # 更新公共响应示例；须先经 gateway-gen-public 更新 schema，更新后运行 gateway-gen-docs
 [group('gateway')]
@@ -110,9 +102,7 @@ gateway-examples-public:
 [group('gateway')]
 [working-directory: 'gateway']
 gateway-public-compat base:
-    @tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT; \
-    git -C .. archive "{{base}}" gateway/contracts/public_v1 | tar -x -C "$tmp"; \
-    go run ./tools/publicdiff -base "$tmp/gateway/contracts/public_v1" -current contracts/public_v1
+    @go run ./tools/publicdiff -base-rev "{{base}}" -current contracts/public_v1
 
 # 配置表区块的陈旧检查；先于 adapters-check 的 uv sync 运行，--locked 保证不会顺手改写 uv.lock
 [group('adapters')]
@@ -139,11 +129,7 @@ adapters-code-check:
 [group('adapters')]
 [working-directory: 'adapters']
 adapters-sync-mirror INDEX:
-    @set -eu; req="$(mktemp)"; trap 'rm -f "$req"' EXIT; \
-        uv venv --allow-existing; \
-        uv export --frozen --format requirements.txt --no-emit-project --no-emit-workspace --no-header --output-file "$req"; \
-        uv pip install -r "$req" --index-url '{{INDEX}}' --require-hashes; \
-        UV_DEFAULT_INDEX='{{INDEX}}' uv sync --frozen
+    @uv run --no-sync python tools/syncmirror.py "{{INDEX}}"
 
 # 重新生成三家 Provider 文档的配置表与事实表区块，以及 protocol.md 的表与样本
 [group('adapters')]
@@ -153,11 +139,12 @@ adapters-gen:
 
 # 更新线上编码样本 protocol_result；契约制品先经 gateway-gen-contract 重新生成
 [group('adapters')]
+[env("UPDATE_GOLDEN", "1")]
 [working-directory: 'adapters']
 adapters-golden-protocol:
-    UPDATE_GOLDEN=1 uv run pytest common/tests/test_contract_protocol.py
+    uv run pytest common/tests/test_contract_protocol.py
 
-# 探针文件字段表的陈旧检查；先于 probes-check 的 uv sync 运行，--locked 保证不会顺手改写 uv.lock
+# 探针文档区块的陈旧检查；先于 probes-check 的 uv sync 运行，--locked 保证不会顺手改写 uv.lock
 [group('probes')]
 [working-directory: 'probes']
 probes-gen-check:
@@ -182,19 +169,14 @@ probes-code-check:
 [group('probes')]
 [working-directory: 'probes']
 probes-sync-mirror INDEX:
-    @set -eu; req="$(mktemp)"; trap 'rm -f "$req"' EXIT; \
-        uv venv --allow-existing; \
-        uv export --frozen --format requirements.txt --no-emit-project --no-emit-workspace --no-header --output-file "$req"; \
-        uv pip install -r "$req" --index-url '{{INDEX}}' --require-hashes; \
-        UV_DEFAULT_INDEX='{{INDEX}}' uv sync --frozen
+    @uv run --no-sync python tools/syncmirror.py "{{INDEX}}"
 
 # 以 pyproject 声明的最低 PyYAML 版本重跑测试；版本下限取自 probes/pyproject.toml，
 # 运行后虚拟环境不再与锁文件一致，下一次 uv sync --locked 恢复
 [group('probes')]
 [working-directory: 'probes']
 probes-test-min-deps:
-    @uv pip install "pyyaml==$(sed -nE 's/.*"pyyaml>=([0-9.]+)".*/\1/p' pyproject.toml)"
-    @uv run --no-sync pytest
+    @uv run --no-sync python tools/mindeps.py
 
 # 重新生成 probes.md 的受管区块
 [group('probes')]

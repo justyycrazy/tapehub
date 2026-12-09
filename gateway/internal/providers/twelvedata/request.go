@@ -10,20 +10,18 @@ import (
 
 const DefaultRESTBase = "https://api.twelvedata.com"
 
-// UpstreamMaxBars 是单次请求的 outputsize 上限。
+// UpstreamMaxBars 的发布口径见 gateway/docs/providers/twelvedata.md。
 const UpstreamMaxBars = 5000
 
-// UpstreamNoDataFingerprint 是上游区间无数据时随 400 返回的报文指纹，命中则归一为空结果。
+// UpstreamNoDataFingerprint 的处理见 gateway/docs/providers/twelvedata.md。
 const UpstreamNoDataFingerprint = "No data is available on the specified dates"
 
-// intervalCodes 周期映射，代码之间不做换算（PT1M ≠ P1M）。
 var intervalCodes = map[string]string{
 	"PT1M": "1min", "PT5M": "5min", "PT15M": "15min", "PT30M": "30min", "PT45M": "45min",
 	"PT1H": "1h", "PT2H": "2h", "PT4H": "4h", "PT8H": "8h",
 	"P1D": "1day", "P1W": "1week", "P1M": "1month",
 }
 
-// adjustCodes 复权映射；上游参数名只认 adjust，必须显式传递。
 var adjustCodes = map[domain.Adjust]string{domain.MustAdjust("none"): "none", domain.MustAdjust("qfq"): "all"}
 
 // assetExchanges 各资产类型接受的 exchange 段。
@@ -75,8 +73,7 @@ func adjustCode(adjust domain.Adjust) (string, error) {
 	return code, nil
 }
 
-// BuildRequest 构造 GET /time_series 请求：参数全部显式传递，
-// 边界转换为上游按资产类型解释的墙钟口径。
+// BuildRequest 的参数与时间边界口径见 gateway/docs/providers/twelvedata.md。
 func BuildRequest(baseURL string, query domain.BarQuery) (string, error) {
 	symbol, err := barSymbol(query)
 	if err != nil {

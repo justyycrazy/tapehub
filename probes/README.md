@@ -72,7 +72,7 @@ cases/<provider>.yaml      探针文件（每家 Provider 一份）
 examples/demo.yaml         完整探针示例的唯一事实源
 docs/probes.md             框架规范：探针文件格式、展开规则、判定语义与纪律
 docs/runbook.md            真实运行手册
-tools/docgen.py            从独立示例与探针文件模型生成文档受管区块
+tools/docgen.py            从独立示例、探针模型与实现常量生成文档受管区块
 snapshots/                 能力目录快照（tapehub-probes snapshot 生成）
 results/                   运行产物（整目录 Git 忽略）
 src/tapehub_probes/        框架代码
