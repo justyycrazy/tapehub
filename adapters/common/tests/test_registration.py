@@ -307,10 +307,13 @@ def test_fastapi_lifecycle_runs_registration_and_adapter_shutdown(
     app = create_app("tapehub-akshare-adapter", adapter, registration=config(url))
     with TestClient(app) as client:
         assert client.get("/health").status_code == 200
+        # 网关记录注册早于 adapter 取得 registration_id，等到首个心跳才说明注册在本侧完成；
+        # 提前停机会让 stop() 因没有 registration_id 而跳过注销。
         deadline = time.monotonic() + 2
-        while not state.registrations and time.monotonic() < deadline:
+        while not state.heartbeats and time.monotonic() < deadline:
             time.sleep(0.005)
         assert len(state.registrations) == 1
+        assert state.heartbeats
     assert adapter.stopped
     assert len(state.unregistrations) == 1
 
