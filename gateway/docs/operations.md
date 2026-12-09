@@ -103,7 +103,7 @@ Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、P
 
 所有秒数配置必须是有限正数，并能转换为正的 `time.Duration`；NaN、Inf、下溢为 0 或超出 Duration 范围均会在启动时拒绝。
 
-Compose 另识别 `TAPEHUB_BIND_HOST` 和 `TAPEHUB_PORT`，它们只控制宿主机发布地址。Go 镜像构建参数 `GOPROXY` 默认 `https://proxy.golang.org,direct`，网络环境需要时可覆盖，例如 `GOPROXY=https://goproxy.cn,direct docker compose build tapehub`。
+Compose 另识别 `TAPEHUB_BIND_HOST` 和 `TAPEHUB_PORT`，它们只控制宿主机发布地址。Go 镜像构建参数 `GOPROXY` 默认 `https://proxy.golang.org,direct`，网络环境需要时可覆盖，例如 `GOPROXY=https://goproxy.cn,direct docker compose build tapehub`。adapter 镜像构建参数 `UV_INDEX` 默认 `https://pypi.org/simple`，同样可覆盖，例如 `UV_INDEX=<镜像的 simple 索引地址> docker compose build`；它只改变下载来源，依赖的版本与哈希仍取自 `uv.lock`。
 
 ## Provider 装配与一致性校验
 

@@ -38,7 +38,7 @@ docker compose down
 
 生成区块与生成制品是否过期只由 `gen-check` 校验，`go test` 与 `pytest` 不读取 Markdown；`test-without-docs` 把工作树导出到临时目录、删除全部 Markdown 后重跑三个组件的测试来复核这一点，需要 bash 与 tar，不进入 `check`。修改机器源或生成逻辑后先运行 `just gen` 更新受管区块，校验不会回写文档。
 
-`adapters/` 与 `probes/` 的 `uv.lock` 以官方 PyPI 为源：重新锁定须在未把默认源配置为其他镜像的环境中进行，避免把本机镜像写进锁文件。`justfile` 为配方固定同一默认源；不经 just 直接运行带 `--locked` 的 uv 命令时，本机默认源若被显式配置为其他镜像会失败。
+`adapters/` 与 `probes/` 的 `uv.lock` 以官方 PyPI 为源，默认源由各自 `pyproject.toml` 的 `[[tool.uv.index]]` 固定并覆盖本机配置，任何环境下运行 uv 都不会把本机镜像写进锁文件。uv 的下载地址取自锁文件，配置镜像并不改变下载来源；网络需要时，虚拟环境以 `just sync-mirror <镜像地址>` 从镜像填充，adapter 镜像以构建参数 `UV_INDEX` 指定下载源，两者都按锁文件的版本与哈希安装，之后的配方直接认可该环境。
 
 测试必须零外网、零真实凭据、零 `.env` 依赖。上游使用 `httptest.Server` 与本地 WebSocket 模拟；不得为了测试调用付费真实接口。Go 各测试包经 `internal/testguard` 把默认 HTTP 传输限制为回环地址，该包只由 `_test.go` 空导入，不得进入服务依赖；adapters 根 `conftest.py` 拒绝外部 socket/DNS 并放行本地模拟服务，probes 的独立守卫继续拒绝包括回环在内的全部真实连接。race 环境不可用时如实报告，不得声称已执行。
 

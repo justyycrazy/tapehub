@@ -14,7 +14,7 @@ TapeHub 的 Python SDK 远程适配器。AkShare、Baostock、TqSdk 分别运行
 
 ## 开发与测试
 
-要求 Python 3.12 和 uv。`uv.lock` 以官方 PyPI 为源，`just` 配方已固定该默认源；不经 just 直接运行带 `--locked` 的 uv 命令时，本机默认源若被显式配置为其他镜像会失败。质量门禁在仓库根目录执行 `just adapters-check`（依赖同步、Pyright、ruff、覆盖率测试与文档区块陈旧检查）；覆盖率只用于发现盲区，不设数值门槛。
+要求 Python 3.12 和 uv。`uv.lock` 以官方 PyPI 为源，默认源在 `pyproject.toml` 固定，不受本机配置影响；uv 的下载地址取自锁文件，网络受限时在仓库根目录执行 `just sync-mirror <镜像地址>`（或本目录的 `just adapters-sync-mirror <镜像地址>`），按锁文件的版本与哈希从镜像填充虚拟环境。质量门禁在仓库根目录执行 `just adapters-check`（依赖同步、Pyright、ruff、覆盖率测试与文档区块陈旧检查）；覆盖率只用于发现盲区，不设数值门槛。
 
 测试全部使用 SDK 桩/假 Runtime，零外网、零真实凭据、零 `.env` 依赖。真实行情探针不属于测试门禁。契约测试对照 gateway 的 `contracts/adapter_v1/golden/` 夹具核对词表、标的规则、operation 全组合与 `adapter_v1` 线上编码；受控错误码、流帧与 adapter 一侧实现的协议参数对照 `gateway/contracts/adapter_v1/vocabulary.json` 做双向穷尽比对。两侧测试互不启动对方进程。
 
@@ -29,7 +29,7 @@ curl http://127.0.0.1:8101/health
 
 ## Docker
 
-三个 adapter 镜像由仓库根目录的 Compose 从根上下文构建，按 profile 启用。在仓库根目录执行：
+三个 adapter 镜像由仓库根目录的 Compose 从根上下文构建，按 profile 启用。构建参数 `UV_INDEX` 是镜像的依赖下载源，默认官方 PyPI，可在环境变量或 `.env` 中换成镜像，依赖的版本与哈希仍取自 `uv.lock`。在仓库根目录执行：
 
 ```bash
 cp .env.example .env

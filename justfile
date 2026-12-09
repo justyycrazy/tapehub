@@ -10,9 +10,6 @@
 # 本地 .env 含真实凭据，绝不进入配方进程。
 set dotenv-load := false
 
-# 两个 Python 锁文件以官方 PyPI 为源：配方固定同一默认源，使 --locked 不受本机镜像配置影响
-export UV_DEFAULT_INDEX := "https://pypi.org/simple"
-
 # 三个组件的全部质量门禁；不含需要 CGO 的 race 测试
 [group('汇总')]
 check: gateway-check adapters-check probes-check
@@ -41,6 +38,10 @@ test-without-docs:
     (cd "$tmp/gateway" && go test -count=1 ./...)
     (cd "$tmp/adapters" && uv run --no-sync pytest)
     (cd "$tmp/probes" && uv run --no-sync pytest)
+
+# 以镜像源填充两个 Python 虚拟环境，不改动 uv.lock；uv 的下载地址只认锁文件，镜像需经此配方使用
+[group('汇总')]
+sync-mirror INDEX: (adapters-sync-mirror INDEX) (probes-sync-mirror INDEX)
 
 # 格式化 Go 源码
 [group('gateway')]
@@ -133,6 +134,17 @@ adapters-code-check:
     @uv run ruff format --check .
     @uv run pytest --cov=tapehub_adapter_common --cov=tapehub_adapter_akshare --cov=tapehub_adapter_baostock --cov=tapehub_adapter_tqsdk --cov-report=term-missing
 
+# 用镜像源按 uv.lock 填充虚拟环境：版本与哈希取自锁文件，之后的常规配方直接认可该环境，不再联网；
+# 各步顺序执行，导出失败即中止，不会回落到锁文件里的官方下载地址
+[group('adapters')]
+[working-directory: 'adapters']
+adapters-sync-mirror INDEX:
+    @set -eu; req="$(mktemp)"; trap 'rm -f "$req"' EXIT; \
+        uv venv --allow-existing; \
+        uv export --frozen --format requirements.txt --no-emit-project --no-emit-workspace --no-header --output-file "$req"; \
+        uv pip install -r "$req" --index-url '{{INDEX}}' --require-hashes; \
+        UV_DEFAULT_INDEX='{{INDEX}}' uv sync --frozen
+
 # 重新生成三家 Provider 文档的配置表与事实表区块，以及 protocol.md 的表与样本
 [group('adapters')]
 [working-directory: 'adapters']
@@ -164,6 +176,17 @@ probes-code-check:
     @uv run ruff check .
     @uv run ruff format --check .
     @uv run pytest --cov=tapehub_probes --cov-report=term-missing
+
+# 用镜像源按 uv.lock 填充虚拟环境：版本与哈希取自锁文件，之后的常规配方直接认可该环境，不再联网；
+# 各步顺序执行，导出失败即中止，不会回落到锁文件里的官方下载地址
+[group('probes')]
+[working-directory: 'probes']
+probes-sync-mirror INDEX:
+    @set -eu; req="$(mktemp)"; trap 'rm -f "$req"' EXIT; \
+        uv venv --allow-existing; \
+        uv export --frozen --format requirements.txt --no-emit-project --no-emit-workspace --no-header --output-file "$req"; \
+        uv pip install -r "$req" --index-url '{{INDEX}}' --require-hashes; \
+        UV_DEFAULT_INDEX='{{INDEX}}' uv sync --frozen
 
 # 以 pyproject 声明的最低 PyYAML 版本重跑测试；版本下限取自 probes/pyproject.toml，
 # 运行后虚拟环境不再与锁文件一致，下一次 uv sync --locked 恢复

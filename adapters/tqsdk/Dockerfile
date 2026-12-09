@@ -4,6 +4,11 @@ FROM python:3.12-slim AS build
 COPY --from=uv /uv /uvx /usr/local/bin/
 WORKDIR /src
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_COMPILE_BYTECODE=1
+# 依赖下载源：UV_INDEX 默认官方源，与 uv.lock 一致，可换成镜像。
+# uv 只认 uv.lock 里的下载地址，依赖先按锁文件的版本与哈希导出，再从 UV_INDEX 安装；
+# 官方源下仍断言锁未过期，换成镜像时 uv 要求默认源与锁文件一致，只能跳过锁校验。
+ARG OFFICIAL_INDEX=https://pypi.org/simple
+ARG UV_INDEX=$OFFICIAL_INDEX
 COPY adapters/pyproject.toml adapters/uv.lock ./
 COPY adapters/common/pyproject.toml common/pyproject.toml
 COPY adapters/akshare/pyproject.toml akshare/pyproject.toml
@@ -11,7 +16,12 @@ COPY adapters/baostock/pyproject.toml baostock/pyproject.toml
 COPY adapters/tqsdk/pyproject.toml tqsdk/pyproject.toml
 COPY adapters/common/src common/src
 COPY adapters/tqsdk/src tqsdk/src
-RUN uv sync --package tapehub-tqsdk-adapter --locked --no-dev --no-editable
+RUN set -eu; \
+    uv venv /opt/venv; \
+    uv export --frozen --package tapehub-tqsdk-adapter --no-dev --format requirements.txt --no-emit-workspace --no-header > requirements.txt; \
+    uv pip install --python /opt/venv/bin/python -r requirements.txt --index-url "$UV_INDEX" --require-hashes; \
+    if [ "$UV_INDEX" = "$OFFICIAL_INDEX" ]; then lock=--locked; else lock=--frozen; export UV_DEFAULT_INDEX="$UV_INDEX"; fi; \
+    uv sync --package tapehub-tqsdk-adapter "$lock" --no-dev --no-editable
 
 FROM python:3.12-slim
 RUN apt-get update \

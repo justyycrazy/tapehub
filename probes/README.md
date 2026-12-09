@@ -20,7 +20,7 @@ TapeHub Provider 数据探针框架（命令 `tapehub-probes`）：一个**完�
 
 ## 快速开始
 
-要求 Python 3.12 与 [uv](https://docs.astral.sh/uv/)。`uv.lock` 以官方 PyPI 为源，`just` 配方已固定该默认源；不经 just 直接运行带 `--locked` 的 uv 命令时，本机默认源若被显式配置为其他镜像会失败。以下命令在本目录（`probes/`）执行。
+要求 Python 3.12 与 [uv](https://docs.astral.sh/uv/)。`uv.lock` 以官方 PyPI 为源，默认源在 `pyproject.toml` 固定，不受本机配置影响；uv 的下载地址取自锁文件，网络受限时在仓库根目录执行 `just sync-mirror <镜像地址>`（或本目录的 `just probes-sync-mirror <镜像地址>`），按锁文件的版本与哈希从镜像填充虚拟环境。以下命令在本目录（`probes/`）执行。
 
 ```bash
 uv sync
