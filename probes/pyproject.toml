@@ -56,9 +56,8 @@ known-first-party = ["tapehub_probes", "support"]
 testpaths = ["tests"]
 addopts = "-q"
 
+# 不固定环境路径：解释器取 uv run 置于 PATH 首位的项目环境，规则见 AGENTS.md
 [tool.pyright]
 typeCheckingMode = "basic"
 pythonVersion = "3.12"
-venvPath = "."
-venv = ".venv"
 include = ["src"]

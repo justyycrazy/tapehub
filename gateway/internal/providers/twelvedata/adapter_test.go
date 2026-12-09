@@ -724,14 +724,10 @@ func TestHeartbeatSent(t *testing.T) {
 	upstream := &fakeTDWS{pushQueue: []map[string]any{wsPriceEvent("EUR/USD", "1.12183", nil)}}
 	server := httptest.NewServer(upstream.handler())
 	defer server.Close()
-	adapter := NewWithClient(testManifest(t), config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8}, "http://unused", server.Client())
-	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
-	defer adapter.Close()
-	runtime, err := adapter.runtimeFor()
-	if err != nil {
-		t.Fatal(err)
-	}
+	// 心跳间隔在连接建立时即被读取，须先设好再启动；经 runtimeFor 启动后再改会与连接协程竞争。
+	runtime := NewRuntime("k", "ws"+strings.TrimPrefix(server.URL, "http"), 8)
 	runtime.heartbeatInterval = 30 * time.Millisecond
+	defer runtime.Close()
 	if err := runtime.Subscribe("EUR/USD"); err != nil {
 		t.Fatal(err)
 	}

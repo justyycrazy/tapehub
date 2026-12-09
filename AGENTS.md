@@ -26,7 +26,7 @@ just gen        # 按依赖顺序重新生成全部生成物
 just gen-check  # 只校验生成物与文档受管区块是否陈旧
 ```
 
-各组件有单独的 `gateway-check`、`adapters-check`、`probes-check` 全量门禁，以及不含生成物陈旧检查的 `gateway-code-check`、`adapters-code-check`、`probes-code-check`，每个配方只用各自工具链；组件的 `-check` 聚合对应 `-code-check` 与 `-gen-check`。Python 组件以 Pyright basic 检查生产包，三个组件都输出覆盖率但不设数值门槛。CI 的组件任务执行 `-code-check`（`probes` 另执行 `probes-test-min-deps`，以 pyproject 声明的最低 PyYAML 版本重跑测试），独立 generated 任务执行 `gen-check` 与 `test-without-docs`，分别报告代码质量、生成物与文档独立性。`gateway-fmt` 格式化，`gateway-test-race` 竞态检测（需要 CGO/C 编译器，CI 在 Ubuntu 执行）；`gateway-gen-contract`、`gateway-gen-public`、`gateway-gen-docs`、`adapters-gen`、`probes-gen` 是单个生成器的更新入口，`gateway-gen-check`、`adapters-gen-check`、`probes-gen-check` 是对应的陈旧检查，汇总为 `gen-check`。镜像构建、`docker compose config`、完整栈离线冒烟与 Markdown 链接检查（`lychee.toml`，只查仓库内相对链接）依赖本机不一定具备的工具，只存在于 `ci.yml`。
+各组件有单独的 `gateway-check`、`adapters-check`、`probes-check` 全量门禁，以及不含生成物陈旧检查的 `gateway-code-check`、`adapters-code-check`、`probes-code-check`，每个配方只用各自工具链；组件的 `-check` 聚合对应 `-code-check` 与 `-gen-check`。Python 组件以 Pyright basic 检查生产包，解释器取 `uv run` 置于 PATH 首位的项目环境，Pyright 配置不得用 `venvPath`/`venv` 固定环境路径，项目环境因此可以不在 `.venv`；三个组件都输出覆盖率但不设数值门槛。CI 的组件任务执行 `-code-check`（`probes` 另执行 `probes-test-min-deps`，以 pyproject 声明的最低 PyYAML 版本重跑测试），独立 generated 任务执行 `gen-check` 与 `test-without-docs`，分别报告代码质量、生成物与文档独立性。`gateway-fmt` 格式化，`gateway-test-race` 竞态检测（需要 CGO/C 编译器，CI 在 Ubuntu 执行）；`gateway-gen-contract`、`gateway-gen-public`、`gateway-gen-docs`、`adapters-gen`、`probes-gen` 是单个生成器的更新入口，`gateway-gen-check`、`adapters-gen-check`、`probes-gen-check` 是对应的陈旧检查，汇总为 `gen-check`。镜像构建、`docker compose config`、完整栈离线冒烟与 Markdown 链接检查（`lychee.toml`，只查仓库内相对链接）依赖本机不一定具备的工具，只存在于 `ci.yml`。
 
 仓库根目录：
 
@@ -100,6 +100,7 @@ adapters: common（DTO、错误、注册生命周期）+ <name>/（SDK 调用与
 ## Docker 与文档
 
 - 所有镜像以仓库根目录为构建上下文，由 `gateway/Dockerfile` 与 `adapters/<name>/Dockerfile` 显式 COPY 所需目录；adapter 镜像随包携带 `gateway/contracts/adapter_v1`。镜像多阶段构建、非 root 运行，不复制 `.env`、私钥或测试产物。
+- 镜像的依赖下载源不在 Dockerfile 里写死：网关的 `GOPROXY` 与 adapter 的 `UV_INDEX` 是构建参数，Dockerfile 内默认官方源，`compose.yaml` 从同名环境变量转发，`.env.example` 给出注释掉的示例；本机在 `.env` 中换成镜像，CI 保持官方源。换源只影响下载来源，依赖的版本与哈希仍由 `go.mod`、`go.sum` 与 `uv.lock` 约束。
 - Compose 默认绑定回环地址；私钥只经 `./secrets:/run/secrets:ro` 注入。
 - 代码注释、docstring、文档和 commit message 使用中文；注释简练，可引用文档，不复述文档内容。
 - 每类事实只有一个明确的机器源，文档是可读发布形式；手写架构原则与说明仍以文档为准。文档只描述当前实现，不记录过程变化、日期、编号或提交哈希，不出现本机信息与预设路径。
