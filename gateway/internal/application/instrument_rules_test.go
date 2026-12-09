@@ -42,6 +42,39 @@ func TestDefaultInstrumentRuleProducts(t *testing.T) {
 	}
 }
 
+func TestExportedResolutionRulesFollowRuntimeSemantics(t *testing.T) {
+	resolver := newTestInstrumentResolver(t)
+	rules := resolver.CNSecurityPrefixRules()
+	// 导出顺序即解析时的匹配顺序：长号段在前、同长按字典序，三位号段才能先于一位号段命中。
+	for index := 1; index < len(rules); index++ {
+		previous, current := rules[index-1].Prefix, rules[index].Prefix
+		if len(previous) < len(current) || (len(previous) == len(current) && previous > current) {
+			t.Fatalf("prefix %s must not precede %s", previous, current)
+		}
+	}
+	multiCandidate := false
+	for _, rule := range rules {
+		if rule.Prefix == "899" && (len(rule.Candidates) != 1 || rule.Candidates[0].Exchange != "BSE" || rule.Candidates[0].AssetType != domain.MustAssetType("index")) {
+			t.Fatalf("899 candidates = %+v", rule.Candidates)
+		}
+		if len(rule.Candidates) > 1 {
+			multiCandidate = true
+		}
+	}
+	if !multiCandidate {
+		t.Fatal("no prefix rule declares multiple candidates")
+	}
+	currencies := resolver.ForexCurrencies()
+	for index := 1; index < len(currencies); index++ {
+		if currencies[index-1] >= currencies[index] {
+			t.Fatalf("currencies are not sorted: %v", currencies)
+		}
+	}
+	if len(currencies) == 0 || currencies[0] != "AUD" || currencies[len(currencies)-1] != "USD" {
+		t.Fatalf("currencies = %v", currencies)
+	}
+}
+
 func TestInstrumentRuleValidation(t *testing.T) {
 	content, err := fs.ReadFile(configs.FS, "instrument_rules.yaml")
 	if err != nil {

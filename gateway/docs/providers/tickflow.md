@@ -6,7 +6,7 @@
 
 - 接入方式：REST API（`GET https://api.tickflow.org/v1/klines` / `GET /v1/quotes`），官方文档 <https://docs.tickflow.org/zh-hans/>；
 - Go 实现：直连 REST，经共享 `http.Client` 与 `context.Context`；认证经 `X-Api-Key` 请求头（上游唯一认证方式）；
-- 凭据：`TAPEHUB_TICKFLOW_API_KEY`，只经内存使用。未配置时不启用（能力目录仍可见 `enabled=false`），显式请求返回 `PROVIDER_DISABLED`；环境变量全表见 ../operations.md；
+- 凭据：`TAPEHUB_TICKFLOW_API_KEY`，只经内存使用。未配置时不启用（能力目录仍可见 `enabled=false`），显式请求返回 `PROVIDER_DISABLED`；环境变量全表见[运维文档](../operations.md#环境变量)；
 - 变体体系：单接口 Provider，变体与 `default_variant` 均为 `tickflow`；缺省请求即可路由，也可显式传 `variant=tickflow`。
 
 ## 能力声明
@@ -64,7 +64,7 @@
 - K 线响应为列式结构（`{data: {timestamp[], …}}`）；缺失值与 NaN 统一映射 null；主字段列缺失或不等长 loud 失败；多 key 批量包装显式拒绝；
 - 截断/分页：上游单次上限见事实表，达到上限时无法确认是否被截断，标记 `meta.partial=true`；统一分页由共享 `PaginateBars` 完成，闭区间 `[start, end]` 在标准化后精确复核；
 - 快照响应接受 `{data: [...]}` 包装与裸数组两种形态；`timestamp` 缺失/非法、`last_price` 不可解析或 data 数组为空按契约违背抛 `UPSTREAM_ERROR`；
-- 传输不跟随重定向，响应上限 64 MiB，超限显式报错而非按非 JSON 处理。
+- 传输不跟随重定向，响应体上限见事实表，超限显式报错而非按非 JSON 处理。
 
 ## 错误映射
 
@@ -85,12 +85,13 @@
 
 ## 实现事实
 
-下表由 `tools/docgen` 直接读适配器里的声明生成：单次上限、周期与复权代码、代码后缀与 extensions 白名单。bars 的扩展字段均为上游可选字段，存在且非空时透出；快照顶层的 `session` 为交易时段，缺失不透出；`ext` 块的 `name` 为标的名称。
+下表由 `tools/docgen` 直接读适配器里的声明生成：响应体上限、单次上限、周期与复权代码、代码后缀与 extensions 白名单。bars 的扩展字段均为上游可选字段，存在且非空时透出；快照顶层的 `session` 为交易时段，缺失不透出；`ext` 块的 `name` 为标的名称。
 
 <!-- BEGIN GENERATED: tickflow-facts -->
 | 项目 | 取值 |
 | --- | --- |
 | 单次请求的 K 线上限 | 10000 根 |
+| 响应体上限 | 64 MiB |
 | 周期代码 | `P1D` → `1d`、`P1M` → `1M`、`P1W` → `1w` |
 | 复权代码 | `hfq` → `backward`、`none` → `none`、`qfq` → `forward` |
 | 市场级代码后缀 | `HK` → `HK`、`US` → `US` |

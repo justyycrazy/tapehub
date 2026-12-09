@@ -118,7 +118,18 @@ func TestAdapterOfflineRoutingAndRecovery(t *testing.T) {
 		t.Fatalf("auto must skip offline baostock: status=%d body=%s", status, content)
 	}
 
-	time.Sleep(130 * time.Millisecond)
+	// 轮询目录直到 tqsdk 的租约自然过期，不依赖固定睡眠与机器负载。
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		_, catalog, _ := environment.request(t, "/v1/providers/tqsdk/capabilities", nil)
+		if strings.Contains(string(catalog), `"runtime_status":"expired"`) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("tqsdk lease did not expire: %s", catalog)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	status, content, _ = environment.request(t, "/v1/market/quotes", url.Values{"provider": {"tqsdk"}, "asset_type": {"contract"}, "instrument": {"CN-SHFE-CU2701"}})
 	if status != 409 || !strings.Contains(string(content), "adapter_heartbeat_expired") {
 		t.Fatalf("expired explicit request: status=%d body=%s", status, content)

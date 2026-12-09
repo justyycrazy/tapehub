@@ -21,7 +21,7 @@ func GenerateAll(output string, check bool) error {
 	}
 	files := map[string]any{
 		"vocabulary.json": Vocabulary(),
-		"instrument.json": InstrumentNamespaces(resolver.StandardCombinations()),
+		"instrument.json": InstrumentNamespace(resolver.StandardCombinations(), resolver.CNSecurityPrefixRules(), resolver.ForexCurrencies()),
 	}
 	for name, document := range schemas {
 		files[filepath.Join("schemas", name+".json")] = document

@@ -419,10 +419,10 @@ func TestCurrencyPairRequestValidation(t *testing.T) {
 		asset      string
 		instrument string
 	}{
-		{"legacy forex separator", "forex", "GLOBAL-OTC-EUR/USD"},
+		{"forex slash separator", "forex", "GLOBAL-OTC-EUR/USD"},
 		{"forex currency whitelist", "forex", "GLOBAL-OTC-SGDUSD"},
 		{"identical forex currencies", "forex", "GLOBAL-OTC-USDUSD"},
-		{"legacy crypto separator", "crypto", "GLOBAL-CRYPTO-BTC/USD"},
+		{"crypto slash separator", "crypto", "GLOBAL-CRYPTO-BTC/USD"},
 		{"crypto quote must be USD", "crypto", "GLOBAL-CRYPTO-BTCUSDT"},
 		{"crypto base is required", "crypto", "GLOBAL-CRYPTO-USD"},
 		{"crypto is alphanumeric", "crypto", "GLOBAL-CRYPTO-BTC.USD"},

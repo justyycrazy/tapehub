@@ -207,7 +207,7 @@ func TestComposeGracePeriodCoversShutdown(t *testing.T) {
 	}
 }
 
-// Compose 栈的形状：adapter 只随栈部署，网关不接收静态 adapter 地址或旧版变量。
+// Compose 栈的形状：adapter 只随栈部署，网关不接收静态 adapter 地址，也不接收声明表以外的 adapter 变量。
 func TestComposeStackShape(t *testing.T) {
 	services := composeServices(t)
 	gateway, ok := services["tapehub"]
@@ -216,7 +216,7 @@ func TestComposeStackShape(t *testing.T) {
 	}
 	for name := range gateway.Environment {
 		if name == "TAPEHUB_ADAPTER_API_KEY" {
-			t.Fatal("tapehub must not receive legacy TAPEHUB_ADAPTER_API_KEY")
+			t.Fatal("tapehub must not receive TAPEHUB_ADAPTER_API_KEY")
 		}
 		if strings.HasSuffix(name, "_ADAPTER_URL") {
 			t.Fatalf("tapehub must not receive static adapter URL %s", name)

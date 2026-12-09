@@ -9,6 +9,7 @@ func DocumentedFacts() []providers.Fact {
 		paths[name] = definition.path
 	}
 	return []providers.Fact{
+		{Label: "响应体上限", Value: maxResponseBytes >> 20, Unit: "MiB"},
 		{Label: "各资产类型的交易所 → thscode 后缀", Value: suffixes},
 		{Label: "复权代码", Value: adjustCodes},
 		{Label: "operation → 历史 K 线端点", Value: paths},

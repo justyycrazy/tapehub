@@ -70,15 +70,16 @@ Go 标准库 HTTP 直连 `https://fuyao.aicubes.cn`，通过 `X-api-key` 认证�
 - A 股个股窗口跨度限制 10 年；指数/ETF 声明最近约 5 年滚动窗口。已摘牌合约可能返回 3001，期权单点/暂时性数据缺口可能返回 5003，均不吞错。
 - 快照 timestamp 是上游响应组装时刻，盘后可为请求时刻，不冒充最后成交时间。
 - 期货/期权快照取分时有效时间升序后的末点 price；volume/amount 为分时全点求和。任一点对应字段缺失则该累计字段为 null；存在无时间戳跳点时两者都为 null，部分和不冒充累计。
-- HTTP 客户端超时与应用层总超时同为 `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS`；不跟随重定向，响应上限 16 MiB，超限显式报错而非按非 JSON 处理；连接复用，停机关闭空闲连接。
+- HTTP 客户端超时与应用层总超时同为 `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS`；不跟随重定向，响应体上限见事实表，超限显式报错而非按非 JSON 处理；连接复用，停机关闭空闲连接。
 
 ## 实现事实
 
-下表由 `tools/docgen` 直接读适配器里的声明生成：thscode 后缀、复权代码、operation 对应的端点与 quotes 的 extensions 白名单。快照 extensions 缺失不透出；期货/期权快照和 bars 无扩展字段。
+下表由 `tools/docgen` 直接读适配器里的声明生成：响应体上限、thscode 后缀、复权代码、operation 对应的端点与 quotes 的 extensions 白名单。快照 extensions 缺失不透出；期货/期权快照和 bars 无扩展字段。
 
 <!-- BEGIN GENERATED: ths-facts -->
 | 项目 | 取值 |
 | --- | --- |
+| 响应体上限 | 16 MiB |
 | 各资产类型的交易所 → thscode 后缀 | `commodity-option` → {`CZCE` → `CZC`、`DCE` → `DCE`、`GFEX` → `GFE`、`INE` → `INE`、`SHFE` → `SHF`}、`contract` → {`CFFEX` → `CFE`、`CZCE` → `CZC`、`DCE` → `DCE`、`GFEX` → `GFE`、`INE` → `INE`、`SHFE` → `SHF`}、`etf-option` → {`SSE` → `SH`、`SZSE` → `SZ`}、`etf` → {`SSE` → `SH`、`SZSE` → `SZ`}、`index-option` → {`CFFEX` → `CFE`}、`index` → {`BSE` → `BJ`、`SSE` → `SH`、`SZSE` → `SZ`}、`stock` → {`BSE` → `BJ`、`SSE` → `SH`、`SZSE` → `SZ`} |
 | 复权代码 | `hfq` → `backward`、`none` → `none`、`qfq` → `forward` |
 | operation → 历史 K 线端点 | `a_share_historical` → `/api/a-share/prices/historical`、`fund_historical` → `/api/fund/market/historical`、`futures_daily` → `/api/futures/prices/daily`、`index_historical` → `/api/a-share-index/prices/historical`、`options_daily` → `/api/options/prices/daily` |

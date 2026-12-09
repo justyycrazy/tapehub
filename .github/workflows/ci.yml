@@ -59,12 +59,8 @@ jobs:
           enable-cache: true
           cache-dependency-glob: probes/uv.lock
       - run: just probes-code-check
-      - name: 安装最低支持的 PyYAML
-        working-directory: probes
-        run: uv pip install --python .venv/bin/python "pyyaml==6.0.2"
-      - name: 验证最低 PyYAML
-        working-directory: probes
-        run: uv run --no-sync pytest
+      - name: 以最低依赖版本重跑 probes 测试
+        run: just probes-test-min-deps
 
   generated:
     runs-on: ubuntu-latest

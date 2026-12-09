@@ -8,7 +8,9 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
+// quotes 的 extensions 白名单：数值与布尔字段分列，均取自上游快照行。
 var quoteExtensionFields = []string{"open_price", "high_price", "low_price", "prev_close_price", "turnover_rate", "amplitude"}
+var quoteFlagExtensionFields = []string{"suspension"}
 
 func responseTime(value any, field string) (time.Time, error) {
 	ms, ok := providers.Int64(value)
@@ -52,8 +54,10 @@ func standardQuote(row map[string]any) (domain.Quote, error) {
 			extensions[field] = *value
 		}
 	}
-	if suspension, ok := row["suspension"].(bool); ok {
-		extensions["suspension"] = suspension
+	for _, field := range quoteFlagExtensionFields {
+		if value, ok := row[field].(bool); ok {
+			extensions[field] = value
+		}
 	}
 	if len(extensions) == 0 {
 		extensions = nil

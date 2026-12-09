@@ -15,6 +15,9 @@ import (
 const maxPages = 15
 const observedUpstreamBarLimit = 1000
 
+// maxResponseBytes 是单次上游响应体的读取上限。
+const maxResponseBytes = 32 << 20
+
 type Adapter struct {
 	manifest   providers.Manifest
 	settings   config.Settings
@@ -172,7 +175,7 @@ func (a *Adapter) call(ctx context.Context, key any, upstream UpstreamRequest) (
 		return nil, providers.UpstreamTransportError("futunn", "futunn upstream request failed.", err)
 	}
 	defer response.Body.Close()
-	content, err := providers.ReadResponseBody("futunn", response.Body, 32<<20)
+	content, err := providers.ReadResponseBody("futunn", response.Body, maxResponseBytes)
 	if err != nil {
 		return nil, providers.UpstreamTransportError("futunn", "failed to read futunn response.", err)
 	}

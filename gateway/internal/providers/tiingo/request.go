@@ -67,13 +67,21 @@ func BuildRequest(baseURL, operation string, query domain.BarQuery) (string, err
 
 func boundary(value time.Time) string { return value.UTC().Format("2006-01-02T15:04:05") }
 
+// wsEndpoints 与 wsThresholds 是各资产类型的流式端点及订阅帧的 thresholdLevel。
+var wsEndpoints = map[domain.AssetType]string{
+	domain.MustAssetType("crypto"): DefaultWSCryptoEndpoint,
+	domain.MustAssetType("forex"):  DefaultWSFXEndpoint,
+}
+
+var wsThresholds = map[domain.AssetType]int{
+	domain.MustAssetType("crypto"): 2,
+	domain.MustAssetType("forex"):  5,
+}
+
 func WSRoute(asset domain.AssetType) (string, int, error) {
-	switch asset {
-	case domain.MustAssetType("crypto"):
-		return DefaultWSCryptoEndpoint, 2, nil
-	case domain.MustAssetType("forex"):
-		return DefaultWSFXEndpoint, 5, nil
-	default:
+	endpoint, ok := wsEndpoints[asset]
+	if !ok {
 		return "", 0, domain.Unsupported("tiingo", "Tiingo does not stream "+string(asset))
 	}
+	return endpoint, wsThresholds[asset], nil
 }

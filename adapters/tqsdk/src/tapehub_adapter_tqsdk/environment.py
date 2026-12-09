@@ -9,7 +9,7 @@ AUTH_PASSWORD = TextSetting(
     "TAPEHUB_TQSDK_AUTH_PASSWORD", "", "快期密码，只在本服务使用", strip=False
 )
 CONN_MODE = TextSetting(
-    "TAPEHUB_TQSDK_CONN_MODE", "shared", "共享 Runtime；可选 `per_request` 回滚"
+    "TAPEHUB_TQSDK_CONN_MODE", "shared", "共享 Runtime；可选 `per_request` 备用模式"
 )
 MAX_INFLIGHT_FETCH = IntSetting("TAPEHUB_TQSDK_MAX_INFLIGHT_FETCH", 16, "在飞 K 线上限")
 FIRST_SNAPSHOT_TIMEOUT = FloatSetting("TAPEHUB_TQSDK_FIRST_SNAPSHOT_TIMEOUT", 5.0, "快照首包秒数")

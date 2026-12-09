@@ -7,7 +7,7 @@ AkShare 是 Python 公开数据聚合库，由 `tapehub-akshare-adapter` 单进�
 - adapter 向 TapeHub 注册且心跳租约有效时启用；Compose 同时启用 `akshare` profile 和配置共享注册令牌，TapeHub 不配置 adapter URL。
 - 无上游凭据，服务只有一个 Uvicorn worker；在飞上限见 adapter 运行说明的配置表。
 - 只声明 bars，不支持 quotes/SSE。variant 集合与按资产类型的缺省 variant 见下方能力声明与 [api.md 的 variant 一节](../api.md#variant)。
-- 能力与全部六维 operation match 见下方能力声明；依赖精确锁定 `akshare==1.20.70`，operation 名即 SDK 函数名，升级 SDK 需通过离线契约测试。
+- 能力与全部六维 operation match 见下方能力声明；SDK 版本精确锁定在 adapter 的依赖声明（`adapters/akshare/pyproject.toml`），operation 名即 SDK 函数名，升级 SDK 需通过离线契约测试。
 - adapter 启动自检：进入服务前逐一确认已解析 operation 同名的 SDK 函数在顶层存在，缺失或 SDK 未安装时记 ERROR 日志并启动失败。
 
 ## 能力声明

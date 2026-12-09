@@ -17,6 +17,7 @@ func DocumentedFacts() []providers.Fact {
 		{Label: "单次请求上限（fut_daily / fund_daily / opt_daily）", Value: map[string]int{
 			"fut_daily": FutDailyMaxRows, "fund_daily": FundDailyMaxRows, "opt_daily": OptDailyMaxRows,
 		}, Unit: "行"},
+		{Label: "响应体上限", Value: maxResponseBytes >> 20, Unit: "MiB"},
 		{Label: "周期代码", Value: freqCodes},
 		{Label: "股票 ts_code 后缀", Value: stockSuffixes},
 		{Label: "指数 ts_code 后缀", Value: indexSuffixes},

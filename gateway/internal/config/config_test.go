@@ -69,9 +69,9 @@ func TestAPIKeysRejectBlankDuplicateAndNull(t *testing.T) {
 func TestRemoteProvidersDoNotRequireStaticURLs(t *testing.T) {
 	settings, err := LoadFromLookup(func(name string) (string, bool) {
 		values := map[string]string{
-			"TAPEHUB_AKSHARE_ADAPTER_URL":  "http://legacy-akshare:8000",
-			"TAPEHUB_BAOSTOCK_ADAPTER_URL": "http://legacy-baostock:8000",
-			"TAPEHUB_TQSDK_ADAPTER_URL":    "http://legacy-tqsdk:8000",
+			"TAPEHUB_AKSHARE_ADAPTER_URL":  "http://static-akshare:8000",
+			"TAPEHUB_BAOSTOCK_ADAPTER_URL": "http://static-baostock:8000",
+			"TAPEHUB_TQSDK_ADAPTER_URL":    "http://static-tqsdk:8000",
 		}
 		value, ok := values[name]
 		return value, ok
@@ -85,7 +85,7 @@ func TestRemoteProvidersDoNotRequireStaticURLs(t *testing.T) {
 		}
 	}
 	if len(settings.CredentialValues()) != 0 {
-		t.Fatal("legacy adapter URLs must be ignored")
+		t.Fatal("static adapter URLs must be ignored")
 	}
 }
 

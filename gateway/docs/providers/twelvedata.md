@@ -8,7 +8,7 @@
 - Go 实现：直连 REST + WebSocket，经共享 `http.Client` 与 `context.Context`；REST 认证经 `Authorization: apikey <key>` 请求头（官方文档推荐的两种形态之一，Key 不进入 URL 与日志），WS 认证经连接 URI 查询参数 `apikey`（上游 WS 约定，错误日志脱敏）；
 - 凭据变量：`TAPEHUB_TWELVEDATA_API_KEY`（历史与实时共用；只经内存使用，绝不写日志）；未配置不启用——能力目录仍可见（`enabled=false`），auto 路由跳过，显式请求返回 `PROVIDER_DISABLED`；
 - 变体体系：单接口 Provider，`variants` 与 `default_variant` 均为 `twelvedata`——缺省请求即可路由，也可显式传 `variant=twelvedata`；
-- 本文只记录本 Provider 专属行为：跨 Provider 通用 API 约定见 `../api.md`，环境变量全表见 `../operations.md`，缺省回退链顺序以 `configs/routing.yaml` 为准。
+- 本文只记录本 Provider 专属行为：跨 Provider 通用 API 约定见 [api.md](../api.md)，环境变量全表见[运维文档](../operations.md#环境变量)，缺省回退链以 `configs/routing.yaml` 为准，其可读形式见[内置回退链](../operations.md#内置回退链)。
 
 ## 能力声明
 
@@ -42,7 +42,7 @@
 
 ## 标的代码映射
 
-- 外汇：`GLOBAL-OTC-EURUSD → symbol "EUR/USD"`（默认标准代码为六字母无分隔形式，base/quote 均须属于 `CNY/HKD/USD/EUR/GBP/AUD/NZD/JPY/CAD/CHF` 且不同；适配器使用统一 YAML 规则捕获的 base/quote 还原斜杠；exchange 段限定 `OTC`——场外聚合报价）；
+- 外汇：`GLOBAL-OTC-EURUSD → symbol "EUR/USD"`（默认标准代码为六字母无分隔形式，base/quote 均须属于统一 YAML 规则声明的币种且不同，币种清单见 [api.md](../api.md#instrument)；适配器使用统一 YAML 规则捕获的 base/quote 还原斜杠；exchange 段限定 `OTC`——场外聚合报价）；
 - 加密货币：`GLOBAL-CRYPTO-BTCUSD → symbol "BTC/USD"`（默认标准代码为非空字母或数字 base 加 `USD`；base/quote 同样来自统一规则捕获，不由适配器写死 quote；exchange 段限定 `CRYPTO`；不支持交易所专属对与 `exchange` 筛选参数）；
 - 美股：`US-NASDAQ-AAPL → symbol=AAPL + exchange=NASDAQ`（交易所原生 ticker 原样透传 + 显式传 `exchange` 消歧同名 ticker）；
   - 各资产类型接受的 exchange 段见[实现事实表](#实现事实)；OTC 粉单（数据质量差）与 IEX（目录仅 65 个标的）不接入；
@@ -72,7 +72,7 @@
   - 无效标的 → 404；其余统一 `UPSTREAM_ERROR`；
 - 免费档配额（官方 Introduction 页）：REST credits 每分钟计数，Basic 计划另有每日 800 credits 上限（UTC 零点重置）；
 - 显式传参原则：`interval`/`outputsize`/`order`/`start_date`/`end_date`（及美股 `exchange`/`adjust`）全部显式传递，不依赖上游默认值。
-- 传输不跟随重定向，响应上限 64 MiB，超限显式报错而非按非 JSON 处理。
+- 传输不跟随重定向，响应体上限见事实表，超限显式报错而非按非 JSON 处理。
 
 ## 实时快照与 SSE 流（WS 订阅缓存）
 
@@ -93,17 +93,19 @@ GLOBAL 外汇/加密货币与美股是该 Provider 的原生能力面（分钟�
 
 ## 实现事实
 
-下表由 `tools/docgen` 直接读适配器里的声明生成：单次上限、周期与复权代码、各资产类型接受的 exchange 段、WS 连接治理参数与 quotes 的 extensions 白名单。白名单中的 `currency_base`/`currency_quote` 为基础/计价货币名称，`exchange` 为报价来源交易所或聚合名（外汇通常缺失不透出），`type` 为资产类别（如 "Physical Currency"），均为字符串字段，缺失不透出；网关额外注入 `snapshot_age_ms`（快照年龄毫秒，linger 窗口内缓存命中时如实反映），其余数值与嵌套字段不透出；bars 无 extensions。
+下表由 `tools/docgen` 直接读适配器里的声明生成：响应体上限、单次上限、周期与复权代码、各资产类型接受的 exchange 段、WS 连接治理参数与 quotes 的 extensions 字段。白名单中的 `currency_base`/`currency_quote` 为基础/计价货币名称，`exchange` 为报价来源交易所或聚合名（外汇通常缺失不透出），`type` 为资产类别（如 "Physical Currency"），均为字符串字段，缺失不透出；网关注入的快照年龄字段为 linger 窗口内缓存命中时的年龄毫秒数，其余数值与嵌套字段不透出；bars 无 extensions。
 
 <!-- BEGIN GENERATED: twelvedata-facts -->
 | 项目 | 取值 |
 | --- | --- |
 | 单次请求的 outputsize 上限 | 5000 行 |
+| 响应体上限 | 64 MiB |
 | 周期代码 | `P1D` → `1day`、`P1M` → `1month`、`P1W` → `1week`、`PT15M` → `15min`、`PT1H` → `1h`、`PT1M` → `1min`、`PT2H` → `2h`、`PT30M` → `30min`、`PT45M` → `45min`、`PT4H` → `4h`、`PT5M` → `5min`、`PT8H` → `8h` |
 | 复权代码 | `none` → `none`、`qfq` → `all` |
 | 各资产类型接受的 exchange 段 | `crypto` → {`CRYPTO`}、`etf` → {`CBOE`、`NASDAQ`、`NYSE`}、`forex` → {`OTC`}、`stock` → {`CBOE`、`NASDAQ`、`NYSE`} |
 | 请求时显式传 exchange 与 adjust 的资产类型 | `etf`、`stock` |
 | quotes extensions 白名单 | `currency_base`、`currency_quote`、`exchange`、`type` |
+| 网关注入的快照 extensions 字段 | `snapshot_age_ms` |
 | WS 心跳间隔 | 10 秒 |
 | WS 建连超时 | 20 秒 |
 | WS 静默看门狗 | 45 秒 |

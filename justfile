@@ -10,6 +10,9 @@
 # 本地 .env 含真实凭据，绝不进入配方进程。
 set dotenv-load := false
 
+# 两个 Python 锁文件以官方 PyPI 为源：配方固定同一默认源，使 --locked 不受本机镜像配置影响
+export UV_DEFAULT_INDEX := "https://pypi.org/simple"
+
 # 三个组件的全部质量门禁；不含需要 CGO 的 race 测试
 [group('汇总')]
 check: gateway-check adapters-check probes-check
@@ -22,13 +25,16 @@ gen: gateway-gen-contract gateway-gen-public adapters-gen probes-gen gateway-gen
 [group('汇总')]
 gen-check: gateway-gen-check adapters-gen-check probes-gen-check
 
-# 把工作树导出到临时目录、删除全部 Markdown 后重跑三个组件的测试，证明测试不读取文档
+# 把工作树导出到临时目录、删除全部 Markdown 后重跑三个组件的测试，证明测试不读取文档；
+# 需要 bash 与 tar，只导出清单生成时仍存在的文件
 [group('汇总')]
 test-without-docs:
     #!/usr/bin/env bash
     set -euo pipefail
     tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-    git ls-files -c -o --exclude-standard -z | tar --ignore-failed-read --null -T - -cf - | tar -xf - -C "$tmp"
+    git ls-files -c -o --exclude-standard -z | while IFS= read -r -d '' path; do
+      if [ -e "$path" ]; then printf '%s\0' "$path"; fi
+    done | tar --null -T - -cf - | tar -xf - -C "$tmp"
     (cd "$tmp/adapters" && uv sync --locked)
     (cd "$tmp/probes" && uv sync --locked)
     find "$tmp" -name '*.md' -not -path '*/.venv/*' -delete
@@ -158,6 +164,14 @@ probes-code-check:
     @uv run ruff check .
     @uv run ruff format --check .
     @uv run pytest --cov=tapehub_probes --cov-report=term-missing
+
+# 以 pyproject 声明的最低 PyYAML 版本重跑测试；版本下限取自 probes/pyproject.toml，
+# 运行后虚拟环境不再与锁文件一致，下一次 uv sync --locked 恢复
+[group('probes')]
+[working-directory: 'probes']
+probes-test-min-deps:
+    @uv pip install "pyyaml==$(sed -nE 's/.*"pyyaml>=([0-9.]+)".*/\1/p' pyproject.toml)"
+    @uv run --no-sync pytest
 
 # 重新生成 probes.md 的受管区块
 [group('probes')]

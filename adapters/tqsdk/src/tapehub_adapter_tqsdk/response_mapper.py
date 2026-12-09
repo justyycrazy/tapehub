@@ -21,6 +21,8 @@ _QUOTE_EXTENSIONS = (
     "upper_limit",
     "lower_limit",
 )
+# adapter 注入快照 extensions 的字段名：读取时刻距 Runtime 收到该行情的毫秒数，不属于上游白名单。
+_SNAPSHOT_AGE_EXTENSION = "snapshot_age_ms"
 
 
 def _to_float(value: Any) -> float | None:
@@ -110,7 +112,7 @@ def to_standard_quote(snapshot: dict[str, Any]) -> Quote:
         and not isinstance(arrival, bool)
         and math.isfinite(arrival)
     ):
-        extensions["snapshot_age_ms"] = max(0, round((time.time() - arrival) * 1000))
+        extensions[_SNAPSHOT_AGE_EXTENSION] = max(0, round((time.time() - arrival) * 1000))
     return Quote(
         timestamp=_to_quote_datetime(snapshot.get("datetime")),
         last_price=_to_float(snapshot.get("last_price")),

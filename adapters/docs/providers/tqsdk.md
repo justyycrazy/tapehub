@@ -11,7 +11,7 @@
 | --- | --- | --- |
 | `TAPEHUB_TQSDK_AUTH_USER` | 空 | 快期账户，只在本服务使用 |
 | `TAPEHUB_TQSDK_AUTH_PASSWORD` | 空 | 快期密码，只在本服务使用 |
-| `TAPEHUB_TQSDK_CONN_MODE` | `shared` | 共享 Runtime；可选 `per_request` 回滚 |
+| `TAPEHUB_TQSDK_CONN_MODE` | `shared` | 共享 Runtime；可选 `per_request` 备用模式 |
 | `TAPEHUB_TQSDK_MAX_INFLIGHT_FETCH` | `16` | 在飞 K 线上限 |
 | `TAPEHUB_TQSDK_FIRST_SNAPSHOT_TIMEOUT` | `5` | 快照首包秒数 |
 | `TAPEHUB_TQSDK_SUBSCRIPTION_LIMIT` | `64` | 休眠订阅回收阈值 |
@@ -35,6 +35,7 @@ Runtime 的退避、阈值、限频窗口与回收时刻，以及周期、复权
 | 复权到上游 adj_type 的映射 | `hfq` → `B`、`none` → None、`qfq` → `F` |
 | bars extensions 白名单 | `open_oi`、`close_oi` |
 | quotes extensions 白名单 | `open`、`highest`、`lowest`、`average`、`pre_settlement`、`pre_close`、`open_interest`、`pre_open_interest`、`upper_limit`、`lower_limit` |
+| 网关注入的快照 extensions 字段 | `snapshot_age_ms` |
 | Runtime 持续非 READY 超过该时长后由适配器替换 | `2` 分钟 |
 | 转 FATAL 后允许新 Runtime 的指数冷却起点 | `2` 秒 |
 | 转 FATAL 后指数冷却的上限 | `1` 分钟 |

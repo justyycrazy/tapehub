@@ -55,17 +55,17 @@ go build -o tapehub ./cmd/tapehub
 
 AkShare、Baostock、TqSdk 分别由独立的 `tapehub-akshare-adapter`、`tapehub-baostock-adapter`、`tapehub-tqsdk-adapter` 提供。TapeHub 不配置或保存静态 adapter URL；三个 Provider 启动时均在目录中显示 `enabled=false`、`runtime_status=unregistered`。
 
-adapter 配置 `TAPEHUB_GATEWAY_URL` 后在后台注册并续租；注册、租约、实例冲突与重试规则见 `adapters/docs/protocol.md`，目录中的 `runtime_status`、`contract_status` 与对应错误码见 [api.md](api.md)。运维要点：
+adapter 配置 `TAPEHUB_GATEWAY_URL` 后在后台注册并续租；注册、租约、实例冲突与重试规则见[adapter 协议文档](../../adapters/docs/protocol.md)，目录中的 `runtime_status`、`contract_status` 与对应错误码见 [api.md](api.md)。运维要点：
 
 - 注册和心跳使用 `TAPEHUB_ADAPTER_REGISTRATION_TOKEN` 对应的 `X-Adapter-Token`，与公共 `X-Api-Key` 完全独立。令牌为空时注册端点返回 503，adapter 保持运行并退避重试。
 - `TAPEHUB_ADAPTER_HEARTBEAT_INTERVAL_SECONDS` 与 `TAPEHUB_ADAPTER_LEASE_SECONDS` 决定心跳与租约时长，租约必须大于心跳间隔。
-- TapeHub 反向请求的 `/health` 只验证 HTTP 进程活性，不登录 SDK、不访问上游，不能证明同步 SDK 线程或行情上游正常；REST/SSE 超时、有界并发及 Runtime 恢复机制仍保留。
+- TapeHub 反向请求的 `/health` 只验证 HTTP 进程活性，不登录 SDK、不访问上游，不能证明同步 SDK 线程或行情上游正常；adapter 侧的 REST/SSE 超时、有界并发与 Runtime 恢复机制见协议文档。
 
 Compose 从仓库根目录构建网关与三个 adapter 镜像，adapter 镜像随包携带 `gateway/contracts/adapter_v1` 的生成制品。adapter 仅支持随栈部署：随 Compose 栈启动并接入同栈网关，不独立运行，也不接入其他 TapeHub。其 `TAPEHUB_GATEWAY_URL` 由 Compose 固定为 `http://tapehub:8000`，上报地址固定为 `http://tapehub-<name>-adapter:8000`，均不能经 `.env` 覆盖。使用 adapter 时需在 `.env` 启用同名 profile，例如 `COMPOSE_PROFILES=akshare,baostock,tqsdk`，并为 TapeHub 和 adapter 配置同一个注册令牌。adapter 不发布宿主机端口，TapeHub 不对可选 adapter 设置硬启动依赖。
 
 `TAPEHUB_TQSDK_AUTH_USER`、`TAPEHUB_TQSDK_AUTH_PASSWORD` 及 TqSdk Runtime 参数只注入 `tapehub-tqsdk-adapter`，TapeHub 不读取或保存这些凭据。已注册 adapter 缺 TqSdk 凭据时仍显示 ready，数据请求由 adapter 返回 409 `PROVIDER_DISABLED`，执行失败不触发换源。
 
-TqSdk shared 模式额外提供 `POST /internal/v1/quotes/stream` 内部 SSE，其协议、linger、队列、保活与重连参数以 `adapters/docs/protocol.md` 与 `adapters/docs/providers/tqsdk.md` 为准，`.env.example` 列出全部变量；digest 未验证期间对应 Provider 保持禁用。内部 SSE 不使用 REST 客户端总超时：首次建连/响应头仍受 `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` 约束，运行期由读看门狗与指数退避重连保护。内部 SSE heartbeat 与注册心跳是两套独立机制：前者只维持数据流，不透传到公共流，也不重置公共空闲计时。
+TqSdk shared 模式额外提供 `POST /internal/v1/quotes/stream` 内部 SSE，其协议、linger、队列、保活与重连参数以[adapter 协议文档](../../adapters/docs/protocol.md)与 [TqSdk adapter 运行说明](../../adapters/docs/providers/tqsdk.md)为准，`.env.example` 列出全部变量；digest 未验证期间对应 Provider 保持禁用。内部 SSE 不使用 REST 客户端总超时：首次建连/响应头仍受 `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS` 约束，运行期由读看门狗与指数退避重连保护。内部 SSE heartbeat 与注册心跳是两套独立机制：前者只维持数据流，不透传到公共流，也不重置公共空闲计时。
 
 Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、PKCS#1/PKCS#8 RSA。Docker 将宿主机 `secrets/futunn_private_key.pem` 映射为容器内 `/run/secrets/futunn_private_key.pem`，Compose 自动使用后者。禁止把私钥提交到仓库、写入镜像或日志。
 
@@ -117,7 +117,7 @@ HTTP variant 白名单由 Registry 从 default variant、按资产覆盖、capab
 
 凭据、默认值和回退链区块与 Go 默认配置、Compose 注入保持一致；生成与校验入口见 [AGENTS.md](../../AGENTS.md)。
 
-CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行 `justfile` 里对应的检查配方，`generated` 校验生成物与文档受管区块是否陈旧，并在删除全部 Markdown 后重跑三个组件的测试，`docs` 检查仓库内的相对链接，`images` 从仓库根目录构建四个镜像、校验 Compose 配置，再启动不调用行情上游的完整栈，验证三家 adapter 注册及网关重启后的自动再注册。
+CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行 `justfile` 里对应的检查配方（`probes` 另以声明的最低依赖版本重跑测试），`generated` 校验生成物与文档受管区块是否陈旧，并在删除全部 Markdown 后重跑三个组件的测试，`docs` 检查仓库内的相对链接，`images` 从仓库根目录构建四个镜像、校验 Compose 配置，再启动不调用行情上游的完整栈，验证三家 adapter 注册及网关重启后的自动再注册。
 
 ## 自定义路由
 
@@ -187,8 +187,6 @@ CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` �
 - 限流计数是单进程内存状态，不跨实例共享。
 
 ## 测试
-
-在 `gateway/` 下执行：
 
 质量门禁在仓库根目录执行 `just gateway-check`；竞态检测与再生成流程见 [AGENTS.md](../../AGENTS.md)。
 

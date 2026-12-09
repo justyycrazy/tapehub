@@ -206,7 +206,7 @@ chain:
   include_declared: true
   skip: []
   # ⚠ 目录声明 tqsdk 的 quotes 交付包含 sse，因此每个快照目标同时展开一条
-  #   stream_availability case；若目标部署以 per_request 回滚模式运行 adapter，
+  #   stream_availability case；若目标部署以 per_request 备用模式运行 adapter，
   #   这些 case 会如实 failed（该模式不支持流）。
   adjust_diff:
     # 股票/ETF 的前/后复权序列应与不复权存在差异（分红除权期）。

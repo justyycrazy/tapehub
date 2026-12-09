@@ -75,6 +75,9 @@ func wsElementToSnapshot(element any) map[string]any {
 	return nil
 }
 
+// quoteExtensionFields 是 WS price 事件 extensions 的字符串白名单。
+var quoteExtensionFields = []string{"exchange"}
+
 func wsPriceToQuote(payload map[string]any) (domain.Quote, error) {
 	timestamp, err := upstreamTime(payload["date"])
 	if err != nil {
@@ -88,11 +91,13 @@ func wsPriceToQuote(payload map[string]any) (domain.Quote, error) {
 		return domain.Quote{}, domain.Upstream("tiingo", "Tiingo quote has no valid price.", map[string]any{"field": "lastPrice"})
 	}
 	extensions := map[string]any{}
-	if exchange, ok := payload["exchange"].(string); ok && strings.TrimSpace(exchange) != "" {
-		extensions["exchange"] = strings.TrimSpace(exchange)
+	for _, field := range quoteExtensionFields {
+		if raw, ok := payload[field].(string); ok && strings.TrimSpace(raw) != "" {
+			extensions[field] = strings.TrimSpace(raw)
+		}
 	}
 	if arrival, ok := payload["_arrival"].(time.Time); ok {
-		extensions["snapshot_age_ms"] = max(0, time.Since(arrival).Milliseconds())
+		extensions[providers.SnapshotAgeExtension] = max(0, time.Since(arrival).Milliseconds())
 	}
 	if len(extensions) == 0 {
 		extensions = nil

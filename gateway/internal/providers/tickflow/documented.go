@@ -6,6 +6,7 @@ import "github.com/justyycrazy/tapehub/gateway/internal/providers"
 func DocumentedFacts() []providers.Fact {
 	return []providers.Fact{
 		{Label: "单次请求的 K 线上限", Value: UpstreamMaxCount, Unit: "根"},
+		{Label: "响应体上限", Value: maxResponseBytes >> 20, Unit: "MiB"},
 		{Label: "周期代码", Value: periodCodes},
 		{Label: "复权代码", Value: adjustCodes},
 		{Label: "市场级代码后缀", Value: marketSuffixes},

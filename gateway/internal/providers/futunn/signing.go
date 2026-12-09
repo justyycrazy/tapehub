@@ -20,6 +20,9 @@ import (
 
 const nonceAlphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
 
+// nonceLength 是 X-Nonce 的字符数。
+const nonceLength = 32
+
 func loadSigningKey(path string) (any, error) {
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -78,7 +81,7 @@ func signedHeaders(appKey string, key any, method, path, query string, body []by
 }
 
 func randomNonce() (string, error) {
-	result := make([]byte, 32)
+	result := make([]byte, nonceLength)
 	for index := range result {
 		value, err := rand.Int(rand.Reader, big.NewInt(int64(len(nonceAlphabet))))
 		if err != nil {

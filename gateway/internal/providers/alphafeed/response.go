@@ -11,6 +11,7 @@ import (
 var barExtensionFields = []string{"prev_close"}
 
 // 快照 extensions 白名单：顶层与 ext 块各分字符串、数值两类。
+var quoteTopString = []string{"region"}
 var quoteTopNumeric = []string{"prev_close", "open", "high", "low"}
 var quoteExtString = []string{"name"}
 var quoteExtNumeric = []string{"amplitude", "change_amount", "change_pct", "turnover_rate"}
@@ -144,8 +145,10 @@ func standardQuote(payload any) (domain.Quote, error) {
 		return domain.Quote{}, domain.Upstream("alphafeed", "alphafeed quote has no valid last_price.", map[string]any{"field": "last_price"})
 	}
 	extensions := map[string]any{}
-	if region, ok := entry["region"].(string); ok && region != "" {
-		extensions["region"] = region
+	for _, field := range quoteTopString {
+		if raw, ok := entry[field].(string); ok && raw != "" {
+			extensions[field] = raw
+		}
 	}
 	for _, field := range quoteTopNumeric {
 		if value := providers.Float(entry[field]); value != nil {

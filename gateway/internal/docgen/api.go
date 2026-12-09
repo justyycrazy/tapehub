@@ -23,8 +23,18 @@ type vocabulary struct {
 }
 
 type instrumentNamespaces struct {
-	Markets map[string][]string `json:"markets"`
-	Options map[string][]string `json:"options"`
+	Markets         map[string][]string      `json:"markets"`
+	Options         map[string][]string      `json:"options"`
+	CNSecurities    []instrumentSecurityRule `json:"cn_securities"`
+	ForexCurrencies []string                 `json:"forex_currencies"`
+}
+
+type instrumentSecurityRule struct {
+	Prefix     string `json:"prefix"`
+	Candidates []struct {
+		Exchange  string `json:"exchange"`
+		AssetType string `json:"asset_type"`
+	} `json:"candidates"`
 }
 
 func goldenBlock(root, name string) (string, error) {
@@ -179,6 +189,32 @@ func apiDocumentBlocks(root string) (map[string]string, error) {
 		rows = append(rows, []string{"`" + option + "`", strings.Join(exchanges, "、")})
 	}
 	blocks["instrument-options"] = table([]string{"asset_type", "exchanges"}, rows)
+
+	// 号段规则按候选合并：同一组候选的号段写成一行，行与行内都保持解析时的匹配顺序。
+	prefixGroups := map[string][]string{}
+	groupOrder := []string{}
+	for _, rule := range instruments.CNSecurities {
+		candidates := make([]string, 0, len(rule.Candidates))
+		for _, candidate := range rule.Candidates {
+			candidates = append(candidates, "`"+candidate.Exchange+"` / `"+candidate.AssetType+"`")
+		}
+		text := strings.Join(candidates, "、")
+		if _, seen := prefixGroups[text]; !seen {
+			groupOrder = append(groupOrder, text)
+		}
+		prefixGroups[text] = append(prefixGroups[text], "`"+rule.Prefix+"`")
+	}
+	rows = [][]string{}
+	for _, text := range groupOrder {
+		rows = append(rows, []string{strings.Join(prefixGroups[text], "、"), text})
+	}
+	blocks["instrument-cn-securities"] = table([]string{"号段", "候选（交易所 / asset_type）"}, rows)
+
+	currencies := make([]string, 0, len(instruments.ForexCurrencies))
+	for _, currency := range instruments.ForexCurrencies {
+		currencies = append(currencies, "`"+currency+"`")
+	}
+	blocks["instrument-forex-currencies"] = table([]string{"Forex 允许的币种"}, [][]string{{strings.Join(currencies, "、")}})
 
 	assetLabels := map[string]string{
 		"stock": "股票", "index": "指数", "etf": "ETF", "contract": "期货合约",

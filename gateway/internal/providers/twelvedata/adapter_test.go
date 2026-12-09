@@ -594,6 +594,8 @@ func TestQuoteNotReadyTimeout(t *testing.T) {
 func TestSubscriptionLimit(t *testing.T) {
 	// 活跃 symbol 达软上限：新订阅返回 429 UPSTREAM_SUBSCRIPTION_LIMIT
 	runtime := NewRuntime("k", "ws://unused", 1)
+	// 订阅会启动后台拨号；预先占用 startOnce，测试只验证限额而不依赖与拨号协程的时序。
+	runtime.startOnce.Do(func() {})
 	defer runtime.Close()
 	if err := runtime.Subscribe("EUR/USD"); err != nil {
 		t.Fatal(err)

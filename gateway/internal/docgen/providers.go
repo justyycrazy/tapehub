@@ -50,7 +50,7 @@ func providerDocumentNames() ([]string, error) {
 }
 
 // variantDefaultsTable 汇总各 Provider 的 variant 集合与缺省 variant：variant 集合取自能力的并集，
-// 缺省值与按资产类型的覆盖取自 manifest，公共文档不再手抄这份清单。
+// 缺省值与按资产类型的覆盖取自 manifest，公共文档由本清单渲染。
 func variantDefaultsTable() (string, error) {
 	names, err := providerDocumentNames()
 	if err != nil {

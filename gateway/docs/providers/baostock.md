@@ -34,7 +34,7 @@ Baostock 官方 Python SDK 由 `tapehub-baostock-adapter` 单进程容器承载�
 
 - `CN-SSE-600000 → sh.600000`，`CN-SZSE-000001 → sz.000001`。
 - 周期与复权的上游代码见 [adapter 运行说明的事实表](../../../adapters/docs/providers/baostock.md#实现事实)；复权始终显式传递。Baostock 使用自身涨跌幅复权口径，跨 Provider 复权序列不保证一致。
-- fields 按资产与周期族显式写全；分钟线只请求 date/time、OHLC 与量额。
+- fields 按资产与周期族显式写全；分钟线只请求 date/time、code、OHLC、量额与 adjustflag。
 - 日/周/月线为交易日北京时间零点；分钟线使用 `date + time`，time 为 bar 终点并保留毫秒。
 - volume 已为股，amount 为元；空串、NaN、Inf → null，真实 0 保留。
 

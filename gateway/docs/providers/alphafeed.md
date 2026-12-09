@@ -6,7 +6,7 @@
 
 - 接入方式：官方 REST API（`GET https://api.alphafeed.org/v1/klines` / `GET /v1/quotes`），官方文档 <https://docs.alphafeed.org/zh-hans/>；
 - Go 实现：直连 REST，经共享 `http.Client` 与 `context.Context`；认证经 `X-API-Key` 请求头（上游另支持 `api_key` 查询参数，网关不使用，Key 不进入 URL 与日志）；
-- 凭据：`TAPEHUB_ALPHAFEED_API_KEY`，只经内存使用。未配置时不启用（能力目录仍可见 `enabled=false`），显式请求返回 `PROVIDER_DISABLED`；环境变量全表见 ../operations.md；
+- 凭据：`TAPEHUB_ALPHAFEED_API_KEY`，只经内存使用。未配置时不启用（能力目录仍可见 `enabled=false`），显式请求返回 `PROVIDER_DISABLED`；环境变量全表见[运维文档](../operations.md#环境变量)；
 - 变体体系：单接口 Provider，变体与 `default_variant` 均为 `alphafeed`；缺省请求即可路由，也可显式传 `variant=alphafeed`。
 
 ## 能力声明
@@ -68,7 +68,7 @@ quotes 为快照能力：interval/adjust 维度无意义，capabilities 与 oper
 - 指数/ETF 与个股共用同一 klines 端点和代码映射；HK/US 指数不声明；
 - 截断/分页：上游单次上限见事实表，达到上限时无法确认是否被截断，标记 `meta.partial=true`；统一分页由共享 `PaginateBars` 完成，闭区间 `[start, end]` 在标准化后精确复核；
 - 批量包装 `{symbol: 列式数据}` 多 key 形态无法判定唯一标的，显式拒绝；
-- 传输不跟随重定向，响应上限 64 MiB，超限显式报错而非按非 JSON 处理。
+- 传输不跟随重定向，响应体上限见事实表，超限显式报错而非按非 JSON 处理。
 
 ## 错误映射
 
@@ -81,7 +81,7 @@ quotes 为快照能力：interval/adjust 维度无意义，capabilities 与 oper
 - 快照（`GET /v1/quotes?symbols=…`）：网关为单标的快照语义、单元素 symbols 调用；
 - CN 指数/ETF（SSE/SZSE）与 US ETF（NYSE/NASDAQ）快照与 stock 快照共用统一 quotes 端点，行结构同形；`ext.type` 不在白名单、不透出；CN 指数行 `ext` 无 `turnover_rate`；US ETF 快照 `amount` 为真实成交额（与 US bars 日线 `amount` 缺失哨兵口径不同）；快照时间戳为最近交易日收盘时刻（CN 15:00、US 美东 16:00，北京时间归一）；
 - 五档盘口上游无源字段恒 null；比例类扩展字段为小数比例（1% = 0.01）；
-- 交付模型：纯 REST 单次调用语义，无推送接口，无首包超时/`QUOTE_NOT_READY`（调用失败统一 `UPSTREAM_ERROR`）；
+- 交付模型：纯 REST 单次调用语义，无推送接口，无首包超时/`QUOTE_NOT_READY`（调用失败按上文错误映射返回）；
 - 流式：不实现，`/v1/market/quotes/stream` 路由到 alphafeed 返回 `UNSUPPORTED_CAPABILITY`。
 
 ## 缺省路由参与
@@ -90,17 +90,19 @@ quotes 为快照能力：interval/adjust 维度无意义，capabilities 与 oper
 
 ## 实现事实
 
-下表由 `tools/docgen` 直接读适配器里的声明生成：单次上限、周期与复权代码、代码后缀与 extensions 白名单。bars 的 `prev_close` 为上游可选字段，存在且非空时透出；快照顶层另有 `region`（市场区域，字符串），`ext` 块的 `name` 为标的名称。
+下表由 `tools/docgen` 直接读适配器里的声明生成：响应体上限、单次上限、周期与复权代码、代码后缀与 extensions 白名单。bars 的 `prev_close` 为上游可选字段，存在且非空时透出；快照顶层的 `region` 为市场区域，`ext` 块的 `name` 为标的名称。
 
 <!-- BEGIN GENERATED: alphafeed-facts -->
 | 项目 | 取值 |
 | --- | --- |
 | 单次请求的 K 线上限 | 10000 根 |
+| 响应体上限 | 64 MiB |
 | 周期代码 | `P1D` → `1d`、`P1M` → `1M`、`P1W` → `1w` |
 | 复权代码 | `hfq` → `backward`、`none` → `none`、`qfq` → `forward` |
 | 市场级代码后缀 | `HK` → `HK`、`US` → `US` |
 | CN 交易所代码后缀 | `BSE` → `BJ`、`SSE` → `SH`、`SZSE` → `SZ` |
 | bars extensions 白名单 | `prev_close` |
+| quotes 顶层字符串 extensions 白名单 | `region` |
 | quotes 顶层数值 extensions 白名单 | `prev_close`、`open`、`high`、`low` |
 | quotes ext 块字符串 extensions 白名单 | `name` |
 | quotes ext 块数值 extensions 白名单 | `amplitude`、`change_amount`、`change_pct`、`turnover_rate` |

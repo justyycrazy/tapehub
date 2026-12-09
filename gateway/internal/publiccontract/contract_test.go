@@ -72,8 +72,8 @@ func TestLoadRejectsInvalidDocuments(t *testing.T) {
 		"path":   `{"schema_version":1,"requests":[{"name":"health","method":"GET","path":"health"}]}`,
 		"duplicate query": `{"schema_version":1,"requests":[{"name":"health","method":"GET","path":"/health",` +
 			`"query":[{"name":"q","value":"a"},{"name":"q","value":"b"}]}]}`,
-		// SSE 帧字段改由 schema 声明，api.json 不再接受 stream_events。
-		"retired stream_events": `{"schema_version":1,"requests":[{"name":"health","method":"GET","path":"/health"}],` +
+		// SSE 帧字段由 schema 声明，api.json 只声明请求。
+		"stream_events rejected": `{"schema_version":1,"requests":[{"name":"health","method":"GET","path":"/health"}],` +
 			`"stream_events":[{"event":"status","fields":["status"]}]}`,
 		"sample with path": `{"schema_version":1,"requests":[{"name":"health","method":"GET","path":"/health",` +
 			`"sample":"../golden/health"}]}`,

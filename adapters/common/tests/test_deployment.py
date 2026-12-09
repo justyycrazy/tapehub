@@ -84,8 +84,8 @@ def test_compose_adapter_environment_is_declared() -> None:
     services = compose_services()
     for service, settings in SERVICES.items():
         declared = {setting.name for setting in settings} | WIRING
-    unknown = set(service_environment(services, service)) - declared
-    assert not unknown, f"{service} 注入了未声明的变量: {sorted(unknown)}"
+        unknown = set(service_environment(services, service)) - declared
+        assert not unknown, f"{service} 注入了未声明的变量: {sorted(unknown)}"
 
 
 def test_compose_grace_period_covers_adapter_shutdown_budget() -> None:

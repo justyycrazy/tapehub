@@ -404,7 +404,7 @@ YAML 中的重复键在加载期直接报错。
 - `expires` 出现在非合约 / 期权目标上；
 - `required_fields` 不是公共 bar 字段；`interval` / `max_range` 不合法；
 - 裸键与同市场限定键并存（遮蔽）；
-- 重复的 case id；`skip` 未给出 `reason`，或 `skip.case` 指向一条 raw / connection case；
+- 重复的 case id；`skip` 未给出 `reason`，`skip.case` 指向一条 raw / connection case，或未命中任何已展开的 chain case；
 - 分析探针的 `targets` 解析不到任何已声明目标；
 - `history_depth.targets` 含合约 / 期权目标；
 - 分析探针 `intervals` 里显式收敛的周期没有在任何目标的声明里出现；
@@ -561,7 +561,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 
 | 结果 | 条件 |
 | --- | --- |
-| `failed` | 调用失败（HTTP 错误、超时、传输错误、响应不符合公共契约）；返回 0 根 bar；返回数 < `min_bars`；某个 `required_fields` 在全部 bar 中都是 `null` |
+| `failed` | 调用失败（HTTP 错误、超时、传输错误、响应不符合公共契约）；返回 0 根 bar；返回数 < `min_bars`；全部 bar 的 `open`/`high`/`low`/`close` 均为 `null`；某个 `required_fields` 在全部 bar 中都是 `null` |
 | `suspect` | 有 bar，但存在不是 `+08:00` 偏移的时间戳（公共契约要求全市场行情时间为北京时间） |
 | `confirmed` | 其余 |
 
@@ -600,7 +600,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 | --- | --- |
 | `failed` | 任一 variant 的抓取失败 |
 | `skipped` | 不足两个 variant 返回数据，无从对比 |
-| `suspect` | 任一 variant 对在任一字段上超出容差；某些 variant 对之间没有重叠的非 `null` 时间戳；预算耗尽导致未取齐 |
+| `suspect` | 任一 variant 对在任一字段上超出容差；某些 variant 对之间没有重叠的非 `null` 时间戳 |
 | `confirmed` | 全部 variant 对在容差 `tolerance` 内一致（记录到的最大差异写进原因） |
 
 **`limit_truncation`**——只描述公共链路，不下上游结论：
@@ -668,7 +668,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 搜索区间是 `[earliest, min(目标窗口 end, 当前时刻, 声明的 history.end)]`。
 
 1. **声明抽验（快路径）**。目录声明了预期起点（`history.start`，或按
-   `history.retention_days` 从今天回推）且 `earliest` 早于它时，用一次全窗口调用直接读首页
+   `history.retention_days` 从今天回推）且 `earliest` 不晚于它时，用一次全窗口调用直接读首页
    首根。首根与声明按**日历月**比较：
    - 同月 → `compatible`；首根月早于声明月 → `under_claim`（声明是保守上界，成立）。
      两种都判「声明抽验通过」，整条 case 只花 1 次调用。
@@ -682,6 +682,7 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
 | `outcome` | 含义 | 处置 |
 | --- | --- | --- |
 | `converged` | 二分收敛，`first_bar` 是验证窗返回的首根 | 记录；`earliest_estimate` 是首个不早于首根的日历边界 |
+| `no_search_space` | `earliest` 不早于搜索上界，搜索区间为空 | 只报告，未探测 |
 | `no_data` | 搜索区间内无数据 | 只报告 |
 | `floor_hit` | 全部纪元都有数据：撞到搜索下限，而不是测到了真实库底 | **不下结论**；下轮调低 `earliest` 重探，不回填 |
 | `budget_exhausted` | 子预算耗尽，搜索提前停止 | **不形成回填建议** |

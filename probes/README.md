@@ -20,7 +20,7 @@ TapeHub Provider 数据探针框架（命令 `tapehub-probes`）：一个**完�
 
 ## 快速开始
 
-要求 Python 3.12 与 [uv](https://docs.astral.sh/uv/)。以下命令在本目录（`probes/`）执行。
+要求 Python 3.12 与 [uv](https://docs.astral.sh/uv/)。`uv.lock` 以官方 PyPI 为源，`just` 配方已固定该默认源；不经 just 直接运行带 `--locked` 的 uv 命令时，本机默认源若被显式配置为其他镜像会失败。以下命令在本目录（`probes/`）执行。
 
 ```bash
 uv sync
@@ -94,7 +94,7 @@ tests/unit, tests/contract 单元测试与契约测试
 
 ## 测试
 
-质量门禁在仓库根目录执行 `just probes-check`（依赖同步、Pyright、ruff、覆盖率测试与文档区块陈旧检查）；覆盖率只用于发现盲区，不设数值门槛。
+质量门禁在仓库根目录执行 `just probes-check`（依赖同步、Pyright、ruff、覆盖率测试与文档区块陈旧检查）；覆盖率只用于发现盲区，不设数值门槛。CI 另执行 `just probes-test-min-deps`，以 pyproject 声明的最低 PyYAML 版本重跑测试；该配方会改动本机虚拟环境，下一次依赖同步恢复锁定版本。
 
 全部自动测试零外网、零真实凭据、零 `.env` 依赖；测试分层、零网络守卫与读取 gateway 公共契约制品和标的规则的契约测试见 [docs/probes.md](docs/probes.md#测试)。
 

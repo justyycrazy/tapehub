@@ -1,6 +1,6 @@
 # TqSdk（tqsdk）
 
-TqSdk 官方 Python SDK 由 `tapehub-tqsdk-adapter` 单进程容器承载，提供 CN 历史 K 线、实时快照和 shared 模式实时 SSE 流。adapter 与网关之间使用版本化内部 SSE 协议，契约见 `adapters/docs/protocol.md`。
+TqSdk 官方 Python SDK 由 `tapehub-tqsdk-adapter` 单进程容器承载，提供 CN 历史 K 线、实时快照和 shared 模式实时 SSE 流。adapter 与网关之间使用版本化内部 SSE 协议，契约见[adapter 协议文档](../../../adapters/docs/protocol.md)。
 
 ## 启用、凭据与权限
 
@@ -74,8 +74,8 @@ K 线固定取最新 N 根（N 见事实表），再按请求闭区间过滤。�
 - 引用与 linger：上游协议不支持取消订阅，最后一个引用释放后经配置的 linger 时长（`TAPEHUB_TQSDK_SUBSCRIPTION_LINGER_SECONDS`）再转休眠，linger 内重订复用活跃缓存。休眠订阅累计达到 `TAPEHUB_TQSDK_SUBSCRIPTION_LIMIT` 触发代际回收，活跃订阅自动重订；K 线常驻序列达到 `TAPEHUB_TQSDK_KLINE_SERIES_LIMIT` 时，在在飞排空后、距上次回收不短于事实表中的最小间隔时回收。linger 只在 adapter 侧管理。
 - 权限：明确的行情权限错误只终止对应 symbol 的订阅，同一标的的在途 K 线与快照返回 502 `UPSTREAM_ERROR`（reason=`permission_denied`），不触发代际重建。
 - 冷 REST 快照的首包等待时长由 `TAPEHUB_TQSDK_FIRST_SNAPSHOT_TIMEOUT` 决定，超时返回 408 `QUOTE_NOT_READY`；流等待首包时发内部 heartbeat，不使用该 408。公共冷流首个 `subscribed` 由 `StreamService` 统一限时（`TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS`），超时以 `stream_closed/quote_not_ready` 结束，内部 heartbeat 不延长该期限。
-- `per_request` 仅作回滚模式，每请求创建并关闭独立 `TqApi`；流请求在响应头前返回 422 `UNSUPPORTED_CAPABILITY`。
+- `per_request` 仅作备用模式，每请求创建并关闭独立 `TqApi`；流请求在响应头前返回 422 `UNSUPPORTED_CAPABILITY`。
 
-退避时长、复位条件等 Runtime 细节见 `adapters/docs/providers/tqsdk.md`。
+退避时长、复位条件等 Runtime 细节见 [TqSdk adapter 运行说明](../../../adapters/docs/providers/tqsdk.md)。
 
-bars 与 quotes 的 extensions 白名单见 adapter 运行说明的事实表。缺失/NaN/Inf 不透出，真实 0 保留。
+bars 与 quotes 的 extensions 白名单与 adapter 注入的快照字段见 [adapter 运行说明的事实表](../../../adapters/docs/providers/tqsdk.md#实现事实)。缺失/NaN/Inf 不透出，真实 0 保留。

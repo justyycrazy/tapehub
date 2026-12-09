@@ -81,7 +81,7 @@ Tushare Pro 官方数据源接入：CN 个股日/周/月三复权 K 线、CN 指
   - HTTP 429 → `UPSTREAM_RATE_LIMITED`；
   - 业务码 `code != 0` 仅当 `msg` 包含「每分钟最多访问该接口」时映射 `UPSTREAM_RATE_LIMITED`，其余（含权限、积分类业务码）均为 `UPSTREAM_ERROR`；details 只透传上游 code，不透传 msg，不伪造 `retry_after`；
   - 非 JSON、data 非 object、fields 与 items 失配 → `UPSTREAM_ERROR`；缺 `trade_date` 等身份字段 loud 失败；
-- 传输不跟随重定向，避免 307/308 重发含 token 的 POST 请求体；响应上限 64 MiB，超限显式报错；`upstream_code` 只保留有界标量。
+- 传输不跟随重定向，避免 307/308 重发含 token 的 POST 请求体；响应体上限见事实表，超限显式报错；`upstream_code` 只保留有界标量。
 
 ## 快照与流式
 
@@ -93,12 +93,13 @@ Tushare Pro 官方数据源接入：CN 个股日/周/月三复权 K 线、CN 指
 
 ## 实现事实
 
-下表由 `tools/docgen` 直接读适配器里的声明生成：单次上限、周期与 ts_code 映射、单位换算系数与 extensions 白名单。extensions 基于原始价，不随复权变化；周/月线上游无原生列时按前一根原始收盘价推导，窗口首根不透出；均仅在存在且非 NaN 时透出。
+下表由 `tools/docgen` 直接读适配器里的声明生成：响应体上限、单次上限、周期与 ts_code 映射、单位换算系数与 extensions 白名单。extensions 基于原始价，不随复权变化；周/月线上游无原生列时按前一根原始收盘价推导，窗口首根不透出；均仅在存在且非 NaN 时透出。
 
 <!-- BEGIN GENERATED: tushare-facts -->
 | 项目 | 取值 |
 | --- | --- |
 | 单次请求上限（fut_daily / fund_daily / opt_daily） | `fund_daily` → 5000、`fut_daily` → 2000、`opt_daily` → 15000 |
+| 响应体上限 | 64 MiB |
 | 周期代码 | `P1D` → `D`、`P1M` → `M`、`P1W` → `W` |
 | 股票 ts_code 后缀 | `BSE` → `BJ`、`SSE` → `SH`、`SZSE` → `SZ` |
 | 指数 ts_code 后缀 | `SSE` → `SH`、`SZSE` → `SZ` |

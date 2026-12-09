@@ -26,7 +26,7 @@ just gen        # 按依赖顺序重新生成全部生成物
 just gen-check  # 只校验生成物与文档受管区块是否陈旧
 ```
 
-各组件有单独的 `gateway-check`、`adapters-check`、`probes-check` 全量门禁，以及不含生成物陈旧检查的 `gateway-code-check`、`adapters-code-check`、`probes-code-check`，每个配方只用各自工具链；组件的 `-check` 聚合对应 `-code-check` 与 `-gen-check`。Python 组件以 Pyright basic 检查生产包，三个组件都输出覆盖率但不设数值门槛。CI 的组件任务执行 `-code-check`，独立 generated 任务执行 `gen-check` 与 `test-without-docs`，分别报告代码质量、生成物与文档独立性。`gateway-fmt` 格式化，`gateway-test-race` 竞态检测（需要 CGO/C 编译器，CI 在 Ubuntu 执行）；`gateway-gen-contract`、`gateway-gen-public`、`gateway-gen-docs`、`adapters-gen`、`probes-gen` 是单个生成器的更新入口，`gateway-gen-check`、`adapters-gen-check`、`probes-gen-check` 是对应的陈旧检查，汇总为 `gen-check`。镜像构建、`docker compose config`、完整栈离线冒烟与 Markdown 链接检查（`lychee.toml`，只查仓库内相对链接）依赖本机不一定具备的工具，只存在于 `ci.yml`。
+各组件有单独的 `gateway-check`、`adapters-check`、`probes-check` 全量门禁，以及不含生成物陈旧检查的 `gateway-code-check`、`adapters-code-check`、`probes-code-check`，每个配方只用各自工具链；组件的 `-check` 聚合对应 `-code-check` 与 `-gen-check`。Python 组件以 Pyright basic 检查生产包，三个组件都输出覆盖率但不设数值门槛。CI 的组件任务执行 `-code-check`（`probes` 另执行 `probes-test-min-deps`，以 pyproject 声明的最低 PyYAML 版本重跑测试），独立 generated 任务执行 `gen-check` 与 `test-without-docs`，分别报告代码质量、生成物与文档独立性。`gateway-fmt` 格式化，`gateway-test-race` 竞态检测（需要 CGO/C 编译器，CI 在 Ubuntu 执行）；`gateway-gen-contract`、`gateway-gen-public`、`gateway-gen-docs`、`adapters-gen`、`probes-gen` 是单个生成器的更新入口，`gateway-gen-check`、`adapters-gen-check`、`probes-gen-check` 是对应的陈旧检查，汇总为 `gen-check`。镜像构建、`docker compose config`、完整栈离线冒烟与 Markdown 链接检查（`lychee.toml`，只查仓库内相对链接）依赖本机不一定具备的工具，只存在于 `ci.yml`。
 
 仓库根目录：
 
@@ -36,7 +36,9 @@ docker compose ps
 docker compose down
 ```
 
-生成区块与生成制品是否过期只由 `gen-check` 校验，`go test` 与 `pytest` 不读取 Markdown；`test-without-docs` 把工作树导出到临时目录、删除全部 Markdown 后重跑三个组件的测试来复核这一点，不进入 `check`。修改机器源或生成逻辑后先运行 `just gen` 更新受管区块，校验不会回写文档。
+生成区块与生成制品是否过期只由 `gen-check` 校验，`go test` 与 `pytest` 不读取 Markdown；`test-without-docs` 把工作树导出到临时目录、删除全部 Markdown 后重跑三个组件的测试来复核这一点，需要 bash 与 tar，不进入 `check`。修改机器源或生成逻辑后先运行 `just gen` 更新受管区块，校验不会回写文档。
+
+`adapters/` 与 `probes/` 的 `uv.lock` 以官方 PyPI 为源：重新锁定须在未把默认源配置为其他镜像的环境中进行，避免把本机镜像写进锁文件。`justfile` 为配方固定同一默认源；不经 just 直接运行带 `--locked` 的 uv 命令时，本机默认源若被显式配置为其他镜像会失败。
 
 测试必须零外网、零真实凭据、零 `.env` 依赖。上游使用 `httptest.Server` 与本地 WebSocket 模拟；不得为了测试调用付费真实接口。Go 各测试包经 `internal/testguard` 把默认 HTTP 传输限制为回环地址，该包只由 `_test.go` 空导入，不得进入服务依赖；adapters 根 `conftest.py` 拒绝外部 socket/DNS 并放行本地模拟服务，probes 的独立守卫继续拒绝包括回环在内的全部真实连接。race 环境不可用时如实报告，不得声称已执行。
 
@@ -83,7 +85,7 @@ adapters: common（DTO、错误、注册生命周期）+ <name>/（SDK 调用与
 
 1. 更新 manifest 能力及所有 operation 组合，并同步 `gateway/configs/routing.yaml`；operation 注册表必须同时驱动启动校验与运行时分派，不得另写一套名称分支。
 2. 请求 mapper 显式传递所有相关上游参数，不依赖上游默认值。
-3. 响应 mapper 缺失/NaN/Inf → null；缺时间戳等身份字段必须 loud 失败；扩展字段只经白名单。
+3. 响应 mapper 缺失/NaN/Inf → null；缺时间戳等身份字段必须 loud 失败；扩展字段只经声明的白名单，网关或 adapter 计算后注入的字段同样以共享常量声明（如 `providers.SnapshotAgeExtension`）并随事实表发布，不在 mapper 里写字面量。
 4. 时间边界按上游口径转换，返回前统一北京时间并做闭区间复核；统一升序后分页。
 5. 上游错误统一映射，限流单独处理；不得记录凭据、签名、私钥、完整订阅帧或完整行情响应。
 6. 同步更新 `gateway/docs/providers/<name>.md`、对应 adapter 文档（如涉及）和离线单元/端到端测试：能力声明与历史覆盖表由 `just gateway-gen-docs` 重新生成，新增或调整上限、映射、白名单时同步 `DocumentedFacts` 或 adapters 的事实表。

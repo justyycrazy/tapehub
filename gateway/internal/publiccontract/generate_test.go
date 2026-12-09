@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/justyycrazy/tapehub/gateway/internal/application"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 )
 
@@ -36,6 +37,23 @@ func TestInstrumentNamespaces(t *testing.T) {
 	want := map[string][]string{"commodity-option": {"SHFE"}, "index-option": {"CFFEX"}}
 	if !reflect.DeepEqual(namespaces["options"], want) {
 		t.Fatalf("options = %v, want %v", namespaces["options"], want)
+	}
+}
+
+func TestInstrumentNamespaceCarriesResolutionRules(t *testing.T) {
+	namespace := InstrumentNamespace(map[string][]string{"CN-SSE": {"index", "stock"}},
+		[]application.CNSecurityPrefixRule{{Prefix: "600", Candidates: []application.CNSecurityCandidate{
+			{Exchange: "SSE", AssetType: domain.MustAssetType("stock")},
+		}}}, []string{"USD"})
+	want := []map[string]any{{"prefix": "600", "candidates": []map[string]string{{"exchange": "SSE", "asset_type": "stock"}}}}
+	if !reflect.DeepEqual(namespace["cn_securities"], want) {
+		t.Fatalf("cn_securities = %v, want %v", namespace["cn_securities"], want)
+	}
+	if !reflect.DeepEqual(namespace["forex_currencies"], []string{"USD"}) {
+		t.Fatalf("forex_currencies = %v", namespace["forex_currencies"])
+	}
+	if markets, ok := namespace["markets"].(map[string][]string); !ok || !reflect.DeepEqual(markets["CN"], []string{"SSE"}) {
+		t.Fatalf("markets = %v", namespace["markets"])
 	}
 }
 

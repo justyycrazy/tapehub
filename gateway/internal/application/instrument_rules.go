@@ -223,6 +223,41 @@ func (r *InstrumentResolver) StandardCombinations() map[string][]string {
 	return result
 }
 
+// CNSecurityCandidate 是 CN 证券号段规则命中后生成的候选：交易所与资产类型。
+type CNSecurityCandidate struct {
+	Exchange  string
+	AssetType domain.AssetType
+}
+
+// CNSecurityPrefixRule 是 CN 证券的一条号段规则。
+type CNSecurityPrefixRule struct {
+	Prefix     string
+	Candidates []CNSecurityCandidate
+}
+
+// CNSecurityPrefixRules 返回 cn_security 的号段规则，顺序即解析时的匹配顺序：长号段优先，同长按字典序。
+func (r *InstrumentResolver) CNSecurityPrefixRules() []CNSecurityPrefixRule {
+	result := make([]CNSecurityPrefixRule, 0, len(r.rules.cnSecurity.prefixes))
+	for _, rule := range r.rules.cnSecurity.prefixes {
+		candidates := make([]CNSecurityCandidate, 0, len(rule.candidates))
+		for _, candidate := range rule.candidates {
+			candidates = append(candidates, CNSecurityCandidate{Exchange: candidate.Exchange, AssetType: domain.MustAssetType(candidate.AssetType)})
+		}
+		result = append(result, CNSecurityPrefixRule{Prefix: rule.prefix, Candidates: candidates})
+	}
+	return result
+}
+
+// ForexCurrencies 返回 forex 允许的币种，按字典序。
+func (r *InstrumentResolver) ForexCurrencies() []string {
+	result := make([]string, 0, len(r.rules.forex.currencies))
+	for currency := range r.rules.forex.currencies {
+		result = append(result, currency)
+	}
+	sort.Strings(result)
+	return result
+}
+
 func compileInstrumentRules(document instrumentRuleDocument) (compiledInstrumentRules, error) {
 	if document.Version != 1 {
 		return compiledInstrumentRules{}, fmt.Errorf("unsupported version %d", document.Version)

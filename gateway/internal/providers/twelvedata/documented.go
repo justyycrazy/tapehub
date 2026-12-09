@@ -24,11 +24,13 @@ func DocumentedFacts() []providers.Fact {
 	sort.Strings(explicit)
 	return []providers.Fact{
 		{Label: "单次请求的 outputsize 上限", Value: UpstreamMaxBars, Unit: "行"},
+		{Label: "响应体上限", Value: maxResponseBytes >> 20, Unit: "MiB"},
 		{Label: "周期代码", Value: intervalCodes},
 		{Label: "复权代码", Value: adjustCodes},
 		{Label: "各资产类型接受的 exchange 段", Value: exchanges},
 		{Label: "请求时显式传 exchange 与 adjust 的资产类型", Value: explicit},
 		{Label: "quotes extensions 白名单", Value: wsExtensionFields},
+		{Label: "网关注入的快照 extensions 字段", Value: []string{providers.SnapshotAgeExtension}},
 		{Label: "WS 心跳间隔", Value: wsHeartbeat},
 		{Label: "WS 建连超时", Value: openTimeout},
 		{Label: "WS 静默看门狗", Value: silenceWatchdog},

@@ -13,7 +13,11 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
+// cryptoMaxRows 是 crypto 单次响应标记 partial 的行数阈值。
 const cryptoMaxRows = 5001
+
+// maxResponseBytes 是单次上游响应体的读取上限。
+const maxResponseBytes = 64 << 20
 
 type Adapter struct {
 	manifest  providers.Manifest
@@ -118,7 +122,7 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 		return domain.BarBatch{}, providers.UpstreamTransportError("tiingo", "Tiingo upstream request failed.", err)
 	}
 	defer response.Body.Close()
-	content, err := providers.ReadResponseBody("tiingo", response.Body, 64<<20)
+	content, err := providers.ReadResponseBody("tiingo", response.Body, maxResponseBytes)
 	if err != nil {
 		return domain.BarBatch{}, providers.UpstreamTransportError("tiingo", "failed to read Tiingo response.", err)
 	}
@@ -145,15 +149,6 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 		return domain.BarBatch{}, err
 	}
 	partial := query.AssetType == domain.MustAssetType("crypto") && len(barList) >= cryptoMaxRows
-	if query.AssetType == domain.MustAssetType("forex") && query.Interval == "PT1M" && len(barList) > 0 {
-		latest := barList[0].Timestamp
-		for _, bar := range barList {
-			if bar.Timestamp.After(latest) {
-				latest = bar.Timestamp
-			}
-		}
-		partial = query.End.Sub(latest) > 7*24*time.Hour
-	}
 	barList = providers.FilterWindow(barList, query)
 	return domain.BarBatch{Instrument: query.Instrument, Interval: query.Interval, Bars: providers.PaginateBars(barList, query.Offset, query.Limit), Provider: "tiingo", ReceivedAt: time.Now().In(domain.Beijing), Offset: query.Offset, Limit: query.Limit, Partial: partial}, nil
 }

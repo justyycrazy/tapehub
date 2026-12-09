@@ -15,6 +15,9 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
+// maxResponseBytes 是单次上游响应体的读取上限。
+const maxResponseBytes = 64 << 20
+
 type Adapter struct {
 	manifest providers.Manifest
 	settings config.Settings
@@ -280,7 +283,7 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 		return nil, providers.UpstreamTransportError("twelvedata", "twelvedata upstream request failed.", err)
 	}
 	defer response.Body.Close()
-	content, err := providers.ReadResponseBody("twelvedata", response.Body, 64<<20)
+	content, err := providers.ReadResponseBody("twelvedata", response.Body, maxResponseBytes)
 	if err != nil {
 		return nil, providers.UpstreamTransportError("twelvedata", "failed to read twelvedata response.", err)
 	}

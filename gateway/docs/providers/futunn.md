@@ -14,7 +14,7 @@ Go 标准库 HTTP 直连 `https://webapi.futunn.com`，无需 FutuOpenD。支持
 4. 与实际请求逐字节一致的 query string（无为空）；
 5. 请求体 SHA256 小写 hex（无 body 为空）。
 
-Ed25519 直接签原文，RSA 使用 SHA256 + PKCS#1 v1.5。Base64 签名通过 `X-Api-Key`、`Authorization`（无 Bearer）、`X-Timestamp`、`X-Nonce` 四头发送；nonce 为 32 位安全随机字符。时钟偏差超过上游容忍窗口会鉴权失败，依赖宿主机校时。
+Ed25519 直接签原文，RSA 使用 SHA256 + PKCS#1 v1.5。Base64 签名通过 `X-Api-Key`、`Authorization`（无 Bearer）、`X-Timestamp`、`X-Nonce` 四头发送；nonce 为安全随机字符，长度见事实表。时钟偏差超过上游容忍窗口会鉴权失败，依赖宿主机校时。
 
 Docker 私钥路径为 `/run/secrets/futunn_private_key.pem`，只读挂载，不进入镜像或日志。
 
@@ -82,11 +82,11 @@ CN 资产类型的代码前缀见[实现事实表](#实现事实)：CN stock/ind
 - 合法 `kline_list=[]` 返回空批；行缺 time_key 是契约违背。
 - 快照 body 为紧凑 JSON `{"code_list":["..."]}`，上游可能静默丢弃非法 code；匹配行缺失、data_time≤0 或 last_price 缺失均 loud 失败。
 - 无盘口五档；盘前/盘后数据不透出。
-- HTTP 客户端超时与应用层总超时同为 `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS`；不跟随重定向，响应上限 32 MiB，超限显式报错。
+- HTTP 客户端超时与应用层总超时同为 `TAPEHUB_UPSTREAM_TIMEOUT_SECONDS`；不跟随重定向，响应体上限见事实表，超限显式报错。
 
 ## 实现事实
 
-下表由 `tools/docgen` 直接读适配器里的声明生成：分页上限、周期与复权代码、CN 代码前缀与快照的 extensions 白名单；bars 无扩展字段。
+下表由 `tools/docgen` 直接读适配器里的声明生成：分页上限、响应体上限、周期与复权代码、CN 代码前缀、快照的 extensions 白名单与 nonce 长度；bars 无扩展字段。快照的布尔字段原样透出上游标记。
 
 <!-- BEGIN GENERATED: futunn-facts -->
 | 项目 | 取值 |
@@ -94,10 +94,13 @@ CN 资产类型的代码前缀见[实现事实表](#实现事实)：CN stock/ind
 | 每页请求行数 | 370 行 |
 | 最多翻页数 | 15 页 |
 | 观测到的上游单次响应行数上限 | 1000 行 |
+| 响应体上限 | 32 MiB |
 | 周期 → ktype | `P1D` → 2、`P1M` → 4、`P1W` → 3、`PT15M` → 7、`PT1H` → 9、`PT1M` → 1、`PT30M` → 8、`PT5M` → 6 |
 | 复权 → autype | `hfq` → 2、`none` → 0、`qfq` → 1 |
 | CN 资产类型的代码前缀 | `etf` → {`SSE` → `SH`、`SZSE` → `SZ`}、`index` → {`BSE` → `BJ`、`SSE` → `SH`、`SZSE` → `SZ`}、`stock` → {`BSE` → `BJ`、`SSE` → `SH`、`SZSE` → `SZ`} |
-| quotes extensions 白名单 | `open_price`、`high_price`、`low_price`、`prev_close_price`、`turnover_rate`、`amplitude` |
+| quotes 数值 extensions 白名单 | `open_price`、`high_price`、`low_price`、`prev_close_price`、`turnover_rate`、`amplitude` |
+| quotes 布尔 extensions 白名单 | `suspension` |
+| nonce 长度 | 32 字符 |
 <!-- END GENERATED: futunn-facts -->
 
 ## 路由

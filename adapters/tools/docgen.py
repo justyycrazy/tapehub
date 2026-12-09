@@ -143,6 +143,11 @@ ADAPTER_FACTS = {
         Fact("bars extensions 白名单", module=tqsdk_response, name="_BAR_EXTENSIONS"),
         Fact("quotes extensions 白名单", module=tqsdk_response, name="_QUOTE_EXTENSIONS"),
         Fact(
+            "网关注入的快照 extensions 字段",
+            module=tqsdk_response,
+            name="_SNAPSHOT_AGE_EXTENSION",
+        ),
+        Fact(
             "Runtime 持续非 READY 超过该时长后由适配器替换",
             "second",
             tqsdk_adapter,

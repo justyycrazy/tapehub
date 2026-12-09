@@ -82,7 +82,7 @@ func standardBars(payload map[string]any, asset domain.AssetType) ([]domain.Bar,
 }
 
 // wsPriceToQuote 把 WS price 事件映射为标准 Quote；
-// Runtime 注入的 _arrival 换算为 snapshot_age_ms。
+// Runtime 注入的 _arrival 换算为网关计算的快照年龄字段。
 func wsPriceToQuote(payload map[string]any) (domain.Quote, error) {
 	seconds, ok := providers.Int64(payload["timestamp"])
 	if !ok {
@@ -99,7 +99,7 @@ func wsPriceToQuote(payload map[string]any) (domain.Quote, error) {
 		}
 	}
 	if arrival, ok := payload["_arrival"].(time.Time); ok {
-		extensions["snapshot_age_ms"] = max(0, time.Since(arrival).Milliseconds())
+		extensions[providers.SnapshotAgeExtension] = max(0, time.Since(arrival).Milliseconds())
 	}
 	if len(extensions) == 0 {
 		extensions = nil
