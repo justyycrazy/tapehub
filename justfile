@@ -23,6 +23,15 @@ gen: gateway-gen-contract gateway-gen-public adapters-gen probes-gen gateway-gen
 [group('汇总')]
 gen-check: gateway-gen-check adapters-gen-check probes-gen-check
 
+# 统一更新发布版本、Python 包与运行时默认值，并刷新派生示例、锁文件和文档
+[group('汇总')]
+release-version VERSION:
+    go -C gateway run ./tools/releaseversion -root .. -version "{{VERSION}}"
+    just gateway-examples-public
+    just adapters-golden-protocol
+    just gen
+    just gen-check
+
 # 把工作树导出到临时目录、删除全部 Markdown 后重跑三个组件的测试，证明测试不读取文档；
 # 经 Git 清单只导出清单生成时仍存在的普通文件，不需要外部 shell 工具
 [group('汇总')]

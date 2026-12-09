@@ -57,6 +57,8 @@ docker compose down
 
 质量门禁与再生成统一经根目录的 `justfile` 执行（需先安装 just）：`just check` 跑三个组件的全部检查，`just gen` 按依赖顺序重新生成全部生成物，`just gen-check` 只校验生成物与文档是否陈旧；各组件也有只用自身工具链的 `gateway-check`、`adapters-check`、`probes-check`。公共响应示例由 `gateway-examples-public` 显式更新，`gateway-public-compat` 负责 PR 的响应 schema 基线兼容性检查，`test-without-docs` 在删除全部 Markdown 的副本上重跑三个组件的测试，证明测试不读取文档。完整配方用 `just --list` 查看；再生成依赖顺序由根 `justfile` 的 `gen` 配方维护。
 
+统一修改发布版本时使用 `just release-version <版本>`，接受 SemVer 正式版、预发布版与构建元数据。该入口统一更新版本文件、Compose、配置模板、Python 包、adapter 默认值和 probes 运行时版本，并刷新派生锁文件、相关夹具、公开示例与文档；完成后仍需运行 `just check`。
+
 配方只做薄封装；Windows 使用 `cmd.exe`，其他平台使用 just 默认 shell，shell 专用操作由对应组件的 Go/Python 标准库工具承担。镜像构建、Compose 完整栈冒烟和链接检查只存在于 [CI 工作流](.github/workflows/ci.yml)。
 
 文档中的 `BEGIN/END GENERATED` 内容不得手改，每个锚点必须仍有对应生成器；修改机器源后先运行 `just gen`，校验只比较不回写。测试不读取 Markdown，`test-without-docs` 会在独立副本中复核这一边界。

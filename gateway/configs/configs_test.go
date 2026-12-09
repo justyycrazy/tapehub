@@ -2,7 +2,6 @@ package configs_test
 
 import (
 	"io/fs"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -12,10 +11,18 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
-// 发布版本号是 /health 的对外输出，必须是语义化三段式。
 func TestReleaseVersionFormat(t *testing.T) {
-	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(configs.ReleaseVersion) {
-		t.Fatalf("release version %q must be X.Y.Z", configs.ReleaseVersion)
+	valid := []string{configs.ReleaseVersion, "0.2.0-rc.1", "0.2.0+build.5", "0.2.0-rc.1+build.5"}
+	for _, version := range valid {
+		if err := configs.ValidateReleaseVersion(version); err != nil {
+			t.Fatalf("合法 SemVer 被拒绝：%q: %v", version, err)
+		}
+	}
+	invalid := []string{"", "0.1", "01.0.0", "0.1.0-01", "0.1.0 "}
+	for _, version := range invalid {
+		if err := configs.ValidateReleaseVersion(version); err == nil {
+			t.Fatalf("非法 SemVer 未被拒绝：%q", version)
+		}
 	}
 }
 

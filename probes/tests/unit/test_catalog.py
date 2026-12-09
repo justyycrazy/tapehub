@@ -144,19 +144,19 @@ def test_health_requires_timezone_aware_timestamp() -> None:
             {
                 "status": "ok",
                 "service": "tapehub",
-                "version": "0.1.0-test",
+                "version": "test-version",
                 "api_version": "v1",
                 "timestamp": NOW.isoformat(),
             }
         ).version
-        == "0.1.0-test"
+        == "test-version"
     )
     with pytest.raises(ValidationError):
         HealthResponse.model_validate(
             {
                 "status": "ok",
                 "service": "tapehub",
-                "version": "0.1.0-test",
+                "version": "test-version",
                 "api_version": "v1",
                 "timestamp": "2026-01-01T00:00:00",
             }
@@ -180,7 +180,7 @@ def test_catalog_summary_is_safe_and_complete() -> None:
         {
             "status": "ok",
             "service": "tapehub",
-            "version": "0.1.0-test",
+            "version": "test-version",
             "api_version": "v1",
             "timestamp": NOW.isoformat(),
         }
@@ -190,7 +190,7 @@ def test_catalog_summary_is_safe_and_complete() -> None:
     assert summary["origin"] == "online"
     assert summary["base_url"] == "http://tapehub.test"
     assert summary["digest"].startswith("sha256:")
-    assert summary["health"]["version"] == "0.1.0-test"
+    assert summary["health"]["version"] == "test-version"
     assert summary["providers"]["demo"] == {
         "enabled": True,
         "runtime_status": "unknown",

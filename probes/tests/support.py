@@ -288,7 +288,7 @@ def error_payload(
 HEALTH: dict[str, Any] = {
     "status": "ok",
     "service": "tapehub",
-    "version": "0.1.0-test",
+    "version": "test-version",
     "api_version": "v1",
     "timestamp": NOW.isoformat(),
 }

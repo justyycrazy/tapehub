@@ -551,7 +551,7 @@ def test_health_and_capabilities_are_parsed() -> None:
             await async_client.aclose()
 
     health, note, catalog = run(scenario())
-    assert isinstance(health, HealthResponse) and health.version == "0.1.0-test" and note is None
+    assert isinstance(health, HealthResponse) and health.version == "test-version" and note is None
     assert isinstance(catalog, CatalogResponse) and catalog.data[0].provider == "demo"
 
 
