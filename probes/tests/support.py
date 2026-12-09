@@ -38,6 +38,7 @@ NOW = datetime(2026, 11, 24, 10, 0, 0, tzinfo=BEIJING)
 INSTRUMENT = "CN-SSE-600602"
 REPOSITORY_ROOT = ROOT.parent
 INSTRUMENT_RULES = REPOSITORY_ROOT / "gateway" / "configs" / "instrument_rules.yaml"
+RELEASE_VERSION = REPOSITORY_ROOT / "gateway" / "configs" / "version.txt"
 PUBLIC_CONTRACTS = REPOSITORY_ROOT / "gateway" / "contracts" / "public_v1"
 SAMPLE_SNAPSHOT_BASE_URL = "http://sample.invalid"
 SAMPLE_SNAPSHOT_VERSION = "sample-offline"
@@ -64,6 +65,11 @@ def public_vocabulary() -> dict[str, Any]:
 
 def public_schema(name: str) -> dict[str, Any]:
     return json.loads((PUBLIC_CONTRACTS / "schemas" / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def release_version() -> str:
+    """读取 gateway 内嵌的发布版本号单一事实源（configs/version.txt）。"""
+    return RELEASE_VERSION.read_text(encoding="utf-8").strip()
 
 
 def sample_snapshot(path: Path) -> Path:
@@ -109,13 +115,13 @@ def _within(path: Path, root: Path) -> bool:
 
 def assert_contract_read(path: object) -> None:
     """契约测试的仓库文件边界：放行 probes 自身、instrument_rules.yaml、
-    public_v1 与仓库外的路径。"""
+    configs/version.txt、public_v1 与仓库外的路径。"""
     if not isinstance(path, str | bytes | os.PathLike):
         return
     resolved = Path(os.fsdecode(path)).resolve()
     if (
         _within(resolved, ROOT)
-        or resolved == INSTRUMENT_RULES
+        or resolved in (INSTRUMENT_RULES, RELEASE_VERSION)
         or _within(resolved, PUBLIC_CONTRACTS)
         or not _within(resolved, REPOSITORY_ROOT)
     ):
@@ -282,7 +288,7 @@ def error_payload(
 HEALTH: dict[str, Any] = {
     "status": "ok",
     "service": "tapehub",
-    "version": "0.2.0-test",
+    "version": "0.1.0-test",
     "api_version": "v1",
     "timestamp": NOW.isoformat(),
 }

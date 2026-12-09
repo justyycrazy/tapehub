@@ -8,7 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from support import INSTRUMENT_RULES, PUBLIC_CONTRACTS, REPOSITORY_ROOT, assert_contract_read
+from support import (
+    INSTRUMENT_RULES,
+    PUBLIC_CONTRACTS,
+    RELEASE_VERSION,
+    REPOSITORY_ROOT,
+    assert_contract_read,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "tapehub_probes"
@@ -89,6 +95,7 @@ def test_contract_tests_never_reference_adapters() -> None:
     [
         pytest.param(Path(__file__), id="probes-own-file"),
         pytest.param(INSTRUMENT_RULES, id="instrument-rules"),
+        pytest.param(RELEASE_VERSION, id="release-version"),
         pytest.param(PUBLIC_CONTRACTS / "api.json", id="public-contract"),
         pytest.param(PUBLIC_CONTRACTS / ".." / "public_v1" / "api.json", id="contract-alias"),
         pytest.param(str(PUBLIC_CONTRACTS / "api.json"), id="contract-as-text"),

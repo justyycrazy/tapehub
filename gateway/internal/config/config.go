@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/justyycrazy/tapehub/gateway/configs"
 )
 
 type Settings struct {
@@ -252,7 +254,8 @@ func Load() (Settings, error) { return LoadFromLookup(os.LookupEnv) }
 // LoadFromLookup 的声明范围见 gateway/docs/operations.md。
 func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 	settings := Settings{
-		Version: "0.2.0", APIVersion: "v1", CatalogVersion: "1", DeploymentMode: "single",
+		// Version 默认值取自内嵌的 configs/version.txt，它是全仓库发布版本号的单一事实源。
+		Version: configs.ReleaseVersion, APIVersion: "v1", CatalogVersion: "1", DeploymentMode: "single",
 		ListenAddress: "127.0.0.1:8000", MaxLimit: 5000,
 		ProviderEnabledOverrides: map[string]bool{}, TiingoSubscriptionLimit: 8,
 		TwelvedataSubscriptionLimit: 8,

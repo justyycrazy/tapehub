@@ -2,6 +2,7 @@ package configs_test
 
 import (
 	"io/fs"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -10,6 +11,13 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
+
+// 发布版本号是 /health 的对外输出，必须是语义化三段式。
+func TestReleaseVersionFormat(t *testing.T) {
+	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(configs.ReleaseVersion) {
+		t.Fatalf("release version %q must be X.Y.Z", configs.ReleaseVersion)
+	}
+}
 
 func TestEmbeddedConfiguration(t *testing.T) {
 	entries, err := fs.ReadDir(configs.FS, "providers")

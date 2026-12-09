@@ -19,7 +19,7 @@ GET /health
   "service": "tapehub",
   "status": "ok",
   "timestamp": "2026-01-01T00:00:00+08:00",
-  "version": "0.2.0"
+  "version": "0.1.0"
 }
 ```
 <!-- END GENERATED: health-response -->
