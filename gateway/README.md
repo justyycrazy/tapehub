@@ -32,9 +32,17 @@ go run ./cmd/tapehub
 
 共享 adapter 夹具由 `contracts/adapter_v1/golden/` 保存。普通测试只比较；确认契约变更后用 `just gateway-golden-adapter` 更新 Go 侧，再由 adapter 侧复核同一夹具。更新模式在 CI 环境中直接拒绝，避免比较被意外改成写入。
 
-公共响应示例位于 `contracts/public_v1/examples/`，普通测试只读且不接受 `UPDATE_GOLDEN`；确认契约变更后用 `just gateway-examples-public` 显式再生成，再运行 `just gateway-gen-docs`，独立生成工具在 CI 中拒绝写入。PR 经 `just gateway-public-compat <base-sha>` 检查响应 JSON Schema 的向后兼容性；其他契约文件变化只进入人工审查清单，不能据此认定业务语义正确。
+公共响应示例位于 `contracts/public_v1/examples/`，普通测试只读且不接受 `UPDATE_GOLDEN`；确认契约变更后用 `just gateway-examples-public` 显式再生成，再运行 `just gateway-gen-docs`，独立生成工具在 CI 中拒绝写入。PR 经 `just gateway-public-compat <base-sha>` 检查响应 JSON Schema 的向后兼容性。兼容方向是旧消费者接收新响应：新增可选字段、扩展枚举或允许类型属于兼容；删除字段、新增必填字段、收窄约束或无法证明兼容的变化必须失败。说明文案不参与判定，未知结构按不兼容处理。其他契约文件变化只进入人工审查清单，不能据此认定业务语义正确。
 
 测试使用本地模拟 REST/WebSocket 上游，零外网、零真实凭据，不读取 `.env`。
+
+## 内部边界与契约维护
+
+Gateway 的依赖方向为 `cmd → httpapi → application → domain`，Provider 实现 Domain 的查询能力，远程 Provider 经 `adapter_v1` 调用 Python adapter。Domain 注册表、配置声明、Registry 装配、manifest 与路由约束见[运维文档](docs/operations.md)。Domain 不依赖 HTTP、配置或具体 Provider，Application 不识别具体 Provider，httpapi 不 import 具体 adapter；HTTP variant 从 Registry 派生，Provider 的专属上游行为封装在各自包中。
+
+公共响应与 SSE 帧的形状、必填和可空只在 `internal/publiccontract` 声明，由 `tools/publicgen` 导出。`internal/schemacheck` 只供测试和生成工具使用，不进入服务二进制；`internal/testenv` 提供共享离线环境，`internal/publicsample` 负责采集与校验。`tools/publicdiff` 只比较契约目录，不参与服务运行；`tools/docgen` 只从机器制品和声明生成文档受管区块，不反向解析 Markdown。
+
+`adapter_v1` 由 `internal/contract` 与 `tools/contractgen` 定义并生成。共享制品位于 `contracts/adapter_v1/`，生成模型分别写入 `internal/providers/remote/zz_generated_models.go` 和 `adapters/common/src/tapehub_adapter_common/zz_generated_models.py`。Go 测试维护 `vocabulary`、`instrument_rules`、`operations`、`registration_session` 夹具，adapters 测试维护 `protocol_result`，`window` 是人工维护的真值表，`protocol.json` 由 contractgen 生成。
 
 ## API 示例
 

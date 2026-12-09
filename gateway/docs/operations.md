@@ -112,7 +112,7 @@ Registry 调用每个 adapter 的 `ValidateOperation` 核对完整 operation 及
 
 HTTP variant 白名单由 Registry 从 default variant、按资产覆盖、capability 和 operation 汇总，不单独维护。Provider 的上游周期、复权、交易所和 Symbol 映射仍封装在各自适配器中，由离线请求构造测试覆盖，不并入公共 Domain。HTTP 路由由 `routeDefinitions` 统一驱动注册、405 方法检查和内部 adapter 路由识别。
 
-配置加载器只读取声明表中的环境变量，未声明的进程环境变量不会进入设置。凭据、默认值和回退链区块与 Go 默认配置、Compose 注入保持一致；生成与校验入口由根 `justfile` 的对应配方维护。
+普通环境变量只在 `settingDefinitions` 声明名称、说明、读取方式与部署形态，Provider 凭据只在 `credentialDefinitions` 声明；配置加载器只读取这些声明，未声明的进程环境变量不会进入设置。凭据、默认值和回退链区块与 Go 默认配置、Compose 注入保持一致；生成与校验入口由根 `justfile` 的对应配方维护。
 
 CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行 `justfile` 里对应的检查配方（`probes` 另以声明的最低依赖版本重跑测试），`generated` 校验生成物与文档受管区块是否陈旧，并在删除全部 Markdown 后重跑三个组件的测试，`docs` 检查仓库内的相对链接，`images` 从仓库根目录构建四个镜像、校验 Compose 配置，再启动不调用行情上游的完整栈，验证三家 adapter 注册及网关重启后的自动再注册。
 
