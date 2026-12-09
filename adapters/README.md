@@ -14,11 +14,11 @@ TapeHub 的 Python SDK 远程适配器。AkShare、Baostock、TqSdk 分别运行
 
 ## 开发与测试
 
-要求 Python 3.12 和 uv。`uv.lock` 以官方 PyPI 为源，默认源在 `pyproject.toml` 固定，不受本机配置影响；uv 的下载地址取自锁文件，网络受限时在仓库根目录执行 `just sync-mirror <镜像地址>`（或本目录的 `just adapters-sync-mirror <镜像地址>`），按锁文件的版本与哈希从镜像填充虚拟环境。质量门禁在仓库根目录执行 `just adapters-check`（依赖同步、Pyright、ruff、覆盖率测试与文档区块陈旧检查）；覆盖率只用于发现盲区，不设数值门槛。
+要求 Python 3.12 和 uv。`uv.lock` 以官方 PyPI 为源，默认源在 `pyproject.toml` 固定，不受本机配置影响；uv 的下载地址取自锁文件，网络受限时在仓库根目录执行 `just sync-mirror <镜像地址>`（或本目录的 `just adapters-sync-mirror <镜像地址>`），按锁文件的版本与哈希从镜像填充虚拟环境。质量门禁在仓库根目录执行 `just adapters-check`（依赖同步、Pyright、ruff、覆盖率测试与文档区块陈旧检查）；覆盖率只用于发现盲区，不设数值门槛。Pyright 使用 `uv run` 提供的项目解释器，不在配置中固定虚拟环境路径。
 
 测试全部使用 SDK 桩/假 Runtime，零外网、零真实凭据、零 `.env` 依赖。真实行情探针不属于测试门禁。契约测试对照 gateway 的 `contracts/adapter_v1/golden/` 夹具核对词表、标的规则、operation 全组合与 `adapter_v1` 线上编码；受控错误码、流帧与 adapter 一侧实现的协议参数对照 `gateway/contracts/adapter_v1/vocabulary.json` 做双向穷尽比对。两侧测试互不启动对方进程。
 
-`adapter_v1` 生成制品只保存在 `gateway/contracts/adapter_v1/`，由 gateway 的 `tools/contractgen` 生成，更新时在仓库根目录运行 `just gateway-gen-contract`（见 [AGENTS.md](../AGENTS.md)），它同时产出本目录的 `zz_generated_models.py`。线上编码有意变更后，运行 `just adapters-golden-protocol` 更新 `protocol_result.json`。各 adapter 的环境变量在各自的 `environment.py` 声明，构造函数与 Runtime 不另存默认值；Provider 文档的配置表与事实表区块，以及 `protocol.md` 的错误码对照、帧表、协议参数表与样本区块由 `just adapters-gen` 生成并经 `just adapters-check` 校验。
+`adapter_v1` 生成制品只保存在 `gateway/contracts/adapter_v1/`，由 gateway 的 `tools/contractgen` 生成，更新时在仓库根目录运行 `just gateway-gen-contract`，它同时产出本目录的 `zz_generated_models.py`。线上编码有意变更后，运行 `just adapters-golden-protocol` 更新 `protocol_result.json`。各 adapter 的环境变量在各自的 `environment.py` 声明，构造函数与 Runtime 不另存默认值；Provider 文档的配置表与事实表区块，以及 `protocol.md` 的错误码对照、帧表、协议参数表与样本区块由 `just adapters-gen` 生成并经 `just adapters-check` 校验。
 
 本机 `/health` 自检示例（在本目录执行；不设置 `TAPEHUB_GATEWAY_URL`，不作为独立部署方式）：
 

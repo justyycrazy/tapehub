@@ -54,7 +54,7 @@ exclude = ["**/zz_generated_*.py"]
 [tool.ruff.lint]
 select = ["E", "F", "I"]
 
-# 不固定环境路径：解释器取 uv run 置于 PATH 首位的项目环境，规则见 AGENTS.md
+# 不固定环境路径：解释器取 uv run 置于 PATH 首位的项目环境，使用方式见 adapters/README.md
 [tool.pyright]
 typeCheckingMode = "basic"
 pythonVersion = "3.12"

@@ -1,5 +1,4 @@
-# 所有镜像都以仓库根目录为构建上下文，由各自的 Dockerfile 显式 COPY 所需目录。
-# 本文件只用于缩小上下文；镜像内容由 Dockerfile 的 COPY 决定。
+# 构建上下文与镜像内容边界见 gateway/docs/operations.md。
 
 # 版本库、本机配置与凭据
 .git

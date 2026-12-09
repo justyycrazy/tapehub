@@ -1,5 +1,4 @@
-# 完整栈：Go 网关与可选的 Python adapter。所有镜像都以仓库根目录为构建上下文，
-# adapter 镜像随包携带 gateway/contracts/adapter_v1 的生成制品。
+# 完整栈的构建、adapter 接入与安全边界见 gateway/docs/operations.md。
 services:
   tapehub:
     build:

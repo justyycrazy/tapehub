@@ -1,4 +1,6 @@
-# AGENTS.md — TapeHub 开发指南
+# AGENTS.md — TapeHub Agent 开发约束
+
+本文件面向 AI Agent，不属于开发者项目文档；实现语义与开发流程以仓库内的正式文档为准。
 
 ## 项目定位与仓库结构
 

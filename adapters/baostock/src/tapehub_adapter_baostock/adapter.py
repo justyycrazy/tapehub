@@ -309,9 +309,7 @@ def _page_fetch_failed(result: Any, page: list[Any]) -> bool:
     return len(page) == _page_size() and getattr(result, "cur_row_num", 0) >= len(page)
 
 
-def _configure_timeouts(
-    socket_timeout: float, call_timeout: float, idle_relogin: float = 0.0
-) -> None:
+def _configure_timeouts(socket_timeout: float, call_timeout: float, idle_relogin: float) -> None:
     """按 adapter 构造参数更新会话时限与空闲重登阈值。
 
     超时值变了，既有会话不再可信，下次请求重新登录。

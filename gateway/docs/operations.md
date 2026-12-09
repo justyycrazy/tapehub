@@ -14,7 +14,7 @@ docker compose logs -f tapehub
 docker compose down
 ```
 
-所有镜像都以仓库根目录为构建上下文。网关镜像采用多阶段构建：Go Alpine 编译静态二进制，运行阶段使用 Alpine、CA certificates 和 tzdata，以非 root 用户运行。`/health` 同时用于 Dockerfile 与 Compose 健康检查。
+所有镜像都以仓库根目录为构建上下文，由对应 Dockerfile 显式 COPY 所需内容；`.dockerignore` 只缩小构建上下文，不决定镜像内容。网关镜像采用多阶段构建：Go Alpine 编译静态二进制，运行阶段使用 Alpine、CA certificates 和 tzdata，以非 root 用户运行。`/health` 同时用于 Dockerfile 与 Compose 健康检查。
 
 Compose 默认发布 `${TAPEHUB_BIND_HOST:-127.0.0.1}:${TAPEHUB_PORT:-8000}`。对外暴露前必须配置入站 API Key 或置于可信网络。容器收到 SIGTERM 后先向 SSE 客户端发送 `stream_closed`（reason=`server_shutdown`），等待 `http.Server.Shutdown` 完成在途请求排空后才关闭 Provider Runtime；排空超过固定的 `ShutdownTimeout`（不可配置）则强制关闭剩余连接；第一次信号后立即恢复后续信号的默认行为，第二次 Ctrl-C/SIGTERM 可强制退出。Compose 的 `stop_grace_period` 大于该排空时限。
 
@@ -112,7 +112,7 @@ Registry 调用每个 adapter 的 `ValidateOperation` 核对完整 operation 及
 
 HTTP variant 白名单由 Registry 从 default variant、按资产覆盖、capability 和 operation 汇总，不单独维护。Provider 的上游周期、复权、交易所和 Symbol 映射仍封装在各自适配器中，由离线请求构造测试覆盖，不并入公共 Domain。HTTP 路由由 `routeDefinitions` 统一驱动注册、405 方法检查和内部 adapter 路由识别。
 
-凭据、默认值和回退链区块与 Go 默认配置、Compose 注入保持一致；生成与校验入口见 [AGENTS.md](../../AGENTS.md)。
+配置加载器只读取声明表中的环境变量，未声明的进程环境变量不会进入设置。凭据、默认值和回退链区块与 Go 默认配置、Compose 注入保持一致；生成与校验入口由根 `justfile` 的对应配方维护。
 
 CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行 `justfile` 里对应的检查配方（`probes` 另以声明的最低依赖版本重跑测试），`generated` 校验生成物与文档受管区块是否陈旧，并在删除全部 Markdown 后重跑三个组件的测试，`docs` 检查仓库内的相对链接，`images` 从仓库根目录构建四个镜像、校验 Compose 配置，再启动不调用行情上游的完整栈，验证三家 adapter 注册及网关重启后的自动再注册。
 
@@ -185,6 +185,6 @@ CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` �
 
 ## 测试
 
-质量门禁在仓库根目录执行 `just gateway-check`；竞态检测与再生成流程见 [AGENTS.md](../../AGENTS.md)。
+质量门禁在仓库根目录执行 `just gateway-check`；竞态检测与公开示例更新流程见 [gateway/README.md](../README.md)，其余再生成顺序由根 `justfile` 维护。
 
 所有测试使用 `httptest` 和本地 WS 服务，不访问真实上游，不读取真实 `.env`。race 需要 CGO 和 C 编译器；GitHub Actions 在 Ubuntu 上执行完整 race 门禁。

@@ -26,7 +26,6 @@ TapeHub 实现历史 K 线、实时快照、Tiingo/Twelve Data/TqSdk 实时快�
 - [gateway/docs/providers/](gateway/docs/providers/)：十家上游的能力、代码映射与上游行为。
 - [adapters/docs/protocol.md](adapters/docs/protocol.md)：网关与 Python adapter 的内部协议。
 - [probes/docs/probes.md](probes/docs/probes.md)：探针文件格式与判定语义；[probes/docs/runbook.md](probes/docs/runbook.md)：真实运行手册。
-- [AGENTS.md](AGENTS.md)：开发边界与测试命令。
 
 ## Docker 快速开始
 
@@ -56,6 +55,6 @@ docker compose down
 
 ## 开发与测试
 
-质量门禁与再生成统一经根目录的 `justfile` 执行（需先安装 just）：`just check` 跑三个组件的全部检查，`just gen` 按依赖顺序重新生成全部生成物，`just gen-check` 只校验生成物与文档是否陈旧；各组件也有只用自身工具链的 `gateway-check`、`adapters-check`、`probes-check`。公共响应示例由 `gateway-examples-public` 显式更新，`gateway-public-compat` 负责 PR 的响应 schema 基线兼容性检查，`test-without-docs` 在删除全部 Markdown 的副本上重跑三个组件的测试，证明测试不读取文档。配方清单与再生成规则见 [AGENTS.md](AGENTS.md)。
+质量门禁与再生成统一经根目录的 `justfile` 执行（需先安装 just）：`just check` 跑三个组件的全部检查，`just gen` 按依赖顺序重新生成全部生成物，`just gen-check` 只校验生成物与文档是否陈旧；各组件也有只用自身工具链的 `gateway-check`、`adapters-check`、`probes-check`。公共响应示例由 `gateway-examples-public` 显式更新，`gateway-public-compat` 负责 PR 的响应 schema 基线兼容性检查，`test-without-docs` 在删除全部 Markdown 的副本上重跑三个组件的测试，证明测试不读取文档。完整配方用 `just --list` 查看；再生成依赖顺序由根 `justfile` 的 `gen` 配方维护。
 
 所有测试零外网、零真实凭据，不读取 `.env`。各组件的详细说明见 [gateway/README.md](gateway/README.md)、[adapters/README.md](adapters/README.md) 与 [probes/README.md](probes/README.md)。

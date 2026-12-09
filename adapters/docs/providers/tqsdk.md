@@ -60,6 +60,8 @@ Runtime 的退避、阈值、限频窗口与回收时刻，以及标的、周期
 | 重复权限 WARNING 的限频窗口 | `1` 分钟 |
 <!-- END GENERATED: tqsdk-facts -->
 
+符号改写中，`lower` 表示品种段转为小写，`czce-month` 表示把标准码的四位年月（YYMM）改写成上游三位月码（YMM），例如 `CN-CZCE-MA2701 → CZCE.MA701`。期权模板中的 `product` / `product_lower` 分别是原品种段和小写品种段，`year` 是两位年份，`short_year` 是其中最后一位，`month`、`cp`、`strike` 分别是两位月份、C/P 方向与行权价。
+
 ## 共享 Runtime
 
 bars 在 Runtime 协程内完成标的与行情权限校验，请求 deadline（`TAPEHUB_TQSDK_FETCH_TIMEOUT`）覆盖校验和序列初始化；局部请求失败不广播连接故障，也在 Future 投递结果前释放名额。K 线序列达到阈值后，先停止新序列的立即执行并在同一 deadline 内等待在飞排空，再于不早于上次回收的最小间隔之后重建；不直接删除 SDK 私有缓存项。Runtime 仅在持续非 READY 超过替换宽限期时被外部替换；终态统一通知监听器并失败 Future，正常代际 recycling 不视为终态。Runtime 使用专属线程、peek 门闩复位、watchdog、每日固定时刻与休眠订阅代际回收；停机显式失败在飞请求并关闭 SDK。

@@ -1,5 +1,5 @@
 # /v1/instruments/resolve 的内置识别规则。
-# 期货品种代码来源为各交易所官方目录；新品种上市后必须同步维护。
+# 品种清单维护规则见 gateway/docs/operations.md。
 # http://www.shfe.com.cn/products/futures/
 # http://www.ine.cn/products/futures/
 # http://www.dce.com.cn/

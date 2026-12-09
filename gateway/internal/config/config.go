@@ -77,7 +77,7 @@ const (
 	deployOptional
 )
 
-// settingDefinition 的部署与文档规则见 AGENTS.md。
+// settingDefinition 的部署与文档规则见 gateway/docs/operations.md。
 type settingDefinition struct {
 	environment  string // 不含 TAPEHUB_ 前缀
 	description  string // 运维文档环境变量表的说明
@@ -249,7 +249,7 @@ func applyConcurrencyLimits(settings *Settings, value string) error {
 
 func Load() (Settings, error) { return LoadFromLookup(os.LookupEnv) }
 
-// LoadFromLookup 的声明范围见 AGENTS.md。
+// LoadFromLookup 的声明范围见 gateway/docs/operations.md。
 func LoadFromLookup(lookup func(string) (string, bool)) (Settings, error) {
 	settings := Settings{
 		Version: "0.2.0", APIVersion: "v1", CatalogVersion: "1", DeploymentMode: "single",

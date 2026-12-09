@@ -37,7 +37,7 @@ type ProtocolFrame struct {
 	Statuses    []ProtocolStatus
 }
 
-// 声明关系与生成流程见 AGENTS.md。
+// 协议声明与生成流程见 adapters/docs/protocol.md。
 var (
 	protocolErrors = []ProtocolError{
 		{Code: domain.CodeInvalidRequest, Description: "请求校验失败或请求体超限"},

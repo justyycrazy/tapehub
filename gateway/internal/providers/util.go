@@ -158,8 +158,7 @@ func HTTPClientWithoutRedirects(client *http.Client) *http.Client {
 	return &cloned
 }
 
-// SnapshotAgeExtension 是网关注入快照 extensions 的字段名：读取时刻距 Runtime 收到该行情的毫秒数。
-// 它由网关计算而非来自上游，各 Runtime 直接写入，并随各自的 DocumentedFacts 发布。
+// SnapshotAgeExtension 的字段语义与发布方式见 gateway/docs/providers/tiingo.md 和 gateway/docs/providers/twelvedata.md。
 const SnapshotAgeExtension = "snapshot_age_ms"
 
 func ReadResponseBody(provider string, body io.Reader, limit int64) ([]byte, error) {

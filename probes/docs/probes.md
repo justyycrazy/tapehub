@@ -809,9 +809,10 @@ notes: 结论回填由人工确认后单独提交，探针不自动修改任何 
     "origin": "online",                       // online | snapshot
     "captured_at": "…", "base_url": "…", "catalog_version": "…",
     "digest": "sha256:…",                     // 只覆盖 Provider 视图的内容摘要
+    "snapshot_path": null,
     "health": {"status": "ok", "service": "tapehub", "version": "…", "api_version": "v1"},
     "health_note": null,
-    "providers": {"ths": {"enabled": true, "runtime_status": "…", "capabilities": 12, "default_variant": {}}},
+    "providers": {"ths": {"enabled": true, "runtime_status": "…", "contract_status": null, "capabilities": 12, "default_variant": {}}},
     "section_digests": {"ths": "sha256:…"}    // 每个 Provider 段各自取得的目录摘要
   },
   "interrupted": false,

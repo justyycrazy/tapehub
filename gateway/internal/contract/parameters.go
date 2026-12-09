@@ -46,7 +46,7 @@ type ProtocolParameter struct {
 	Description string
 }
 
-// 协议参数的声明关系见 AGENTS.md。
+// 协议参数的声明与发布关系见 adapters/docs/protocol.md。
 var protocolParameters = []ProtocolParameter{
 	{Name: "stream_read_watchdog", Side: ProtocolSideGateway, Value: ProtocolStreamReadWatchdog.Seconds(), Unit: "second",
 		Description: "网关读取内部 SSE 的静默看门狗，必须大于 adapter 心跳间隔的上限"},

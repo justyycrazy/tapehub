@@ -8,7 +8,6 @@ TapeHub 的 Go 网关：对外提供 REST/SSE API，通过适配器接入行情�
 - [docs/operations.md](docs/operations.md)：Go/Docker 运行、环境变量和安全边界。
 - [docs/providers/](docs/providers/)：十家上游的能力、代码映射与上游行为（含 akshare/baostock/tqsdk）。
 - [../adapters/docs/protocol.md](../adapters/docs/protocol.md)：网关与 Python adapter 的内部协议。
-- [../AGENTS.md](../AGENTS.md)：开发边界与测试命令。
 
 Docker 部署与完整栈的启动方式见[仓库根目录 README](../README.md#docker-快速开始)；本目录的 `Dockerfile` 以仓库根目录为构建上下文。
 
@@ -31,7 +30,9 @@ go run ./cmd/tapehub
 
 质量门禁在仓库根目录执行 `just gateway-check`（格式、静态检查、覆盖率测试、构建与生成制品的陈旧检查）；只需代码质量检查时执行 `just gateway-code-check`，竞态检测用 `just gateway-test-race`（需要 CGO 与 C 编译器，CI 在 Ubuntu 执行）。覆盖率只用于发现盲区，不设数值门槛。
 
-公共响应示例位于 `contracts/public_v1/examples/`，普通测试只读；确认契约变更后用 `just gateway-examples-public` 显式再生成，再运行 `just gateway-gen-docs`。PR 经 `just gateway-public-compat <base-sha>` 检查响应 JSON Schema 的向后兼容性；其他契约文件变化只进入人工审查清单，不能据此认定业务语义正确。
+共享 adapter 夹具由 `contracts/adapter_v1/golden/` 保存。普通测试只比较；确认契约变更后用 `just gateway-golden-adapter` 更新 Go 侧，再由 adapter 侧复核同一夹具。更新模式在 CI 环境中直接拒绝，避免比较被意外改成写入。
+
+公共响应示例位于 `contracts/public_v1/examples/`，普通测试只读且不接受 `UPDATE_GOLDEN`；确认契约变更后用 `just gateway-examples-public` 显式再生成，再运行 `just gateway-gen-docs`，独立生成工具在 CI 中拒绝写入。PR 经 `just gateway-public-compat <base-sha>` 检查响应 JSON Schema 的向后兼容性；其他契约文件变化只进入人工审查清单，不能据此认定业务语义正确。
 
 测试使用本地模拟 REST/WebSocket 上游，零外网、零真实凭据，不读取 `.env`。
 

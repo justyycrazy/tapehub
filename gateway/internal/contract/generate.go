@@ -91,7 +91,7 @@ func errorSchema() map[string]any {
 	}
 }
 
-// goldenDocuments 的样本与词表关系见 AGENTS.md。
+// goldenDocuments 的样本与词表关系见 adapters/docs/protocol.md。
 func goldenDocuments(artifact manifestArtifact, errorSamples []any) map[string]any {
 	return map[string]any{
 		"registration": map[string]any{

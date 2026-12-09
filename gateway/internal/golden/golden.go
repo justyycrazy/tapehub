@@ -13,19 +13,19 @@ import (
 	"testing"
 )
 
-// Check 的夹具更新流程见 AGENTS.md。
+// Check 的夹具更新流程见 gateway/README.md。
 func Check(t testing.TB, name string, v any) {
 	t.Helper()
 	check(t, adapterDir(), name, v)
 }
 
-// CheckPublicExample 的比较规则见 AGENTS.md。
+// CheckPublicExample 的比较规则见 gateway/README.md。
 func CheckPublicExample(t testing.TB, name string, v any) {
 	t.Helper()
 	checkPublicExample(t, publicExamplesDir(), name, v)
 }
 
-// WritePublicExample 的调用入口与 CI 限制见 AGENTS.md。
+// WritePublicExample 的调用入口与 CI 限制见 gateway/README.md。
 func WritePublicExample(dir, name string, v any) error {
 	return writePublicExample(dir, name, v)
 }
@@ -102,7 +102,7 @@ func writePublicExample(dir, name string, v any) error {
 	return nil
 }
 
-// updateRequested 的 CI 防护见 AGENTS.md。
+// updateRequested 的 CI 防护见 gateway/README.md。
 func updateRequested(name string) (bool, error) {
 	if os.Getenv("UPDATE_GOLDEN") != "1" {
 		return false, nil
