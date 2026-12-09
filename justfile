@@ -54,13 +54,13 @@ gateway-gen-check:
 [group('gateway')]
 gateway-check: gateway-gen-check gateway-code-check
 
-# 格式、静态检查、测试与构建，可独立于文档陈旧检查执行
+# 格式、静态检查、覆盖率测试与构建，可独立于文档陈旧检查执行
 [group('gateway')]
 [working-directory: 'gateway']
 gateway-code-check:
     @files="$(gofmt -l cmd configs internal tools)"; test -z "$files" || { echo "未格式化：$files"; exit 1; }
     @go vet ./...
-    @go test ./...
+    @go test -cover ./...
     @go build ./cmd/tapehub
 
 # 竞态检测；需要 CGO 与 C 编译器
@@ -117,14 +117,15 @@ adapters-gen-check:
 [group('adapters')]
 adapters-check: adapters-gen-check adapters-code-check
 
-# 依赖同步、静态检查与测试，可独立于文档陈旧检查执行
+# 依赖同步、类型与静态检查、覆盖率测试，可独立于文档陈旧检查执行
 [group('adapters')]
 [working-directory: 'adapters']
 adapters-code-check:
     @uv sync --locked
+    @uv run pyright
     @uv run ruff check .
     @uv run ruff format --check .
-    @uv run pytest
+    @uv run pytest --cov=tapehub_adapter_common --cov=tapehub_adapter_akshare --cov=tapehub_adapter_baostock --cov=tapehub_adapter_tqsdk --cov-report=term-missing
 
 # 重新生成三家 Provider 文档的配置表与事实表区块，以及 protocol.md 的表与样本
 [group('adapters')]
@@ -148,14 +149,15 @@ probes-gen-check:
 [group('probes')]
 probes-check: probes-gen-check probes-code-check
 
-# 依赖同步、静态检查与测试，可独立于文档陈旧检查执行
+# 依赖同步、类型与静态检查、覆盖率测试，可独立于文档陈旧检查执行
 [group('probes')]
 [working-directory: 'probes']
 probes-code-check:
     @uv sync --locked
+    @uv run pyright
     @uv run ruff check .
     @uv run ruff format --check .
-    @uv run pytest
+    @uv run pytest --cov=tapehub_probes --cov-report=term-missing
 
 # 重新生成 probes.md 的受管区块
 [group('probes')]

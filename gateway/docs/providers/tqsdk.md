@@ -70,7 +70,7 @@ K 线固定取最新 N 根（N 见事实表），再按请求闭区间过滤。�
 - 历史请求经有界在飞闸门（`TAPEHUB_TQSDK_MAX_INFLIGHT_FETCH`）进入 SDK 私有事件循环；快照按请求订阅、等待首包并在成功/超时/取消后释放引用。流与快照复用同一缓存和 response mapper。
 - 代际重建：连续 `wait_update` 异常、每日固定时刻或订阅/序列阈值都会触发重建，发 `recycling` 状态并失败在飞请求，全部活跃订阅随新一代重订，首包后恢复 `subscribed → quote`。Runtime 持续非 READY 超过替换宽限期或进入 FATAL 后由适配器替换。
 - 构造失败：暂时性失败按指数退避重试，期间快照与流返回 429 `CONCURRENCY_LIMIT`（reason=`generation_rebuilding`），K 线在请求 deadline 内有界等待；连续构造失败达到上限转 FATAL，在飞请求失败，`details.reason` 固定为 `runtime_fatal`，异常摘要只出现在 adapter 内部脱敏日志中。
-- 不存在合约：`contains non-existent instrument` 错误立即触发代际重建，该 symbol 进入进程内负缓存（TTL 与条数上限见事实表，每日回收时清空）。命中负缓存的 K 线与快照在响应头前返回 422 `INVALID_REQUEST`，流以 `stream_closed/subscription_failed` 结束；重建退避期间其他新请求返回 429 `CONCURRENCY_LIMIT`（reason=`recycling_backoff`），不排队、不自动等待。
+- 不存在合约：`contains non-existent instrument` 错误立即触发代际重建，该 symbol 进入进程内负缓存（TTL 与条数上限见事实表，每日回收时清空）。首次未缓存的流可能在 HTTP 200 后以 `stream_closed/subscription_failed` 结束；负缓存命中的 K 线、快照和流均在响应头前返回 422 `INVALID_REQUEST`，不进入 SDK。重建退避期间，未命中负缓存的其他新请求返回 429 `CONCURRENCY_LIMIT`（reason=`recycling_backoff`），不排队、不自动等待。
 - 引用与 linger：上游协议不支持取消订阅，最后一个引用释放后经配置的 linger 时长（`TAPEHUB_TQSDK_SUBSCRIPTION_LINGER_SECONDS`）再转休眠，linger 内重订复用活跃缓存。休眠订阅累计达到 `TAPEHUB_TQSDK_SUBSCRIPTION_LIMIT` 触发代际回收，活跃订阅自动重订；K 线常驻序列达到 `TAPEHUB_TQSDK_KLINE_SERIES_LIMIT` 时，在在飞排空后、距上次回收不短于事实表中的最小间隔时回收。linger 只在 adapter 侧管理。
 - 权限：明确的行情权限错误只终止对应 symbol 的订阅，同一标的的在途 K 线与快照返回 502 `UPSTREAM_ERROR`（reason=`permission_denied`），不触发代际重建。
 - 冷 REST 快照的首包等待时长由 `TAPEHUB_TQSDK_FIRST_SNAPSHOT_TIMEOUT` 决定，超时返回 408 `QUOTE_NOT_READY`；流等待首包时发内部 heartbeat，不使用该 408。公共冷流首个 `subscribed` 由 `StreamService` 统一限时（`TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS`），超时以 `stream_closed/quote_not_ready` 结束，内部 heartbeat 不延长该期限。

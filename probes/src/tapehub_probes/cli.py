@@ -456,9 +456,10 @@ def _check_pin(provider: str, online: Catalog, pinned: Catalog) -> None:
     """真跑的 ``--capabilities`` 只是比对锚点：在线目录必须与快照一致。"""
     live = online.get(provider)
     expected = pinned.get(provider)
-    same = (live is None) == (expected is None) and (
-        live is None or catalog_digest([live]) == catalog_digest([expected])
-    )
+    if live is None or expected is None:
+        same = live is expected
+    else:
+        same = catalog_digest([live]) == catalog_digest([expected])
     if not same:
         raise ConfigError(
             f"{provider}：在线能力目录与 --capabilities 快照不一致（目标部署可能已变更）。"

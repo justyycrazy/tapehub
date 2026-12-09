@@ -12,7 +12,7 @@ import json
 import logging
 import math
 import time
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Annotated, Any, ClassVar, Literal
@@ -43,7 +43,7 @@ from tapehub_probes.schema import (
 logger = logging.getLogger(__name__)
 
 USER_AGENT = f"tapehub-probes/{__version__}"
-# 公共 API 的默认分页 limit（public_v1：limit 默认 500）
+# 公共分页缺省口径见 gateway/docs/api.md。
 DEFAULT_PAGE_LIMIT = 500
 BEIJING_OFFSET = timedelta(hours=8)
 # 错误文本进入证据与日志的长度上限
@@ -636,6 +636,7 @@ class QuoteStream:
                 message=f"{type(exc).__name__}: {exc}",
                 masker=self._client.masker,
             ) from exc
+        assert self._response is not None
         self.status = self._response.status_code
         if self.status != 200:
             try:
@@ -672,7 +673,7 @@ class QuoteStream:
     async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
         await self._release()
 
-    async def events(self) -> AsyncIterator[StreamEvent]:
+    async def events(self) -> AsyncGenerator[StreamEvent, None]:
         """逐帧产出已解码并按公共契约校验的事件；服务端主动结束流时置 ``eof``。"""
         assert self._response is not None
         decoder = SseDecoder(self._client.masker)

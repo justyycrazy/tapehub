@@ -69,8 +69,11 @@ EnvLookup = Callable[[str], "str | None"]
 class LocalContext(Protocol):
     """执行器需要的最小运行上下文（由 runner 提供）。"""
 
-    timeout_s: float
-    masker: SecretMasker
+    @property
+    def timeout_s(self) -> float: ...
+
+    @property
+    def masker(self) -> SecretMasker: ...
 
     def lookup_env(self, name: str) -> str | None: ...
 
@@ -300,7 +303,7 @@ async def _run_thread(func: Callable[..., Any], kwargs: dict[str, Any], timeout_
             raise
         result.cancel()
         error = TimeoutError("local SDK call timed out")
-        error._probe_framework_timeout = True
+        error._probe_framework_timeout = True  # pyright: ignore[reportAttributeAccessIssue]
         raise error from None
     except BaseException:
         if not result.done():

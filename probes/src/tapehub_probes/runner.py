@@ -27,7 +27,9 @@ from tapehub_probes.executor import (
     CallError,
     CallTimeout,
     ContractViolation,
+    QuoteFrame,
     QuoteRequest,
+    StatusFrame,
     TapeHubClient,
     TransportFailure,
     count_non_beijing,
@@ -376,9 +378,15 @@ def _make_fetch(ctx: RunContext, case: ChainCase, counter: dict[str, int]) -> an
 # ---------------------------------------------------------------------------
 
 
+def _case_window(case: ChainCase) -> tuple[dt.datetime, dt.datetime]:
+    assert case.window_start is not None and case.window_end is not None
+    return case.window_start, case.window_end
+
+
 async def _run_availability(ctx: RunContext, case: ChainCase) -> CaseResult:
     started = time.perf_counter()
-    outcome = await fetch_bars(ctx, case, case.window_start, case.window_end)
+    start, end = _case_window(case)
+    outcome = await fetch_bars(ctx, case, start, end)
     ops = 0 if outcome.budget_exhausted else 1
     base = _base_result(case, ops).model_copy(update={"duration_ms": _ms(started)})
     if outcome.budget_exhausted:
@@ -523,8 +531,10 @@ async def _run_stream(ctx: RunContext, case: ChainCase) -> CaseResult:
                         if event.event == "heartbeat":
                             heartbeats += 1
                             continue
-                        if event.event == "status" and event.payload.status == "subscribed":
-                            break
+                        if event.event == "status":
+                            assert isinstance(event.payload, StatusFrame)
+                            if event.payload.status == "subscribed":
+                                break
                         status = getattr(event.payload, "status", None)
                         reason = getattr(event.payload, "reason", None)
                         safe_reason = truncate(redact(reason, ctx.masker), 200) if reason else ""
@@ -545,6 +555,7 @@ async def _run_stream(ctx: RunContext, case: ChainCase) -> CaseResult:
                         if event.event == "quote" and ready:
                             break
                         if event.event == "status":
+                            assert isinstance(event.payload, StatusFrame)
                             status = event.payload.status
                             if status == "stream_closed":
                                 reason = event.payload.reason or "unknown"
@@ -583,6 +594,7 @@ async def _run_stream(ctx: RunContext, case: ChainCase) -> CaseResult:
                 else:
                     step, message = "call", f"SSE 调用失败（{exc.code}）：{exc.message}"
                 raise _StreamFailure(step, message) from exc
+            assert isinstance(event.payload, QuoteFrame)
             frame = event.payload
             violations = quote_violations(
                 request,
@@ -628,9 +640,10 @@ async def _run_adjust_diff(ctx: RunContext, case: ChainCase) -> CaseResult:
     base = _base_result(case)
     series: dict[str, list[Any]] = {}
     ops = 0
+    start, end = _case_window(case)
     for label, adjust in (("baseline", case.adjust), ("compared", case.compared_adjust)):
         assert adjust is not None
-        outcome = await fetch_bars(ctx, case, case.window_start, case.window_end, adjust=adjust)
+        outcome = await fetch_bars(ctx, case, start, end, adjust=adjust)
         if outcome.budget_exhausted:
             return _budget(
                 base.model_copy(update={"public_api_ops": ops, "duration_ms": _ms(started)})
@@ -735,8 +748,8 @@ async def _run_history_depth(ctx: RunContext, case: ChainCase) -> CaseResult:
     started = time.perf_counter()
     base = _base_result(case)
     today = dt.datetime.now(BEIJING).date()
-    earliest = case.window_start
-    latest = min(case.window_end, dt.datetime.now(BEIJING))
+    earliest, window_end = _case_window(case)
+    latest = min(window_end, dt.datetime.now(BEIJING))
     declared = case.declared_history
     if declared is not None and declared.end is not None:
         latest = min(latest, declared.end)
@@ -934,8 +947,9 @@ async def _run_variant_consistency(ctx: RunContext, case: ChainCase) -> CaseResu
     series: dict[str, list[Any]] = {}
     ops = 0
     incomplete = False
+    start, end = _case_window(case)
     for variant in case.variants:
-        outcome = await fetch_bars(ctx, case, case.window_start, case.window_end, variant=variant)
+        outcome = await fetch_bars(ctx, case, start, end, variant=variant)
         if outcome.budget_exhausted:
             incomplete = True
             _log_step(
@@ -1156,6 +1170,7 @@ async def _run_local(ctx: RunContext, group: str, item: RawPlan | ConnectionPlan
     if ctx.budget.exhausted:
         return _local_plan_skipped(group, item, BUDGET_EXHAUSTED_REASON, status)
     if group == "connection":
+        assert isinstance(item, ConnectionPlan)
         if ctx.connection_remaining <= 0:
             return _local_plan_skipped(
                 group,
@@ -1164,13 +1179,16 @@ async def _run_local(ctx: RunContext, group: str, item: RawPlan | ConnectionPlan
                 f"（max_instances={ctx.probe.connection_budget.max_instances}）",
                 status,
             )
-        result = await run_connection_case(ctx, spec, remaining_instances=ctx.connection_remaining)
+        result = await run_connection_case(
+            ctx, item.spec, remaining_instances=ctx.connection_remaining
+        )
         ctx.connection_remaining -= int(result.observation.get("attempted", 0))
         ctx.budget.release_calls += int(result.observation.get("closed", 0)) + int(
             result.observation.get("released_after_failure", 0)
         )
     else:
-        result = await run_raw_case(ctx, spec)
+        assert isinstance(item, RawPlan)
+        result = await run_raw_case(ctx, item.spec)
         if result.observation.get("closed") is True:
             ctx.budget.release_calls += 1
     return result.model_copy(
@@ -1352,6 +1370,7 @@ def dry_run_result(plan: ProviderPlan, *, env_lookup: EnvLookup | None = None) -
         _merge_prerequisites(prerequisites, status)
         reason = f"dry-run：计划 {item.expected_calls} 次本地 SDK 调用"
         if group == "connection":
+            assert isinstance(item, ConnectionPlan)
             reason += f"（{item.instances} 个客户端实例）"
         if missing:
             reason += f"；将跳过：本地执行前提缺失 {', '.join(missing)}"

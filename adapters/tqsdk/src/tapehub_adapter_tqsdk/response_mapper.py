@@ -67,7 +67,8 @@ def to_standard_bars(rows: list[dict[str, Any]]) -> list[Bar]:
     bars: list[Bar] = []
     for row in rows:
         try:
-            if int(row.get("datetime")) <= 0:
+            timestamp = row.get("datetime")
+            if timestamp is not None and int(timestamp) <= 0:
                 continue
         except (TypeError, ValueError, OverflowError):
             pass

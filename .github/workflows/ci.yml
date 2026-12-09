@@ -104,11 +104,62 @@ jobs:
 
   images:
     runs-on: ubuntu-latest
+    env:
+      COMPOSE_PROFILES: akshare,baostock,tqsdk
+      TAPEHUB_ADAPTER_REGISTRATION_TOKEN: ci-smoke-registration-token
+      TAPEHUB_PORT: 18000
     steps:
       - uses: actions/checkout@v6
-      - run: docker build -f gateway/Dockerfile -t tapehub:ci .
-      - run: docker build -f adapters/akshare/Dockerfile -t tapehub-akshare-adapter:ci .
-      - run: docker build -f adapters/baostock/Dockerfile -t tapehub-baostock-adapter:ci .
-      - run: docker build -f adapters/tqsdk/Dockerfile -t tapehub-tqsdk-adapter:ci .
+      - run: docker build -f gateway/Dockerfile -t tapehub:dev .
+      - run: docker build -f adapters/akshare/Dockerfile -t tapehub-akshare-adapter:dev .
+      - run: docker build -f adapters/baostock/Dockerfile -t tapehub-baostock-adapter:dev .
+      - run: docker build -f adapters/tqsdk/Dockerfile -t tapehub-tqsdk-adapter:dev .
       - name: 校验 Compose 配置
-        run: docker compose --profile akshare --profile baostock --profile tqsdk config --quiet
+        run: docker compose config --quiet
+      - name: 验证完整栈注册与网关重启恢复
+        shell: bash
+        run: |
+          set -euo pipefail
+          cleanup() { docker compose down -v --remove-orphans; }
+          trap cleanup EXIT
+          docker compose up --no-build -d
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import time
+          import urllib.request
+
+          base_url = f"http://127.0.0.1:{os.environ['TAPEHUB_PORT']}"
+          remote_names = {"akshare", "baostock", "tqsdk"}
+
+
+          def read_json(path):
+              with urllib.request.urlopen(base_url + path, timeout=2) as response:
+                  return json.load(response)
+
+
+          def wait_until_ready():
+              deadline = time.monotonic() + 90
+              while time.monotonic() < deadline:
+                  try:
+                      health = read_json("/health")
+                      catalog = read_json("/v1/capabilities")
+                      remote = [item for item in catalog["data"] if item["provider"] in remote_names]
+                      if health["status"] == "ok" and len(remote) == len(remote_names) and all(
+                          item["enabled"]
+                          and item["runtime_status"] == "ready"
+                          and item["contract_status"] == "verified"
+                          for item in remote
+                      ):
+                          return
+                  except (OSError, ValueError, KeyError):
+                      pass
+                  time.sleep(0.5)
+              raise RuntimeError("完整栈未在期限内达到 ready/verified")
+
+
+          wait_until_ready()
+          subprocess.run(["docker", "compose", "restart", "tapehub"], check=True)
+          wait_until_ready()
+          PY

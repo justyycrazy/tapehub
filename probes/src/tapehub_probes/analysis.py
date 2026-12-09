@@ -330,6 +330,7 @@ async def run_history_depth(
         )
 
     # first_bar ∈ [B*, B*+步长) → 估计值 = B*（首根恰在边界）或 B*+步长
+    assert first_bar is not None
     return _result("converged", next_boundary(first_bar, snap), first_bar, calls=calls, **common)
 
 

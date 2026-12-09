@@ -1,6 +1,6 @@
 """TqSdk 适配器的环境变量声明；默认值与说明只在这里声明一次。"""
 
-from typing import Any
+from typing import Any, overload
 
 from tapehub_adapter_common.config import FloatSetting, IntSetting, Setting, TextSetting
 
@@ -49,6 +49,18 @@ SETTINGS = (
     STREAM_QUEUE_SIZE,
     STREAM_HEARTBEAT_SECONDS,
 )
+
+
+@overload
+def declared_default(value: int | None, setting: IntSetting) -> int: ...
+
+
+@overload
+def declared_default(value: float | None, setting: FloatSetting) -> float: ...
+
+
+@overload
+def declared_default(value: str | None, setting: TextSetting) -> str: ...
 
 
 def declared_default(value: Any, setting: Setting) -> Any:

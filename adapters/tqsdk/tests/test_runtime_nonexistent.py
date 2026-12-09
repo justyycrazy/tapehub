@@ -133,6 +133,37 @@ def test_nonexistent_stream_is_failed_and_not_replayed(
         runtime.shutdown()
 
 
+def test_cached_nonexistent_stream_precedes_backoff_rejection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_rt.install(monkeypatch)
+    service = TqsdkAdapter(auth_user="u", auth_password="p", construct_timeout=1)
+
+    async def scenario() -> None:
+        runtime = await service._ensure_runtime(("u", "p"))
+        invalid = NonexistentInstrumentTqApi.invalid_symbol
+        with runtime._lock:
+            runtime._remember_nonexistent_locked(invalid)
+            runtime._generation_active = False
+        with pytest.raises(InvalidRequestError) as caught:
+            await service.open_quote_stream(
+                QuoteQuery(
+                    operation="get_quote",
+                    asset_type="contract",
+                    instrument="CN-SHFE-CU9912",
+                    variant="tqsdk",
+                )
+            )
+        assert caught.value.status == 422
+        assert caught.value.details["reason"] == "instrument_not_found"
+        assert invalid not in runtime._sub_refs
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        service.shutdown()
+
+
 class CacheMissTqApi(fake_rt.FakeTqApi):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

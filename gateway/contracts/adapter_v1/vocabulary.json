@@ -83,7 +83,7 @@
       "value": 30
     },
     {
-      "description": "网关读取 adapter REST 与 SSE 响应的字节上限，超限显式报错",
+      "description": "网关读取 adapter REST 响应及 SSE 建连错误响应体的字节上限，超限显式报错；成功 SSE 仅受 stream_frame_max 的单帧限制",
       "name": "response_max",
       "side": "gateway",
       "unit": "byte",
@@ -97,14 +97,14 @@
       "value": 65536
     },
     {
-      "description": "adapter 注册、心跳与注销失败后的初始退避",
+      "description": "adapter 注册失败及心跳 404 后的初始退避；其他心跳失败按心跳间隔重试",
       "name": "registration_backoff",
       "side": "adapter",
       "unit": "second",
       "value": 0.2
     },
     {
-      "description": "adapter 注册、心跳与注销失败后的退避上限",
+      "description": "adapter 注册失败及心跳 404 后的退避上限",
       "name": "registration_backoff_max",
       "side": "adapter",
       "unit": "second",

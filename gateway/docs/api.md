@@ -284,7 +284,7 @@ status 帧的取值：
 
 通用语义：冷流首个 `subscribed` 的等待上限由 `TAPEHUB_STREAM_FIRST_STATUS_TIMEOUT_SECONDS` 决定，超时以 `stream_closed/quote_not_ready` 结束，心跳不延长该期限；首个 `subscribed` 之后该期限失效。公共心跳间隔、无行情后的本地退订时长与并发客户端上限分别由 `TAPEHUB_STREAM_HEARTBEAT_SECONDS`、`TAPEHUB_STREAM_IDLE_TIMEOUT_SECONDS`、`TAPEHUB_STREAM_MAX_CLIENTS` 决定，默认值见[环境变量表](operations.md#环境变量)；慢客户端 quote 缓冲丢旧保新，status 不丢；客户端断开即释放订阅引用。上游软订阅上限错误的 details 只返回 `active_count`，不暴露其他客户端的 symbol 列表。受理错误在响应头发出前返回统一 JSON，流中断连以事件表达。
 
-TqSdk 还有 adapter ↔ gateway 内部 SSE 跳：TqApi 代际重建通过 `recycling → subscribed` 恢复，gateway 与 adapter 连接断开则发 `upstream_disconnected`，退避重连后重新收到 `subscribed`。adapter 内部 heartbeat 只作连接保活，不透传也不重置公共空闲计时；订阅 linger 仅由 adapter 管理，时长由 `TAPEHUB_TQSDK_SUBSCRIPTION_LINGER_SECONDS` 决定。首次未缓存的不存在合约可能在 HTTP 200 后以 `stream_closed/subscription_failed` 结束；已命中负缓存时则在响应头前直接返回 422 `INVALID_REQUEST` JSON。无存活代际的 non-existent 退避期间，新 TqSdk K 线、REST 快照和流均在入口立即返回 429 `CONCURRENCY_LIMIT`（reason=`recycling_backoff`），不会排队、自动等待或耗尽首状态超时；其他代际重建期间的 K 线仍为有界等待。
+TqSdk 还有 adapter ↔ gateway 内部 SSE 跳：TqApi 代际重建通过 `recycling → subscribed` 恢复，gateway 与 adapter 连接断开则发 `upstream_disconnected`，退避重连后重新收到 `subscribed`。adapter 内部 heartbeat 只作连接保活，不透传也不重置公共空闲计时；订阅 linger 仅由 adapter 管理，时长由 `TAPEHUB_TQSDK_SUBSCRIPTION_LINGER_SECONDS` 决定。首次未缓存的不存在合约可能在 HTTP 200 后以 `stream_closed/subscription_failed` 结束；已命中负缓存时则在响应头前直接返回 422 `INVALID_REQUEST` JSON。无存活代际的 non-existent 退避期间，未命中负缓存的新 TqSdk K 线、REST 快照和流均在入口立即返回 429 `CONCURRENCY_LIMIT`（reason=`recycling_backoff`），不会排队、自动等待或耗尽首状态超时；负缓存命中仍按前述规则直接返回 422，其他代际重建期间的 K 线仍为有界等待。
 
 ## 标的解析
 

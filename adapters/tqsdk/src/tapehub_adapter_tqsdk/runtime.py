@@ -329,7 +329,9 @@ class TqSdkRuntime:
             symbol not in self._nonexistent_symbols
             and len(self._nonexistent_symbols) >= _NONEXISTENT_CACHE_LIMIT
         ):
-            oldest = min(self._nonexistent_symbols, key=self._nonexistent_symbols.get)
+            oldest = min(
+                self._nonexistent_symbols, key=lambda item: self._nonexistent_symbols[item]
+            )
             self._nonexistent_symbols.pop(oldest, None)
         self._nonexistent_symbols[symbol] = now
 

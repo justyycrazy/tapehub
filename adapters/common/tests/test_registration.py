@@ -44,6 +44,8 @@ class GatewayState:
         self.disconnect_registrations = 0
         self.conflict_registrations = 0
         self.unknown_heartbeats = 0
+        self.disconnect_heartbeats = 0
+        self.http_error_heartbeats = 0
 
 
 @pytest.fixture
@@ -87,6 +89,14 @@ def fake_gateway() -> Iterator[tuple[GatewayState, str]]:
                 return
             if self.path == "/internal/v1/adapters/heartbeat":
                 state.heartbeats.append(payload)
+                if state.disconnect_heartbeats > 0:
+                    state.disconnect_heartbeats -= 1
+                    self.connection.close()
+                    return
+                if state.http_error_heartbeats > 0:
+                    state.http_error_heartbeats -= 1
+                    self.respond(503, {"error": {"code": "ADAPTER_REGISTRATION_DISABLED"}})
+                    return
                 if state.unknown_heartbeats > 0:
                     state.unknown_heartbeats -= 1
                     self.respond(404, {"error": {"code": "ADAPTER_NOT_REGISTERED"}})
@@ -175,18 +185,21 @@ def test_unregister_logs_safe_message_at_appropriate_level(
 ) -> None:
     caplog.set_level(logging.INFO, logger="tapehub_adapter.registration")
     service = supervisor("http://gateway.invalid")
+    calls = []
 
     async def scenario() -> None:
         service._task = asyncio.create_task(asyncio.sleep(60))
         service._registration_id = "reg_test"
 
         async def fail(*args: Any, **kwargs: Any) -> Any:
+            calls.append((args, kwargs))
             raise error
 
         monkeypatch.setattr(service, "_post", fail)
         await service.stop()
 
     asyncio.run(scenario())
+    assert len(calls) == 1
     records = [record for record in caplog.records if "adapter unregister failed" in record.message]
     assert len(records) == 1 and records[0].levelno == level
     assert str(error) in caplog.text
@@ -226,6 +239,36 @@ def test_unknown_heartbeat_reregisters(fake_gateway: tuple[GatewayState, str]) -
 
     asyncio.run(scenario())
     assert [item["registration_id"] for item in state.unregistrations] == ["reg_2"]
+
+
+@pytest.mark.parametrize("failure", ["http", "transport"])
+def test_heartbeat_failure_retries_without_reregistration_or_backoff(
+    fake_gateway: tuple[GatewayState, str], failure: str
+) -> None:
+    state, url = fake_gateway
+
+    async def scenario() -> None:
+        service = supervisor(url)
+        backoffs = []
+
+        async def record_backoff(delay: float) -> None:
+            backoffs.append(delay)
+            await asyncio.sleep(0)
+
+        service._sleep_backoff = record_backoff
+        service.start()
+        await eventually(lambda: len(state.heartbeats) >= 1)
+        if failure == "http":
+            state.http_error_heartbeats = 1
+        else:
+            state.disconnect_heartbeats = 1
+        await eventually(lambda: len(state.heartbeats) >= 3)
+        await service.stop()
+        assert backoffs == []
+
+    asyncio.run(scenario())
+    assert state.registration_attempts == 1
+    assert len(state.registrations) == 1
 
 
 def test_registration_environment(monkeypatch: pytest.MonkeyPatch) -> None:

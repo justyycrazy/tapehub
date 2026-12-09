@@ -19,7 +19,7 @@ BusinessFrame = StatusFrame | QuoteFrame
 
 
 class StreamBuffer:
-    """单事件循环内使用；quote 丢旧保新，status 不参与淘汰。"""
+    """单事件循环内使用；缓冲语义见 adapters/docs/protocol.md。"""
 
     def __init__(self, quote_limit: int) -> None:
         if quote_limit < 1:

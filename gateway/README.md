@@ -29,7 +29,7 @@ go run ./cmd/tapehub
 go run ./cmd/tapehub
 ```
 
-质量门禁在仓库根目录执行 `just gateway-check`（格式、静态检查、测试、构建与生成制品的陈旧检查）；只需代码质量检查时执行 `just gateway-code-check`，竞态检测用 `just gateway-test-race`（需要 CGO 与 C 编译器，CI 在 Ubuntu 执行）。
+质量门禁在仓库根目录执行 `just gateway-check`（格式、静态检查、覆盖率测试、构建与生成制品的陈旧检查）；只需代码质量检查时执行 `just gateway-code-check`，竞态检测用 `just gateway-test-race`（需要 CGO 与 C 编译器，CI 在 Ubuntu 执行）。覆盖率只用于发现盲区，不设数值门槛。
 
 公共响应示例位于 `contracts/public_v1/examples/`，普通测试只读；确认契约变更后用 `just gateway-examples-public` 显式再生成，再运行 `just gateway-gen-docs`。PR 经 `just gateway-public-compat <base-sha>` 检查响应 JSON Schema 的向后兼容性；其他契约文件变化只进入人工审查清单，不能据此认定业务语义正确。
 

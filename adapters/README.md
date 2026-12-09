@@ -14,7 +14,7 @@ TapeHub 的 Python SDK 远程适配器。AkShare、Baostock、TqSdk 分别运行
 
 ## 开发与测试
 
-要求 Python 3.12 和 uv 0.11.24。质量门禁在仓库根目录执行 `just adapters-check`（依赖同步、ruff、文档区块陈旧检查与 pytest）。
+要求 Python 3.12 和 uv 0.11.24。质量门禁在仓库根目录执行 `just adapters-check`（依赖同步、Pyright、ruff、覆盖率测试与文档区块陈旧检查）；覆盖率只用于发现盲区，不设数值门槛。
 
 测试全部使用 SDK 桩/假 Runtime，零外网、零真实凭据、零 `.env` 依赖。真实行情探针不属于测试门禁。契约测试对照 gateway 的 `contracts/adapter_v1/golden/` 夹具核对词表、标的规则、operation 全组合与 `adapter_v1` 线上编码；受控错误码、流帧与 adapter 一侧实现的协议参数对照 `gateway/contracts/adapter_v1/vocabulary.json` 做双向穷尽比对。两侧测试互不启动对方进程。
 

@@ -226,10 +226,10 @@ bars 和 quotes 都监视客户端断连并取消对应协程；TqSdk shared 快
 | `stream_cold_attempts` | `3` | TapeHub | 冷流反复在首个业务帧前断开时网关的最多尝试次数 |
 | `stream_reconnect_backoff` | `2` 秒 | TapeHub | 网关重连内部 SSE 的初始退避 |
 | `stream_reconnect_backoff_max` | `30` 秒 | TapeHub | 网关重连内部 SSE 的退避上限 |
-| `response_max` | `64` MiB | TapeHub | 网关读取 adapter REST 与 SSE 响应的字节上限，超限显式报错 |
+| `response_max` | `64` MiB | TapeHub | 网关读取 adapter REST 响应及 SSE 建连错误响应体的字节上限，超限显式报错；成功 SSE 仅受 stream_frame_max 的单帧限制 |
 | `request_body_max` | `64` KiB | adapter | adapter 接受的数据端点请求体上限，超限返回 INVALID_REQUEST |
-| `registration_backoff` | `0.2` 秒 | adapter | adapter 注册、心跳与注销失败后的初始退避 |
-| `registration_backoff_max` | `5` 秒 | adapter | adapter 注册、心跳与注销失败后的退避上限 |
+| `registration_backoff` | `0.2` 秒 | adapter | adapter 注册失败及心跳 404 后的初始退避；其他心跳失败按心跳间隔重试 |
+| `registration_backoff_max` | `5` 秒 | adapter | adapter 注册失败及心跳 404 后的退避上限 |
 | `registration_response_max` | `64` KiB | adapter | adapter 读取网关注册与健康响应的字节上限 |
 | `shutdown_prepare` | `9` 秒 | adapter | adapter 停机时等待注销与 Runtime 清理的预算 |
 | `shutdown_drain` | `5` 秒 | adapter | 清理预算之后等待连接排空的时间，与清理预算之和须小于 Compose 的停止宽限期 |

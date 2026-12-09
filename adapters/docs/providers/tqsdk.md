@@ -64,7 +64,7 @@ bars 在 Runtime 协程内完成标的与行情权限校验，请求 deadline（
 - 构造失败期间对外返回的错误码、reason 与转 FATAL 的条件见 gateway 文档；重试期间快照与流的 `retry_after` 携带剩余退避。adapter 在转 FATAL 时先失败当前请求并关闭旧对象，并在状态首次进入 FATAL 时记录一次异常摘要（只出现在内部脱敏日志）。随后按指数冷却再允许新 Runtime（起点与上限见事实表），确认 READY 才清零冷却计数。
 - TqSdk 返回 `contains non-existent instrument` 错误时立即失败在飞 K 线请求、返回 422 `INVALID_REQUEST` 并触发代际重建，未知 symbol 的订阅引用先被移除且不会重放。首次未知流若已受理为 HTTP 200，则以 `subscription_failed` 结束；负缓存命中时在响应头前返回 422 JSON，未知快照同样快速返回 422。
 - 进程内负缓存按事实表中的 TTL 与条数上限保留判定，后续请求直接返回 422，不进入 SDK；普通阈值和错误重建保留缓存，每日回收时清空。
-- non-existent 重建使用有界退避（起点与上限见事实表），仅当代际 READY 后实际稳定存活达到复位时长才复位连击，退避时长不计入稳定时间；退避开始前即转为 RECYCLING。退避期间新 K 线、REST 快照和新流均在入口立即返回 429 `recycling_backoff`，不排队也不自动等待；每次触发都会向全部活跃流发送 `recycling`，同一代内被该重置连带清理的正常 K 线请求也返回 429 `recycling_backoff` 而非 502；`retry_after` 额外包含固定的构建余量（见事实表），是估计值而非 READY 保证。
+- non-existent 重建使用有界退避（起点与上限见事实表），仅当代际 READY 后实际稳定存活达到复位时长才复位连击，退避时长不计入稳定时间；退避开始前即转为 RECYCLING。退避期间，未命中负缓存的新 K 线、REST 快照和新流均在入口立即返回 429 `recycling_backoff`，不排队也不自动等待；负缓存命中仍直接返回 422。每次触发都会向全部活跃流发送 `recycling`，同一代内被该重置连带清理的正常 K 线请求也返回 429 `recycling_backoff` 而非 502；`retry_after` 额外包含固定的构建余量（见事实表），是估计值而非 READY 保证。
 - 休市或安静行情不单独触发重建。
 
 ## 权限与日志

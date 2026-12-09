@@ -246,7 +246,7 @@ func klinePage(payload map[string]any) ([]map[string]any, int, string, error) {
 }
 
 func partialResult(rawCount int, pageToken string) bool {
-	// 上游单次响应至多约 1000 行且可能不返回续页标记，达到 999 行即按截断处理。
+	// 截断判定口径见 docs/providers/futunn.md。
 	return pageToken != "" || rawCount >= observedUpstreamBarLimit-1
 }
 func (a *Adapter) Close() error { a.client.CloseIdleConnections(); return nil }

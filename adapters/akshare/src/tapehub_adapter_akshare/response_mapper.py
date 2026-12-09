@@ -129,8 +129,9 @@ def to_bar(
     for source, field in columns.items():
         if field != "timestamp":
             values[field] = _to_float(row.get(source))
-    if volume_scale is not None and values.get("volume") is not None:
-        values["volume"] *= volume_scale
+    volume = values.get("volume")
+    if volume_scale is not None and volume is not None:
+        values["volume"] = volume * volume_scale
     bar_extensions: dict[str, Any] = {}
     for source, name in (extensions or {}).items():
         value = _to_float(row.get(source))

@@ -9,11 +9,11 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
-// 量额换算系数：仅日线的 vol/amount 需要换算，周/月线上游已是股/元。
+// 量额与复权口径见 docs/providers/tushare.md。
 const (
 	dailyVolumeScale      = 100.0
 	dailyAmountScale      = 1000.0
-	derivativeAmountScale = 10000.0 // 期货/期权 amount 万元 → 元
+	derivativeAmountScale = 10000.0
 )
 
 var proBarExtensions = []string{"pre_close", "change", "pct_chg"}
@@ -76,10 +76,8 @@ func extensions(row map[string]any, whitelist []string) map[string]any {
 	return result
 }
 
-// proBar 映射股票/指数/ETF 行（fund_daily 同构复用）。factors 为 adj_factor 行；
-// 复权与量额换算规则见 docs/providers/tushare.md。
-// extensions 恒基于原始价：周/月线无原生 pre_close 等列时按前一根原始收盘价推导，
-// 窗口首根不透出。
+// proBar 映射股票/指数/ETF 行（fund_daily 同构复用）。
+// 复权、量额与原始价扩展字段口径见 docs/providers/tushare.md。
 func proBar(rows []map[string]any, factors []map[string]any, query domain.BarQuery) ([]domain.Bar, error) {
 	type entry struct {
 		row       map[string]any

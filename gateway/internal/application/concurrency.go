@@ -6,12 +6,9 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 )
 
-// defaultProviderConcurrency 是分组模式下未列出 Provider 的默认容量。
 const defaultProviderConcurrency = 4
 
-// upstreamGate 限制网关侧在飞上游调用数：分组 map 为空时为全局信号量（容量
-// UpstreamConcurrencyLimit），非空时按 provider 隔离（未列出的用默认容量）。
-// 满时快速拒绝不排队；流订阅不经过此闸门，由 STREAM_LIMIT_REACHED 约束。
+// upstreamGate 的容量与拒绝语义见 docs/operations.md。
 // limit<=0 且无分组时闸门关闭。
 type upstreamGate struct {
 	mu          sync.Mutex
@@ -33,7 +30,7 @@ func newUpstreamGate(limit int, providerLimits map[string]int) *upstreamGate {
 	return gate
 }
 
-// tryAcquire 非阻塞获取名额；成功返回释放闭包，满时返回 429 CONCURRENCY_LIMIT。
+// tryAcquire 非阻塞获取名额；成功返回释放闭包。
 func (g *upstreamGate) tryAcquire(provider string) (func(), *domain.Error) {
 	if g == nil {
 		return func() {}, nil

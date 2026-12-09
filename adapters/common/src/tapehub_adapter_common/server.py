@@ -8,7 +8,7 @@ import uvicorn
 
 logger = logging.getLogger("tapehub_adapter.server")
 
-# 清理预算之后等待连接排空的秒数；与清理预算之和须小于 Compose 的停止宽限期。
+# 停机预算的协议口径见 adapters/docs/protocol.md。
 _GRACEFUL_SHUTDOWN_SECONDS = 5
 
 

@@ -11,6 +11,7 @@ import datetime as dt
 import logging
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import TypedDict
 
 import yaml
 from pydantic import ValidationError
@@ -20,6 +21,7 @@ from tapehub_probes.errors import ConfigError, format_validation_error
 from tapehub_probes.schema import (
     BEIJING,
     AdjustDiffSpec,
+    AssetType,
     CaseKind,
     ConnectionCaseSpec,
     HistoryDepthSpec,
@@ -256,7 +258,7 @@ def _resolve_targets(probe: ProbeFile) -> dict[str, ResolvedTarget]:
 
 
 def _targets_for_market(
-    targets: dict[str, ResolvedTarget], asset_type: str, market: str
+    targets: dict[str, ResolvedTarget], asset_type: AssetType, market: str
 ) -> list[ResolvedTarget]:
     """某 (asset_type, market) 的全部目标：市场基准标的在前，交易所限定追加目标在后。"""
     resolved: list[ResolvedTarget] = []
@@ -336,8 +338,18 @@ def _fallback_adjust(cap: Capability) -> str:
     return "none" if "none" in cap.adjustments else cap.adjustments[0]
 
 
-def _base(target: ResolvedTarget, cap: Capability) -> dict[str, object]:
-    return dict(
+class _CaseBase(TypedDict):
+    asset_type: str
+    target_key: str
+    instrument: str
+    market: str
+    exchange: str
+    declared_fields: tuple[str, ...]
+    expires: dt.date | None
+
+
+def _base(target: ResolvedTarget, cap: Capability) -> _CaseBase:
+    return _CaseBase(
         asset_type=target.ref.asset_type,
         target_key=target.key,
         instrument=target.instrument.code,
@@ -635,6 +647,8 @@ def _variant_consistency_cases(
                     declared.extend(field for field in cap.fields if field not in declared)
         for (interval, adjust), variants in grouped.items():
             ordered = tuple(variants)
+            common = _base(target, caps[0])
+            common["declared_fields"] = tuple(fields[(interval, adjust)])
             out.append(
                 ChainCase(
                     case_id=f"variant-consistency-{target.key}-{interval}-{adjust}",
@@ -651,9 +665,7 @@ def _variant_consistency_cases(
                     skip_reason=(
                         "single declared variant, nothing to compare" if len(ordered) < 2 else None
                     ),
-                    **dict(
-                        _base(target, caps[0]), declared_fields=tuple(fields[(interval, adjust)])
-                    ),
+                    **common,
                 )
             )
 
@@ -766,6 +778,28 @@ def _apply_target_expiry(
             )
 
 
+AnalysisConfig = AdjustDiffSpec | HistoryDepthSpec | VariantConsistencySpec
+
+
+def _build_analysis_cases(
+    name: str,
+    config: AnalysisConfig,
+    probe: ProbeFile,
+    targets: dict[str, ResolvedTarget],
+    view: ProviderView,
+    cases: list[ChainCase],
+) -> None:
+    groups = _analysis_groups(probe, targets, view, config.targets)
+    _check_narrowing(name, config.intervals, groups)
+    _append_missing_bars_cases(CaseKind(name), groups, cases)
+    if isinstance(config, AdjustDiffSpec):
+        _adjust_diff_cases(config, groups, cases)
+    elif isinstance(config, HistoryDepthSpec):
+        _history_depth_cases(config, groups, cases)
+    else:
+        _variant_consistency_cases(config, groups, cases)
+
+
 def build_plan(
     probe: ProbeFile, view: ProviderView | None, *, today: dt.date | None = None
 ) -> ProviderPlan:
@@ -791,17 +825,13 @@ def build_plan(
             _check_target_coverage(targets, view)
             if chain.include_declared:
                 cases.extend(_declared_cases(targets, view, warnings))
-            for name, config, builder in (
-                ("adjust_diff", chain.adjust_diff, _adjust_diff_cases),
-                ("history_depth", chain.history_depth, _history_depth_cases),
-                ("variant_consistency", chain.variant_consistency, _variant_consistency_cases),
+            for name, config in (
+                ("adjust_diff", chain.adjust_diff),
+                ("history_depth", chain.history_depth),
+                ("variant_consistency", chain.variant_consistency),
             ):
-                if config is None:
-                    continue
-                groups = _analysis_groups(probe, targets, view, config.targets)
-                _check_narrowing(name, config.intervals, groups)
-                _append_missing_bars_cases(CaseKind(name), groups, cases)
-                builder(config, groups, cases)
+                if config is not None:
+                    _build_analysis_cases(name, config, probe, targets, view, cases)
             if chain.limit_truncation is not None:
                 config = chain.limit_truncation
                 groups = _analysis_groups(probe, targets, view, config.targets)

@@ -184,15 +184,17 @@ def sample_bars(bars: Sequence[Any], limit: int = SAMPLE_BAR_LIMIT) -> list[dict
     for bar in list(bars)[:limit]:
         if isinstance(bar, BaseModel):
             samples.append(json_safe(bar.model_dump(mode="json")))
-        elif dataclasses.is_dataclass(bar):
+        elif dataclasses.is_dataclass(bar) and not isinstance(bar, type):
             samples.append(json_safe(dataclasses.asdict(bar)))
+        elif isinstance(bar, type):
+            samples.append(json_safe(bar))
         else:
             samples.append(json_safe(dict(bar)))
     return samples
 
 
 def sample_quote(quote: Any) -> dict[str, Any] | None:
-    """最多 1 条 quote 样本（SSE 与快照共用）。"""
+    """返回写入证据的 quote 样本。"""
     if isinstance(quote, BaseModel):
         return json_safe(quote.model_dump(mode="json"))
     return json_safe(dict(quote)) if quote is not None else None
@@ -335,7 +337,7 @@ def _cell(value: Any) -> str:
     return text.strip() or "—"
 
 
-def _table(header: Sequence[str], rows: Sequence[Sequence[Any]]) -> list[str]:
+def _table(header: Sequence[str], rows: Iterable[Sequence[Any]]) -> list[str]:
     lines = ["| " + " | ".join(header) + " |", "| " + " | ".join("---" for _ in header) + " |"]
     lines.extend("| " + " | ".join(_cell(value) for value in row) + " |" for row in rows)
     return lines
@@ -594,7 +596,8 @@ def _render_provider_cases(provider: ProviderResult) -> list[str]:
                         f"{c.observation.get('declared_start') or '未声明'}"
                         f"（{c.observation.get('declared_kind') or '—'}）",
                         _COMPAT_LABEL.get(
-                            c.observation.get("declaration_compat"), "—（未声明或无首根）"
+                            str(c.observation.get("declaration_compat") or ""),
+                            "—（未声明或无首根）",
                         ),
                         c.observation.get("outcome") or c.verdict,
                     )

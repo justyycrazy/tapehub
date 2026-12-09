@@ -23,11 +23,11 @@ const (
 	// ProtocolStreamReconnectBackoff 与 ProtocolStreamReconnectBackoffMax 是网关重连内部 SSE 的指数退避区间。
 	ProtocolStreamReconnectBackoff    = 2 * time.Second
 	ProtocolStreamReconnectBackoffMax = 30 * time.Second
-	// ProtocolResponseMaxBytes 是网关读取 adapter REST 与 SSE 响应的字节上限。
+	// ProtocolResponseMaxBytes 是网关读取 adapter REST 响应及 SSE 建连错误响应体的字节上限。
 	ProtocolResponseMaxBytes int64 = 64 << 20
 	// ProtocolRequestBodyMaxBytes 是 adapter 接受的数据端点请求体上限。
 	ProtocolRequestBodyMaxBytes int64 = 64 << 10
-	// ProtocolRegistrationBackoff 与 ProtocolRegistrationBackoffMax 是 adapter 注册与心跳失败后的指数退避区间。
+	// ProtocolRegistrationBackoff 与 ProtocolRegistrationBackoffMax 是 adapter 注册失败及心跳 404 后的指数退避区间。
 	ProtocolRegistrationBackoff    = 0.2
 	ProtocolRegistrationBackoffMax = 5.0
 	// ProtocolRegistrationResponseMaxBytes 是 adapter 读取网关注册与健康响应的字节上限。
@@ -59,13 +59,13 @@ var protocolParameters = []ProtocolParameter{
 	{Name: "stream_reconnect_backoff_max", Side: ProtocolSideGateway, Value: ProtocolStreamReconnectBackoffMax.Seconds(), Unit: "second",
 		Description: "网关重连内部 SSE 的退避上限"},
 	{Name: "response_max", Side: ProtocolSideGateway, Value: ProtocolResponseMaxBytes, Unit: "byte",
-		Description: "网关读取 adapter REST 与 SSE 响应的字节上限，超限显式报错"},
+		Description: "网关读取 adapter REST 响应及 SSE 建连错误响应体的字节上限，超限显式报错；成功 SSE 仅受 stream_frame_max 的单帧限制"},
 	{Name: "request_body_max", Side: ProtocolSideAdapter, Value: ProtocolRequestBodyMaxBytes, Unit: "byte",
 		Description: "adapter 接受的数据端点请求体上限，超限返回 INVALID_REQUEST"},
 	{Name: "registration_backoff", Side: ProtocolSideAdapter, Value: float64(ProtocolRegistrationBackoff), Unit: "second",
-		Description: "adapter 注册、心跳与注销失败后的初始退避"},
+		Description: "adapter 注册失败及心跳 404 后的初始退避；其他心跳失败按心跳间隔重试"},
 	{Name: "registration_backoff_max", Side: ProtocolSideAdapter, Value: float64(ProtocolRegistrationBackoffMax), Unit: "second",
-		Description: "adapter 注册、心跳与注销失败后的退避上限"},
+		Description: "adapter 注册失败及心跳 404 后的退避上限"},
 	{Name: "registration_response_max", Side: ProtocolSideAdapter, Value: ProtocolRegistrationResponseMaxBytes, Unit: "byte",
 		Description: "adapter 读取网关注册与健康响应的字节上限"},
 	{Name: "shutdown_prepare", Side: ProtocolSideAdapter, Value: ProtocolShutdownPrepare.Seconds(), Unit: "second",
