@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,11 +15,15 @@ import (
 )
 
 func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
+	// 监听器在 StreamQuote 返回前才注册；整串价格事件若先于注册到达，AddListener 只回放最新快照。
+	release := make(chan struct{})
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	defer releaseOnce()
 	upstream := &fakeTDWS{pushQueue: []map[string]any{
 		wsPriceEvent("EUR/USD", "1.1", nil),
 		wsPriceEvent("EUR/USD", "1.2", nil),
 		wsPriceEvent("EUR/USD", "1.3", nil),
-	}}
+	}, pushGate: release}
 	server := httptest.NewServer(upstream.handler())
 	defer server.Close()
 	settings := config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8, StreamQueueSize: 64}
@@ -32,6 +37,7 @@ func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	releaseOnce()
 	first := receiveEvent(t, ctx, events)
 	if first.Kind != domain.StatusSubscribed || first.Quote != nil {
 		t.Fatalf("unexpected first event %+v", first)

@@ -17,6 +17,10 @@ import (
 )
 
 func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
+	// 监听器在 StreamQuote 返回前才注册；整串 tick 若先于注册到达，AddListener 只回放最新快照。
+	release := make(chan struct{})
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	defer releaseOnce()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		conn, err := websocket.Accept(writer, request, nil)
 		if err != nil {
@@ -31,6 +35,11 @@ func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
 			var frame map[string]any
 			if json.Unmarshal(content, &frame) != nil || frame["eventName"] != "subscribe" {
 				continue
+			}
+			select {
+			case <-release:
+			case <-request.Context().Done():
+				return
 			}
 			for index := 0; index < 3; index++ {
 				data := map[string]any{"messageType": "A", "data": []any{"Q", "eurusd", "2026-01-01T00:00:00Z", 2, 1.1, 1.105 + float64(index), 3, 1.11}}
@@ -53,6 +62,7 @@ func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	releaseOnce()
 	first := receiveEvent(t, ctx, events)
 	if first.Kind != domain.StatusSubscribed || first.Quote != nil {
 		t.Fatalf("unexpected first event %+v", first)

@@ -76,6 +76,8 @@ type fakeTDWS struct {
 	frames          []map[string]any
 	unsubscribes    []string
 	pushQueue       []map[string]any
+	// pushGate 非 nil 时，subscribe 的应答等到它关闭后才发出。
+	pushGate chan struct{}
 }
 
 func (f *fakeTDWS) handler() http.HandlerFunc {
@@ -125,6 +127,13 @@ func (f *fakeTDWS) handler() http.HandlerFunc {
 				outgoing = append(outgoing, map[string]any{"event": "heartbeat", "ts": 1793887260})
 			}
 			f.mu.Unlock()
+			if action == "subscribe" && f.pushGate != nil {
+				select {
+				case <-f.pushGate:
+				case <-request.Context().Done():
+					return
+				}
+			}
 			for _, event := range outgoing {
 				encoded, _ := json.Marshal(event)
 				if err := conn.Write(request.Context(), websocket.MessageText, encoded); err != nil {
