@@ -376,3 +376,32 @@ func TestTrivyTqSdkRiskAcceptanceIsIndependentAndScoped(t *testing.T) {
 		}
 	}
 }
+
+func TestTrivyTqSdkStatementsLinkUpstream(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join(repositoryRoot(), ".trivyignore.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document struct {
+		Vulnerabilities []struct {
+			Statement string   `yaml:"statement"`
+			Paths     []string `yaml:"paths"`
+		} `yaml:"vulnerabilities"`
+	}
+	if err := yaml.Unmarshal(content, &document); err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, finding := range document.Vulnerabilities {
+		if len(finding.Paths) == 0 {
+			continue
+		}
+		count++
+		if !strings.Contains(finding.Statement, "https://github.com/shinnytech/tqsdk-python/issues/555") {
+			t.Errorf("TqSdk 例外缺少上游链接：%s", finding.Statement)
+		}
+	}
+	if count != 33 {
+		t.Fatalf("聚合文件中的 TqSdk 例外数量 = %d，应为 33", count)
+	}
+}

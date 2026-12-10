@@ -4,6 +4,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "更新依赖"
     groups:
       github-actions:
         patterns: ["*"]
@@ -11,6 +13,8 @@ updates:
     directory: /gateway
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "更新依赖"
     groups:
       go:
         patterns: ["*"]
@@ -18,6 +22,8 @@ updates:
     directory: /adapters
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "更新依赖"
     groups:
       adapters:
         patterns: ["*"]
@@ -25,6 +31,8 @@ updates:
     directory: /probes
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "更新依赖"
     groups:
       probes:
         patterns: ["*"]
@@ -32,6 +40,8 @@ updates:
     directory: /gateway
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "更新依赖"
     groups:
       docker:
         patterns: ["*"]
@@ -39,6 +49,8 @@ updates:
     directory: /adapters/akshare
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "更新依赖"
     groups:
       docker:
         patterns: ["*"]
@@ -46,6 +58,8 @@ updates:
     directory: /adapters/baostock
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "更新依赖"
     groups:
       docker:
         patterns: ["*"]
@@ -53,6 +67,8 @@ updates:
     directory: /adapters/tqsdk
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "更新依赖"
     groups:
       docker:
         patterns: ["*"]

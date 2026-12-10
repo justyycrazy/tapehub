@@ -28,7 +28,7 @@ func writeSource(t *testing.T, root, name, content string) {
 func TestGenerateAndCheck(t *testing.T) {
 	root := t.TempDir()
 	writeSource(t, root, sourceFiles[0], "vulnerabilities:\n"+validFinding)
-	writeSource(t, root, sourceFiles[1], "vulnerabilities:\n"+strings.Replace(validFinding, "CVE-2026-10001", "CVE-2026-10002", 1))
+	writeSource(t, root, sourceFiles[1], "upstream_issue: https://example.com/issues/1\nvulnerabilities:\n"+strings.Replace(validFinding, "CVE-2026-10001", "CVE-2026-10002", 1))
 	if err := run(root, false); err != nil {
 		t.Fatal(err)
 	}
@@ -41,6 +41,9 @@ func TestGenerateAndCheck(t *testing.T) {
 	}
 	if !strings.Contains(string(content), "expired_at: 2026-12-31T00:00:00Z") {
 		t.Fatalf("到期日未输出为 Trivy 可解析的时间戳：%s", content)
+	}
+	if !strings.Contains(string(content), "上游重编译请求：https://example.com/issues/1") {
+		t.Fatal("上游问题链接未写入例外说明")
 	}
 	if err := run(root, true); err != nil {
 		t.Fatalf("生成后校验失败：%v", err)

@@ -23,6 +23,7 @@ type finding struct {
 }
 
 type document struct {
+	UpstreamIssue   string    `yaml:"upstream_issue"`
 	Vulnerabilities []finding `yaml:"vulnerabilities"`
 }
 
@@ -76,9 +77,13 @@ func load(root string) ([]finding, error) {
 		if err := yaml.Unmarshal(content, &document); err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
+		issue := strings.TrimSpace(document.UpstreamIssue)
 		for _, item := range document.Vulnerabilities {
 			if seen[item.ID] {
 				return nil, fmt.Errorf("Trivy 例外 %s 重复声明", item.ID)
+			}
+			if issue != "" {
+				item.Statement = strings.TrimSpace(item.Statement) + " 上游重编译请求：" + issue
 			}
 			if err := validateFinding(item); err != nil {
 				return nil, fmt.Errorf("%s: %w", name, err)

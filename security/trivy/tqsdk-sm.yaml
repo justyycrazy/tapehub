@@ -1,4 +1,5 @@
 # 维护者明确接受当前 SM 制品的限期风险；每项均需按漏洞功能面独立复审。
+upstream_issue: "https://github.com/shinnytech/tqsdk-python/issues/555"
 x-sm-purls: &sm-purls
   - "pkg:golang/stdlib@v1.19.9"
 x-sm-paths: &sm-paths

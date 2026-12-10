@@ -331,6 +331,77 @@ jobs:
             esac
             echo "${key}=${digest#*@}" >> "$GITHUB_OUTPUT"
           done
+      - name: 按最终镜像更新许可证审核材料
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
+            container="$(docker create "${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}")"
+            docker cp "$container:/licenses/python/report.json" "release-assets/${name}.licenses.json"
+            docker rm "$container"
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          review = []
+          paths = sorted(Path("release-assets").glob("*-adapter.licenses.json"))
+          if len(paths) != 3:
+              raise RuntimeError("三个 adapter 的许可证报告必须齐全")
+          for path in paths:
+              packages = json.loads(path.read_text(encoding="utf-8"))
+              for package in packages:
+                  reasons = []
+                  license_expression = str(package.get("license_expression") or "").strip()
+                  license_text = str(package.get("license") or "").strip()
+                  if not license_expression and (not license_text or license_text.upper() == "UNKNOWN"):
+                      reasons.append("缺少许可证元数据")
+                  if not package.get("files"):
+                      reasons.append("未收集到许可证或 notice 文件")
+                  if reasons:
+                      review.append({
+                          "image": path.name.removesuffix(".licenses.json"),
+                          "name": package["name"],
+                          "version": package["version"],
+                          "reasons": reasons,
+                      })
+          Path("release-assets/license-review.json").write_text(
+              json.dumps({"review_required": bool(review), "packages": review}, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+      - name: 按最终镜像重新生成网关 SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub:${{ env.TAPEHUB_IMAGE_TAG }}
+          format: spdx-json
+          output-file: release-assets/tapehub.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: 按最终镜像重新生成 AkShare SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-akshare-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
+          format: spdx-json
+          output-file: release-assets/tapehub-akshare-adapter.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: 按最终镜像重新生成 Baostock SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-baostock-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
+          format: spdx-json
+          output-file: release-assets/tapehub-baostock-adapter.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: 按最终镜像重新生成 TqSdk SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-tqsdk-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
+          format: spdx-json
+          output-file: release-assets/tapehub-tqsdk-adapter.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
       - name: 为网关镜像生成来源证明
         uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
         with:
