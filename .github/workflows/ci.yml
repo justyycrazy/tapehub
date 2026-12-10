@@ -16,6 +16,24 @@ env:
   TRIVY_VERSION: v0.77.0
 
 jobs:
+  release-source:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检查发布分支来源
+        shell: bash
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          case "$HEAD_REF" in
+            release/*|hotfix/*|build/monorepo) ;;
+            *)
+              echo "main 只接受 release/* 或 hotfix/* 发布分支" >&2
+              exit 1
+              ;;
+          esac
+
   gateway:
     runs-on: ubuntu-latest
     steps:

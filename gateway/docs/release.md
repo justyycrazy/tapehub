@@ -23,9 +23,21 @@
 
 当前 `tqsdk-sm` 和 `tqsdk-ctpse` 均缺少许可证元数据。缺少元数据不等于没有许可证，也不等于可以自由分发；审批人必须取得对应上游的许可证条款或许可证明，并确认需要随镜像保留的 notice。未完成该项确认时不得批准发布。
 
+## 分支与依赖更新
+
+`main` 是默认分支，只接收 `release/*` 与 `hotfix/*` 发布 PR；每次 squash merge 对应一个唯一版本。`next` 是下一次发布的集成分支，不直接打 tag，也不作为正式发布来源。两个分支都要求 PR 和完整 CI，禁止直接推送、force push 和删除。
+
+功能分支从最新 `next` 创建，PR 也以 `next` 为目标，合并后删除。正常发布从 `next` 创建 `release/v<SemVer>`；紧急修复从最新 `main` 创建 `hotfix/v<SemVer>`。发布分支通过验收后 squash 到 `main`，tag 必须指向合并后的 `main` HEAD，不得指向 `next` 或功能分支。
+
+每次发布或 hotfix 后，将 `main` 用真实 merge commit 回合 `next`；有冲突时在 `sync/*` 分支解决。回合不能使用 squash、rebase 或强制重置，否则 `main` 的发布提交不会成为 `next` 的祖先，后续发布会重复出现历史差异。回合完成前不得从 `next` 创建下一次发布分支。
+
+Dependabot 配置保存在默认分支 `main`，所有每周版本更新以 `next` 为检查与 PR 目标。依赖 PR 通过 CI 后由维护者合并，不自动合并，也不直接合入 `main`。
+
+[GitHub 的 Dependabot 安全更新](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/customizing-dependabot-prs#targeting-pull-requests-against-a-non-default-branch)只会自动向默认分支提 PR，且设置非默认 `target-branch` 后，该生态的分组、标签等定制只作用于版本更新。可等待正常发布的安全 PR 由维护者将 base 改为 `next`，按需 rebase，通过 CI 后合并；必须立即发布的安全修复则从 `main` 创建 `hotfix/*`，带入等价修复与新补丁版本，发布后关闭并关联原安全 PR。机器人分支不得作为普通提交直接合入 `main`。
+
 ## 准备发布候选
 
-1. 在版本修改分支使用统一入口，不逐文件修改版本：
+1. 正常发布从 `next` 创建 `release/v<SemVer>`，紧急修复从 `main` 创建 `hotfix/v<SemVer>`。在发布分支使用统一入口，不逐文件修改版本：
 
    ```bash
    just release-version 0.1.0-rc.1
@@ -60,13 +72,16 @@ Dry-run 用于验收发布基础设施，不会替代真实 Provider 探针，�
 发布前由仓库维护者确认：
 
 - 四个 GHCR 包的可见性符合分发目标；私有包需要部署方配置拉取凭据。
-- 待发布 tag 指向已经通过 CI 和真实上游验收的提交。
+- 发布 PR 来自 `release/*` 或 `hotfix/*`，目标为 `main`，且必需检查与发布审核均已通过。
+- 待发布 tag 指向发布 PR squash merge 后的 `main` HEAD，该提交已经通过 CI 和真实上游验收。
 - GitHub `release` Environment 已配置 required reviewers，审批人能够核对真实上游验收记录。
 - 已存在的同版本制品只能复用，不得覆盖；远程镜像的 OCI version、revision 和 source 必须与本次发布一致，且本地构建与远程镜像的 image ID 必须相同。
 
-创建并推送 tag，例如：
+发布 PR squash merge 到 `main` 后，在最新 `main` HEAD 创建并推送 tag，例如：
 
 ```bash
+git switch main
+git pull --ff-only origin main
 git tag v0.1.0-rc.1
 git push origin v0.1.0-rc.1
 ```
@@ -83,6 +98,8 @@ tag 触发的工作流按以下顺序执行：
 5. 远程制品复验通过后才创建 GitHub Release。SemVer 预发布版本自动标记为 prerelease；发布资产附在 Release 中。
 
 审批和发布日志不得包含真实 API Key、私钥、账户或完整上游响应。Release 发布后由维护者补充发布摘要、已知限制以及真实上游验收证据的安全链接，不上传含凭据的原始报告。
+
+Release 创建并复核后，删除已合并的发布分支，并按分支规则将 `main` 回合 `next`。`main` 的发布提交不得因后续发布失败而被回滚或重写。
 
 ## 失败处理
 
