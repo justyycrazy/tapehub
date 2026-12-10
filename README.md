@@ -23,7 +23,7 @@ TapeHub 实现历史 K 线、实时快照、Tiingo/Twelve Data/TqSdk 实时快�
 
 - [gateway/docs/api.md](gateway/docs/api.md)：端点、参数、时间/分页约定、SSE 与错误码。
 - [gateway/docs/operations.md](gateway/docs/operations.md)：Docker 与本机运行、环境变量和安全边界。
-- [gateway/docs/release.md](gateway/docs/release.md)：发布候选、真实上游验收、镜像发布及整套升级回滚。
+- [gateway/docs/release.md](gateway/docs/release.md)：发布候选、镜像发布及整套升级回滚。
 - [gateway/docs/providers/](gateway/docs/providers/)：十家上游的能力、代码映射与上游行为。
 - [adapters/docs/protocol.md](adapters/docs/protocol.md)：网关与 Python adapter 的内部协议。
 - [probes/docs/probes.md](probes/docs/probes.md)：探针文件格式与判定语义；[probes/docs/runbook.md](probes/docs/runbook.md)：真实运行手册。
@@ -48,7 +48,7 @@ curl http://127.0.0.1:8000/health
 # TAPEHUB_ADAPTER_REGISTRATION_TOKEN=请替换为随机共享令牌
 ```
 
-正式 Compose 从 GHCR 拉取四个同版本的 `linux/amd64` 镜像，不含源码构建配置。`.env` 中的 `TAPEHUB_IMAGE_REGISTRY` 和 `TAPEHUB_IMAGE_TAG` 同时作用于网关与三个 adapter；默认标签由 `version.txt` 派生，升级和回滚必须整套进行。发布流程与验收证据要求见[发布文档](gateway/docs/release.md)。
+正式 Compose 从 GHCR 拉取四个同版本的 `linux/amd64` 镜像，不含源码构建配置。`.env` 中的 `TAPEHUB_IMAGE_REGISTRY` 和 `TAPEHUB_IMAGE_TAG` 同时作用于网关与三个 adapter；默认标签由 `version.txt` 派生，升级和回滚必须整套进行。发布流程与发布材料要求见[发布文档](gateway/docs/release.md)。
 
 adapter 启动后主动向 TapeHub 注册，可随时独立上下线；TapeHub 会在租约到期后停止选源，并在 adapter 恢复注册后自动启用，无需修改配置或重启。adapter 不发布宿主机端口；TqSdk 账户只注入 `tapehub-tqsdk-adapter`，配置项见 `.env.example`。
 

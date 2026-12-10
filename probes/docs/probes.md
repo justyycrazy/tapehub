@@ -36,6 +36,8 @@ SDK / HTTP 做可重复的数据探针，并把每一次运行留成可复查的
 - 不 import TapeHub 或 adapter 的源码，不共享它们的虚拟环境、配置装配或内部包；
 - 不修改 TapeHub / adapter 的任何文件，也不自动修改任何 manifest。探针只给出事实与
   观测，结论回填由人确认后单独提交。
+- 不作为 TapeHub 的发布门禁或是否发布的判定依据；探针结果是用于开发辅助与
+  环境排查的时点观察，不是产品承诺。
 
 框架代码与 Provider 无关。接入一家 Provider 只需要新增一份 `cases/<provider>.yaml`，
 不需要写任何 Python。

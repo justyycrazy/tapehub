@@ -48,9 +48,9 @@ Dependabot 配置保存在默认分支 `main`，所有每周版本更新以 `nex
 
 2. 审查并提交版本修改，让远端 CI 验证待发布的精确提交。除了各组件检查、race 和生成物检查，CI 还执行工作流静态检查、依赖漏洞扫描、四个开发镜像的漏洞扫描和完整栈冒烟。
 
-3. 按 [probes 运行手册](../../probes/docs/runbook.md) 对发布候选执行真实 Provider 验收。真实运行会消耗上游配额，由维护者逐家显式执行，不在普通 CI 中注入真实上游凭据。
+3. 如开发阶段需要核实具体上游行为，可按 [probes 运行手册](../../probes/docs/runbook.md) 选择执行真实 Provider 探针。该步骤用于开发辅助与环境排查，不是合并发布候选或创建 tag 的前置条件。真实运行会消耗上游配额，由维护者逐家显式执行，不在普通 CI 中注入真实上游凭据。
 
-   验收记录必须对应待发布版本，并保留实际执行项、失败项和带原因跳过项。`suspect` 需要人工判读；失败、未执行或跳过不得写成通过。能力目录 ready/verified 只证明 adapter 进程、注册和契约状态，不替代真实数据链路验收。TqSdk 还必须覆盖名称服务可能下发 `smf`/`smi`/`sms` 地址的路径；完整栈冒烟不构造真实 `TqApi`，不能作为该路径的证据。
+   探针结果只是时点观察，不作为批准或否决发布的依据。实际执行项、失败项和带原因跳过项必须如实记录，不得写成通过。能力目录 ready/verified 只证明 adapter 进程、注册和契约状态，不替代真实数据链路观察。若需专项确认 TqSdk 的 SM 国密连接，还应覆盖名称服务可能下发 `smf`/`smi`/`sms` 地址的路径；完整栈冒烟不构造真实 `TqApi`，不能作为该路径的证据。
 
 4. 在合并发布候选前执行只读复核：
 
@@ -65,7 +65,7 @@ Dependabot 配置保存在默认分支 `main`，所有每周版本更新以 `nex
 
 在 GitHub Actions 手动运行 `release` 工作流。手动触发始终从当前 `version.txt` 推导预期 tag，只执行版本校验、测试、漏洞扫描、四个镜像构建、SBOM 生成和完整栈冒烟，不登录 GHCR、不推送镜像、不创建 Release。
 
-Dry-run 用于验收发布基础设施，不会替代真实 Provider 探针，也不证明 GHCR 的写入权限、包可见性或发布后拉取路径已经通过。
+Dry-run 用于验收发布基础设施，不替代开发期的真实上游行为排查，也不证明 GHCR 的写入权限、包可见性或发布后拉取路径已经通过。
 
 ## 正式发布
 
@@ -73,8 +73,8 @@ Dry-run 用于验收发布基础设施，不会替代真实 Provider 探针，�
 
 - 四个 GHCR 包的可见性符合分发目标；私有包需要部署方配置拉取凭据。
 - 发布 PR 来自 `release/*` 或 `hotfix/*`，目标为 `main`，且必需检查与发布审核均已通过。
-- 待发布 tag 指向发布 PR squash merge 后的 `main` HEAD，该提交已经通过 CI 和真实上游验收。
-- GitHub `release` Environment 已配置 required reviewers，审批人能够核对真实上游验收记录。
+- 待发布 tag 指向发布 PR squash merge 后的 `main` HEAD，该提交已经通过 CI。
+- GitHub `release` Environment 已配置 required reviewers，审批人能够核对 SBOM、许可证审核材料和其他发布证据。
 - 已存在的同版本制品只能复用，不得覆盖；远程镜像的 OCI version、revision 和 source 必须与本次发布一致，且本地构建与远程镜像的 image ID 必须相同。
 
 发布 PR squash merge 到 `main` 后，在最新 `main` HEAD 创建并推送 tag，例如：
@@ -97,7 +97,7 @@ tag 触发的工作流按以下顺序执行：
 4. 在全新 runner 中按版本标签拉取，再按 digest 拉取并比较镜像 ID，确认标签与 digest 指向同一制品；随后只使用正式 Compose 执行 `up --no-build` 和完整栈复验。
 5. 远程制品复验通过后才创建 GitHub Release。SemVer 预发布版本自动标记为 prerelease；发布资产附在 Release 中。
 
-审批和发布日志不得包含真实 API Key、私钥、账户或完整上游响应。Release 发布后由维护者补充发布摘要、已知限制以及真实上游验收证据的安全链接，不上传含凭据的原始报告。
+审批和发布日志不得包含真实 API Key、私钥、账户或完整上游响应。Release 发布后由维护者补充发布摘要和已知限制；可选择附上真实上游探针的安全链接作为补充证据，但不是必需材料，不上传含凭据的原始报告。
 
 Release 创建并复核后，删除已合并的发布分支，并按分支规则将 `main` 回合 `next`。`main` 的发布提交不得因后续发布失败而被回滚或重写。
 
