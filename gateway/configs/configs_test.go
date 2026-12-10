@@ -18,7 +18,7 @@ func TestReleaseVersionFormat(t *testing.T) {
 			t.Fatalf("合法 SemVer 被拒绝：%q: %v", version, err)
 		}
 	}
-	invalid := []string{"", "0.1", "01.0.0", "0.1.0-01", "0.1.0 "}
+	invalid := []string{"", "0.1", "01.0.0", "0.1.0-01", "0.1.0 ", "0.1.0_build"}
 	for _, version := range invalid {
 		if err := configs.ValidateReleaseVersion(version); err == nil {
 			t.Fatalf("非法 SemVer 未被拒绝：%q", version)
@@ -34,8 +34,8 @@ func TestReleaseIdentity(t *testing.T) {
 	}{
 		{version: "0.2.0", imageTag: "0.2.0"},
 		{version: "0.2.0-rc.1", imageTag: "0.2.0-rc.1", prerelease: true},
-		{version: "0.2.0+build.5", imageTag: "0.2.0.build.5"},
-		{version: "0.2.0-rc.1+build.5", imageTag: "0.2.0-rc.1.build.5", prerelease: true},
+		{version: "0.2.0+build.5", imageTag: "0.2.0_build.5"},
+		{version: "0.2.0-rc.1+build.5", imageTag: "0.2.0-rc.1_build.5", prerelease: true},
 	}
 	for _, test := range tests {
 		info, err := configs.DescribeRelease(test.version)
@@ -48,6 +48,23 @@ func TestReleaseIdentity(t *testing.T) {
 	}
 	if _, err := configs.DescribeRelease("0.2.0+" + strings.Repeat("a", 128)); err == nil {
 		t.Fatal("超过 Docker 上限的 OCI 标签未被拒绝")
+	}
+}
+
+func TestReleaseImageTagsAreInjective(t *testing.T) {
+	withMetadata, err := configs.DescribeRelease("1.0.0-rc.1+a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	withoutMetadata, err := configs.DescribeRelease("1.0.0-rc.1.a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if withMetadata.ImageTag == withoutMetadata.ImageTag {
+		t.Fatalf("不同 SemVer 映射到同一镜像标签 %q", withMetadata.ImageTag)
+	}
+	if withMetadata.ImageTag != "1.0.0-rc.1_a" || withoutMetadata.ImageTag != "1.0.0-rc.1.a" {
+		t.Fatalf("unexpected image tags: %q, %q", withMetadata.ImageTag, withoutMetadata.ImageTag)
 	}
 }
 

@@ -191,6 +191,45 @@ jobs:
           output-file: release-assets/tapehub-tqsdk-adapter.sbom.spdx.json
           upload-artifact: false
           upload-release-assets: false
+      - name: 汇总许可证审核材料
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
+            container="$(docker create "${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}")"
+            docker cp "$container:/licenses/python/report.json" "release-assets/${name}.licenses.json"
+            docker rm "$container"
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          review = []
+          paths = sorted(Path("release-assets").glob("*-adapter.licenses.json"))
+          if len(paths) != 3:
+              raise RuntimeError("三个 adapter 的许可证报告必须齐全")
+          for path in paths:
+              packages = json.loads(path.read_text(encoding="utf-8"))
+              for package in packages:
+                  reasons = []
+                  license_expression = str(package.get("license_expression") or "").strip()
+                  license_text = str(package.get("license") or "").strip()
+                  if not license_expression and (not license_text or license_text.upper() == "UNKNOWN"):
+                      reasons.append("缺少许可证元数据")
+                  if not package.get("files"):
+                      reasons.append("未收集到许可证或 notice 文件")
+                  if reasons:
+                      review.append({
+                          "image": path.name.removesuffix(".licenses.json"),
+                          "name": package["name"],
+                          "version": package["version"],
+                          "reasons": reasons,
+                      })
+          Path("release-assets/license-review.json").write_text(
+              json.dumps({"review_required": bool(review), "packages": review}, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
       - name: 保存已验收的镜像和发布资产
         shell: bash
         run: |
@@ -206,13 +245,15 @@ jobs:
           name: release-images
           path: images/*.tar
           if-no-files-found: error
-          retention-days: 1
+          overwrite: true
+          retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-source-assets
           path: release-assets/*
           if-no-files-found: error
-          retention-days: 1
+          overwrite: true
+          retention-days: 7
 
   publish:
     if: github.event_name == 'push'
@@ -226,6 +267,8 @@ jobs:
       attestations: write
     env:
       RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+      RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+      RELEASE_SOURCE: ${{ github.server_url }}/${{ github.repository }}
       TAPEHUB_IMAGE_TAG: ${{ needs.verify.outputs.image_tag }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -249,28 +292,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: 拒绝覆盖已有发布
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "GitHub Release ${RELEASE_TAG} 已存在" >&2
-            exit 1
-          fi
-          for name in tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
-            image="${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}"
-            if output="$(docker manifest inspect "$image" 2>&1)"; then
-              echo "镜像 ${image} 已存在，不得覆盖" >&2
-              exit 1
-            fi
-            case "$output" in
-              *"manifest unknown"*|*"no such manifest"*) ;;
-              *) printf '%s\n' "$output" >&2; exit 1 ;;
-            esac
-          done
-      - name: 推送四个已验收镜像
+      - name: 推送缺失镜像并复用匹配的已有制品
         id: push
         shell: bash
         run: |
@@ -278,7 +300,22 @@ jobs:
           : > release-assets/image-digests.txt
           for name in tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
             image="${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}"
-            docker push "$image"
+            if output="$(docker manifest inspect "$image" 2>&1)"; then
+              docker pull "$image"
+              actual_version="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$image")"
+              actual_revision="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")"
+              actual_source="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$image")"
+              if [[ "$actual_version" != "$RELEASE_VERSION" || "$actual_revision" != "$GITHUB_SHA" || "$actual_source" != "$RELEASE_SOURCE" ]]; then
+                echo "已有镜像 ${image} 的 OCI 身份与本次发布不一致，拒绝覆盖" >&2
+                exit 1
+              fi
+              echo "复用身份匹配的已有镜像 ${image}"
+            else
+              case "$output" in
+                *"manifest unknown"*|*"no such manifest"*) docker push "$image" ;;
+                *) printf '%s\n' "$output" >&2; exit 1 ;;
+              esac
+            fi
             digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
             repository="${image%:*}"
             case "$digest" in
@@ -323,13 +360,14 @@ jobs:
         run: |
           set -euo pipefail
           cd release-assets
-          sha256sum -- compose.yaml tapehub.env.example image-digests.txt *.sbom.spdx.json > SHA256SUMS
+          sha256sum -- compose.yaml tapehub.env.example image-digests.txt *.json > SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-assets
           path: release-assets/*
           if-no-files-found: error
-          retention-days: 1
+          overwrite: true
+          retention-days: 7
 
   verify-published:
     if: github.event_name == 'push'
@@ -386,14 +424,31 @@ jobs:
         with:
           name: release-assets
           path: release-assets
-      - name: 创建 GitHub Release
+      - name: 创建或补齐 GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          arguments=(--verify-tag --generate-notes --title "$RELEASE_TAG")
-          if [[ "$PRERELEASE" == "true" ]]; then
-            arguments+=(--prerelease)
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            actual_prerelease="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq '.isPrerelease')"
+            if [[ "$actual_prerelease" != "$PRERELEASE" ]]; then
+              echo "已有 Release ${RELEASE_TAG} 的预发布状态不一致" >&2
+              exit 1
+            fi
+          else
+            arguments=(--verify-tag --generate-notes --title "$RELEASE_TAG")
+            if [[ "$PRERELEASE" == "true" ]]; then
+              arguments+=(--prerelease)
+            fi
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${arguments[@]}"
           fi
-          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${arguments[@]}" release-assets/*
+          existing_assets="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          for asset in release-assets/*; do
+            asset_name="${asset##*/}"
+            if grep -F -x -q -- "$asset_name" <<< "$existing_assets"; then
+              echo "保留已有 Release 资产 ${asset_name}"
+              continue
+            fi
+            gh release upload "$RELEASE_TAG" "$asset" --repo "$GITHUB_REPOSITORY"
+          done

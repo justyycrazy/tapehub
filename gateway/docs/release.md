@@ -11,13 +11,17 @@
 - `ghcr.io/justyycrazy/tapehub-baostock-adapter`
 - `ghcr.io/justyycrazy/tapehub-tqsdk-adapter`
 
-四个镜像共享同一个不可变版本标签。Git tag 使用 `v<SemVer>`；OCI 标签去掉 `v`，并把 SemVer 构建元数据的分隔符 `+` 转为 `.`。例如 Git tag `v0.2.0-rc.1+build.2` 对应镜像标签 `0.2.0-rc.1.build.2`，镜像 OCI version 标签和 `/health` 仍报告原始 SemVer。
+当前只提供 `linux/amd64`，原因不是尚未配置交叉编译：TqSdk 的 SM 国密服务依赖上游原生可执行文件，`tqsdk-sm` 当前没有 Linux ARM64 制品；名称服务下发 `sm*` 地址后必须执行与目标架构匹配的组件。只有获得对应架构的上游制品并完成真实 TqSdk 验收后才能增加平台，不能把其他架构上仅仅构建成功当作可运行证据。
+
+四个镜像共享同一个不可变版本标签。Git tag 使用 `v<SemVer>`；OCI 标签去掉 `v`，并把 SemVer 构建元数据的分隔符 `+` 转为 `_`。下划线不属于合法 SemVer 字符，因此该映射不会与预发布标识符中的点混淆。例如 Git tag `v0.2.0-rc.1+build.2` 对应镜像标签 `0.2.0-rc.1_build.2`，镜像 OCI version 标签和 `/health` 仍报告原始 SemVer。
 
 工作流不移动 Docker `latest` 或大版本标签。部署应固定精确版本；网关与 adapter 不承诺新旧版本混用，升级和回滚都以整套镜像为单位。
 
-每个镜像包含项目许可证、可提取的第三方许可证/notice 和 OCI source/revision/version/licenses 标签。Release 附带正式 Compose、配置模板、四个 SPDX SBOM、镜像 digest 清单和 SHA-256 校验文件；镜像另有 GitHub 构建来源证明。
+每个镜像包含项目许可证、可提取的第三方许可证/notice 和 OCI source/revision/version/licenses 标签。Release 附带正式 Compose、配置模板、四个 SPDX SBOM、三个 adapter 的原始许可证报告、缺失项审核摘要、镜像 digest 清单和 SHA-256 校验文件；镜像另有 GitHub 构建来源证明。
 
-发布审批必须审核 SBOM 与镜像内 `/licenses/` 的收集结果。Python 依赖的 `/licenses/python/report.json` 若缺少许可证表达式、许可证文本和已收集文件，或者 Go/操作系统组件无法自动确认 notice，维护者必须查阅对应上游并补齐；SBOM 中存在许可证字段不等于其要求的全文已经随制品分发。
+发布审批必须审核 SBOM 与镜像内 `/licenses/` 的收集结果。`images` 阶段会将三个 adapter 的原始报告和 `license-review.json` 缺失项摘要写入预审批工件 `release-source-assets`，审批人应在批准前下载核对。Python 依赖的 `/licenses/python/report.json` 若缺少许可证表达式、许可证文本和已收集文件，或者 Go/操作系统组件无法自动确认 notice，维护者必须查阅对应上游并补齐；SBOM 中存在许可证字段不等于其要求的全文已经随制品分发。
+
+当前 `tqsdk-sm` 和 `tqsdk-ctpse` 均缺少许可证元数据。缺少元数据不等于没有许可证，也不等于可以自由分发；审批人必须取得对应上游的许可证条款或许可证明，并确认需要随镜像保留的 notice。未完成该项确认时不得批准发布。
 
 ## 准备发布候选
 
@@ -34,7 +38,7 @@
 
 3. 按 [probes 运行手册](../../probes/docs/runbook.md) 对发布候选执行真实 Provider 验收。真实运行会消耗上游配额，由维护者逐家显式执行，不在普通 CI 中注入真实上游凭据。
 
-   验收记录必须对应待发布版本，并保留实际执行项、失败项和带原因跳过项。`suspect` 需要人工判读；失败、未执行或跳过不得写成通过。能力目录 ready/verified 只证明 adapter 进程、注册和契约状态，不替代真实数据链路验收。
+   验收记录必须对应待发布版本，并保留实际执行项、失败项和带原因跳过项。`suspect` 需要人工判读；失败、未执行或跳过不得写成通过。能力目录 ready/verified 只证明 adapter 进程、注册和契约状态，不替代真实数据链路验收。TqSdk 还必须覆盖名称服务可能下发 `smf`/`smi`/`sms` 地址的路径；完整栈冒烟不构造真实 `TqApi`，不能作为该路径的证据。
 
 4. 在合并发布候选前执行只读复核：
 
@@ -58,7 +62,7 @@ Dry-run 用于验收发布基础设施，不会替代真实 Provider 探针，�
 - 四个 GHCR 包的可见性符合分发目标；私有包需要部署方配置拉取凭据。
 - 待发布 tag 指向已经通过 CI 和真实上游验收的提交。
 - GitHub `release` Environment 已配置 required reviewers，审批人能够核对真实上游验收记录。
-- 同版本镜像和 GitHub Release 均不存在；发布流程拒绝覆盖已有版本标签。
+- 已存在的同版本制品只能复用，不得覆盖；远程镜像的 OCI version、revision 和 source 必须与本次发布一致。
 
 创建并推送 tag，例如：
 
@@ -67,11 +71,14 @@ git tag v0.1.0-rc.1
 git push origin v0.1.0-rc.1
 ```
 
+普通 CI 只响应分支 push、pull request 和手动触发；tag push 只进入 Release，避免同一次发布重复触发两套工作流。
+
 tag 触发的工作流按以下顺序执行：
 
 1. 重新执行版本校验、全部质量门禁、race、最低依赖测试、无文档测试、workflow 静态检查和仓库漏洞扫描。
-2. 构建四个带版本与提交标签的镜像，扫描 HIGH/CRITICAL 漏洞，执行完整栈版本、注册、digest 和网关重启冒烟，再生成 SBOM。可修复漏洞必须修复后发布；根 `.trivyignore.yaml` 只用于经人工复核且尚无上游修复的限时例外，每项必须说明调用面和 `expired_at`，到期后自动恢复阻断。不得用全局 `ignore-unfixed` 或关闭扫描替代逐项审查。
-3. 在 `release` Environment 获得批准后恢复刚才验收的镜像 tar，拒绝覆盖已有发布，并推送同一批镜像及构建来源证明。
+2. 构建四个带版本与提交标签的镜像，扫描 HIGH/CRITICAL 漏洞，执行完整栈版本、注册、digest 和网关重启冒烟，再生成 SBOM。可修复漏洞必须修复后发布。
+   独立例外源位于 `security/trivy/debian.yaml` 和 `security/trivy/tqsdk-sm.yaml`；`just gen` 聚合生成根 `.trivyignore.yaml`，聚合文件不得手改。每项必须通过 `purls` 限定具体包版本，说明调用面并设置 `expired_at`，到期后自动恢复阻断。TqSdk 条目还须通过 `paths` 限定三个 SM 二进制，并明确记录维护者知情接受的可达风险，不得无证据写成不可达。不得用全局 `ignore-unfixed` 或关闭扫描替代逐项审查。
+3. 在 `release` Environment 获得批准后恢复刚才验收的镜像 tar，复用 OCI 身份匹配的已有远程镜像，只推送缺失镜像并生成构建来源证明。
 4. 在全新 runner 中按版本标签拉取，再按 digest 拉取并比较镜像 ID，确认标签与 digest 指向同一制品；随后只使用正式 Compose 执行 `up --no-build` 和完整栈复验。
 5. 远程制品复验通过后才创建 GitHub Release。SemVer 预发布版本自动标记为 prerelease；发布资产附在 Release 中。
 
@@ -81,7 +88,9 @@ tag 触发的工作流按以下顺序执行：
 
 推送前失败不会产生远程发布物，修复后重新 dry-run 即可。
 
-镜像开始推送后，如果 attestation、远程复验或 Release 创建失败，工作流必须保持失败状态。不得删除或覆盖同版本镜像来制造一次“干净通过”。核对已经推送的镜像 digest 和实际状态；需要更换制品时使用新的预发布编号或新的发布版本，并重新执行完整验收。
+镜像开始推送后，如果 attestation、远程复验或 Release 创建失败，可以重新运行同一 tag 的工作流。重跑会重新执行质量与安全门禁，复用 OCI 身份匹配的远程镜像，只推送缺失镜像；已有 Release 不重建，只上传缺失资产，同名资产不得覆盖。工作流 artifacts 允许同一运行的新 attempt 覆盖，以避免卡在重复上传阶段。
+
+已有镜像身份不匹配、需要更换镜像内容或修改已有资产时，必须使用新的预发布编号或新的发布版本，并重新执行完整验收。不得删除或覆盖同版本镜像来制造一次“干净通过”。
 
 已创建 Release 后的文档修订不得改变既有镜像标签的含义。代码或镜像内容变化必须对应新版本。
 

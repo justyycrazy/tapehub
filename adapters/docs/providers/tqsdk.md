@@ -2,7 +2,7 @@
 
 服务入口为 `tapehub_adapter_tqsdk.app:app`，容器单 worker，实现 bars、quotes 与 shared 模式内部 quotes SSE。注册与续租、流的受理与帧语义见 [../protocol.md](../protocol.md)；对外可见的错误码、状态与限时时长见 gateway 的 `docs/providers/tqsdk.md`。
 
-adapter 只通过 `TqApi` 和 `TqAuth` 使用行情接口，不创建交易账户，不进入 TqSdk 的 `smf`/`smi`/`sms` 国密交易子进程。容器构建后移除这些使用旧 Go 工具链的可执行文件；Python 导入和包元数据仍保留。
+名称服务下发的行情连接地址可能以 `smf`、`smi` 或 `sms` 为 scheme，此时 TqSdk 会启动对应的 SM 国密服务可执行文件，镜像必须保留这些组件。普通完整栈冒烟不构造真实 `TqApi`，不能覆盖该路径；ready/verified 也不代表名称服务或 SM 连接已验收，只有真实 TqSdk 探针才能证明这条链路。
 
 ## 环境变量
 

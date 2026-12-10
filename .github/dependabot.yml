@@ -4,31 +4,55 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
   - package-ecosystem: gomod
     directory: /gateway
     schedule:
       interval: weekly
+    groups:
+      go:
+        patterns: ["*"]
   - package-ecosystem: uv
     directory: /adapters
     schedule:
       interval: weekly
+    groups:
+      adapters:
+        patterns: ["*"]
   - package-ecosystem: uv
     directory: /probes
     schedule:
       interval: weekly
+    groups:
+      probes:
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: /gateway
     schedule:
       interval: weekly
+    groups:
+      docker:
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: /adapters/akshare
     schedule:
       interval: weekly
+    groups:
+      docker:
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: /adapters/baostock
     schedule:
       interval: weekly
+    groups:
+      docker:
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: /adapters/tqsdk
     schedule:
       interval: weekly
+    groups:
+      docker:
+        patterns: ["*"]

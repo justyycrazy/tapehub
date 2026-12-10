@@ -31,7 +31,7 @@ func DescribeRelease(version string) (ReleaseInfo, error) {
 	if err := ValidateReleaseVersion(version); err != nil {
 		return ReleaseInfo{}, err
 	}
-	imageTag := strings.ReplaceAll(version, "+", ".")
+	imageTag := strings.ReplaceAll(version, "+", "_")
 	if len(imageTag) > 128 {
 		return ReleaseInfo{}, fmt.Errorf("发布版本 %q 推导的 OCI 标签超过 128 字节", version)
 	}

@@ -15,9 +15,9 @@ set windows-shell := ["cmd.exe", "/C"]
 [group('汇总')]
 check: gateway-check adapters-check probes-check
 
-# 按依赖顺序重新生成全部生成物：contractgen → publicgen → 文档 → docgen
+# 按依赖顺序重新生成全部生成物：契约 → 公共制品 → Trivy 聚合 → 组件文档 → gateway 文档
 [group('汇总')]
-gen: gateway-gen-contract gateway-gen-public adapters-gen probes-gen gateway-gen-docs
+gen: gateway-gen-contract gateway-gen-public gateway-gen-security adapters-gen probes-gen gateway-gen-docs
 
 # 只校验生成物与文档受管区块是否陈旧，不跑静态检查与测试
 [group('汇总')]
@@ -54,15 +54,16 @@ sync-mirror INDEX: (adapters-sync-mirror INDEX) (probes-sync-mirror INDEX)
 gateway-fmt:
     go fmt ./...
 
-# 三个生成器的陈旧检查：契约制品 → 公共制品 → 文档
+# 四个生成器的陈旧检查：契约制品 → 公共制品 → Trivy 聚合 → 文档
 [group('gateway')]
 [working-directory: 'gateway']
 gateway-gen-check:
     @go run ./tools/contractgen -out contracts/adapter_v1 -go-out internal/providers/remote/zz_generated_models.go -python-out ../adapters/common/src/tapehub_adapter_common/zz_generated_models.py -check
     @go run ./tools/publicgen -out contracts/public_v1 -check
+    @go run ./tools/trivyignore -root .. -check
     @go run ./tools/docgen -check
 
-# 组件全量门禁：代码质量与三个生成器的陈旧检查
+# 组件全量门禁：代码质量与四个生成器的陈旧检查
 [group('gateway')]
 gateway-check: gateway-gen-check gateway-code-check
 
@@ -92,6 +93,12 @@ gateway-gen-contract:
 [working-directory: 'gateway']
 gateway-gen-public:
     go run ./tools/publicgen -out contracts/public_v1
+
+# 聚合独立的 Trivy 例外源，供 CI 与 Release 使用
+[group('gateway')]
+[working-directory: 'gateway']
+gateway-gen-security:
+    go run ./tools/trivyignore -root ..
 
 # 重新生成 api.md、operations.md 与各 Provider 文档的受管区块
 [group('gateway')]

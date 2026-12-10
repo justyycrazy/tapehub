@@ -154,7 +154,7 @@ func TestResolveReleaseTag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Version != "0.2.0-rc.1+build.2" || info.ImageTag != "0.2.0-rc.1.build.2" || !info.Prerelease {
+	if info.Version != "0.2.0-rc.1+build.2" || info.ImageTag != "0.2.0-rc.1_build.2" || !info.Prerelease {
 		t.Fatalf("unexpected release info: %+v", info)
 	}
 	if _, err := resolveRelease("0.2.0", "v0.2.1"); err == nil {
@@ -185,7 +185,7 @@ func TestWriteReleaseMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	expected := "version=0.2.0-rc.1+build.2\nimage_tag=0.2.0-rc.1.build.2\nprerelease=true\n"
+	expected := "version=0.2.0-rc.1+build.2\nimage_tag=0.2.0-rc.1_build.2\nprerelease=true\n"
 	if string(content) != expected {
 		t.Fatalf("metadata = %q，应为 %q", content, expected)
 	}

@@ -298,3 +298,81 @@ func TestComposeReleaseAndDevelopmentImages(t *testing.T) {
 		}
 	}
 }
+
+func TestTrivyIgnoreFindingsArePackageAndVersionScoped(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join(repositoryRoot(), ".trivyignore.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document struct {
+		Vulnerabilities []struct {
+			ID        string    `yaml:"id"`
+			PURLs     []string  `yaml:"purls"`
+			ExpiredAt time.Time `yaml:"expired_at"`
+			Statement string    `yaml:"statement"`
+		} `yaml:"vulnerabilities"`
+	}
+	if err := yaml.Unmarshal(content, &document); err != nil {
+		t.Fatal(err)
+	}
+	if len(document.Vulnerabilities) == 0 {
+		t.Fatal("Trivy 例外清单为空")
+	}
+	for _, finding := range document.Vulnerabilities {
+		if finding.ID == "" || finding.Statement == "" || finding.ExpiredAt.IsZero() {
+			t.Errorf("Trivy 例外缺少 ID、说明或到期日：%+v", finding)
+		}
+		if len(finding.PURLs) == 0 {
+			t.Errorf("%s 未使用 purls 限定具体包", finding.ID)
+		}
+		for _, purl := range finding.PURLs {
+			at := strings.LastIndex(purl, "@")
+			if !strings.HasPrefix(purl, "pkg:") || at <= len("pkg:") || at == len(purl)-1 {
+				t.Errorf("%s 的 PURL 必须包含包名和版本：%q", finding.ID, purl)
+			}
+		}
+	}
+}
+
+func TestTrivyTqSdkRiskAcceptanceIsIndependentAndScoped(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join(repositoryRoot(), "security", "trivy", "tqsdk-sm.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document struct {
+		Vulnerabilities []struct {
+			ID        string   `yaml:"id"`
+			PURLs     []string `yaml:"purls"`
+			Paths     []string `yaml:"paths"`
+			Statement string   `yaml:"statement"`
+		} `yaml:"vulnerabilities"`
+	}
+	if err := yaml.Unmarshal(content, &document); err != nil {
+		t.Fatal(err)
+	}
+	if len(document.Vulnerabilities) != 33 {
+		t.Fatalf("TqSdk 例外数量 = %d，应为逐项审查的 33 项", len(document.Vulnerabilities))
+	}
+	expectedPaths := map[string]bool{
+		"opt/venv/lib/python3.12/site-packages/tqsdk_sm/sm/smf": true,
+		"opt/venv/lib/python3.12/site-packages/tqsdk_sm/sm/smi": true,
+		"opt/venv/lib/python3.12/site-packages/tqsdk_sm/sm/sms": true,
+	}
+	for _, finding := range document.Vulnerabilities {
+		if len(finding.PURLs) != 1 || finding.PURLs[0] != "pkg:golang/stdlib@v1.19.9" {
+			t.Errorf("%s 未限定到 SM 的 Go stdlib 版本：%v", finding.ID, finding.PURLs)
+		}
+		if len(finding.Paths) != len(expectedPaths) {
+			t.Errorf("%s 未逐项限定三个 SM 二进制：%v", finding.ID, finding.Paths)
+			continue
+		}
+		for _, path := range finding.Paths {
+			if !expectedPaths[path] {
+				t.Errorf("%s 包含非 SM 路径：%s", finding.ID, path)
+			}
+		}
+		if !strings.Contains(finding.Statement, "知情") {
+			t.Errorf("%s 缺少维护者知情风险接受说明", finding.ID)
+		}
+	}
+}
