@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$HEAD_REF" in
-            release/*|hotfix/*|build/monorepo) ;;
+            release/*|hotfix/*) ;;
             *)
               echo "main 只接受 release/* 或 hotfix/* 发布分支" >&2
               exit 1
@@ -50,7 +50,7 @@ jobs:
           cache-dependency-path: gateway/go.sum
       - run: just gateway-code-check
       - name: 检查公共响应契约兼容性
-        if: github.event_name == 'pull_request' && github.head_ref != 'build/monorepo'
+        if: github.event_name == 'pull_request'
         run: just gateway-public-compat "${{ github.event.pull_request.base.sha }}"
       - run: just gateway-test-race
 
