@@ -193,43 +193,7 @@ jobs:
           upload-release-assets: false
       - name: 汇总许可证审核材料
         shell: bash
-        run: |
-          set -euo pipefail
-          for name in tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
-            container="$(docker create "${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}")"
-            docker cp "$container:/licenses/python/report.json" "release-assets/${name}.licenses.json"
-            docker rm "$container"
-          done
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-
-          review = []
-          paths = sorted(Path("release-assets").glob("*-adapter.licenses.json"))
-          if len(paths) != 3:
-              raise RuntimeError("三个 adapter 的许可证报告必须齐全")
-          for path in paths:
-              packages = json.loads(path.read_text(encoding="utf-8"))
-              for package in packages:
-                  reasons = []
-                  license_expression = str(package.get("license_expression") or "").strip()
-                  license_text = str(package.get("license") or "").strip()
-                  if not license_expression and (not license_text or license_text.upper() == "UNKNOWN"):
-                      reasons.append("缺少许可证元数据")
-                  if not package.get("files"):
-                      reasons.append("未收集到许可证或 notice 文件")
-                  if reasons:
-                      review.append({
-                          "image": path.name.removesuffix(".licenses.json"),
-                          "name": package["name"],
-                          "version": package["version"],
-                          "reasons": reasons,
-                      })
-          Path("release-assets/license-review.json").write_text(
-              json.dumps({"review_required": bool(review), "packages": review}, ensure_ascii=False, indent=2) + "\n",
-              encoding="utf-8",
-          )
-          PY
+        run: python3 adapters/tools/licensereview.py
       - name: 保存已验收的镜像和发布资产
         shell: bash
         run: |
@@ -301,7 +265,13 @@ jobs:
           for name in tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
             image="${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}"
             if output="$(docker manifest inspect "$image" 2>&1)"; then
+              local_id="$(docker image inspect --format '{{.Id}}' "$image")"
               docker pull "$image"
+              remote_id="$(docker image inspect --format '{{.Id}}' "$image")"
+              if [[ "$local_id" != "$remote_id" ]]; then
+                echo "已有镜像 ${image} 的内容与本次构建不同，请使用新版本号" >&2
+                exit 1
+              fi
               actual_version="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$image")"
               actual_revision="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")"
               actual_source="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$image")"
@@ -333,43 +303,7 @@ jobs:
           done
       - name: 按最终镜像更新许可证审核材料
         shell: bash
-        run: |
-          set -euo pipefail
-          for name in tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
-            container="$(docker create "${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}")"
-            docker cp "$container:/licenses/python/report.json" "release-assets/${name}.licenses.json"
-            docker rm "$container"
-          done
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-
-          review = []
-          paths = sorted(Path("release-assets").glob("*-adapter.licenses.json"))
-          if len(paths) != 3:
-              raise RuntimeError("三个 adapter 的许可证报告必须齐全")
-          for path in paths:
-              packages = json.loads(path.read_text(encoding="utf-8"))
-              for package in packages:
-                  reasons = []
-                  license_expression = str(package.get("license_expression") or "").strip()
-                  license_text = str(package.get("license") or "").strip()
-                  if not license_expression and (not license_text or license_text.upper() == "UNKNOWN"):
-                      reasons.append("缺少许可证元数据")
-                  if not package.get("files"):
-                      reasons.append("未收集到许可证或 notice 文件")
-                  if reasons:
-                      review.append({
-                          "image": path.name.removesuffix(".licenses.json"),
-                          "name": package["name"],
-                          "version": package["version"],
-                          "reasons": reasons,
-                      })
-          Path("release-assets/license-review.json").write_text(
-              json.dumps({"review_required": bool(review), "packages": review}, ensure_ascii=False, indent=2) + "\n",
-              encoding="utf-8",
-          )
-          PY
+        run: python3 adapters/tools/licensereview.py
       - name: 按最终镜像重新生成网关 SBOM
         uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:

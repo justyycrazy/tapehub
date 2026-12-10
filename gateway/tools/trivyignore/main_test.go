@@ -45,6 +45,9 @@ func TestGenerateAndCheck(t *testing.T) {
 	if !strings.Contains(string(content), "上游重编译请求：https://example.com/issues/1") {
 		t.Fatal("上游问题链接未写入例外说明")
 	}
+	if strings.Contains(string(content), "upstream_issue:") {
+		t.Fatal("聚合文件不得包含仅用于生成器的 upstream_issue 键")
+	}
 	if err := run(root, true); err != nil {
 		t.Fatalf("生成后校验失败：%v", err)
 	}

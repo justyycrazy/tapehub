@@ -1,5 +1,4 @@
 # 由 security/trivy/ 下的独立清单生成，不得手改。
-upstream_issue: ""
 vulnerabilities:
     - id: CVE-2026-76642
       purls:

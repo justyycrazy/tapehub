@@ -62,7 +62,7 @@ Dry-run 用于验收发布基础设施，不会替代真实 Provider 探针，�
 - 四个 GHCR 包的可见性符合分发目标；私有包需要部署方配置拉取凭据。
 - 待发布 tag 指向已经通过 CI 和真实上游验收的提交。
 - GitHub `release` Environment 已配置 required reviewers，审批人能够核对真实上游验收记录。
-- 已存在的同版本制品只能复用，不得覆盖；远程镜像的 OCI version、revision 和 source 必须与本次发布一致。
+- 已存在的同版本制品只能复用，不得覆盖；远程镜像的 OCI version、revision 和 source 必须与本次发布一致，且本地构建与远程镜像的 image ID 必须相同。
 
 创建并推送 tag，例如：
 
@@ -78,7 +78,7 @@ tag 触发的工作流按以下顺序执行：
 1. 重新执行版本校验、全部质量门禁、race、最低依赖测试、无文档测试、workflow 静态检查和仓库漏洞扫描。
 2. 构建四个带版本与提交标签的镜像，扫描 HIGH/CRITICAL 漏洞，执行完整栈版本、注册、digest 和网关重启冒烟，再生成 SBOM。可修复漏洞必须修复后发布。
    独立例外源位于 `security/trivy/debian.yaml` 和 `security/trivy/tqsdk-sm.yaml`；`just gen` 聚合生成根 `.trivyignore.yaml`，聚合文件不得手改。每项必须通过 `purls` 限定具体包版本，说明调用面并设置 `expired_at`，到期后自动恢复阻断。TqSdk 条目还须通过 `paths` 限定三个 SM 二进制，并明确记录维护者知情接受的可达风险，不得无证据写成不可达。上游重编译请求见 [shinnytech/tqsdk-python#555](https://github.com/shinnytech/tqsdk-python/issues/555)，该链接也会写入每项聚合后的例外说明。不得用全局 `ignore-unfixed` 或关闭扫描替代逐项审查。
-3. 在 `release` Environment 获得批准后恢复刚才验收的镜像 tar，复用 OCI 身份匹配的已有远程镜像，只推送缺失镜像并生成构建来源证明。无论复用还是新推送，都按最终实际发布的镜像重新生成 SBOM、原始许可证报告和缺失项摘要，避免完整流水线重跑时审核材料指向另一批构建。
+3. 在 `release` Environment 获得批准后恢复刚才验收的镜像 tar。已有远程镜像除 OCI 身份匹配外，还必须与本次构建具有相同 image ID；内容不同则要求新版本，不得复用。只推送缺失镜像并生成构建来源证明。无论复用还是新推送，都按最终实际发布的镜像重新生成 SBOM、原始许可证报告和缺失项摘要，避免完整流水线重跑时审核材料指向另一批构建。
 4. 在全新 runner 中按版本标签拉取，再按 digest 拉取并比较镜像 ID，确认标签与 digest 指向同一制品；随后只使用正式 Compose 执行 `up --no-build` 和完整栈复验。
 5. 远程制品复验通过后才创建 GitHub Release。SemVer 预发布版本自动标记为 prerelease；发布资产附在 Release 中。
 
@@ -88,7 +88,7 @@ tag 触发的工作流按以下顺序执行：
 
 推送前失败不会产生远程发布物，修复后重新 dry-run 即可。
 
-镜像开始推送后，如果 attestation、远程复验或 Release 创建失败，可以重新运行同一 tag 的工作流。重跑会重新执行质量与安全门禁，复用 OCI 身份匹配的远程镜像，只推送缺失镜像；已有 Release 不重建，只上传缺失资产，同名资产不得覆盖。工作流 artifacts 允许同一运行的新 attempt 覆盖，以避免卡在重复上传阶段。
+镜像开始推送后，如果 attestation、远程复验或 Release 创建失败，可以重新运行同一 tag 的工作流。重跑会重新执行质量与安全门禁，复用 OCI 身份匹配且 image ID 相同的远程镜像，只推送缺失镜像；已有 Release 不重建，只上传缺失资产，同名资产不得覆盖。工作流 artifacts 允许同一运行的新 attempt 覆盖，以避免卡在重复上传阶段。
 
 已有镜像身份不匹配、需要更换镜像内容或修改已有资产时，必须使用新的预发布编号或新的发布版本，并重新执行完整验收。不得删除或覆盖同版本镜像来制造一次“干净通过”。
 

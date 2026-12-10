@@ -23,7 +23,7 @@ type finding struct {
 }
 
 type document struct {
-	UpstreamIssue   string    `yaml:"upstream_issue"`
+	UpstreamIssue   string    `yaml:"upstream_issue,omitempty"`
 	Vulnerabilities []finding `yaml:"vulnerabilities"`
 }
 
