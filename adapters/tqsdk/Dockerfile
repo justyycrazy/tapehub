@@ -23,6 +23,10 @@ RUN set -eu; \
     uv pip install --python /opt/venv/bin/python -r requirements.txt --index-url "$UV_INDEX" --require-hashes; \
     if [ "$UV_INDEX" = "$OFFICIAL_INDEX" ]; then lock=--locked; else lock=--frozen; export UV_DEFAULT_INDEX="$UV_INDEX"; fi; \
     uv sync --package tapehub-tqsdk-adapter "$lock" --no-dev --no-editable
+# 行情服务不创建交易账户，SM 国密交易子进程不可达；移除使用旧 Go 工具链的原生可执行文件。
+RUN rm -f /opt/venv/lib/python3.12/site-packages/tqsdk_sm/sm/smf \
+    /opt/venv/lib/python3.12/site-packages/tqsdk_sm/sm/smi \
+    /opt/venv/lib/python3.12/site-packages/tqsdk_sm/sm/sms
 RUN /opt/venv/bin/python /tmp/licensebundle.py /licenses/python
 
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016

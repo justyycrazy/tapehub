@@ -2,6 +2,8 @@
 
 服务入口为 `tapehub_adapter_tqsdk.app:app`，容器单 worker，实现 bars、quotes 与 shared 模式内部 quotes SSE。注册与续租、流的受理与帧语义见 [../protocol.md](../protocol.md)；对外可见的错误码、状态与限时时长见 gateway 的 `docs/providers/tqsdk.md`。
 
+adapter 只通过 `TqApi` 和 `TqAuth` 使用行情接口，不创建交易账户，不进入 TqSdk 的 `smf`/`smi`/`sms` 国密交易子进程。容器构建后移除这些使用旧 Go 工具链的可执行文件；Python 导入和包元数据仍保留。
+
 ## 环境变量
 
 环境变量在 `environment.py` 声明，默认值与说明见下表；表内区块由 `tools/docgen.py` 生成。
