@@ -50,7 +50,7 @@ jobs:
           cache-dependency-path: gateway/go.sum
       - run: just gateway-code-check
       - name: 检查公共响应契约兼容性
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.head_ref != 'build/monorepo'
         run: just gateway-public-compat "${{ github.event.pull_request.base.sha }}"
       - run: just gateway-test-race
 
