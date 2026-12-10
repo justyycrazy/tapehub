@@ -10,11 +10,10 @@ pacing:
   call_interval_s: 2.0
   # 分钟族重查询时延波动大（同一 case 轮间可从数秒到数十秒），60s 余量不足
   timeout_s: 120
-  # 最坏构成：availability 90 + adjust_diff 12 + history_depth 6 case × 最坏 24
-  # + raw 3 case × 4 调 = 258；预算 260 留余量（声明抽验命中时深度 case 只需 1 调）
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
   # ⚠ 分钟族重查询时延波动大、可能贴线/超时（属上游瞬时时延非能力缺口），
   #   failed 时重跑复验即可
-  max_calls: 260
+  max_calls: 500
 
 # 基准标的采用早上市标的（破除「二分收敛点 = 标的自身上市日」伪影）
 targets:
@@ -74,9 +73,9 @@ chain:
   # 其起点已通过 raw 边界探测确定，漂移风险低。
   history_depth:
     targets: [stock, index]
-    earliest: 1980-01-01
-    era_step_years: 10
-    max_calls: 24
+    earliest: 1990-01-01
+    era_step_years: 5
+    max_calls: 20
     intervals: [P1D, P1W, P1M]
 
 raw:

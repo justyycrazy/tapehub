@@ -11,12 +11,8 @@ version: 1
 pacing:
   call_interval_s: 10.0   # 任意 60 秒窗口最多 6 次，留安全余量
   timeout_s: 60
-  # 最坏构成：availability 120（forex 12 + crypto 12 + stock 两目标各 24
-  # + etf 两目标各 24）+ quote_availability 2 + stream_availability 2
-  # + adjust_diff 12 + history_depth 8 case × 最坏 16 + limit_truncation 2
-  # + raw 2 case × 3 调 = 272；预算 320 留余量（远低于免费档 800/天硬上限，
-  # 便于同日复跑；声明抽验命中时深度 case 只需 1 调）
-  max_calls: 320
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 500
 
 targets:
   # 标的写法按公共契约：Forex symbol 为无「/」的六字母组合，Crypto 为 base + USD。
@@ -64,9 +60,9 @@ chain:
   # 历史深度：按目录声明做抽验（粗周期收敛到 P1D/P1W，控制免费档配额）
   history_depth:
     targets: [forex, crypto, stock, etf]
-    earliest: 2000-01-01
+    earliest: 1990-01-01
     era_step_years: 5
-    max_calls: 16
+    max_calls: 20
     intervals: [P1D, P1W]
   # 公共链路截断观察：只描述 count / partial / 窗口覆盖，
   # 不从聚合响应反推上游单次请求上限

@@ -14,11 +14,8 @@ version: 1
 pacing:
   call_interval_s: 2.0
   timeout_s: 60
-  # 最坏构成：availability 240（9 个 ×三复权目标 × 8 周期 = 216，3 个指数目标
-  # × 8 周期 = 24）+ quote_availability 12 + adjust_diff 20
-  # + history_depth 56 case（7 目标 × 8 周期）× 最坏 24 = 1344 + raw 3 调
-  # = 1619；预算 1700 留余量（声明抽验命中时深度 case 只需 1 调）
-  max_calls: 1700
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 1500
 
 # 跨三市场（CN/HK/US）声明能力：用市场限定目标（asset@MARKET）为每个市场提供
 # 独立基准标的；case id 以限定键为前缀（如 stock@HK-P1D-none-futunn）。
@@ -110,15 +107,12 @@ chain:
     pairs: [[none, qfq], [none, hfq]]
     fields: [close]
   # 历史深度：七目标 × 8 周期逐周期独立探测（机制边界外推不作为逐周期证据）。
-  # 新目标复用可用性已占额度标的，不新增历史额度占用。earliest 1890-01-01
-  # （GE 1892 上市，深库下界）；触底一律不回填
+  # 新目标复用可用性已占额度标的，不新增历史额度占用；触底一律不回填
   history_depth:
     targets: [stock@CN, index@CN, etf@CN, stock@HK, stock@US, etf@US, etf@HK]
-    earliest: 1890-01-01
-    era_step_years: 10
-    # 单 case 子预算：era 10 年回溯 + 网格月粒度二分（一个纪元宽度 ≤120 点），
-    # 最坏 ≈21 调
-    max_calls: 24
+    earliest: 1990-01-01
+    era_step_years: 5
+    max_calls: 20
     intervals: [PT1M, PT5M, PT15M, PT30M, PT1H, P1D, P1W, P1M]
 
 raw:

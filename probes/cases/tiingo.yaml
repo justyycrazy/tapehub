@@ -13,10 +13,8 @@ version: 1
 pacing:
   call_interval_s: 90.0
   timeout_s: 60
-  # 最坏构成：availability 6（forex/crypto × 3 声明周期）+ quote_availability 2
-  # + stream_availability 2 + history_depth 6 case × 最坏 16 + raw 3 调 = 109；
-  # 预算 120 留余量（声明抽验命中时深度 case 只需 1 调，典型约 25 次）
-  max_calls: 120
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 500
 
 targets:
   # 标的写法按公共契约：Forex symbol 为无「/」的六字母组合，Crypto 为 base + USD
@@ -38,9 +36,9 @@ chain:
   # 逐周期探测：机制边界外推不作为逐周期证据，必须逐周期探测
   history_depth:
     targets: [forex, crypto]
-    earliest: 2000-01-01
+    earliest: 1990-01-01
     era_step_years: 5
-    max_calls: 16
+    max_calls: 20
     intervals: [PT1H, PT4H, P1D]
 
 raw:

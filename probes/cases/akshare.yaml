@@ -15,11 +15,8 @@ version: 1
 pacing:
   call_interval_s: 5.0
   timeout_s: 60
-  # 最坏构成：availability 103 + adjust_diff 24（4 目标 × P1D，合计 3 variant 组合
-  # × 2 pair × 2 调）+ history_depth 12 case × 最坏 24 + variant_consistency 2 case
-  # × 3 调 + raw 1 调 = 422；预算 480 留余量
-  # （声明抽验命中时深度 case 只需 1 调，典型约 180）
-  max_calls: 480
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 500
 
 targets:
   stock:
@@ -159,15 +156,15 @@ chain:
     pairs: [[none, qfq], [none, hfq]]
     fields: [close]
   # 合约类有时限标的不入列——深度是资产类级结论，由存续性目标承载。
-  # earliest 1930-01-01：HK/US 库底可能深于 1991，避免下限触底误报。
+  # HK/US 深库结论以实际收敛为准，触底不回填。
   # 周/月线与日线同端点同数据区间，收敛到 P1D 控制预算。
   # 历史深度只探测基准目标：深度是资产类级结论
   history_depth:
     targets: [stock, stock@CN-BSE, index, etf, continuous, stock@HK, stock@US]
     intervals: [P1D]
-    earliest: 1930-01-01
-    era_step_years: 10
-    max_calls: 24
+    earliest: 1990-01-01
+    era_step_years: 5
+    max_calls: 20
   variant_consistency:
     # 跨源只比较不复权的收盘价和成交量；各源复权基准不同，qfq/hfq 由 adjust_diff 独立验证。
     # 只有日线由三个数据源共同声明，显式收敛到 P1D（周/月线仅东财单源，无可比）

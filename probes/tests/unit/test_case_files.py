@@ -23,16 +23,16 @@ TODAY = dt.date(2026, 11, 24)
 
 # (chain case 数, raw case 数, connection case 数, 计划最坏调用数, 文件预算)
 EXPECTED = {
-    "akshare": (129, 1, 0, 422, 480),
-    "alphafeed": (109, 2, 0, 196, 220),
-    "baostock": (102, 3, 0, 258, 260),
-    "futunn": (318, 1, 0, 1619, 1700),
-    "ths": (56, 1, 0, 94, 120),
-    "tickflow": (115, 1, 0, 338, 360),
-    "tiingo": (16, 1, 0, 109, 120),
-    "tqsdk": (307, 0, 2, 771, 800),
-    "tushare": (82, 1, 0, 254, 300),
-    "twelvedata": (140, 2, 0, 272, 320),
+    "akshare": (129, 1, 0, 374, 500),
+    "alphafeed": (109, 2, 0, 184, 500),
+    "baostock": (102, 3, 0, 234, 500),
+    "futunn": (318, 1, 0, 1395, 1500),
+    "ths": (56, 1, 0, 118, 500),
+    "tickflow": (115, 1, 0, 302, 500),
+    "tiingo": (16, 1, 0, 133, 500),
+    "tqsdk": (307, 0, 2, 891, 1000),
+    "tushare": (82, 1, 0, 254, 500),
+    "twelvedata": (140, 2, 0, 304, 500),
 }
 SSE_PROVIDERS = {"tiingo", "twelvedata", "tqsdk"}
 # TapeHub 部署侧的凭据变量名：探针用例绝不能引用

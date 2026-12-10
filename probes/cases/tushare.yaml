@@ -10,10 +10,8 @@ version: 1
 pacing:
   call_interval_s: 1.5
   timeout_s: 60
-  # 最坏构成：availability 55 + adjust_diff 36（3 目标 × 3 周期 × 2 pair × 2 调）
-  # + history_depth 8 case × 最坏 20 + limit_truncation 1 + raw 1 case × 2 调 = 254；
-  # 预算 300 留余量（声明抽验命中时深度 case 只需 1 调）
-  max_calls: 300
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 500
 
 targets:
   stock:
@@ -194,10 +192,10 @@ chain:
     pairs: [[none, qfq], [none, hfq]]
     fields: [close]
   # 合约与期权类目标不承载资产类历史深度（「最早可用」随挂牌/摘牌轮换漂移），
-  # 深度由存续性目标承载。earliest 1980：覆盖沪市开业（1990-12）
+  # 深度由存续性目标承载，触底、预算耗尽与未收敛不回填。
   history_depth:
     targets: [stock, continuous, index, etf]
-    earliest: 1980-01-01
+    earliest: 1990-01-01
     era_step_years: 5
     max_calls: 20
   # 公共链路截断观察：主连 16 年窗口。只描述 count / partial / 窗口覆盖，

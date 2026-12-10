@@ -17,11 +17,8 @@ pacing:
   # 运行时段建议：盘中运行——盘后复权数据服务可能无响应，股票/ETF 的 qfq/hfq
   # case 会挂满 timeout；复权生效性判定以盘中运行为准。凌晨时段 K 线亦不稳定。
   #
-  # 最坏构成：availability 176 + quote_availability 32 + stream_availability 32
-  # + adjust_diff 18 case × 2 调 + history_depth 30 case × 最坏 16
-  # + limit_truncation 1 + connection 7 实例 × 2 调 = 771；预算 800 留余量
-  # （深度按目标 × 周期 × variant 全量展开，声明抽验命中时每条只需 1 调）
-  max_calls: 800
+  # 总预算覆盖公共 API、历史深度与 connection 实例；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 1000
 
 targets:
   contract:
@@ -217,12 +214,12 @@ chain:
     fields: [close]
   # 合约与期权类目标不承载资产类历史深度。分钟族一并探测，用于测量各类资产的滚动
   # 保留深度；目录声明为 retention_days，按「今天 − 保留天数」做声明抽验。
-  # era 5 年 + 网格月粒度二分：最坏 6 纪元 + ~6 网格调 = 12 ≤ 16
+  # 声明抽验优先，未通过时降级为纪元回溯与月网格二分。
   history_depth:
     targets: [continuous, stock, index, etf, weighted-index]
-    earliest: 2000-01-01
+    earliest: 1990-01-01
     era_step_years: 5
-    max_calls: 16
+    max_calls: 20
     intervals: [P1D, PT1M, PT5M, PT15M, PT30M, PT1H]
   # 公共链路截断观察：主连 40 年窗口。只描述 count / partial / 窗口覆盖，
   # 不从聚合响应反推上游单次请求上限

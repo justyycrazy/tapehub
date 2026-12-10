@@ -13,11 +13,8 @@ version: 1
 pacing:
   call_interval_s: 2.0
   timeout_s: 60
-  # 最坏构成：availability 28（stock 三目标 × 三复权 + index 三目标 + etf 两目标 × qfq
-  # + contract 六所 + 期权八所）+ quote_availability 22 + adjust_diff 4
-  # + history_depth 3 case × 最坏 12 + limit_truncation 1 + raw 3 调（client + get + json）
-  # = 94；预算 120 留余量
-  max_calls: 120
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 500
 
 targets:
   stock:
@@ -186,14 +183,12 @@ chain:
     fields: [close]
     intervals: [P1D]
   # 仅对存续性目标做历史深度：合约/期权不承载资产类历史深度。
-  # earliest 取 2022-01-01：该上游指数/ETF 为约 5 年滚动保留，earliest 取太早会让
-  # 深度 case 全程撞界；声明抽验（目录 history.start / retention_days）优先，
-  # 不通过才降级为二分搜索
+  # 声明抽验优先，不通过才降级为二分搜索；触底、预算耗尽与未收敛不回填。
   history_depth:
     targets: [stock, index, etf]
-    earliest: 2022-01-01
+    earliest: 1990-01-01
     era_step_years: 5
-    max_calls: 12
+    max_calls: 20
     intervals: [P1D]
   # 隐式截断的公共链路观察：a 股历史窗口跨度上限约 10 年（超限上游拒绝，错误码
   # 由信封错误映射兜底）。max_range 是探针本地的窗口跨度（允许年分量），不是 API

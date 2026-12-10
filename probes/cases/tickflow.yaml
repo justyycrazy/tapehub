@@ -12,9 +12,8 @@ pacing:
   # 这正是账户档位边界的证据
   call_interval_s: 6.5
   timeout_s: 60
-  # 最坏构成：availability 81 + quote_availability 11 + adjust_diff 28
-  # + history_depth 9 case × 最坏 24 + raw 1 case × 2 调 = 338；预算 360 留余量
-  max_calls: 360
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 500
 
 # 同一 asset_type（stock）跨三市场声明能力：用市场限定目标（asset@MARKET）为每个
 # 市场提供独立基准标的。基准采用早上市标的：其历史深度收敛点是真实库底而非
@@ -100,13 +99,12 @@ chain:
     intervals: [P1D]
     pairs: [[none, qfq], [none, hfq]]
     fields: [close]
-  # earliest 1930-01-01：floor-hit（触底）=「库深 ≥1930」，下轮边界再降（1900/1880）；
-  # earliest 为全部 targets 共享单值，CN 回溯到首个空纪元即停，不受 1930 影响
+  # earliest 为全部 targets 共享单值，CN 回溯到首个空纪元即停。
   history_depth:
     targets: [stock@CN, stock@HK, stock@US]
-    earliest: 1930-01-01
-    era_step_years: 10   # 1930 起共 10 纪元；步长 5 则仅纪元回溯就要 19 调
-    max_calls: 24        # 每条 case 子预算：回溯 10 + 网格二分 ~7
+    earliest: 1990-01-01
+    era_step_years: 5
+    max_calls: 20
     intervals: [P1D, P1W, P1M]
     # 分钟族不声明（免费档无权限），历史深度无从探测
 
