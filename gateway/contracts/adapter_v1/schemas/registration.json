@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "base_url": {
+      "format": "uri",
+      "type": "string"
+    },
+    "instance_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "manifest_digest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "protocol_version": {
+      "const": "adapter_v1"
+    },
+    "provider": {
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "provider",
+    "instance_id",
+    "base_url",
+    "protocol_version",
+    "manifest_digest"
+  ],
+  "type": "object"
+}

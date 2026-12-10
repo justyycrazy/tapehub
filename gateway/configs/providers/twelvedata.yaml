@@ -1,0 +1,263 @@
+# Twelve Data（twelvedata）能力声明与内部操作映射。
+# 映射细则与上游行为见 gateway/docs/providers/twelvedata.md。
+# 官方文档：https://twelvedata.com/docs/
+# bars 走 REST：GET /time_series，认证经 Authorization: apikey <key> 请求头（Key 不进入 URL 与日志）。
+# 快照与 SSE 流走 WS 订阅（wss://ws.twelvedata.com/v1/quotes/price），快照与流同源缓存。
+provider: twelvedata
+default_variant: twelvedata
+
+capabilities:
+  # 外汇（OTC 聚合报价）
+  - data_type: bars
+    markets: [GLOBAL]
+    asset_types: [forex]
+    delivery: [rest]
+    variants: [twelvedata]
+    intervals:
+      - {code: PT1M, history: {start: 2020-04-01T00:00:00+08:00, end: null}}
+      - {code: PT5M, history: {start: 2020-03-01T00:00:00+08:00, end: null}}
+      - {code: PT15M, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT30M, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT45M, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT1H, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT2H, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT4H, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT8H, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: P1D, history: {start: 2003-12-01T00:00:00+08:00, end: null}}
+      - {code: P1W, history: {start: 2000-01-01T00:00:00+08:00, end: null}}
+      - {code: P1M, history: {start: 2000-01-01T00:00:00+08:00, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close]
+
+  # 加密货币（聚合对）
+  - data_type: bars
+    markets: [GLOBAL]
+    asset_types: [crypto]
+    delivery: [rest]
+    variants: [twelvedata]
+    intervals:
+      - {code: PT1M, history: {start: 2020-04-01T00:00:00+08:00, end: null}}
+      - {code: PT5M, history: {start: 2020-03-01T00:00:00+08:00, end: null}}
+      - {code: PT15M, history: {start: 2020-02-01T00:00:00+08:00, end: null}}
+      - {code: PT30M, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT45M, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT1H, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT2H, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT4H, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: PT8H, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: P1D, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: P1W, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+      - {code: P1M, history: {start: 2020-01-01T00:00:00+08:00, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close]
+
+  # 美股个股：qfq = 上游 adjust=all；volume 有值、amount 恒 null。
+  - data_type: bars
+    markets: [US]
+    asset_types: [stock]
+    delivery: [rest]
+    variants: [twelvedata]
+    intervals:
+      - {code: PT1M, history: {start: 2020-04-01T00:00:00+08:00, end: null}}
+      - {code: PT5M, history: {start: 2020-02-01T00:00:00+08:00, end: null}}
+      - {code: PT15M, history: {start: 2019-11-01T00:00:00+08:00, end: null}}
+      - {code: PT30M, history: {start: 2019-11-01T00:00:00+08:00, end: null}}
+      - {code: PT45M, history: {start: 2019-11-01T00:00:00+08:00, end: null}}
+      - {code: PT1H, history: {start: 2019-02-01T00:00:00+08:00, end: null}}
+      - {code: PT2H, history: {start: 2019-07-01T00:00:00+08:00, end: null}}
+      - {code: PT4H, history: {start: 2019-07-01T00:00:00+08:00, end: null}}
+      - {code: PT8H, history: {start: 2019-07-01T00:00:00+08:00, end: null}}
+      - {code: P1D, history: {start: 2000-01-01T00:00:00+08:00, end: null}}
+      - {code: P1W, history: {start: 2000-01-01T00:00:00+08:00, end: null}}
+      - {code: P1M, history: {start: 2000-01-01T00:00:00+08:00, end: null}}
+    adjustments: [none, qfq]
+    fields: [open, high, low, close, volume]
+
+  # 美股 ETF：qfq = 上游 adjust=all，hfq 上游无等价物不声明。
+  - data_type: bars
+    markets: [US]
+    asset_types: [etf]
+    delivery: [rest]
+    variants: [twelvedata]
+    intervals:
+      - {code: PT1M, history: {start: 2020-04-01T00:00:00+08:00, end: null}}
+      - {code: PT5M, history: {start: 2020-02-01T00:00:00+08:00, end: null}}
+      - {code: PT15M, history: {start: 2020-02-01T00:00:00+08:00, end: null}}
+      - {code: PT30M, history: {start: 2020-02-01T00:00:00+08:00, end: null}}
+      - {code: PT45M, history: {start: 2020-02-01T00:00:00+08:00, end: null}}
+      - {code: PT1H, history: {start: 2020-02-01T00:00:00+08:00, end: null}}
+      - {code: PT2H, history: {start: 2020-02-01T00:00:00+08:00, end: null}}
+      - {code: PT4H, history: {start: 2020-02-01T00:00:00+08:00, end: null}}
+      - {code: PT8H, history: {start: 2020-02-01T00:00:00+08:00, end: null}}
+      - {code: P1D, history: {start: 2000-01-01T00:00:00+08:00, end: null}}
+      - {code: P1W, history: {start: 2000-01-01T00:00:00+08:00, end: null}}
+      - {code: P1M, history: {start: 2000-01-01T00:00:00+08:00, end: null}}
+    adjustments: [none, qfq]
+    fields: [open, high, low, close, volume]
+
+  # 实时快照与 SSE 流（WS 订阅缓存，快照与流同源）：无周期/复权维度，
+  # fields 仅 timestamp + last_price；上游 price 事件推送，单连接共享
+  - data_type: quotes
+    markets: [GLOBAL]
+    asset_types: [forex, crypto]
+    delivery: [rest, sse]
+    variants: [twelvedata]
+    intervals: []
+    adjustments: []
+    fields: [timestamp, last_price]
+
+operations:
+  # 全部资产类型 × 周期组合都调用同一上游接口 GET /time_series。
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: PT1M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: PT5M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: PT15M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: PT30M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: PT45M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: PT1H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: PT2H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: PT4H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: PT8H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: P1D, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: P1W, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex, interval: P1M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: PT1M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: PT5M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: PT15M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: PT30M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: PT45M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: PT1H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: PT2H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: PT4H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: PT8H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: P1D, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: P1W, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto, interval: P1M, adjust: none, variant: twelvedata}
+    operation: time_series
+  # 美股个股：同一上游接口 GET /time_series，显式传 exchange 与 adjust
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT1M, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT5M, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT15M, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT30M, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT45M, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT1H, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT2H, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT4H, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT8H, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: P1D, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: P1W, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: P1M, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT1M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT5M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT15M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT30M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT45M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT1H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT2H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT4H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: PT8H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: P1D, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: P1W, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: stock, interval: P1M, adjust: none, variant: twelvedata}
+    operation: time_series
+  # 美股 ETF：qfq → 上游 adjust=all，显式传参
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT1M, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT5M, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT15M, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT30M, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT45M, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT1H, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT2H, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT4H, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT8H, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: P1D, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: P1W, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: P1M, adjust: qfq, variant: twelvedata}
+    operation: time_series
+  # 美股 ETF：仅 none（上游默认 splits，none 必须显式传参）
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT1M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT5M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT15M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT30M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT45M, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT1H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT2H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT4H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: PT8H, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: P1D, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: P1W, adjust: none, variant: twelvedata}
+    operation: time_series
+  - match: {data_type: bars, market: US, asset_type: etf, interval: P1M, adjust: none, variant: twelvedata}
+    operation: time_series
+  # 实时快照：读共享 WS Runtime 的订阅缓存；
+  # 周期/复权对快照无意义，显式声明 null（只与无该维度的 quote 查询匹配）
+  - match: {data_type: quotes, market: GLOBAL, asset_type: forex, interval: null, adjust: null, variant: twelvedata}
+    operation: quote
+  - match: {data_type: quotes, market: GLOBAL, asset_type: crypto, interval: null, adjust: null, variant: twelvedata}
+    operation: quote

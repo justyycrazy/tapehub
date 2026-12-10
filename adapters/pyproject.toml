@@ -1,0 +1,61 @@
+[project]
+name = "tapehub-adapter"
+version = "0.1.0"
+description = "TapeHub Python SDK 远程适配器"
+requires-python = ">=3.12"
+dependencies = [
+    "tapehub-adapter-common",
+    "tapehub-akshare-adapter",
+    "tapehub-baostock-adapter",
+    "tapehub-tqsdk-adapter",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["common", "akshare", "baostock", "tqsdk"]
+
+[tool.uv.sources]
+tapehub-adapter-common = { workspace = true }
+tapehub-akshare-adapter = { workspace = true }
+tapehub-baostock-adapter = { workspace = true }
+tapehub-tqsdk-adapter = { workspace = true }
+
+# 依赖锁以官方 PyPI 为源：项目级默认源覆盖各机器的配置，避免本机镜像被写进 uv.lock。
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple"
+default = true
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.16",
+    "pyright[nodejs]>=1.1.400",
+    "pytest>=8.2",
+    "pytest-cov>=5",
+    "pyyaml>=6.0.2",
+    "ruff>=0.5",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["common/tests", "akshare/tests", "baostock/tests", "tqsdk/tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["common/src", "akshare/src", "baostock/src", "tqsdk/src"]
+
+[tool.ruff.format]
+# zz_generated_* 由 TapeHub contractgen 生成，只能经 -check 校验，不参与格式化
+exclude = ["**/zz_generated_*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+# 不固定环境路径：解释器取 uv run 置于 PATH 首位的项目环境，使用方式见 adapters/README.md
+[tool.pyright]
+typeCheckingMode = "basic"
+pythonVersion = "3.12"
+include = ["common/src", "akshare/src", "baostock/src", "tqsdk/src"]

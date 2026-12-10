@@ -1,0 +1,408 @@
+{
+  "$defs": {
+    "HeartbeatFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "additionalProperties": false,
+          "description": "帧数据",
+          "properties": {
+            "request_id": {
+              "description": "请求追踪 ID，与 `X-Request-ID` 响应头一致",
+              "type": "string"
+            },
+            "ts": {
+              "description": "心跳时刻，统一北京时间",
+              "format": "date-time",
+              "type": "string"
+            },
+            "type": {
+              "const": "heartbeat",
+              "description": "恒为 `heartbeat`"
+            }
+          },
+          "required": [
+            "type",
+            "request_id",
+            "ts"
+          ],
+          "type": "object"
+        },
+        "event": {
+          "const": "heartbeat",
+          "description": "帧类型"
+        }
+      },
+      "required": [
+        "event",
+        "data"
+      ],
+      "type": "object"
+    },
+    "Quote": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "description": "成交额，单位按上游口径；缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price1": {
+          "description": "第一档卖价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price2": {
+          "description": "第二档卖价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price3": {
+          "description": "第三档卖价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price4": {
+          "description": "第四档卖价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price5": {
+          "description": "第五档卖价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume1": {
+          "description": "第一档卖量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume2": {
+          "description": "第二档卖量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume3": {
+          "description": "第三档卖量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume4": {
+          "description": "第四档卖量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume5": {
+          "description": "第五档卖量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price1": {
+          "description": "第一档买价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price2": {
+          "description": "第二档买价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price3": {
+          "description": "第三档买价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price4": {
+          "description": "第四档买价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price5": {
+          "description": "第五档买价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume1": {
+          "description": "第一档买量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume2": {
+          "description": "第二档买量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume3": {
+          "description": "第三档买量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume4": {
+          "description": "第四档买量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume5": {
+          "description": "第五档买量，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "extensions": {
+          "description": "Provider 白名单扩展字段；无扩展为 null",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "last_price": {
+          "description": "最新价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "timestamp": {
+          "description": "快照时刻，统一北京时间",
+          "format": "date-time",
+          "type": "string"
+        },
+        "volume": {
+          "description": "成交量，单位按上游口径；缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "timestamp",
+        "last_price",
+        "bid_price1",
+        "bid_volume1",
+        "bid_price2",
+        "bid_volume2",
+        "bid_price3",
+        "bid_volume3",
+        "bid_price4",
+        "bid_volume4",
+        "bid_price5",
+        "bid_volume5",
+        "ask_price1",
+        "ask_volume1",
+        "ask_price2",
+        "ask_volume2",
+        "ask_price3",
+        "ask_volume3",
+        "ask_price4",
+        "ask_volume4",
+        "ask_price5",
+        "ask_volume5",
+        "volume",
+        "amount",
+        "extensions"
+      ],
+      "type": "object"
+    },
+    "QuoteFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "additionalProperties": false,
+          "description": "帧数据",
+          "properties": {
+            "asset_type": {
+              "description": "资产类型",
+              "enum": [
+                "commodity-option",
+                "continuous",
+                "contract",
+                "crypto",
+                "etf",
+                "etf-option",
+                "forex",
+                "index",
+                "index-option",
+                "stock",
+                "weighted-index"
+              ],
+              "type": "string"
+            },
+            "instrument": {
+              "description": "标准代码，统一大写",
+              "minLength": 1,
+              "type": "string"
+            },
+            "provider": {
+              "description": "提供行情的 Provider",
+              "minLength": 1,
+              "type": "string"
+            },
+            "quote": {
+              "$ref": "#/$defs/Quote",
+              "description": "与快照同构"
+            },
+            "received_at": {
+              "description": "网关收到该行情的时刻，统一北京时间",
+              "format": "date-time",
+              "type": "string"
+            },
+            "variant": {
+              "description": "实际执行的数据变体",
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "instrument",
+            "asset_type",
+            "quote",
+            "provider",
+            "variant",
+            "received_at"
+          ],
+          "type": "object"
+        },
+        "event": {
+          "const": "quote",
+          "description": "帧类型"
+        }
+      },
+      "required": [
+        "event",
+        "data"
+      ],
+      "type": "object"
+    },
+    "StatusFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "additionalProperties": false,
+          "description": "帧数据",
+          "properties": {
+            "asset_type": {
+              "description": "资产类型",
+              "enum": [
+                "commodity-option",
+                "continuous",
+                "contract",
+                "crypto",
+                "etf",
+                "etf-option",
+                "forex",
+                "index",
+                "index-option",
+                "stock",
+                "weighted-index"
+              ],
+              "type": "string"
+            },
+            "instrument": {
+              "description": "订阅的标准代码，统一大写",
+              "minLength": 1,
+              "type": "string"
+            },
+            "provider": {
+              "description": "提供该流的 Provider",
+              "minLength": 1,
+              "type": "string"
+            },
+            "reason": {
+              "description": "仅 `stream_closed` 等带原因的状态出现",
+              "enum": [
+                "provider_disabled",
+                "subscription_failed",
+                "reconnect_exhausted",
+                "server_shutdown",
+                "quote_not_ready",
+                "upstream_error"
+              ],
+              "type": "string"
+            },
+            "status": {
+              "description": "流状态，取值见状态表",
+              "enum": [
+                "subscribed",
+                "upstream_disconnected",
+                "recycling",
+                "idle_unsubscribed",
+                "stream_closed"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "instrument",
+            "asset_type",
+            "provider"
+          ],
+          "type": "object"
+        },
+        "event": {
+          "const": "status",
+          "description": "帧类型"
+        }
+      },
+      "required": [
+        "event",
+        "data"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/StatusFrame"
+    },
+    {
+      "$ref": "#/$defs/QuoteFrame"
+    },
+    {
+      "$ref": "#/$defs/HeartbeatFrame"
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+# Tushare 数据探针：周/月线复权生效性、期货六所合约/主连、北交所接入复验、
+# 期权八所日 K、历史深度与公共链路截断观察，及错误指纹。
+#
+# chain 部分是目标 TapeHub 公共交付链路的黑盒验证：凭据属于目标部署
+# （TAPEHUB_TUSHARE_TOKEN），探针本机不需要任何 Provider 凭据。
+# 当前目录未声明 Tushare 的快照能力，因此不展开 quote / stream case。
+probe: tushare
+version: 1
+
+pacing:
+  call_interval_s: 1.5
+  timeout_s: 60
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 500
+
+targets:
+  stock:
+    instrument: CN-SSE-600602
+    # 云赛智联（老八股）：证券基准统一——早上市标的的深度收敛点是真实库底
+    window: {start: 2025-01-01, end: 2025-12-31}
+    # min_bars 跨周期统一生效：月线根数最稀，下限取 10 贴近其真实值
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  stock@CN-SZSE:
+    instrument: CN-SZSE-000001
+    # 平安银行：交易所限定追加目标，逐所复验
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  stock@CN-BSE:
+    instrument: CN-BSE-920000
+    # 北交所个股（920 段）：逐所复验；标的退市时按交易所目录重新选码
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  index:
+    instrument: CN-SSE-000001
+    # 上证指数
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  index@CN-SZSE:
+    instrument: CN-SZSE-399001
+    # 深证成指：交易所限定追加目标
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  etf:
+    instrument: CN-SSE-510050
+    # 华夏上证 50ETF
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  etf@CN-SZSE:
+    instrument: CN-SZSE-159915
+    # 易方达创业板 ETF：交易所限定追加目标
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  etf-option:
+    instrument: CN-SSE-10011427
+    expires: 2026-12-23
+    # 50ETF 购 12 月：与 ths/tqsdk 同码对照。合约会到期：下次轮换按同款口径
+    # 重选近月/次月 ATM（先做目录外直测，再改本文件）
+    window: {start: 2026-11-09, end: 2026-11-13}
+    min_bars: 3
+    required_fields: [open, high, low, close, volume, amount]
+  etf-option@CN-SZSE:
+    instrument: CN-SZSE-90008043
+    expires: 2026-12-23
+    # 沪深300ETF 购 12 月：与 ths/tqsdk 同码对照
+    window: {start: 2026-11-09, end: 2026-11-13}
+    min_bars: 3
+    required_fields: [open, high, low, close, volume, amount]
+  index-option@CN-CFFEX:
+    instrument: CN-CFFEX-IO2612C4000
+    expires: 2026-12-31
+    # 沪深300 购 12 月：与 ths/tqsdk 同码对照
+    window: {start: 2026-11-09, end: 2026-11-13}
+    min_bars: 3
+    required_fields: [open, high, low, close, volume, amount]
+  commodity-option@CN-DCE:
+    instrument: CN-DCE-M2701C3150
+    expires: 2026-12-31
+    # 豆粕期权（ATM 档）：与 ths/tqsdk 同码对照
+    window: {start: 2026-11-09, end: 2026-11-13}
+    min_bars: 3
+    required_fields: [open, high, low, close, volume, amount]
+  commodity-option@CN-SHFE:
+    instrument: CN-SHFE-CU2701C102000
+    expires: 2026-12-31
+    # 铜期权（ATM 档）：与 ths/tqsdk 同码对照
+    window: {start: 2026-11-09, end: 2026-11-13}
+    min_bars: 3
+    required_fields: [open, high, low, close, volume, amount]
+  commodity-option@CN-CZCE:
+    instrument: CN-CZCE-MA2701C3200
+    expires: 2026-12-31
+    # 甲醇期权：与 ths/tqsdk 同码对照
+    window: {start: 2026-11-09, end: 2026-11-13}
+    min_bars: 3
+    required_fields: [open, high, low, close, volume, amount]
+  commodity-option@CN-INE:
+    instrument: CN-INE-SC2701C580
+    expires: 2026-12-31
+    # 原油期权：三家（ths/tqsdk/tushare）统一取 580；轮换按挂牌行权价序列重选 ATM
+    window: {start: 2026-11-09, end: 2026-11-13}
+    min_bars: 3
+    required_fields: [open, high, low, close, volume, amount]
+  commodity-option@CN-GFEX:
+    instrument: CN-GFEX-LC2701C93000
+    expires: 2026-12-31
+    # 碳酸锂期权：三家（ths/tqsdk/tushare）统一取 93000
+    window: {start: 2026-11-09, end: 2026-11-13}
+    min_bars: 3
+    required_fields: [open, high, low, close, volume, amount]
+  contract:
+    # 铜期货合约（现活）。合约会到期：运行前按上期所挂牌信息核对，失败如实记录，
+    # 到期轮换为当时的现活合约（先做目录外直测，再改本文件）
+    instrument: CN-SHFE-CU2706
+    expires: 2027-06-30
+    window: {start: 2026-09-01, end: 2026-12-31}
+    min_bars: 20
+  contract@CN-DCE:
+    # 大商所合约（豆粕）
+    instrument: CN-DCE-M2705
+    expires: 2027-05-31
+    window: {start: 2026-09-01, end: 2026-12-31}
+    min_bars: 20
+  contract@CN-INE:
+    # 上期能源合约（原油）
+    instrument: CN-INE-SC2706
+    expires: 2027-06-30
+    window: {start: 2026-09-01, end: 2026-12-31}
+    min_bars: 20
+  contract@CN-CFFEX:
+    # 中金所合约（沪深300 股指期货季月；挂牌晚，窗口内约 21 根，min_bars 取 20）
+    instrument: CN-CFFEX-IF2706
+    expires: 2027-06-30
+    window: {start: 2026-09-01, end: 2026-12-31}
+    min_bars: 20
+  contract@CN-CZCE:
+    # 甲醇 2701：标准代码统一 4 位年月
+    instrument: CN-CZCE-MA2701
+    expires: 2027-01-31
+    window: {start: 2026-09-01, end: 2026-12-31}
+    min_bars: 20
+  contract@CN-GFEX:
+    # 广期所合约（碳酸锂）
+    instrument: CN-GFEX-LC2706
+    expires: 2027-06-30
+    window: {start: 2026-09-01, end: 2026-12-31}
+    min_bars: 20
+  continuous:
+    instrument: CN-SHFE-CU
+    # 铜主连：存续性目标，承载期货族历史深度
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+  continuous@CN-DCE:
+    # 豆粕主连
+    instrument: CN-DCE-M
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+  continuous@CN-CZCE:
+    # 甲醇主连
+    instrument: CN-CZCE-MA
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+  continuous@CN-INE:
+    # 原油主连
+    instrument: CN-INE-SC
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+  continuous@CN-CFFEX:
+    # 沪深300 主连
+    instrument: CN-CFFEX-IF
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+  continuous@CN-GFEX:
+    # 碳酸锂主连
+    instrument: CN-GFEX-LC
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+
+chain:
+  include_declared: true
+  skip: []
+  adjust_diff:
+    # stock@CN-SZSE / stock@CN-BSE 为逐所细分复验；日线/周线/月线全部展开
+    targets: [stock, stock@CN-SZSE, stock@CN-BSE]
+    window: {start: 2024-01-01, end: 2024-12-31}   # 含分红除权日
+    pairs: [[none, qfq], [none, hfq]]
+    fields: [close]
+  # 合约与期权类目标不承载资产类历史深度（「最早可用」随挂牌/摘牌轮换漂移），
+  # 深度由存续性目标承载，触底、预算耗尽与未收敛不回填。
+  history_depth:
+    targets: [stock, continuous, index, etf]
+    earliest: 1990-01-01
+    era_step_years: 5
+    max_calls: 20
+  # 公共链路截断观察：主连 16 年窗口。只描述 count / partial / 窗口覆盖，
+  # 不从聚合响应反推上游单次请求上限
+  limit_truncation:
+    targets: [continuous]
+    interval: P1D
+    max_range: P16Y
+
+raw:
+  # 错误指纹仅观察：采集「接口不存在/无权限」类的原始报错文本。
+  # SDK 客户端不提供 close 接口，因此经普通模块调用构造。
+  # extras / env 是探针本机的执行前提，与 chain 是否可运行无关。
+  - id: unknown-api-fingerprint
+    purpose: 采集未知接口名的原始错误指纹（仅观察，不判定）
+    requires:
+      extras: [tushare]
+      env: [TAPEHUB_PROBES_TUSHARE_TOKEN]
+    assert: false
+    module: tushare
+    call:
+      - {module_func: pro_api, kwargs: {token: "$TAPEHUB_PROBES_TUSHARE_TOKEN"}}
+      - {method: query, kwargs: {api_name: "probe_nonexistent_api_for_fingerprint"}}
+    expect: {status: error, error_contains: ""}
+
+notes: 探针框架规范见 docs/probes.md；结论回填由人工确认后单独提交，探针不自动修改任何 manifest。

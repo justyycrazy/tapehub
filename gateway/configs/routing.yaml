@@ -1,0 +1,66 @@
+version: 1
+
+defaults:
+  # —— bars · 历史 K 线 ——
+  - match: {data_type: bars, market: CN, asset_type: stock}
+    order: [baostock, ths, alphafeed, tickflow, tushare, futunn, akshare]
+  - match: {data_type: bars, market: CN, asset_type: index}
+    order: [baostock, ths, alphafeed, tickflow, tushare, futunn, akshare]
+  - match: {data_type: bars, market: CN, asset_type: etf}
+    order: [baostock, ths, alphafeed, tickflow, tushare, futunn, akshare]
+  - match: {data_type: bars, market: CN, asset_type: contract}
+    order: [tqsdk, ths, tushare]
+  - match: {data_type: bars, market: CN, asset_type: continuous}
+    order: [tqsdk, tushare]
+  - match: {data_type: bars, market: CN, asset_type: weighted-index}
+    order: [tqsdk]
+  - match: {data_type: bars, market: CN, asset_type: commodity-option}
+    order: [tqsdk, ths, tushare]
+  - match: {data_type: bars, market: CN, asset_type: index-option}
+    order: [tqsdk, ths, tushare]
+  - match: {data_type: bars, market: CN, asset_type: etf-option}
+    order: [tqsdk, ths, tushare]
+  - match: {data_type: bars, market: HK, asset_type: stock}
+    order: [futunn, alphafeed, tickflow]
+  - match: {data_type: bars, market: HK, asset_type: etf}
+    order: [futunn]
+  - match: {data_type: bars, market: US, asset_type: stock}
+    order: [futunn, alphafeed, tickflow, twelvedata]
+  - match: {data_type: bars, market: US, asset_type: etf}
+    order: [futunn, alphafeed, tickflow, twelvedata]
+  - match: {data_type: bars, market: GLOBAL, asset_type: forex}
+    order: [twelvedata, tiingo]
+  - match: {data_type: bars, market: GLOBAL, asset_type: crypto}
+    order: [twelvedata, tiingo]
+
+  # —— quotes · 实时快照 ——
+  - match: {data_type: quotes, market: CN, asset_type: stock}
+    order: [ths, alphafeed, tickflow, futunn]
+  - match: {data_type: quotes, market: CN, asset_type: index}
+    order: [ths, alphafeed, tickflow, futunn]
+  - match: {data_type: quotes, market: CN, asset_type: etf}
+    order: [ths, alphafeed, tickflow, futunn]
+  - match: {data_type: quotes, market: CN, asset_type: contract}
+    order: [tqsdk]
+  - match: {data_type: quotes, market: CN, asset_type: continuous}
+    order: [tqsdk]
+  - match: {data_type: quotes, market: CN, asset_type: weighted-index}
+    order: [tqsdk]
+  - match: {data_type: quotes, market: CN, asset_type: commodity-option}
+    order: [tqsdk, ths]
+  - match: {data_type: quotes, market: CN, asset_type: index-option}
+    order: [tqsdk, ths]
+  - match: {data_type: quotes, market: CN, asset_type: etf-option}
+    order: [tqsdk, ths]
+  - match: {data_type: quotes, market: HK, asset_type: stock}
+    order: [futunn, alphafeed, tickflow]
+  - match: {data_type: quotes, market: HK, asset_type: etf}
+    order: [futunn]
+  - match: {data_type: quotes, market: US, asset_type: stock}
+    order: [futunn, alphafeed, tickflow]
+  - match: {data_type: quotes, market: US, asset_type: etf}
+    order: [futunn, alphafeed, tickflow]
+  - match: {data_type: quotes, market: GLOBAL, asset_type: forex}
+    order: [twelvedata, tiingo]
+  - match: {data_type: quotes, market: GLOBAL, asset_type: crypto}
+    order: [twelvedata, tiingo]

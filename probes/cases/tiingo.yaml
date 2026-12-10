@@ -1,0 +1,59 @@
+# Tiingo 数据探针：外汇/加密货币历史 K 线可用性、历史深度、快照与 SSE 流可用性，
+# 及错误指纹采集。
+#
+# chain 部分是目标 TapeHub 公共交付链路的黑盒验证：凭据属于目标部署
+# （TAPEHUB_TIINGO_API_KEY），探针本机不需要任何 Provider 凭据。
+#
+# 免费档限额（官方口径）：50 请求/小时、1000 请求/天、500 个唯一品种/月、
+# 1GB 带宽/月。pacing 90 秒（任意 60 分钟窗口 ≤40 次 < 50 次，留 ~20% 余量）。
+# 注意：外汇/加密货币在休市时段没有新报价，SSE 与快照 case 的结果依赖运行时段。
+probe: tiingo
+version: 1
+
+pacing:
+  call_interval_s: 90.0
+  timeout_s: 60
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 500
+
+targets:
+  # 标的写法按公共契约：Forex symbol 为无「/」的六字母组合，Crypto 为 base + USD
+  forex:
+    instrument: GLOBAL-OTC-EURUSD
+    # 窗口取两年、下限取 20：以最稀的月线为标定
+    window: {start: 2024-01-01, end: 2025-12-31}
+    min_bars: 20
+  crypto:
+    instrument: GLOBAL-CRYPTO-BTCUSD
+    window: {start: 2024-01-01, end: 2025-12-31}
+    min_bars: 20
+
+chain:
+  include_declared: true
+  skip: []
+  # 无 adjust_diff：外汇/加密货币无复权概念（目录仅声明 none）
+  # 无 limit_truncation：分段语义不影响任何声明周期，行数上限由单测守护
+  # 逐周期探测：机制边界外推不作为逐周期证据，必须逐周期探测
+  history_depth:
+    targets: [forex, crypto]
+    earliest: 1990-01-01
+    era_step_years: 5
+    max_calls: 20
+    intervals: [PT1H, PT4H, P1D]
+
+raw:
+  # 错误指纹仅观察：采集无效 API Token 的原始报文（字面量假 Key，非真实凭据）。
+  # token 走 query 参数是该上游支持的官方方式，仅探针观察用。
+  # httpx 是本项目核心依赖，不需要额外前提
+  - id: tg-invalid-key-fingerprint
+    purpose: 采集无效 API Token 的错误指纹（字面量假 Key，非真实凭据；仅观察）
+    assert: false
+    module: httpx
+    client: {attr: Client, kwargs: {}}
+    call:
+      - {method: get, kwargs: {url: "https://api.tiingo.com/tiingo/fx/eurusd/prices", params: {token: "probe-invalid-key-not-a-credential", startDate: "2025-01-01", endDate: "2025-01-02", resampleFreq: "1day"}}}
+      - {method: json, kwargs: {}, target: result}
+    expect: {status: error, error_contains: ""}
+    close: {method: close, kwargs: {}}
+
+notes: 探针框架规范见 docs/probes.md；结论回填由人工确认后单独提交，探针不自动修改任何 manifest。

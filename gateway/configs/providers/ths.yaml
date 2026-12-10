@@ -1,0 +1,198 @@
+# 同花顺金融数据 API（ths）能力声明与内部操作映射。
+# 映射细则与上游行为见 gateway/docs/providers/ths.md。
+# 官方文档：
+#   https://fuyao.aicubes.cn/docs/api-reference/overview/
+#   https://fuyao.aicubes.cn/docs/api-reference/prices/
+#   https://fuyao.aicubes.cn/docs/api-reference/a-share-index/
+#   https://fuyao.aicubes.cn/docs/api-reference/fund-market/
+#   https://fuyao.aicubes.cn/docs/api-reference/futures-prices/
+#   https://fuyao.aicubes.cn/docs/api-reference/options-prices/
+provider: ths
+default_variant: ths
+
+capabilities:
+  # —— 历史 K 线（日线）——
+  # A 股个股：唯一有复权语义的资产类型（none/forward/backward 直映）
+  - data_type: bars
+    markets: [CN]
+    asset_types: [stock]
+    delivery: [rest]
+    variants: [ths]
+    intervals:
+      - {code: P1D, history: {start: 2005-01-01T00:00:00+08:00, end: null}}
+    adjustments: [none, qfq, hfq]
+    fields: [open, high, low, close, volume, amount]
+
+  # 指数（沪深交易所标准指数）：无复权语义，滚动窗口按 retention_days 声明
+  - data_type: bars
+    markets: [CN]
+    asset_types: [index]
+    delivery: [rest]
+    variants: [ths]
+    intervals:
+      - {code: P1D, history: {retention_days: 1825}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume, amount]
+
+  # 场内基金（仅 ETF；LOF/场外/REITs 不接入）：上游无 adjust 参数，数据固定前复权口径
+  - data_type: bars
+    markets: [CN]
+    asset_types: [etf]
+    delivery: [rest]
+    variants: [ths]
+    intervals:
+      - {code: P1D, history: {retention_days: 1825}}
+    adjustments: [qfq]
+    fields: [open, high, low, close, volume, amount]
+
+  # 期货合约（端外仅日 K、time_period=day_1）
+  - data_type: bars
+    markets: [CN]
+    asset_types: [contract]
+    delivery: [rest]
+    variants: [ths]
+    intervals:
+      - {code: P1D, history: {start: null, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume, amount]
+
+  # 期权合约（commodity-option / index-option / etf-option，归属见 gateway/docs/api.md「asset_type」；
+  # 三子类能力同构，仅日 K、time_period=day_1）
+  - data_type: bars
+    markets: [CN]
+    asset_types: [commodity-option]
+    delivery: [rest]
+    variants: [ths]
+    intervals:
+      - {code: P1D, history: {start: null, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume, amount]
+  - data_type: bars
+    markets: [CN]
+    asset_types: [index-option]
+    delivery: [rest]
+    variants: [ths]
+    intervals:
+      - {code: P1D, history: {start: null, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume, amount]
+  - data_type: bars
+    markets: [CN]
+    asset_types: [etf-option]
+    delivery: [rest]
+    variants: [ths]
+    intervals:
+      - {code: P1D, history: {start: null, end: null}}
+    adjustments: [none]
+    fields: [open, high, low, close, volume, amount]
+
+  # —— 实时快照（REST 单次调用语义，无首包超时/QUOTE_NOT_READY）——
+  # A 股个股：OHLC/涨跌/前收经 extensions 白名单透出
+  - data_type: quotes
+    markets: [CN]
+    asset_types: [stock]
+    delivery: [rest]
+    variants: [ths]
+    intervals: []
+    adjustments: []
+    fields: [timestamp, last_price, volume, amount]
+
+  # 指数快照：字段结构与 A 股快照一致（文档明示）
+  - data_type: quotes
+    markets: [CN]
+    asset_types: [index]
+    delivery: [rest]
+    variants: [ths]
+    intervals: []
+    adjustments: []
+    fields: [timestamp, last_price, volume, amount]
+
+  # ETF 快照：多振幅/换手率（extensions 白名单）
+  - data_type: quotes
+    markets: [CN]
+    asset_types: [etf]
+    delivery: [rest]
+    variants: [ths]
+    intervals: []
+    adjustments: []
+    fields: [timestamp, last_price, volume, amount]
+
+  # 期货/期权快照：分时端点取末点作 last_price，volume/amount=全点求和（当日累计）
+  - data_type: quotes
+    markets: [CN]
+    asset_types: [contract]
+    delivery: [rest]
+    variants: [ths]
+    intervals: []
+    adjustments: []
+    fields: [timestamp, last_price, volume, amount]
+  # 期权快照（按子类拆块，能力同构）
+  - data_type: quotes
+    markets: [CN]
+    asset_types: [commodity-option]
+    delivery: [rest]
+    variants: [ths]
+    intervals: []
+    adjustments: []
+    fields: [timestamp, last_price, volume, amount]
+  - data_type: quotes
+    markets: [CN]
+    asset_types: [index-option]
+    delivery: [rest]
+    variants: [ths]
+    intervals: []
+    adjustments: []
+    fields: [timestamp, last_price, volume, amount]
+  - data_type: quotes
+    markets: [CN]
+    asset_types: [etf-option]
+    delivery: [rest]
+    variants: [ths]
+    intervals: []
+    adjustments: []
+    fields: [timestamp, last_price, volume, amount]
+
+operations:
+  # —— 历史 K 线：显式枚举全部声明组合 ——
+  # A 股个股历史 K 线（三复权 → 同一端点 GET /api/a-share/prices/historical）
+  - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: none, variant: ths}
+    operation: a_share_historical
+  - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: qfq, variant: ths}
+    operation: a_share_historical
+  - match: {data_type: bars, market: CN, asset_type: stock, interval: P1D, adjust: hfq, variant: ths}
+    operation: a_share_historical
+  # 指数历史 K 线（GET /api/a-share-index/prices/historical）
+  - match: {data_type: bars, market: CN, asset_type: index, interval: P1D, adjust: none, variant: ths}
+    operation: index_historical
+  # ETF 历史日线（GET /api/fund/market/historical；上游固定前复权，仅 qfq）
+  - match: {data_type: bars, market: CN, asset_type: etf, interval: P1D, adjust: qfq, variant: ths}
+    operation: fund_historical
+  # 期货日 K（GET /api/futures/prices/daily）
+  - match: {data_type: bars, market: CN, asset_type: contract, interval: P1D, adjust: none, variant: ths}
+    operation: futures_daily
+  # 期权日 K（按子类显式枚举，GET /api/options/prices/daily）
+  - match: {data_type: bars, market: CN, asset_type: commodity-option, interval: P1D, adjust: none, variant: ths}
+    operation: options_daily
+  - match: {data_type: bars, market: CN, asset_type: index-option, interval: P1D, adjust: none, variant: ths}
+    operation: options_daily
+  - match: {data_type: bars, market: CN, asset_type: etf-option, interval: P1D, adjust: none, variant: ths}
+    operation: options_daily
+
+  # —— 实时快照：周期/复权对快照无意义，match 显式 null ——
+  # A 股 / 指数 / ETF 快照（GET /api/a-share|a-share-index|fund/market*/snapshot）
+  - match: {data_type: quotes, market: CN, asset_type: stock, interval: null, adjust: null, variant: ths}
+    operation: a_share_snapshot
+  - match: {data_type: quotes, market: CN, asset_type: index, interval: null, adjust: null, variant: ths}
+    operation: index_snapshot
+  - match: {data_type: quotes, market: CN, asset_type: etf, interval: null, adjust: null, variant: ths}
+    operation: fund_snapshot
+  # 期货/期权快照：分时端点（/api/futures|options/prices/intraday）取末点
+  - match: {data_type: quotes, market: CN, asset_type: contract, interval: null, adjust: null, variant: ths}
+    operation: futures_snapshot
+  # 期权快照（按子类显式枚举）
+  - match: {data_type: quotes, market: CN, asset_type: commodity-option, interval: null, adjust: null, variant: ths}
+    operation: options_snapshot
+  - match: {data_type: quotes, market: CN, asset_type: index-option, interval: null, adjust: null, variant: ths}
+    operation: options_snapshot
+  - match: {data_type: quotes, market: CN, asset_type: etf-option, interval: null, adjust: null, variant: ths}
+    operation: options_snapshot

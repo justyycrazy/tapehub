@@ -1,0 +1,438 @@
+{
+  "data": {
+    "capabilities": [
+      {
+        "adjustments": [
+          "none",
+          "qfq",
+          "hfq"
+        ],
+        "asset_types": [
+          "stock"
+        ],
+        "data_type": "bars",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume",
+          "amount"
+        ],
+        "intervals": [
+          {
+            "code": "P1D",
+            "history": {
+              "end": null,
+              "retention_days": null,
+              "start": "2005-01-01T00:00:00+08:00"
+            }
+          }
+        ],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [
+          "none"
+        ],
+        "asset_types": [
+          "index"
+        ],
+        "data_type": "bars",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume",
+          "amount"
+        ],
+        "intervals": [
+          {
+            "code": "P1D",
+            "history": {
+              "end": null,
+              "retention_days": 1825,
+              "start": null
+            }
+          }
+        ],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [
+          "qfq"
+        ],
+        "asset_types": [
+          "etf"
+        ],
+        "data_type": "bars",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume",
+          "amount"
+        ],
+        "intervals": [
+          {
+            "code": "P1D",
+            "history": {
+              "end": null,
+              "retention_days": 1825,
+              "start": null
+            }
+          }
+        ],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [
+          "none"
+        ],
+        "asset_types": [
+          "contract"
+        ],
+        "data_type": "bars",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume",
+          "amount"
+        ],
+        "intervals": [
+          {
+            "code": "P1D",
+            "history": {
+              "end": null,
+              "retention_days": null,
+              "start": null
+            }
+          }
+        ],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [
+          "none"
+        ],
+        "asset_types": [
+          "commodity-option"
+        ],
+        "data_type": "bars",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume",
+          "amount"
+        ],
+        "intervals": [
+          {
+            "code": "P1D",
+            "history": {
+              "end": null,
+              "retention_days": null,
+              "start": null
+            }
+          }
+        ],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [
+          "none"
+        ],
+        "asset_types": [
+          "index-option"
+        ],
+        "data_type": "bars",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume",
+          "amount"
+        ],
+        "intervals": [
+          {
+            "code": "P1D",
+            "history": {
+              "end": null,
+              "retention_days": null,
+              "start": null
+            }
+          }
+        ],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [
+          "none"
+        ],
+        "asset_types": [
+          "etf-option"
+        ],
+        "data_type": "bars",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume",
+          "amount"
+        ],
+        "intervals": [
+          {
+            "code": "P1D",
+            "history": {
+              "end": null,
+              "retention_days": null,
+              "start": null
+            }
+          }
+        ],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [],
+        "asset_types": [
+          "stock"
+        ],
+        "data_type": "quotes",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "timestamp",
+          "last_price",
+          "volume",
+          "amount"
+        ],
+        "intervals": [],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [],
+        "asset_types": [
+          "index"
+        ],
+        "data_type": "quotes",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "timestamp",
+          "last_price",
+          "volume",
+          "amount"
+        ],
+        "intervals": [],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [],
+        "asset_types": [
+          "etf"
+        ],
+        "data_type": "quotes",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "timestamp",
+          "last_price",
+          "volume",
+          "amount"
+        ],
+        "intervals": [],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [],
+        "asset_types": [
+          "contract"
+        ],
+        "data_type": "quotes",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "timestamp",
+          "last_price",
+          "volume",
+          "amount"
+        ],
+        "intervals": [],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [],
+        "asset_types": [
+          "commodity-option"
+        ],
+        "data_type": "quotes",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "timestamp",
+          "last_price",
+          "volume",
+          "amount"
+        ],
+        "intervals": [],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [],
+        "asset_types": [
+          "index-option"
+        ],
+        "data_type": "quotes",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "timestamp",
+          "last_price",
+          "volume",
+          "amount"
+        ],
+        "intervals": [],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      },
+      {
+        "adjustments": [],
+        "asset_types": [
+          "etf-option"
+        ],
+        "data_type": "quotes",
+        "delivery": [
+          "rest"
+        ],
+        "fields": [
+          "timestamp",
+          "last_price",
+          "volume",
+          "amount"
+        ],
+        "intervals": [],
+        "markets": [
+          "CN"
+        ],
+        "variants": [
+          "ths"
+        ]
+      }
+    ],
+    "default_variant": {
+      "commodity-option": "ths",
+      "contract": "ths",
+      "etf": "ths",
+      "etf-option": "ths",
+      "index": "ths",
+      "index-option": "ths",
+      "stock": "ths"
+    },
+    "enabled": true,
+    "provider": "ths",
+    "runtime_status": "unknown"
+  },
+  "meta": {
+    "catalog_version": "v1",
+    "generated_at": "2026-01-01T00:00:00+08:00",
+    "request_id": "req_sample"
+  }
+}

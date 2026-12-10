@@ -1,0 +1,5616 @@
+{
+  "cases": [
+    {
+      "id": "akshare/0/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/0/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/0/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-920001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/1/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/1/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/1/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-920001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/2/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/2/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/2/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-920001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/3/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1W",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/3/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1W",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/3/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-920001",
+        "interval": "P1W",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/4/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1W",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/4/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1W",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/4/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-920001",
+        "interval": "P1W",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/5/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1W",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/5/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1W",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/5/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-920001",
+        "interval": "P1W",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/6/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1M",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/6/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1M",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/6/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-920001",
+        "interval": "P1M",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/7/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1M",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/7/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1M",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/7/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-920001",
+        "interval": "P1M",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/8/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1M",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/8/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1M",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/8/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-920001",
+        "interval": "P1M",
+        "operation": "stock_zh_a_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/9/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/9/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/9/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-920001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/10/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/10/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/10/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-920001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/11/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/11/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/11/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-920001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/12/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_tx",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tencent"
+      }
+    },
+    {
+      "id": "akshare/12/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_tx",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tencent"
+      }
+    },
+    {
+      "id": "akshare/13/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_tx",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tencent"
+      }
+    },
+    {
+      "id": "akshare/13/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_tx",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tencent"
+      }
+    },
+    {
+      "id": "akshare/14/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_tx",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tencent"
+      }
+    },
+    {
+      "id": "akshare/14/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "stock_zh_a_hist_tx",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tencent"
+      }
+    },
+    {
+      "id": "akshare/15/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "P1D",
+        "operation": "index_zh_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/15/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "P1D",
+        "operation": "index_zh_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/15/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-899001",
+        "interval": "P1D",
+        "operation": "index_zh_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/16/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "P1W",
+        "operation": "index_zh_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/16/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "P1W",
+        "operation": "index_zh_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/16/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-899001",
+        "interval": "P1W",
+        "operation": "index_zh_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/17/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "P1M",
+        "operation": "index_zh_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/17/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "P1M",
+        "operation": "index_zh_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/17/BSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-BSE-899001",
+        "interval": "P1M",
+        "operation": "index_zh_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/18/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "P1D",
+        "operation": "index_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/18/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "P1D",
+        "operation": "index_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/19/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "P1D",
+        "operation": "index_zh_daily_tx",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tencent"
+      }
+    },
+    {
+      "id": "akshare/19/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "P1D",
+        "operation": "index_zh_daily_tx",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tencent"
+      }
+    },
+    {
+      "id": "akshare/20/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1D",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/20/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1D",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/21/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1D",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/21/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1D",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/22/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1D",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/22/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1D",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/23/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1W",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/23/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1W",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/24/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1W",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/24/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1W",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/25/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1W",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/25/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1W",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/26/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1M",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/26/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1M",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/27/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1M",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/27/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1M",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/28/SSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1M",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/28/SZSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1M",
+        "operation": "fund_etf_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/29/HKEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "HK-HKEX-00700",
+        "interval": "P1D",
+        "operation": "stock_hk_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/30/HKEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "HK-HKEX-00700",
+        "interval": "P1D",
+        "operation": "stock_hk_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/31/HKEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "HK-HKEX-00700",
+        "interval": "P1D",
+        "operation": "stock_hk_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/32/HKEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "HK-HKEX-00700",
+        "interval": "P1W",
+        "operation": "stock_hk_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/33/HKEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "HK-HKEX-00700",
+        "interval": "P1W",
+        "operation": "stock_hk_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/34/HKEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "HK-HKEX-00700",
+        "interval": "P1W",
+        "operation": "stock_hk_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/35/HKEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "HK-HKEX-00700",
+        "interval": "P1M",
+        "operation": "stock_hk_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/36/HKEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "HK-HKEX-00700",
+        "interval": "P1M",
+        "operation": "stock_hk_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/37/HKEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "HK-HKEX-00700",
+        "interval": "P1M",
+        "operation": "stock_hk_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/38/NYSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NYSE-AAPL",
+        "interval": "P1D",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/38/NASDAQ",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NASDAQ-AAPL",
+        "interval": "P1D",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/39/NYSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NYSE-AAPL",
+        "interval": "P1D",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/39/NASDAQ",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NASDAQ-AAPL",
+        "interval": "P1D",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/40/NYSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NYSE-AAPL",
+        "interval": "P1D",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/40/NASDAQ",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NASDAQ-AAPL",
+        "interval": "P1D",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/41/NYSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NYSE-AAPL",
+        "interval": "P1W",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/41/NASDAQ",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NASDAQ-AAPL",
+        "interval": "P1W",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/42/NYSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NYSE-AAPL",
+        "interval": "P1W",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/42/NASDAQ",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NASDAQ-AAPL",
+        "interval": "P1W",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/43/NYSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NYSE-AAPL",
+        "interval": "P1W",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/43/NASDAQ",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NASDAQ-AAPL",
+        "interval": "P1W",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/44/NYSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NYSE-AAPL",
+        "interval": "P1M",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/44/NASDAQ",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NASDAQ-AAPL",
+        "interval": "P1M",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/45/NYSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NYSE-AAPL",
+        "interval": "P1M",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/45/NASDAQ",
+      "provider": "akshare",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NASDAQ-AAPL",
+        "interval": "P1M",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/46/NYSE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NYSE-AAPL",
+        "interval": "P1M",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/46/NASDAQ",
+      "provider": "akshare",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "US-NASDAQ-AAPL",
+        "interval": "P1M",
+        "operation": "stock_us_hist_em",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "eastmoney"
+      }
+    },
+    {
+      "id": "akshare/47/SHFE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU2701",
+        "interval": "P1D",
+        "operation": "futures_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/47/INE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC2701",
+        "interval": "P1D",
+        "operation": "futures_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/47/DCE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M2701",
+        "interval": "P1D",
+        "operation": "futures_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/47/CZCE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA2701",
+        "interval": "P1D",
+        "operation": "futures_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/47/GFEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC2701",
+        "interval": "P1D",
+        "operation": "futures_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/47/CFFEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF2701",
+        "interval": "P1D",
+        "operation": "futures_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/48/SHFE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "P1D",
+        "operation": "futures_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/48/INE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "P1D",
+        "operation": "futures_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/48/DCE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "P1D",
+        "operation": "futures_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/48/CZCE",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "P1D",
+        "operation": "futures_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/48/GFEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "P1D",
+        "operation": "futures_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "akshare/48/CFFEX",
+      "provider": "akshare",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "P1D",
+        "operation": "futures_zh_daily_sina",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "sina"
+      }
+    },
+    {
+      "id": "baostock/0/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/0/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/1/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/1/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/2/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/2/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/3/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/3/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/4/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/4/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/5/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/5/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/6/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/6/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/7/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/7/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/8/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/8/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/9/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT5M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/9/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT5M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/10/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT5M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/10/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT5M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/11/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT5M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/11/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT5M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/12/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT15M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/12/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT15M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/13/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT15M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/13/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT15M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/14/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT15M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/14/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT15M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/15/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT30M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/15/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT30M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/16/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT30M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/16/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT30M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/17/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT30M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/17/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT30M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/18/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT1H",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/18/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT1H",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/19/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT1H",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/19/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT1H",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/20/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT1H",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/20/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT1H",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/21/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/21/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/22/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/22/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/23/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/23/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/24/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/24/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/25/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/25/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/26/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/26/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1D",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/27/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/27/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/28/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/28/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/29/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/29/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1W",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/30/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/30/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/31/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/31/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/32/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/32/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/33/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT5M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/33/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT5M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/34/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT5M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/34/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT5M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/35/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT5M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/35/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT5M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/36/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT15M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/36/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT15M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/37/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT15M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/37/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT15M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/38/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT15M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/38/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT15M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/39/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT30M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/39/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT30M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/40/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT30M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/40/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT30M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/41/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT30M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/41/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT30M",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/42/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT1H",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/42/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT1H",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/43/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT1H",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/43/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT1H",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/44/SSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT1H",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "baostock/44/SZSE",
+      "provider": "baostock",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT1H",
+        "operation": "history_k_data_plus",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "baostock"
+      }
+    },
+    {
+      "id": "tqsdk/0/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU2701",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/0/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC2701",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/0/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M2701",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/0/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA2701",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/0/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC2701",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/0/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF2701",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/1/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU2701",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/1/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC2701",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/1/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M2701",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/1/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA2701",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/1/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC2701",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/1/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF2701",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/2/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU2701",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/2/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC2701",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/2/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M2701",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/2/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA2701",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/2/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC2701",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/2/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF2701",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/3/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU2701",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/3/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC2701",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/3/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M2701",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/3/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA2701",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/3/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC2701",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/3/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF2701",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/4/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU2701",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/4/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC2701",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/4/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M2701",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/4/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA2701",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/4/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC2701",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/4/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF2701",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/5/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU2701",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/5/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC2701",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/5/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M2701",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/5/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA2701",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/5/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC2701",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/5/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "contract",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF2701",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/6/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/6/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/6/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/6/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/6/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/6/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/7/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/7/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/7/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/7/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/7/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/7/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/8/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/8/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/8/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/8/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/8/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/8/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/9/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/9/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/9/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/9/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/9/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/9/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/10/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/10/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/10/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/10/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/10/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/10/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/11/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/11/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/11/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/11/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/11/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/11/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "continuous",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/12/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/12/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/12/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/12/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/12/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/12/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/13/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/13/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/13/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/13/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/13/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/13/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/14/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/14/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/14/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/14/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/14/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/14/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/15/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/15/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/15/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/15/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/15/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/15/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/16/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/16/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/16/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/16/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/16/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/16/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/17/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/17/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/17/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/17/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/17/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/17/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "weighted-index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IF",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/18/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/18/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/19/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/19/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/20/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/20/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/21/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/21/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/22/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/22/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/23/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/23/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/24/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/24/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/25/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/25/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/26/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/26/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/27/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/27/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/28/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/28/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/29/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-600000",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/29/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "stock",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-000001",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/30/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/30/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/31/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/31/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/32/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/32/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/33/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/33/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/34/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/34/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/35/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-000001",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/35/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-399001",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/36/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/36/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT1M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/37/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/37/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT5M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/38/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/38/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT15M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/39/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/39/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/40/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/40/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/41/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/41/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/42/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/42/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/43/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/43/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/44/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/44/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "qfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/45/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/45/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT30M",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/46/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/46/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "PT1H",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/47/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-510050",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/47/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "hfq",
+        "asset_type": "etf",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-159915",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/48/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "commodity-option",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SHFE-CU2701C3500.5",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/48/INE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "commodity-option",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-INE-SC2701C3500.5",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/48/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "commodity-option",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-DCE-M2701C3500.5",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/48/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "commodity-option",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CZCE-MA2701C3500.5",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/48/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "commodity-option",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-GFEX-LC2701C3500.5",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/49/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "index-option",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-CFFEX-IO2701C4000",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/50/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf-option",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SSE-10000001",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/50/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "adjust": "none",
+        "asset_type": "etf-option",
+        "end": "2026-01-31T00:00:00+08:00",
+        "instrument": "CN-SZSE-90000001",
+        "interval": "P1D",
+        "operation": "get_kline_serial",
+        "start": "2026-01-01T00:00:00+08:00",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/51/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "contract",
+        "instrument": "CN-SHFE-CU2701",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/51/INE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "contract",
+        "instrument": "CN-INE-SC2701",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/51/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "contract",
+        "instrument": "CN-DCE-M2701",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/51/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "contract",
+        "instrument": "CN-CZCE-MA2701",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/51/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "contract",
+        "instrument": "CN-GFEX-LC2701",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/51/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "contract",
+        "instrument": "CN-CFFEX-IF2701",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/52/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "continuous",
+        "instrument": "CN-SHFE-CU",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/52/INE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "continuous",
+        "instrument": "CN-INE-SC",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/52/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "continuous",
+        "instrument": "CN-DCE-M",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/52/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "continuous",
+        "instrument": "CN-CZCE-MA",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/52/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "continuous",
+        "instrument": "CN-GFEX-LC",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/52/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "continuous",
+        "instrument": "CN-CFFEX-IF",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/53/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "weighted-index",
+        "instrument": "CN-SHFE-CU",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/53/INE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "weighted-index",
+        "instrument": "CN-INE-SC",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/53/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "weighted-index",
+        "instrument": "CN-DCE-M",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/53/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "weighted-index",
+        "instrument": "CN-CZCE-MA",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/53/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "weighted-index",
+        "instrument": "CN-GFEX-LC",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/53/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "weighted-index",
+        "instrument": "CN-CFFEX-IF",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/54/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "stock",
+        "instrument": "CN-SSE-600000",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/54/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "stock",
+        "instrument": "CN-SZSE-000001",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/55/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "index",
+        "instrument": "CN-SSE-000001",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/55/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "index",
+        "instrument": "CN-SZSE-399001",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/56/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "etf",
+        "instrument": "CN-SSE-510050",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/56/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "etf",
+        "instrument": "CN-SZSE-159915",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/57/SHFE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "commodity-option",
+        "instrument": "CN-SHFE-CU2701C3500.5",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/57/INE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "commodity-option",
+        "instrument": "CN-INE-SC2701C3500.5",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/57/DCE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "commodity-option",
+        "instrument": "CN-DCE-M2701C3500.5",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/57/CZCE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "commodity-option",
+        "instrument": "CN-CZCE-MA2701C3500.5",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/57/GFEX",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "commodity-option",
+        "instrument": "CN-GFEX-LC2701C3500.5",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/58/CFFEX",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "index-option",
+        "instrument": "CN-CFFEX-IO2701C4000",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/59/SSE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "etf-option",
+        "instrument": "CN-SSE-10000001",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    },
+    {
+      "id": "tqsdk/59/SZSE",
+      "provider": "tqsdk",
+      "query": {
+        "asset_type": "etf-option",
+        "instrument": "CN-SZSE-90000001",
+        "operation": "get_quote",
+        "variant": "tqsdk"
+      }
+    }
+  ]
+}

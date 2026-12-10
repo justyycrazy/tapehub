@@ -1,0 +1,30 @@
+{
+  "adjustments": [
+    "hfq",
+    "none",
+    "qfq"
+  ],
+  "asset_types": [
+    "commodity-option",
+    "continuous",
+    "contract",
+    "crypto",
+    "etf",
+    "etf-option",
+    "forex",
+    "index",
+    "index-option",
+    "stock",
+    "weighted-index"
+  ],
+  "instruments": {
+    "1CN-SSE-600000": null,
+    "CN-DCE-M2701C3500.5": "CN-DCE-M2701C3500.5",
+    "CN-SSE": null,
+    "CN-SSE-600 000": null,
+    "CN-SSE-600000-EXTRA": "CN-SSE-600000-EXTRA",
+    "US-NASDAQ-BRK.B": "US-NASDAQ-BRK.B",
+    "cn-shfe-cu2701": "CN-SHFE-CU2701",
+    "global-otc-audusd": "GLOBAL-OTC-AUDUSD"
+  }
+}

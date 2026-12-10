@@ -1,0 +1,33 @@
+# 开发构建覆盖层；正式部署只使用根 compose.yaml。
+services:
+  tapehub:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+      args:
+        GOPROXY: "${GOPROXY:-https://proxy.golang.org,direct}"
+    image: tapehub:dev
+
+  tapehub-akshare-adapter:
+    build:
+      context: .
+      dockerfile: adapters/akshare/Dockerfile
+      args:
+        UV_INDEX: "${UV_INDEX:-https://pypi.org/simple}"
+    image: tapehub-akshare-adapter:dev
+
+  tapehub-baostock-adapter:
+    build:
+      context: .
+      dockerfile: adapters/baostock/Dockerfile
+      args:
+        UV_INDEX: "${UV_INDEX:-https://pypi.org/simple}"
+    image: tapehub-baostock-adapter:dev
+
+  tapehub-tqsdk-adapter:
+    build:
+      context: .
+      dockerfile: adapters/tqsdk/Dockerfile
+      args:
+        UV_INDEX: "${UV_INDEX:-https://pypi.org/simple}"
+    image: tapehub-tqsdk-adapter:dev

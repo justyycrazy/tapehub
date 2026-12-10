@@ -1,0 +1,225 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - "**"
+    tags-ignore:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_VERSION: v0.77.0
+
+jobs:
+  release-source:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检查发布分支来源
+        shell: bash
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          case "$HEAD_REF" in
+            release/*|hotfix/*|build/monorepo) ;;
+            *)
+              echo "main 只接受 release/* 或 hotfix/* 发布分支" >&2
+              exit 1
+              ;;
+          esac
+
+  gateway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: '1.59.0'
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: 1.27.x
+          cache: true
+          cache-dependency-path: gateway/go.sum
+      - run: just gateway-code-check
+      - name: 检查公共响应契约兼容性
+        if: github.event_name == 'pull_request' && github.head_ref != 'build/monorepo'
+        run: just gateway-public-compat "${{ github.event.pull_request.base.sha }}"
+      - run: just gateway-test-race
+
+  adapters:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: '1.59.0'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: 0.11.24
+          enable-cache: true
+          cache-dependency-glob: adapters/uv.lock
+      - run: just adapters-code-check
+
+  probes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: '1.59.0'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: 0.11.24
+          enable-cache: true
+          cache-dependency-glob: probes/uv.lock
+      - run: just probes-code-check
+      - name: 以最低依赖版本重跑 probes 测试
+        run: just probes-test-min-deps
+
+  generated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: '1.59.0'
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: 1.27.x
+          cache: true
+          cache-dependency-path: gateway/go.sum
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: 0.11.24
+          enable-cache: true
+          cache-dependency-glob: |
+            adapters/uv.lock
+            probes/uv.lock
+      - run: just gen-check
+      - name: 校验发布版本与派生声明
+        shell: bash
+        run: just release-check "$(tr -d '\r\n' < gateway/configs/version.txt)"
+      - name: 检查工作流语法
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/*.yml
+      - name: 测试不读取文档
+        run: just test-without-docs
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2
+        with:
+          fail: true
+          args: --no-progress .
+          lycheeVersion: v0.24.2
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: 扫描仓库依赖漏洞
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
+          scan-type: filesystem
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          skip-dirs: .git
+          timeout: 10m
+
+  images:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_PROFILES: akshare,baostock,tqsdk
+      TAPEHUB_ADAPTER_REGISTRATION_TOKEN: ci-smoke-registration-token
+      TAPEHUB_PORT: 18000
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: docker build -f gateway/Dockerfile -t tapehub:dev .
+      - run: docker build -f adapters/akshare/Dockerfile -t tapehub-akshare-adapter:dev .
+      - run: docker build -f adapters/baostock/Dockerfile -t tapehub-baostock-adapter:dev .
+      - run: docker build -f adapters/tqsdk/Dockerfile -t tapehub-tqsdk-adapter:dev .
+      - name: 扫描网关镜像
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
+          scan-type: image
+          scanners: vuln
+          image-ref: tapehub:dev
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          timeout: 10m
+      - name: 扫描 AkShare 镜像
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
+          scan-type: image
+          scanners: vuln
+          image-ref: tapehub-akshare-adapter:dev
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          timeout: 10m
+      - name: 扫描 Baostock 镜像
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
+          scan-type: image
+          scanners: vuln
+          image-ref: tapehub-baostock-adapter:dev
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          timeout: 10m
+      - name: 扫描 TqSdk 镜像
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
+          scan-type: image
+          scanners: vuln
+          image-ref: tapehub-tqsdk-adapter:dev
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          timeout: 10m
+      - name: 校验正式与开发 Compose 配置
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.dev.yaml config --quiet
+      - name: 验证完整栈版本、注册与网关重启恢复
+        uses: ./.github/actions/compose-smoke
+        with:
+          compose_files: compose.yaml compose.dev.yaml

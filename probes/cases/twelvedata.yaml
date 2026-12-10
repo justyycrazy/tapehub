@@ -1,0 +1,103 @@
+# Twelve Data 数据探针：外汇/加密货币/美股可用性、复权生效性、历史深度、公共链路
+# 截断观察、快照与 SSE 流可用性，及错误指纹。
+#
+# chain 部分是目标 TapeHub 公共交付链路的黑盒验证：凭据属于目标部署
+# （TAPEHUB_TWELVEDATA_API_KEY），探针本机不需要任何 Provider 凭据。
+# 免费档限频 8 次/分钟、800 次/天。
+# 注意：外汇/加密货币在休市时段没有新报价，SSE 与快照 case 的结果依赖运行时段。
+probe: twelvedata
+version: 1
+
+pacing:
+  call_interval_s: 10.0   # 任意 60 秒窗口最多 6 次，留安全余量
+  timeout_s: 60
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 500
+
+targets:
+  # 标的写法按公共契约：Forex symbol 为无「/」的六字母组合，Crypto 为 base + USD。
+  # 窗口取两年、下限取 20：以最稀的月线（约 24 根）为标定，避免周/月线被日线口径误伤
+  forex:
+    instrument: GLOBAL-OTC-EURUSD
+    window: {start: 2024-01-01, end: 2025-12-31}
+    min_bars: 20
+  crypto:
+    instrument: GLOBAL-CRYPTO-BTCUSD
+    window: {start: 2024-01-01, end: 2025-12-31}
+    min_bars: 20
+  # 美股：基准采用早上市标的 GE（NYSE，1892 上市）——库底收敛点为真实库底
+  # 而非标的上市日伪影
+  stock:
+    instrument: US-NYSE-GE
+    window: {start: 2024-01-01, end: 2025-12-31}
+    min_bars: 20
+  stock@US-NASDAQ:
+    instrument: US-NASDAQ-AAPL
+    # NASDAQ 段逐所复验目标
+    window: {start: 2024-01-01, end: 2025-12-31}
+    min_bars: 20
+  etf:
+    instrument: US-NYSE-SPY
+    window: {start: 2024-01-01, end: 2025-12-31}
+    min_bars: 20
+  etf@US-CBOE:
+    instrument: US-CBOE-IEFA
+    # CBOE 上市 ETF：交易所白名单分支的常态复验目标（成熟标的，月线档案完整）
+    window: {start: 2024-01-01, end: 2025-12-31}
+    min_bars: 20
+
+chain:
+  include_declared: true
+  skip: []
+  adjust_diff:
+    # stock（基准 + NASDAQ 逐所）/ etf 的复权生效性：qfq（拆股 + 分红）；
+    # PT1H 同时覆盖日内周期
+    targets: [stock, stock@US-NASDAQ, etf]
+    window: {start: 2024-06-01, end: 2024-08-31}   # 分红除权高发窗口
+    intervals: [P1D, PT1H]
+    pairs: [[none, qfq]]
+    fields: [close]
+  # 历史深度：按目录声明做抽验（粗周期收敛到 P1D/P1W，控制免费档配额）
+  history_depth:
+    targets: [forex, crypto, stock, etf]
+    earliest: 1990-01-01
+    era_step_years: 5
+    max_calls: 20
+    intervals: [P1D, P1W]
+  # 公共链路截断观察：只描述 count / partial / 窗口覆盖，
+  # 不从聚合响应反推上游单次请求上限
+  limit_truncation:
+    targets: [forex, stock]
+    interval: PT1M
+    max_range: P1Y
+
+raw:
+  # ── 错误指纹（仅观察，assert: false）──
+  # SDK 客户端不提供 close 接口，因此经普通模块调用构造，不作为受管客户端。
+  # extras / env 是探针本机的执行前提，与 chain 是否可运行无关。
+  - id: td-invalid-key-fingerprint
+    purpose: 采集无效 API Key 的错误指纹（字面量假 Key，非真实凭据；仅观察）
+    requires:
+      extras: [twelvedata]
+    assert: false
+    module: twelvedata
+    call:
+      - {module_func: TDClient, kwargs: {apikey: "probe-invalid-key-not-a-credential"}}
+      - {method: time_series, kwargs: {symbol: "EUR/USD", interval: "1min", outputsize: 1}}
+      - {method: as_json, kwargs: {}}
+    expect: {status: error, error_contains: ""}
+
+  - id: td-quote-invalid-symbol-fingerprint
+    purpose: 采集无效标的的 quote 错误指纹（仅观察）
+    requires:
+      extras: [twelvedata]
+      env: [TAPEHUB_PROBES_TWELVEDATA_API_KEY]
+    assert: false
+    module: twelvedata
+    call:
+      - {module_func: TDClient, kwargs: {apikey: "$TAPEHUB_PROBES_TWELVEDATA_API_KEY"}}
+      - {method: quote, kwargs: {symbol: "NOT/A/SYMBOL", interval: "1day", timezone: "UTC", eod: false}}
+      - {method: as_json, kwargs: {}}
+    expect: {status: error, error_contains: ""}
+
+notes: 探针框架规范见 docs/probes.md；结论回填由人工确认后单独提交，探针不自动修改任何 manifest。

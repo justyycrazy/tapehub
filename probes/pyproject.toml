@@ -1,0 +1,63 @@
+[project]
+name = "tapehub-probes"
+version = "0.1.0"
+description = "TapeHub Provider 数据探针：独立的开发与取证工具，不属于服务运行时"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.27",
+    "pydantic>=2.8",
+    "pyyaml>=6.0.2",
+]
+
+[project.scripts]
+tapehub-probes = "tapehub_probes.cli:main"
+
+[dependency-groups]
+dev = [
+    "pyright[nodejs]>=1.1.400",
+    "pytest>=8.0",
+    "pytest-cov>=5",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tapehub_probes"]
+
+# 依赖锁以官方 PyPI 为源：项目级默认源覆盖各机器的配置，避免本机镜像被写进 uv.lock。
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple"
+default = true
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["snapshots", "results"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "RUF", "BLE"]
+# 中文注释与中文文案使用的全角标点不是易混淆字符；规则对真正的同形字（如西里尔字母）仍然生效
+allowed-confusables = [
+    "，", "。", "：", "；", "！", "？", "（", "）", "【", "】", "、",
+    "“", "”", "‘", "’", "《", "》", "—", "…", "→", "×", "≤", "≥", "·",
+]
+
+[tool.ruff.lint.isort]
+# support 是 tests/ 下的本地测试支撑模块，与包本身同属本项目
+known-first-party = ["tapehub_probes", "support"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+# 不固定环境路径：解释器取 uv run 置于 PATH 首位的项目环境，使用方式见 probes/README.md
+[tool.pyright]
+typeCheckingMode = "basic"
+pythonVersion = "3.12"
+include = ["src"]

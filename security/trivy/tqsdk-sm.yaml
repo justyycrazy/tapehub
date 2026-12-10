@@ -1,0 +1,174 @@
+# 维护者明确接受当前 SM 制品的限期风险；每项均需按漏洞功能面独立复审。
+upstream_issue: "https://github.com/shinnytech/tqsdk-python/issues/555"
+x-sm-purls: &sm-purls
+  - "pkg:golang/stdlib@v1.19.9"
+x-sm-paths: &sm-paths
+  - "opt/venv/lib/python3.12/site-packages/tqsdk_sm/sm/smf"
+  - "opt/venv/lib/python3.12/site-packages/tqsdk_sm/sm/smi"
+  - "opt/venv/lib/python3.12/site-packages/tqsdk_sm/sm/sms"
+vulnerabilities:
+  - id: CVE-2024-24790
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: SM 的 net/netip 对 IPv4-mapped IPv6 的 Is 判定存在异常；Go 1.21.11/1.22.4 修复尚未进入上游制品。维护者知情接受该地址解析风险，按期复核重编译制品。
+  - id: CVE-2025-68121
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: SM 的 TLS 会话恢复存在证书验证错误；Go 1.24.13/1.25.7/1.26.0-rc.3 修复尚未进入上游制品。维护者知情接受该可达 TLS 风险，非 root 不代表不可达，按期复核。
+  - id: CVE-2023-29403
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: Go 1.19.9 的 setuid/setgid 运行时行为存在权限风险；Go 1.19.10/1.20.5 已修复。容器以非 root 运行且不设置 SM 文件 setuid/setgid 位，维护者知情接受剩余风险并按期复核。
+  - id: CVE-2023-39325
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: SM 的 HTTP/2 快速流重置可能造成过量工作；Go 1.20.10/1.21.3 修复尚未进入上游制品。维护者知情接受该网络 DoS 风险，按期复核并重扫。
+  - id: CVE-2023-45283
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: filepath 对特定 Windows 前缀路径的识别存在缺陷；Go 1.20.11/1.20.12/1.21.4/1.21.5 已修复。发布镜像为 Linux，维护者按平台边界知情接受并按期复核。
+  - id: CVE-2023-45287
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: SM 的 RSA TLS 密钥交换存在计时侧信道；Go 1.20.0 修复尚未进入上游制品。维护者知情接受该可达密码学风险，非 root 不构成不可达证明，按期复核。
+  - id: CVE-2023-45288
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: SM 的 HTTP/2 CONTINUATION 帧处理可能导致 DoS；Go 1.21.9/1.22.2 修复尚未进入上游制品。维护者知情接受该网络风险并按期复核。
+  - id: CVE-2024-34156
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: encoding/gob 对深度嵌套消息的解码可能栈耗尽；Go 1.22.7/1.23.1 修复尚未进入上游制品。未证明 SM 不使用 gob，维护者知情接受该可达性未排除的风险并按期复核。
+  - id: CVE-2025-61726
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: net/url 查询参数解析可能耗尽内存；Go 1.24.12/1.25.6 修复尚未进入上游制品。维护者知情接受名称服务和 SM 地址解析的 DoS 风险并按期复核。
+  - id: CVE-2025-61729
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: crypto/x509 处理特制证书可能过度消耗资源；Go 1.24.11/1.25.5 修复尚未进入上游制品。维护者知情接受该证书 DoS 风险并按期复核。
+  - id: CVE-2026-111943
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: crypto/x509 对不可信中间证书的处理可能导致中间人攻击；Go 1.26.10/1.27.3 修复尚未进入上游制品。维护者知情接受该证书验证风险，按期复核并优先推动重编译。
+  - id: CVE-2026-25679
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: net/url 对 IPv6 主机字面量的解析存在错误；Go 1.25.8/1.26.1 修复尚未进入上游制品。维护者知情接受名称服务地址处理风险并按期复核。
+  - id: CVE-2026-27145
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: crypto/x509 对 DNS SAN 条目的过度处理可能导致 DoS；Go 1.25.11/1.26.4 修复尚未进入上游制品。维护者知情接受该证书处理风险并按期复核。
+  - id: CVE-2026-32280
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: 证书链构建存在 DoS 风险；Go 1.25.9/1.26.2 修复尚未进入上游制品。维护者知情接受 SM 的证书链处理风险并按期复核。
+  - id: CVE-2026-32281
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: 证书链验证效率不足可能导致 DoS；Go 1.25.9/1.26.2 修复尚未进入上游制品。维护者知情接受 SM 的证书验证风险并按期复核。
+  - id: CVE-2026-32283
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: TLS 1.3 的多个 KeyUpdate 消息可能导致 DoS；Go 1.25.9/1.26.2 修复尚未进入上游制品。维护者知情接受该可达 TLS 风险并按期复核。
+  - id: CVE-2026-33811
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: net.LookupCNAME 处理超长 CNAME 响应可能导致 DoS；Go 1.25.10/1.26.3 修复尚未进入上游制品。维护者知情接受名称解析风险并按期复核。
+  - id: CVE-2026-33814
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: HTTP/2 畸形 SETTINGS_MAX_FRAME_SIZE 帧可能导致 DoS；Go 1.25.10/1.26.3 修复尚未进入上游制品。维护者知情接受该网络风险并按期复核。
+  - id: CVE-2026-33818
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: encoding/asn1 的过度递归解码可能导致 DoS；Go 1.25.13/1.26.6/1.27.0-rc.3 修复尚未进入上游制品。维护者知情接受 ASN.1 解析风险并按期复核。
+  - id: CVE-2026-39820
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: net/mail 对特制邮件输入的解析可能导致 DoS；Go 1.25.10/1.26.3 修复尚未进入上游制品。未证明 SM 不使用邮件解析，维护者知情接受该风险并按期复核。
+  - id: CVE-2026-39821
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: IDNA/Punycode 标签处理错误可能带来权限提升；Go 1.25.13/1.26.6/1.27.0-rc.3 修复尚未进入上游制品。维护者知情接受名称和主机处理风险并按期复核。
+  - id: CVE-2026-39822
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: os.Root 的符号链接遍历问题已有 Go 1.25.12/1.26.5/1.27.0-rc.2 修复，但 Go 1.19.9 不包含 os.Root。按无受影响代码登记，维护者知情接受并按期复核二进制内容。
+  - id: CVE-2026-39836
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: Windows 上 net.Dial/LookupPort 的 NUL 字节可能导致 DoS；Go 1.25.10/1.26.3 已修复。发布镜像为 Linux，维护者按平台边界知情接受并按期复核。
+  - id: CVE-2026-42499
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: net/mail 对病态邮件地址的解析可能导致 DoS；Go 1.25.10/1.26.3 修复尚未进入上游制品。未证明 SM 不使用该包，维护者知情接受并按期复核。
+  - id: CVE-2026-42504
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: mime 对恶意 MIME 头的处理可能导致 DoS；Go 1.25.11/1.26.4 修复尚未进入上游制品。未证明 SM 不解析 MIME，维护者知情接受并按期复核。
+  - id: CVE-2026-56853
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: 未加密 HTTP/2 连接存在 DoS 风险；Go 1.25.13/1.26.6/1.27.0-rc.3 修复尚未进入上游制品。维护者知情接受 SM 的明文连接风险并按期复核。
+  - id: CVE-2026-56858
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: html/template 对病态输入的处理可能导致 XSS；Go 1.25.13/1.26.6/1.27.0-rc.3 修复尚未进入上游制品。未证明 SM 不生成 HTML，维护者知情接受并按期复核。
+  - id: CVE-2026-56859
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: encoding/xml 的递归深度问题可能导致 DoS；Go 1.25.13/1.26.6/1.27.0-rc.3 修复尚未进入上游制品。未证明 SM 不解析 XML，维护者知情接受并按期复核。
+  - id: CVE-2026-56860
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: net/url 的路径解析存在二次复杂度 DoS；Go 1.25.13/1.26.6/1.27.0-rc.3 修复尚未进入上游制品。维护者知情接受该地址解析风险并按期复核。
+  - id: CVE-2026-56862
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: crypto/tls 对持续 KeyUpdate 消息的处理可能导致 DoS；Go 1.25.13/1.26.6/1.27.0-rc.3 修复尚未进入上游制品。维护者知情接受该可达 TLS 风险并按期复核。
+  - id: CVE-2026-78667
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: net/http 对特制 Range 头的处理可能导致 DoS；Go 1.26.9/1.27.2 修复尚未进入上游制品。维护者知情接受该 HTTP 输入风险并按期复核。
+  - id: CVE-2026-78669
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: HTTP/2 过量 SETTINGS 帧可能导致 DoS；Go 1.26.9/1.27.2 修复尚未进入上游制品。维护者知情接受该网络输入风险并按期复核。
+  - id: CVE-2026-97031
+    purls: *sm-purls
+    paths: *sm-paths
+    expired_at: 2026-12-31
+    statement: TLS ECH 外层扩展的多重引用可能导致 DoS；Go 1.26.9/1.27.2 修复尚未进入上游制品。维护者知情接受该 TLS 解析风险并按期复核。

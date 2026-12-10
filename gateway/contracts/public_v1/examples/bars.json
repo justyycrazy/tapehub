@@ -1,0 +1,31 @@
+{
+  "data": {
+    "asset_type": "stock",
+    "bars": [
+      {
+        "amount": 1050,
+        "close": 10.5,
+        "extensions": null,
+        "high": 11,
+        "low": 9,
+        "open": 10,
+        "timestamp": "2026-01-01T00:00:00+08:00",
+        "volume": 100
+      }
+    ],
+    "instrument": "CN-SSE-600000",
+    "interval": "P1D"
+  },
+  "meta": {
+    "count": 1,
+    "limit": 100,
+    "offset": 0,
+    "partial": false,
+    "provider": "ths",
+    "received_at": "2026-01-01T00:00:00+08:00",
+    "request_id": "req_sample",
+    "source_time": null,
+    "variant": "ths"
+  },
+  "warnings": []
+}

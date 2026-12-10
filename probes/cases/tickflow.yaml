@@ -1,0 +1,126 @@
+# TickFlow 数据探针：三市场（CN/HK/US）全声明维度可用性、复权生效性、历史深度、
+# 快照可用性与错误指纹。
+#
+# chain 部分是目标 TapeHub 公共交付链路的黑盒验证：凭据属于目标部署
+# （TAPEHUB_TICKFLOW_API_KEY），探针本机不需要任何 Provider 凭据。
+probe: tickflow
+version: 1
+
+pacing:
+  # 上游按 API Key 权限限频（文档未给具体数值；免费档经验口径约 10 次/分钟）。
+  # 6.5s 间隔 ≈ 9 次/分钟；账户权限不足的调用按上游错误如实记录，不做跳过——
+  # 这正是账户档位边界的证据
+  call_interval_s: 6.5
+  timeout_s: 60
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 500
+
+# 同一 asset_type（stock）跨三市场声明能力：用市场限定目标（asset@MARKET）为每个
+# 市场提供独立基准标的。基准采用早上市标的：其历史深度收敛点是真实库底而非
+# 标的自身上市日伪影。
+targets:
+  stock@CN:
+    instrument: CN-SSE-600602
+    # 云赛智联（原真空电子），1990-12-19 上交所开业首批「老八股」且现存续
+    window: {start: 2025-01-01, end: 2025-12-31}
+    # 跨周期下限（日 ≈243 / 周 ≈52 / 月 ≈12 根），只用于拦截空结果
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  stock@CN-SZSE:
+    instrument: CN-SZSE-000001
+    # 平安银行：交易所限定追加目标，逐所复验
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  stock@CN-BSE:
+    instrument: CN-BSE-920000
+    # 北交所个股（920 段）：逐所复验
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  stock@HK:
+    instrument: HK-HKEX-00002
+    # 中电控股，港股最古老上市标的之一；00700（2004-06 上市）的收敛点是标的伪影
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  stock@US:
+    instrument: US-NYSE-GE
+    # GE，1892 年 NYSE 上市且现存续
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  index:
+    instrument: CN-SSE-000001
+    # 上证指数
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  index@CN-SZSE:
+    instrument: CN-SZSE-399001
+    # 深证成指：交易所限定追加目标
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  index@CN-BSE:
+    instrument: CN-BSE-899050
+    # 北证 50：交易所限定追加目标
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  etf:
+    instrument: CN-SSE-510050
+    # 华夏上证 50ETF
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  etf@CN-SZSE:
+    instrument: CN-SZSE-159915
+    # 易方达创业板 ETF：交易所限定追加目标
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  etf@US:
+    instrument: US-NYSE-SPY
+    # SPY
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    # amount 不预设必填：US 日线成交额存在原值为 0 的口径
+    required_fields: [open, high, low, close, volume]
+
+chain:
+  include_declared: true
+  skip: []
+  adjust_diff:
+    # 三市场复权生效性：日线足以判定，收敛 interval 控制预算；
+    # etf / etf@US 为 ETF 分红复权复验
+    targets: [stock@CN, stock@CN-SZSE, stock@CN-BSE, stock@HK, stock@US, etf, etf@US]
+    window: {start: 2024-06-01, end: 2024-08-31}   # 分红除权高发窗口
+    intervals: [P1D]
+    pairs: [[none, qfq], [none, hfq]]
+    fields: [close]
+  # earliest 为全部 targets 共享单值，CN 回溯到首个空纪元即停。
+  history_depth:
+    targets: [stock@CN, stock@HK, stock@US]
+    earliest: 1990-01-01
+    era_step_years: 5
+    max_calls: 20
+    intervals: [P1D, P1W, P1M]
+    # 分钟族不声明（免费档无权限），历史深度无从探测
+
+raw:
+  # 错误指纹仅观察。SDK 客户端不提供 close 接口，因此经普通模块调用构造。
+  # extras / env 是探针本机的执行前提，与 chain 是否可运行无关。
+  - id: tf-quote-invalid-symbol-fingerprint
+    purpose: 不存在标的的错误指纹（仅观察）
+    requires:
+      extras: [tickflow]
+      env: [TAPEHUB_PROBES_TICKFLOW_API_KEY]
+    assert: false
+    module: tickflow
+    call:
+      - {module_func: TickFlow, kwargs: {api_key: "$TAPEHUB_PROBES_TICKFLOW_API_KEY"}}
+      - {method: quotes.get, kwargs: {symbols: ["BOGUS.XX"]}}
+    expect: {status: error, error_contains: ""}   # 任意错误：记录指纹
+
+notes: 探针框架规范见 docs/probes.md；结论回填由人工确认后单独提交，探针不自动修改任何 manifest。

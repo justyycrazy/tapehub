@@ -1,0 +1,7 @@
+{
+  "adapter_session": {
+    "heartbeat_interval_seconds": 5,
+    "lease_seconds": 15,
+    "registration_id": "reg_go_contract"
+  }
+}

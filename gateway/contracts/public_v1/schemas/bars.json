@@ -1,0 +1,202 @@
+{
+  "$defs": {
+    "Bar": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "description": "成交额，市场原币，不做汇率换算；缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "close": {
+          "description": "收盘价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "extensions": {
+          "description": "Provider 白名单扩展字段；无扩展为 null",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "high": {
+          "description": "最高价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "low": {
+          "description": "最低价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "open": {
+          "description": "开盘价，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "timestamp": {
+          "description": "K 线时刻，统一北京时间；证券日/周/月线为该交易日 00:00",
+          "format": "date-time",
+          "type": "string"
+        },
+        "volume": {
+          "description": "成交量；股票为股，其他资产按上游口径，缺失为 null",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "timestamp",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "amount",
+        "extensions"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "description": "K 线数据",
+      "properties": {
+        "asset_type": {
+          "description": "资产类型",
+          "enum": [
+            "commodity-option",
+            "continuous",
+            "contract",
+            "crypto",
+            "etf",
+            "etf-option",
+            "forex",
+            "index",
+            "index-option",
+            "stock",
+            "weighted-index"
+          ],
+          "type": "string"
+        },
+        "bars": {
+          "description": "按 timestamp 升序的 K 线；空结果为空数组",
+          "items": {
+            "$ref": "#/$defs/Bar"
+          },
+          "type": "array"
+        },
+        "instrument": {
+          "description": "标准代码 `{MARKET}-{EXCHANGE}-{SYMBOL}`，统一大写",
+          "minLength": 1,
+          "type": "string"
+        },
+        "interval": {
+          "description": "周期代码",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "instrument",
+        "asset_type",
+        "interval",
+        "bars"
+      ],
+      "type": "object"
+    },
+    "meta": {
+      "additionalProperties": false,
+      "description": "分页与归属信息",
+      "properties": {
+        "count": {
+          "description": "本页 K 线条数",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "limit": {
+          "description": "本页最大条数",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset": {
+          "description": "本页起始偏移",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "partial": {
+          "description": "结果是否疑似被上游截断；为 true 时同时给出 warning",
+          "type": "boolean"
+        },
+        "provider": {
+          "description": "实际执行的 Provider",
+          "minLength": 1,
+          "type": "string"
+        },
+        "received_at": {
+          "description": "网关收到上游响应的时刻，统一北京时间",
+          "format": "date-time",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "请求追踪 ID，与 `X-Request-ID` 响应头一致",
+          "type": "string"
+        },
+        "source_time": {
+          "description": "上游声明的数据时间；未提供为 null",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "variant": {
+          "description": "实际执行的数据变体",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "provider",
+        "variant",
+        "source_time",
+        "received_at",
+        "offset",
+        "limit",
+        "count",
+        "partial"
+      ],
+      "type": "object"
+    },
+    "warnings": {
+      "description": "提示信息；无提示为空数组",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "data",
+    "meta",
+    "warnings"
+  ],
+  "type": "object"
+}

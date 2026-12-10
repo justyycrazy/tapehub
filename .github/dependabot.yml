@@ -1,0 +1,82 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: next
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "更新依赖"
+    groups:
+      github-actions:
+        patterns: ["*"]
+  - package-ecosystem: gomod
+    directory: /gateway
+    target-branch: next
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "更新依赖"
+    groups:
+      go:
+        patterns: ["*"]
+  - package-ecosystem: uv
+    directory: /adapters
+    target-branch: next
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "更新依赖"
+    groups:
+      adapters:
+        patterns: ["*"]
+  - package-ecosystem: uv
+    directory: /probes
+    target-branch: next
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "更新依赖"
+    groups:
+      probes:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /gateway
+    target-branch: next
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "更新依赖"
+    groups:
+      docker:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /adapters/akshare
+    target-branch: next
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "更新依赖"
+    groups:
+      docker:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /adapters/baostock
+    target-branch: next
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "更新依赖"
+    groups:
+      docker:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /adapters/tqsdk
+    target-branch: next
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "更新依赖"
+    groups:
+      docker:
+        patterns: ["*"]

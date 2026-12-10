@@ -1,0 +1,258 @@
+{
+  "bars": {
+    "bars": [
+      {
+        "amount": null,
+        "close": 10.5,
+        "extensions": null,
+        "high": null,
+        "low": null,
+        "open": 10.0,
+        "timestamp": "2026-01-05T00:00:00+08:00",
+        "volume": null
+      }
+    ],
+    "partial": false,
+    "source_time": null
+  },
+  "errors": [
+    {
+      "body": {
+        "error": {
+          "code": "INVALID_REQUEST",
+          "details": {
+            "provider": "akshare",
+            "raw": "hidden",
+            "symbol": "CN-SSE-600000"
+          },
+          "message": "synthetic contract error",
+          "request_id": "req_contract"
+        }
+      },
+      "status": 422
+    },
+    {
+      "body": {
+        "error": {
+          "code": "UNSUPPORTED_CAPABILITY",
+          "details": {
+            "provider": "akshare",
+            "raw": "hidden",
+            "symbol": "CN-SSE-600000"
+          },
+          "message": "synthetic contract error",
+          "request_id": "req_contract"
+        }
+      },
+      "status": 422
+    },
+    {
+      "body": {
+        "error": {
+          "code": "PROVIDER_DISABLED",
+          "details": {
+            "provider": "akshare",
+            "raw": "hidden",
+            "symbol": "CN-SSE-600000"
+          },
+          "message": "synthetic contract error",
+          "request_id": "req_contract"
+        }
+      },
+      "status": 409
+    },
+    {
+      "body": {
+        "error": {
+          "code": "PROVIDER_NOT_IMPLEMENTED",
+          "details": {
+            "provider": "akshare",
+            "raw": "hidden",
+            "symbol": "CN-SSE-600000"
+          },
+          "message": "synthetic contract error",
+          "request_id": "req_contract"
+        }
+      },
+      "status": 501
+    },
+    {
+      "body": {
+        "error": {
+          "code": "QUOTE_NOT_READY",
+          "details": {
+            "provider": "akshare",
+            "raw": "hidden",
+            "symbol": "CN-SSE-600000"
+          },
+          "message": "synthetic contract error",
+          "request_id": "req_contract"
+        }
+      },
+      "status": 408
+    },
+    {
+      "body": {
+        "error": {
+          "code": "UPSTREAM_RATE_LIMITED",
+          "details": {
+            "provider": "akshare",
+            "raw": "hidden",
+            "symbol": "CN-SSE-600000"
+          },
+          "message": "synthetic contract error",
+          "request_id": "req_contract"
+        }
+      },
+      "status": 429
+    },
+    {
+      "body": {
+        "error": {
+          "code": "CONCURRENCY_LIMIT",
+          "details": {
+            "provider": "akshare",
+            "raw": "hidden",
+            "symbol": "CN-SSE-600000"
+          },
+          "message": "synthetic contract error",
+          "request_id": "req_contract"
+        }
+      },
+      "status": 429
+    },
+    {
+      "body": {
+        "error": {
+          "code": "UPSTREAM_TIMEOUT",
+          "details": {
+            "provider": "akshare",
+            "raw": "hidden",
+            "symbol": "CN-SSE-600000"
+          },
+          "message": "synthetic contract error",
+          "request_id": "req_contract"
+        }
+      },
+      "status": 504
+    },
+    {
+      "body": {
+        "error": {
+          "code": "UPSTREAM_ERROR",
+          "details": {
+            "provider": "akshare",
+            "raw": "hidden",
+            "symbol": "CN-SSE-600000"
+          },
+          "message": "synthetic contract error",
+          "request_id": "req_contract"
+        }
+      },
+      "status": 502
+    }
+  ],
+  "frames": [
+    {
+      "data": {
+        "ts": "2026-01-05T09:30:00+08:00",
+        "type": "heartbeat"
+      },
+      "event": "heartbeat"
+    },
+    {
+      "data": {
+        "status": "subscribed"
+      },
+      "event": "status"
+    },
+    {
+      "data": {
+        "quote": {
+          "amount": null,
+          "ask_price1": null,
+          "ask_price2": null,
+          "ask_price3": null,
+          "ask_price4": null,
+          "ask_price5": null,
+          "ask_volume1": null,
+          "ask_volume2": null,
+          "ask_volume3": null,
+          "ask_volume4": null,
+          "ask_volume5": null,
+          "bid_price1": null,
+          "bid_price2": null,
+          "bid_price3": null,
+          "bid_price4": null,
+          "bid_price5": null,
+          "bid_volume1": null,
+          "bid_volume2": null,
+          "bid_volume3": null,
+          "bid_volume4": null,
+          "bid_volume5": null,
+          "extensions": null,
+          "last_price": 10.5,
+          "timestamp": "2026-01-05T09:30:00+08:00",
+          "volume": null
+        }
+      },
+      "event": "quote"
+    },
+    {
+      "data": {
+        "status": "recycling"
+      },
+      "event": "status"
+    }
+  ],
+  "go_registration_accepted": true,
+  "health": {
+    "api_version": "adapter_v1",
+    "service": "tapehub-akshare-adapter",
+    "status": "ok",
+    "timestamp": "2026-01-01T00:00:00+08:00",
+    "version": "0.1.0"
+  },
+  "protocol_version": "adapter_v1",
+  "quote": {
+    "quote": {
+      "amount": null,
+      "ask_price1": null,
+      "ask_price2": null,
+      "ask_price3": null,
+      "ask_price4": null,
+      "ask_price5": null,
+      "ask_volume1": null,
+      "ask_volume2": null,
+      "ask_volume3": null,
+      "ask_volume4": null,
+      "ask_volume5": null,
+      "bid_price1": null,
+      "bid_price2": null,
+      "bid_price3": null,
+      "bid_price4": null,
+      "bid_price5": null,
+      "bid_volume1": null,
+      "bid_volume2": null,
+      "bid_volume3": null,
+      "bid_volume4": null,
+      "bid_volume5": null,
+      "extensions": null,
+      "last_price": 10.5,
+      "timestamp": "2026-01-05T09:30:00+08:00",
+      "volume": null
+    }
+  },
+  "registration": {
+    "heartbeat_interval_seconds": 5.0,
+    "lease_seconds": 15.0,
+    "registration_id": "reg_contract"
+  },
+  "registration_request": {
+    "base_url": "http://tapehub-akshare-adapter:8000",
+    "instance_id": "adapter_contract",
+    "manifest_digest": "sha256:8604cc5a8624aaf2a356c8aae1265ec380b3b63cf79ef11e875071dc6346f532",
+    "protocol_version": "adapter_v1",
+    "provider": "akshare"
+  }
+}

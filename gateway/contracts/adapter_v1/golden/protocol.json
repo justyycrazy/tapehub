@@ -1,0 +1,143 @@
+{
+  "bars": {
+    "bars": [
+      {
+        "amount": null,
+        "close": 10.5,
+        "extensions": null,
+        "high": null,
+        "low": null,
+        "open": 10,
+        "timestamp": "2026-01-05T00:00:00+08:00",
+        "volume": null
+      }
+    ],
+    "partial": false,
+    "source_time": null
+  },
+  "bars_request": {
+    "adjust": "qfq",
+    "asset_type": "stock",
+    "end": "2026-01-31T00:00:00+08:00",
+    "instrument": "CN-SSE-600000",
+    "interval": "P1D",
+    "operation": "stock_zh_a_hist_em",
+    "start": "2026-01-01T00:00:00+08:00",
+    "variant": "eastmoney"
+  },
+  "error_envelope": {
+    "error": {
+      "code": "UPSTREAM_ERROR",
+      "details": {},
+      "message": "Adapter upstream request failed.",
+      "request_id": "req_contract"
+    }
+  },
+  "errors": [
+    {
+      "code": "INVALID_REQUEST",
+      "status": 422
+    },
+    {
+      "code": "UNSUPPORTED_CAPABILITY",
+      "status": 422
+    },
+    {
+      "code": "PROVIDER_DISABLED",
+      "status": 409
+    },
+    {
+      "code": "PROVIDER_NOT_IMPLEMENTED",
+      "status": 501
+    },
+    {
+      "code": "QUOTE_NOT_READY",
+      "status": 408
+    },
+    {
+      "code": "UPSTREAM_RATE_LIMITED",
+      "status": 429
+    },
+    {
+      "code": "CONCURRENCY_LIMIT",
+      "status": 429
+    },
+    {
+      "code": "UPSTREAM_TIMEOUT",
+      "status": 504
+    },
+    {
+      "code": "UPSTREAM_ERROR",
+      "status": 502
+    }
+  ],
+  "frames": [
+    {
+      "data": {
+        "ts": "2026-01-05T09:30:00+08:00",
+        "type": "heartbeat"
+      },
+      "event": "heartbeat"
+    },
+    {
+      "data": {
+        "status": "subscribed"
+      },
+      "event": "status"
+    },
+    {
+      "data": {
+        "status": "recycling"
+      },
+      "event": "status"
+    }
+  ],
+  "invalid": {
+    "infinity": "Infinity",
+    "naive_time": "2026-01-05T09:30:00",
+    "nan": "NaN",
+    "unknown_event": "unknown",
+    "unknown_status": "idle_unsubscribed"
+  },
+  "quote": {
+    "quote": {
+      "amount": null,
+      "ask_price1": null,
+      "ask_price2": null,
+      "ask_price3": null,
+      "ask_price4": null,
+      "ask_price5": null,
+      "ask_volume1": null,
+      "ask_volume2": null,
+      "ask_volume3": null,
+      "ask_volume4": null,
+      "ask_volume5": null,
+      "bid_price1": null,
+      "bid_price2": null,
+      "bid_price3": null,
+      "bid_price4": null,
+      "bid_price5": null,
+      "bid_volume1": null,
+      "bid_volume2": null,
+      "bid_volume3": null,
+      "bid_volume4": null,
+      "bid_volume5": null,
+      "extensions": null,
+      "last_price": 10.5,
+      "timestamp": "2026-01-05T09:30:00+08:00",
+      "volume": null
+    }
+  },
+  "registration": {
+    "base_url": "http://tapehub-akshare-adapter:8000",
+    "instance_id": "adapter_contract",
+    "manifest_digest": "sha256:8604cc5a8624aaf2a356c8aae1265ec380b3b63cf79ef11e875071dc6346f532",
+    "protocol_version": "adapter_v1",
+    "provider": "akshare"
+  },
+  "registration_response": {
+    "heartbeat_interval_seconds": 5,
+    "lease_seconds": 15,
+    "registration_id": "reg_contract"
+  }
+}

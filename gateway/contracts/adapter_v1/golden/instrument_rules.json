@@ -1,0 +1,3354 @@
+{
+  "currencies": [
+    "AUD",
+    "CAD",
+    "CHF",
+    "CNY",
+    "EUR",
+    "GBP",
+    "HKD",
+    "JPY",
+    "NZD",
+    "USD"
+  ],
+  "inputs": [
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "CN-BSE-400000",
+      "instrument": "CN-BSE-400000"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "CN-BSE-800000",
+      "instrument": "CN-BSE-800000"
+    },
+    {
+      "accept": true,
+      "asset": "index",
+      "code": "CN-BSE-899000",
+      "instrument": "CN-BSE-899000"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "CN-BSE-920000",
+      "instrument": "CN-BSE-920000"
+    },
+    {
+      "accept": true,
+      "asset": "index-option",
+      "code": "CN-CFFEX-HO2701C3500.5",
+      "instrument": "CN-CFFEX-HO2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CFFEX-IC",
+      "instrument": "CN-CFFEX-IC"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CFFEX-IC",
+      "instrument": "CN-CFFEX-IC"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CFFEX-IC2701",
+      "instrument": "CN-CFFEX-IC2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CFFEX-IF",
+      "instrument": "CN-CFFEX-IF"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CFFEX-IF",
+      "instrument": "CN-CFFEX-IF"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CFFEX-IF2701",
+      "instrument": "CN-CFFEX-IF2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CFFEX-IH",
+      "instrument": "CN-CFFEX-IH"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CFFEX-IH",
+      "instrument": "CN-CFFEX-IH"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CFFEX-IH2701",
+      "instrument": "CN-CFFEX-IH2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CFFEX-IM",
+      "instrument": "CN-CFFEX-IM"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CFFEX-IM",
+      "instrument": "CN-CFFEX-IM"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CFFEX-IM2701",
+      "instrument": "CN-CFFEX-IM2701"
+    },
+    {
+      "accept": true,
+      "asset": "index-option",
+      "code": "CN-CFFEX-IO2701C3500",
+      "instrument": "CN-CFFEX-IO2701C3500"
+    },
+    {
+      "accept": true,
+      "asset": "index-option",
+      "code": "CN-CFFEX-IO2701C3500.5",
+      "instrument": "CN-CFFEX-IO2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "index-option",
+      "code": null,
+      "instrument": "CN-CFFEX-IO2701X3500"
+    },
+    {
+      "accept": false,
+      "asset": "index-option",
+      "code": null,
+      "instrument": "CN-CFFEX-IO270C3500"
+    },
+    {
+      "accept": true,
+      "asset": "index-option",
+      "code": "CN-CFFEX-MO2701C3500.5",
+      "instrument": "CN-CFFEX-MO2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CFFEX-T",
+      "instrument": "CN-CFFEX-T"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CFFEX-T",
+      "instrument": "CN-CFFEX-T"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CFFEX-T2701",
+      "instrument": "CN-CFFEX-T2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CFFEX-TF",
+      "instrument": "CN-CFFEX-TF"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CFFEX-TF",
+      "instrument": "CN-CFFEX-TF"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CFFEX-TF2701",
+      "instrument": "CN-CFFEX-TF2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CFFEX-TL",
+      "instrument": "CN-CFFEX-TL"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CFFEX-TL",
+      "instrument": "CN-CFFEX-TL"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CFFEX-TL2701",
+      "instrument": "CN-CFFEX-TL2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CFFEX-TS",
+      "instrument": "CN-CFFEX-TS"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CFFEX-TS",
+      "instrument": "CN-CFFEX-TS"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CFFEX-TS2701",
+      "instrument": "CN-CFFEX-TS2701"
+    },
+    {
+      "accept": false,
+      "asset": "index",
+      "code": null,
+      "instrument": "CN-CSI-000300"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-AP",
+      "instrument": "CN-CZCE-AP"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-AP",
+      "instrument": "CN-CZCE-AP"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-AP2701",
+      "instrument": "CN-CZCE-AP2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-AP2701C3500.5",
+      "instrument": "CN-CZCE-AP2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-CF",
+      "instrument": "CN-CZCE-CF"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-CF",
+      "instrument": "CN-CZCE-CF"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-CF2701",
+      "instrument": "CN-CZCE-CF2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-CF2701C3500.5",
+      "instrument": "CN-CZCE-CF2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-CJ",
+      "instrument": "CN-CZCE-CJ"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-CJ",
+      "instrument": "CN-CZCE-CJ"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-CJ2701",
+      "instrument": "CN-CZCE-CJ2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-CJ2701C3500.5",
+      "instrument": "CN-CZCE-CJ2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-CY",
+      "instrument": "CN-CZCE-CY"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-CY",
+      "instrument": "CN-CZCE-CY"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-CY2701",
+      "instrument": "CN-CZCE-CY2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-CY2701C3500.5",
+      "instrument": "CN-CZCE-CY2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-FG",
+      "instrument": "CN-CZCE-FG"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-FG",
+      "instrument": "CN-CZCE-FG"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-FG2701",
+      "instrument": "CN-CZCE-FG2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-FG2701C3500.5",
+      "instrument": "CN-CZCE-FG2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-JR",
+      "instrument": "CN-CZCE-JR"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-JR",
+      "instrument": "CN-CZCE-JR"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-JR2701",
+      "instrument": "CN-CZCE-JR2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-JR2701C3500.5",
+      "instrument": "CN-CZCE-JR2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-LR",
+      "instrument": "CN-CZCE-LR"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-LR",
+      "instrument": "CN-CZCE-LR"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-LR2701",
+      "instrument": "CN-CZCE-LR2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-LR2701C3500.5",
+      "instrument": "CN-CZCE-LR2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-MA",
+      "instrument": "CN-CZCE-MA"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-MA",
+      "instrument": "CN-CZCE-MA"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-MA2701",
+      "instrument": "CN-CZCE-MA2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-MA2701C3500.5",
+      "instrument": "CN-CZCE-MA2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-CZCE-MA701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-OI",
+      "instrument": "CN-CZCE-OI"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-OI",
+      "instrument": "CN-CZCE-OI"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-OI2701",
+      "instrument": "CN-CZCE-OI2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-OI2701C3500.5",
+      "instrument": "CN-CZCE-OI2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-PF",
+      "instrument": "CN-CZCE-PF"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-PF",
+      "instrument": "CN-CZCE-PF"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-PF2701",
+      "instrument": "CN-CZCE-PF2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-PF2701C3500.5",
+      "instrument": "CN-CZCE-PF2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-PK",
+      "instrument": "CN-CZCE-PK"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-PK",
+      "instrument": "CN-CZCE-PK"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-PK2701",
+      "instrument": "CN-CZCE-PK2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-PK2701C3500.5",
+      "instrument": "CN-CZCE-PK2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-PL",
+      "instrument": "CN-CZCE-PL"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-PL",
+      "instrument": "CN-CZCE-PL"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-PL2701",
+      "instrument": "CN-CZCE-PL2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-PL2701C3500.5",
+      "instrument": "CN-CZCE-PL2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-PM",
+      "instrument": "CN-CZCE-PM"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-PM",
+      "instrument": "CN-CZCE-PM"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-PM2701",
+      "instrument": "CN-CZCE-PM2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-PM2701C3500.5",
+      "instrument": "CN-CZCE-PM2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-PR",
+      "instrument": "CN-CZCE-PR"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-PR",
+      "instrument": "CN-CZCE-PR"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-PR2701",
+      "instrument": "CN-CZCE-PR2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-PR2701C3500.5",
+      "instrument": "CN-CZCE-PR2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-PX",
+      "instrument": "CN-CZCE-PX"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-PX",
+      "instrument": "CN-CZCE-PX"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-PX2701",
+      "instrument": "CN-CZCE-PX2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-PX2701C3500.5",
+      "instrument": "CN-CZCE-PX2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-RI",
+      "instrument": "CN-CZCE-RI"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-RI",
+      "instrument": "CN-CZCE-RI"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-RI2701",
+      "instrument": "CN-CZCE-RI2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-RI2701C3500.5",
+      "instrument": "CN-CZCE-RI2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-RM",
+      "instrument": "CN-CZCE-RM"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-RM",
+      "instrument": "CN-CZCE-RM"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-RM2701",
+      "instrument": "CN-CZCE-RM2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-RM2701C3500.5",
+      "instrument": "CN-CZCE-RM2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-RS",
+      "instrument": "CN-CZCE-RS"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-RS",
+      "instrument": "CN-CZCE-RS"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-RS2701",
+      "instrument": "CN-CZCE-RS2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-RS2701C3500.5",
+      "instrument": "CN-CZCE-RS2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-SA",
+      "instrument": "CN-CZCE-SA"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-SA",
+      "instrument": "CN-CZCE-SA"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-SA2701",
+      "instrument": "CN-CZCE-SA2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-SA2701C3500.5",
+      "instrument": "CN-CZCE-SA2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-SF",
+      "instrument": "CN-CZCE-SF"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-SF",
+      "instrument": "CN-CZCE-SF"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-SF2701",
+      "instrument": "CN-CZCE-SF2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-SF2701C3500.5",
+      "instrument": "CN-CZCE-SF2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-SH",
+      "instrument": "CN-CZCE-SH"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-SH",
+      "instrument": "CN-CZCE-SH"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-SH2701",
+      "instrument": "CN-CZCE-SH2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-SH2701C3500.5",
+      "instrument": "CN-CZCE-SH2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-SM",
+      "instrument": "CN-CZCE-SM"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-SM",
+      "instrument": "CN-CZCE-SM"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-SM2701",
+      "instrument": "CN-CZCE-SM2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-SM2701C3500.5",
+      "instrument": "CN-CZCE-SM2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-SO",
+      "instrument": "CN-CZCE-SO"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-SO",
+      "instrument": "CN-CZCE-SO"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-SO2701",
+      "instrument": "CN-CZCE-SO2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-SO2701C3500.5",
+      "instrument": "CN-CZCE-SO2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-SR",
+      "instrument": "CN-CZCE-SR"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-SR",
+      "instrument": "CN-CZCE-SR"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-SR2701",
+      "instrument": "CN-CZCE-SR2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-SR2701C3500.5",
+      "instrument": "CN-CZCE-SR2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-TA",
+      "instrument": "CN-CZCE-TA"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-TA",
+      "instrument": "CN-CZCE-TA"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-TA2701",
+      "instrument": "CN-CZCE-TA2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-TA2701C3500.5",
+      "instrument": "CN-CZCE-TA2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-UR",
+      "instrument": "CN-CZCE-UR"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-UR",
+      "instrument": "CN-CZCE-UR"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-UR2701",
+      "instrument": "CN-CZCE-UR2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-UR2701C3500.5",
+      "instrument": "CN-CZCE-UR2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-WH",
+      "instrument": "CN-CZCE-WH"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-WH",
+      "instrument": "CN-CZCE-WH"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-WH2701",
+      "instrument": "CN-CZCE-WH2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-WH2701C3500.5",
+      "instrument": "CN-CZCE-WH2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-CZCE-ZC",
+      "instrument": "CN-CZCE-ZC"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-CZCE-ZC",
+      "instrument": "CN-CZCE-ZC"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-CZCE-ZC2701",
+      "instrument": "CN-CZCE-ZC2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-CZCE-ZC2701C3500.5",
+      "instrument": "CN-CZCE-ZC2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-A",
+      "instrument": "CN-DCE-A"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-A",
+      "instrument": "CN-DCE-A"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-A2701",
+      "instrument": "CN-DCE-A2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-A2701C3500.5",
+      "instrument": "CN-DCE-A2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-B",
+      "instrument": "CN-DCE-B"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-B",
+      "instrument": "CN-DCE-B"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-B2701",
+      "instrument": "CN-DCE-B2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-B2701C3500.5",
+      "instrument": "CN-DCE-B2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-BB",
+      "instrument": "CN-DCE-BB"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-BB",
+      "instrument": "CN-DCE-BB"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-BB2701",
+      "instrument": "CN-DCE-BB2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-BB2701C3500.5",
+      "instrument": "CN-DCE-BB2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-BZ",
+      "instrument": "CN-DCE-BZ"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-BZ",
+      "instrument": "CN-DCE-BZ"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-BZ2701",
+      "instrument": "CN-DCE-BZ2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-BZ2701C3500.5",
+      "instrument": "CN-DCE-BZ2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-C",
+      "instrument": "CN-DCE-C"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-C",
+      "instrument": "CN-DCE-C"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-C2701",
+      "instrument": "CN-DCE-C2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-C2701C3500.5",
+      "instrument": "CN-DCE-C2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-CS",
+      "instrument": "CN-DCE-CS"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-CS",
+      "instrument": "CN-DCE-CS"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-CS2701",
+      "instrument": "CN-DCE-CS2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-CS2701C3500.5",
+      "instrument": "CN-DCE-CS2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-DCE-CU2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-EB",
+      "instrument": "CN-DCE-EB"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-EB",
+      "instrument": "CN-DCE-EB"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-EB2701",
+      "instrument": "CN-DCE-EB2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-EB2701C3500.5",
+      "instrument": "CN-DCE-EB2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-EG",
+      "instrument": "CN-DCE-EG"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-EG",
+      "instrument": "CN-DCE-EG"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-EG2701",
+      "instrument": "CN-DCE-EG2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-EG2701C3500.5",
+      "instrument": "CN-DCE-EG2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-FB",
+      "instrument": "CN-DCE-FB"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-FB",
+      "instrument": "CN-DCE-FB"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-FB2701",
+      "instrument": "CN-DCE-FB2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-FB2701C3500.5",
+      "instrument": "CN-DCE-FB2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-I",
+      "instrument": "CN-DCE-I"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-I",
+      "instrument": "CN-DCE-I"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-I2701",
+      "instrument": "CN-DCE-I2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-I2701C3500.5",
+      "instrument": "CN-DCE-I2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "index-option",
+      "code": null,
+      "instrument": "CN-DCE-IO2701C3500"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-J",
+      "instrument": "CN-DCE-J"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-J",
+      "instrument": "CN-DCE-J"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-J2701",
+      "instrument": "CN-DCE-J2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-J2701C3500.5",
+      "instrument": "CN-DCE-J2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-JD",
+      "instrument": "CN-DCE-JD"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-JD",
+      "instrument": "CN-DCE-JD"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-JD2701",
+      "instrument": "CN-DCE-JD2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-JD2701C3500.5",
+      "instrument": "CN-DCE-JD2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-JM",
+      "instrument": "CN-DCE-JM"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-JM",
+      "instrument": "CN-DCE-JM"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-JM2701",
+      "instrument": "CN-DCE-JM2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-JM2701C3500.5",
+      "instrument": "CN-DCE-JM2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-L",
+      "instrument": "CN-DCE-L"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-L",
+      "instrument": "CN-DCE-L"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-L2701",
+      "instrument": "CN-DCE-L2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-L2701C3500.5",
+      "instrument": "CN-DCE-L2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-LG",
+      "instrument": "CN-DCE-LG"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-LG",
+      "instrument": "CN-DCE-LG"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-LG2701",
+      "instrument": "CN-DCE-LG2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-LG2701C3500.5",
+      "instrument": "CN-DCE-LG2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-LH",
+      "instrument": "CN-DCE-LH"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-LH",
+      "instrument": "CN-DCE-LH"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-LH2701",
+      "instrument": "CN-DCE-LH2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-LH2701C3500.5",
+      "instrument": "CN-DCE-LH2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-M",
+      "instrument": "CN-DCE-M"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-M",
+      "instrument": "CN-DCE-M"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-M2701",
+      "instrument": "CN-DCE-M2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-M2701C3500.5",
+      "instrument": "CN-DCE-M2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-P",
+      "instrument": "CN-DCE-P"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-P",
+      "instrument": "CN-DCE-P"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-P2701",
+      "instrument": "CN-DCE-P2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-P2701C3500.5",
+      "instrument": "CN-DCE-P2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-PG",
+      "instrument": "CN-DCE-PG"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-PG",
+      "instrument": "CN-DCE-PG"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-PG2701",
+      "instrument": "CN-DCE-PG2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-PG2701C3500.5",
+      "instrument": "CN-DCE-PG2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-PP",
+      "instrument": "CN-DCE-PP"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-PP",
+      "instrument": "CN-DCE-PP"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-PP2701",
+      "instrument": "CN-DCE-PP2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-PP2701C3500.5",
+      "instrument": "CN-DCE-PP2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-RR",
+      "instrument": "CN-DCE-RR"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-RR",
+      "instrument": "CN-DCE-RR"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-RR2701",
+      "instrument": "CN-DCE-RR2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-RR2701C3500.5",
+      "instrument": "CN-DCE-RR2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-V",
+      "instrument": "CN-DCE-V"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-V",
+      "instrument": "CN-DCE-V"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-V2701",
+      "instrument": "CN-DCE-V2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-V2701C3500.5",
+      "instrument": "CN-DCE-V2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-DCE-Y",
+      "instrument": "CN-DCE-Y"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-DCE-Y",
+      "instrument": "CN-DCE-Y"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-DCE-Y2701",
+      "instrument": "CN-DCE-Y2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-DCE-Y2701C3500.5",
+      "instrument": "CN-DCE-Y2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-GFEX-LC",
+      "instrument": "CN-GFEX-LC"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-GFEX-LC",
+      "instrument": "CN-GFEX-LC"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-GFEX-LC2701",
+      "instrument": "CN-GFEX-LC2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-GFEX-LC2701C3500.5",
+      "instrument": "CN-GFEX-LC2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-GFEX-LI",
+      "instrument": "CN-GFEX-LI"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-GFEX-LI",
+      "instrument": "CN-GFEX-LI"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-GFEX-LI2701",
+      "instrument": "CN-GFEX-LI2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-GFEX-LI2701C3500.5",
+      "instrument": "CN-GFEX-LI2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-GFEX-PD",
+      "instrument": "CN-GFEX-PD"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-GFEX-PD",
+      "instrument": "CN-GFEX-PD"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-GFEX-PD2701",
+      "instrument": "CN-GFEX-PD2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-GFEX-PD2701C3500.5",
+      "instrument": "CN-GFEX-PD2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-GFEX-PS",
+      "instrument": "CN-GFEX-PS"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-GFEX-PS",
+      "instrument": "CN-GFEX-PS"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-GFEX-PS2701",
+      "instrument": "CN-GFEX-PS2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-GFEX-PS2701C3500.5",
+      "instrument": "CN-GFEX-PS2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-GFEX-PT",
+      "instrument": "CN-GFEX-PT"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-GFEX-PT",
+      "instrument": "CN-GFEX-PT"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-GFEX-PT2701",
+      "instrument": "CN-GFEX-PT2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-GFEX-PT2701C3500.5",
+      "instrument": "CN-GFEX-PT2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-GFEX-SI",
+      "instrument": "CN-GFEX-SI"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-GFEX-SI",
+      "instrument": "CN-GFEX-SI"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-GFEX-SI2701",
+      "instrument": "CN-GFEX-SI2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-GFEX-SI2701C3500.5",
+      "instrument": "CN-GFEX-SI2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-AD2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-AG2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-AL2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-AO2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-AU2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-INE-BC",
+      "instrument": "CN-INE-BC"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-INE-BC",
+      "instrument": "CN-INE-BC"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-INE-BC2701",
+      "instrument": "CN-INE-BC2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-INE-BC2701C3500.5",
+      "instrument": "CN-INE-BC2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-BR2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-BU2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-CU2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-INE-EC",
+      "instrument": "CN-INE-EC"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-INE-EC",
+      "instrument": "CN-INE-EC"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-INE-EC2701",
+      "instrument": "CN-INE-EC2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-INE-EC2701C3500.5",
+      "instrument": "CN-INE-EC2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-FU2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-HC2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-INE-LU",
+      "instrument": "CN-INE-LU"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-INE-LU",
+      "instrument": "CN-INE-LU"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-INE-LU2701",
+      "instrument": "CN-INE-LU2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-INE-LU2701C3500.5",
+      "instrument": "CN-INE-LU2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-NI2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-INE-NR",
+      "instrument": "CN-INE-NR"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-INE-NR",
+      "instrument": "CN-INE-NR"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-INE-NR2701",
+      "instrument": "CN-INE-NR2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-INE-NR2701C3500.5",
+      "instrument": "CN-INE-NR2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-OP2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-PB2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-RB2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-RU2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-INE-SC",
+      "instrument": "CN-INE-SC"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-INE-SC",
+      "instrument": "CN-INE-SC"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-INE-SC2701",
+      "instrument": "CN-INE-SC2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-INE-SC2701C3500.5",
+      "instrument": "CN-INE-SC2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-SN2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-SP2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-SS2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-WR2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-INE-ZN2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-A2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-AD",
+      "instrument": "CN-SHFE-AD"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-AD",
+      "instrument": "CN-SHFE-AD"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-AD2701",
+      "instrument": "CN-SHFE-AD2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-AD2701C3500.5",
+      "instrument": "CN-SHFE-AD2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-AG",
+      "instrument": "CN-SHFE-AG"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-AG",
+      "instrument": "CN-SHFE-AG"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-AG2701",
+      "instrument": "CN-SHFE-AG2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-AG2701C3500.5",
+      "instrument": "CN-SHFE-AG2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-AL",
+      "instrument": "CN-SHFE-AL"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-AL",
+      "instrument": "CN-SHFE-AL"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-AL2701",
+      "instrument": "CN-SHFE-AL2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-AL2701C3500.5",
+      "instrument": "CN-SHFE-AL2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-AO",
+      "instrument": "CN-SHFE-AO"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-AO",
+      "instrument": "CN-SHFE-AO"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-AO2701",
+      "instrument": "CN-SHFE-AO2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-AO2701C3500.5",
+      "instrument": "CN-SHFE-AO2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-AP2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-AU",
+      "instrument": "CN-SHFE-AU"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-AU",
+      "instrument": "CN-SHFE-AU"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-AU2701",
+      "instrument": "CN-SHFE-AU2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-AU2701C3500.5",
+      "instrument": "CN-SHFE-AU2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-B2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-BB2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-BC2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-BR",
+      "instrument": "CN-SHFE-BR"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-BR",
+      "instrument": "CN-SHFE-BR"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-BR2701",
+      "instrument": "CN-SHFE-BR2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-BR2701C3500.5",
+      "instrument": "CN-SHFE-BR2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-BU",
+      "instrument": "CN-SHFE-BU"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-BU",
+      "instrument": "CN-SHFE-BU"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-BU2701",
+      "instrument": "CN-SHFE-BU2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-BU2701C3500.5",
+      "instrument": "CN-SHFE-BU2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-BZ2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-C2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-CF2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-CJ2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-CS2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-CU",
+      "instrument": "CN-SHFE-CU"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-CU",
+      "instrument": "CN-SHFE-CU"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-CU2700"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-CU2701",
+      "instrument": "CN-SHFE-CU2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-CU2701C3500.5",
+      "instrument": "CN-SHFE-CU2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-CU2713"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-CY2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-EB2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-EC2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-EG2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-FB2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-FG2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-FU",
+      "instrument": "CN-SHFE-FU"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-FU",
+      "instrument": "CN-SHFE-FU"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-FU2701",
+      "instrument": "CN-SHFE-FU2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-FU2701C3500.5",
+      "instrument": "CN-SHFE-FU2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-HC",
+      "instrument": "CN-SHFE-HC"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-HC",
+      "instrument": "CN-SHFE-HC"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-HC2701",
+      "instrument": "CN-SHFE-HC2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-HC2701C3500.5",
+      "instrument": "CN-SHFE-HC2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-I2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-IC2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-IF2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-IH2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-IM2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-J2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-JD2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-JM2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-JR2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-L2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-LC2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-LG2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-LH2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-LI2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-LR2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-LU2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-M2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-MA2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-NI",
+      "instrument": "CN-SHFE-NI"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-NI",
+      "instrument": "CN-SHFE-NI"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-NI2701",
+      "instrument": "CN-SHFE-NI2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-NI2701C3500.5",
+      "instrument": "CN-SHFE-NI2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-NR2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-OI2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-OP",
+      "instrument": "CN-SHFE-OP"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-OP",
+      "instrument": "CN-SHFE-OP"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-OP2701",
+      "instrument": "CN-SHFE-OP2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-OP2701C3500.5",
+      "instrument": "CN-SHFE-OP2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-P2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-PB",
+      "instrument": "CN-SHFE-PB"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-PB",
+      "instrument": "CN-SHFE-PB"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-PB2701",
+      "instrument": "CN-SHFE-PB2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-PB2701C3500.5",
+      "instrument": "CN-SHFE-PB2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-PD2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-PF2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-PG2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-PK2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-PL2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-PM2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-PP2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-PR2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-PS2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-PT2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-PX2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-RB",
+      "instrument": "CN-SHFE-RB"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-RB",
+      "instrument": "CN-SHFE-RB"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-RB2701",
+      "instrument": "CN-SHFE-RB2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-RB2701C3500.5",
+      "instrument": "CN-SHFE-RB2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-RI2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-RM2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-RR2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-RS2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-RU",
+      "instrument": "CN-SHFE-RU"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-RU",
+      "instrument": "CN-SHFE-RU"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-RU2701",
+      "instrument": "CN-SHFE-RU2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-RU2701C3500.5",
+      "instrument": "CN-SHFE-RU2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-SA2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-SC2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-SF2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-SH2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-SI2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-SM2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-SN",
+      "instrument": "CN-SHFE-SN"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-SN",
+      "instrument": "CN-SHFE-SN"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-SN2701",
+      "instrument": "CN-SHFE-SN2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-SN2701C3500.5",
+      "instrument": "CN-SHFE-SN2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-SO2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-SP",
+      "instrument": "CN-SHFE-SP"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-SP",
+      "instrument": "CN-SHFE-SP"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-SP2701",
+      "instrument": "CN-SHFE-SP2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-SP2701C3500.5",
+      "instrument": "CN-SHFE-SP2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-SR2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-SS",
+      "instrument": "CN-SHFE-SS"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-SS",
+      "instrument": "CN-SHFE-SS"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-SS2701",
+      "instrument": "CN-SHFE-SS2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-SS2701C3500.5",
+      "instrument": "CN-SHFE-SS2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-T2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-TA2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-TF2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-TL2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-TS2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-UR2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-V2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-WH2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-WR",
+      "instrument": "CN-SHFE-WR"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-WR",
+      "instrument": "CN-SHFE-WR"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-WR2701",
+      "instrument": "CN-SHFE-WR2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-WR2701C3500.5",
+      "instrument": "CN-SHFE-WR2701C3500.5"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-Y2701"
+    },
+    {
+      "accept": false,
+      "asset": "contract",
+      "code": null,
+      "instrument": "CN-SHFE-ZC2701"
+    },
+    {
+      "accept": true,
+      "asset": "continuous",
+      "code": "CN-SHFE-ZN",
+      "instrument": "CN-SHFE-ZN"
+    },
+    {
+      "accept": true,
+      "asset": "weighted-index",
+      "code": "CN-SHFE-ZN",
+      "instrument": "CN-SHFE-ZN"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-ZN2701",
+      "instrument": "CN-SHFE-ZN2701"
+    },
+    {
+      "accept": true,
+      "asset": "commodity-option",
+      "code": "CN-SHFE-ZN2701C3500.5",
+      "instrument": "CN-SHFE-ZN2701C3500.5"
+    },
+    {
+      "accept": true,
+      "asset": "index",
+      "code": "CN-SSE-000000",
+      "instrument": "CN-SSE-000000"
+    },
+    {
+      "accept": false,
+      "asset": "stock",
+      "code": null,
+      "instrument": "CN-SSE-000001"
+    },
+    {
+      "accept": true,
+      "asset": "etf-option",
+      "code": "CN-SSE-10000001",
+      "instrument": "CN-SSE-10000001"
+    },
+    {
+      "accept": false,
+      "asset": "etf-option",
+      "code": null,
+      "instrument": "CN-SSE-1000001"
+    },
+    {
+      "accept": false,
+      "asset": "etf-option",
+      "code": null,
+      "instrument": "CN-SSE-20000001"
+    },
+    {
+      "accept": true,
+      "asset": "etf",
+      "code": "CN-SSE-500000",
+      "instrument": "CN-SSE-500000"
+    },
+    {
+      "accept": false,
+      "asset": "stock",
+      "code": null,
+      "instrument": "CN-SSE-60000"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "CN-SSE-600000",
+      "instrument": "CN-SSE-600000"
+    },
+    {
+      "accept": false,
+      "asset": "stock",
+      "code": null,
+      "instrument": "CN-SSE-6000000"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "CN-SZSE-000000",
+      "instrument": "CN-SZSE-000000"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "CN-SZSE-001000",
+      "instrument": "CN-SZSE-001000"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "CN-SZSE-002000",
+      "instrument": "CN-SZSE-002000"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "CN-SZSE-003000",
+      "instrument": "CN-SZSE-003000"
+    },
+    {
+      "accept": false,
+      "asset": "etf-option",
+      "code": null,
+      "instrument": "CN-SZSE-10000001"
+    },
+    {
+      "accept": true,
+      "asset": "etf",
+      "code": "CN-SZSE-159000",
+      "instrument": "CN-SZSE-159000"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "CN-SZSE-300000",
+      "instrument": "CN-SZSE-300000"
+    },
+    {
+      "accept": true,
+      "asset": "index",
+      "code": "CN-SZSE-399000",
+      "instrument": "CN-SZSE-399000"
+    },
+    {
+      "accept": true,
+      "asset": "etf-option",
+      "code": "CN-SZSE-90000001",
+      "instrument": "CN-SZSE-90000001"
+    },
+    {
+      "accept": true,
+      "asset": "crypto",
+      "code": "GLOBAL-CRYPTO-1000SHIBUSD",
+      "instrument": "GLOBAL-CRYPTO-1000SHIBUSD"
+    },
+    {
+      "accept": true,
+      "asset": "crypto",
+      "code": "GLOBAL-CRYPTO-AUSD",
+      "instrument": "GLOBAL-CRYPTO-AUSD"
+    },
+    {
+      "accept": false,
+      "asset": "crypto",
+      "code": null,
+      "instrument": "GLOBAL-CRYPTO-BTC-USD"
+    },
+    {
+      "accept": true,
+      "asset": "crypto",
+      "code": "GLOBAL-CRYPTO-BTCUSD",
+      "instrument": "GLOBAL-CRYPTO-BTCUSD"
+    },
+    {
+      "accept": false,
+      "asset": "crypto",
+      "code": null,
+      "instrument": "GLOBAL-CRYPTO-BTCUSDT"
+    },
+    {
+      "accept": false,
+      "asset": "crypto",
+      "code": null,
+      "instrument": "GLOBAL-CRYPTO-USD"
+    },
+    {
+      "accept": false,
+      "asset": "crypto",
+      "code": null,
+      "instrument": "GLOBAL-OTC-AUDUSD"
+    },
+    {
+      "accept": true,
+      "asset": "forex",
+      "code": "GLOBAL-OTC-AUDUSD",
+      "instrument": "GLOBAL-OTC-AUDUSD"
+    },
+    {
+      "accept": false,
+      "asset": "forex",
+      "code": null,
+      "instrument": "GLOBAL-OTC-EURUS"
+    },
+    {
+      "accept": true,
+      "asset": "forex",
+      "code": "GLOBAL-OTC-EURUSD",
+      "instrument": "GLOBAL-OTC-EURUSD"
+    },
+    {
+      "accept": false,
+      "asset": "forex",
+      "code": null,
+      "instrument": "GLOBAL-OTC-SGDUSD"
+    },
+    {
+      "accept": false,
+      "asset": "forex",
+      "code": null,
+      "instrument": "GLOBAL-OTC-USDUSD"
+    },
+    {
+      "accept": true,
+      "asset": "etf",
+      "code": "HK-HKEX-00700",
+      "instrument": "HK-HKEX-00700"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "HK-HKEX-00700",
+      "instrument": "HK-HKEX-00700"
+    },
+    {
+      "accept": false,
+      "asset": "stock",
+      "code": null,
+      "instrument": "HK-HKEX-0070A"
+    },
+    {
+      "accept": false,
+      "asset": "stock",
+      "code": null,
+      "instrument": "HK-HKEX-123456"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "HK-HKEX-700",
+      "instrument": "HK-HKEX-700"
+    },
+    {
+      "accept": false,
+      "asset": "stock",
+      "code": null,
+      "instrument": "US-AMEX-AAPL"
+    },
+    {
+      "accept": true,
+      "asset": "etf",
+      "code": "US-CBOE-AAPL",
+      "instrument": "US-CBOE-AAPL"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "US-CBOE-AAPL",
+      "instrument": "US-CBOE-AAPL"
+    },
+    {
+      "accept": false,
+      "asset": "etf",
+      "code": null,
+      "instrument": "US-IEX-SPY"
+    },
+    {
+      "accept": true,
+      "asset": "etf",
+      "code": "US-NASDAQ-AAPL",
+      "instrument": "US-NASDAQ-AAPL"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "US-NASDAQ-AAPL",
+      "instrument": "US-NASDAQ-AAPL"
+    },
+    {
+      "accept": false,
+      "asset": "etf",
+      "code": null,
+      "instrument": "US-NASDAQ-TOOLONG"
+    },
+    {
+      "accept": true,
+      "asset": "etf",
+      "code": "US-NYSE-AAPL",
+      "instrument": "US-NYSE-AAPL"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "US-NYSE-AAPL",
+      "instrument": "US-NYSE-AAPL"
+    },
+    {
+      "accept": false,
+      "asset": "stock",
+      "code": null,
+      "instrument": "US-NYSE-BRK.AB"
+    },
+    {
+      "accept": true,
+      "asset": "stock",
+      "code": "US-NYSE-BRK.B",
+      "instrument": "US-NYSE-BRK.B"
+    },
+    {
+      "accept": false,
+      "asset": "stock",
+      "code": null,
+      "instrument": "US-NYSE-TOOLONG"
+    },
+    {
+      "accept": false,
+      "asset": "stock",
+      "code": null,
+      "instrument": "US-OTC-AAPL"
+    },
+    {
+      "accept": true,
+      "asset": "contract",
+      "code": "CN-SHFE-CU2701",
+      "instrument": "cn-shfe-cu2701"
+    }
+  ],
+  "option_products": {
+    "HO": "CFFEX",
+    "IO": "CFFEX",
+    "MO": "CFFEX"
+  },
+  "products": {
+    "A": "DCE",
+    "AD": "SHFE",
+    "AG": "SHFE",
+    "AL": "SHFE",
+    "AO": "SHFE",
+    "AP": "CZCE",
+    "AU": "SHFE",
+    "B": "DCE",
+    "BB": "DCE",
+    "BC": "INE",
+    "BR": "SHFE",
+    "BU": "SHFE",
+    "BZ": "DCE",
+    "C": "DCE",
+    "CF": "CZCE",
+    "CJ": "CZCE",
+    "CS": "DCE",
+    "CU": "SHFE",
+    "CY": "CZCE",
+    "EB": "DCE",
+    "EC": "INE",
+    "EG": "DCE",
+    "FB": "DCE",
+    "FG": "CZCE",
+    "FU": "SHFE",
+    "HC": "SHFE",
+    "I": "DCE",
+    "IC": "CFFEX",
+    "IF": "CFFEX",
+    "IH": "CFFEX",
+    "IM": "CFFEX",
+    "J": "DCE",
+    "JD": "DCE",
+    "JM": "DCE",
+    "JR": "CZCE",
+    "L": "DCE",
+    "LC": "GFEX",
+    "LG": "DCE",
+    "LH": "DCE",
+    "LI": "GFEX",
+    "LR": "CZCE",
+    "LU": "INE",
+    "M": "DCE",
+    "MA": "CZCE",
+    "NI": "SHFE",
+    "NR": "INE",
+    "OI": "CZCE",
+    "OP": "SHFE",
+    "P": "DCE",
+    "PB": "SHFE",
+    "PD": "GFEX",
+    "PF": "CZCE",
+    "PG": "DCE",
+    "PK": "CZCE",
+    "PL": "CZCE",
+    "PM": "CZCE",
+    "PP": "DCE",
+    "PR": "CZCE",
+    "PS": "GFEX",
+    "PT": "GFEX",
+    "PX": "CZCE",
+    "RB": "SHFE",
+    "RI": "CZCE",
+    "RM": "CZCE",
+    "RR": "DCE",
+    "RS": "CZCE",
+    "RU": "SHFE",
+    "SA": "CZCE",
+    "SC": "INE",
+    "SF": "CZCE",
+    "SH": "CZCE",
+    "SI": "GFEX",
+    "SM": "CZCE",
+    "SN": "SHFE",
+    "SO": "CZCE",
+    "SP": "SHFE",
+    "SR": "CZCE",
+    "SS": "SHFE",
+    "T": "CFFEX",
+    "TA": "CZCE",
+    "TF": "CFFEX",
+    "TL": "CFFEX",
+    "TS": "CFFEX",
+    "UR": "CZCE",
+    "V": "DCE",
+    "WH": "CZCE",
+    "WR": "SHFE",
+    "Y": "DCE",
+    "ZC": "CZCE",
+    "ZN": "SHFE"
+  },
+  "security": [
+    {
+      "candidates": [
+        {
+          "asset": "stock",
+          "exchange": "SZSE"
+        },
+        {
+          "asset": "index",
+          "exchange": "SSE"
+        }
+      ],
+      "prefix": "000"
+    },
+    {
+      "candidates": [
+        {
+          "asset": "stock",
+          "exchange": "SZSE"
+        }
+      ],
+      "prefix": "001"
+    },
+    {
+      "candidates": [
+        {
+          "asset": "stock",
+          "exchange": "SZSE"
+        }
+      ],
+      "prefix": "002"
+    },
+    {
+      "candidates": [
+        {
+          "asset": "stock",
+          "exchange": "SZSE"
+        }
+      ],
+      "prefix": "003"
+    },
+    {
+      "candidates": [
+        {
+          "asset": "etf",
+          "exchange": "SZSE"
+        }
+      ],
+      "prefix": "159"
+    },
+    {
+      "candidates": [
+        {
+          "asset": "index",
+          "exchange": "SZSE"
+        }
+      ],
+      "prefix": "399"
+    },
+    {
+      "candidates": [
+        {
+          "asset": "index",
+          "exchange": "BSE"
+        }
+      ],
+      "prefix": "899"
+    },
+    {
+      "candidates": [
+        {
+          "asset": "stock",
+          "exchange": "BSE"
+        }
+      ],
+      "prefix": "92"
+    },
+    {
+      "candidates": [
+        {
+          "asset": "stock",
+          "exchange": "SZSE"
+        }
+      ],
+      "prefix": "3"
+    },
+    {
+      "candidates": [
+        {
+          "asset": "stock",
+          "exchange": "BSE"
+        }
+      ],
+      "prefix": "4"
+    },
+    {
+      "candidates": [
+        {
+          "asset": "etf",
+          "exchange": "SSE"
+        }
+      ],
+      "prefix": "5"
+    },
+    {
+      "candidates": [
+        {
+          "asset": "stock",
+          "exchange": "SSE"
+        }
+      ],
+      "prefix": "6"
+    },
+    {
+      "candidates": [
+        {
+          "asset": "stock",
+          "exchange": "BSE"
+        }
+      ],
+      "prefix": "8"
+    }
+  ],
+  "standard": {
+    "CN-BSE": [
+      "index",
+      "stock"
+    ],
+    "CN-CFFEX": [
+      "continuous",
+      "contract",
+      "index-option",
+      "weighted-index"
+    ],
+    "CN-CZCE": [
+      "commodity-option",
+      "continuous",
+      "contract",
+      "weighted-index"
+    ],
+    "CN-DCE": [
+      "commodity-option",
+      "continuous",
+      "contract",
+      "weighted-index"
+    ],
+    "CN-GFEX": [
+      "commodity-option",
+      "continuous",
+      "contract",
+      "weighted-index"
+    ],
+    "CN-INE": [
+      "commodity-option",
+      "continuous",
+      "contract",
+      "weighted-index"
+    ],
+    "CN-SHFE": [
+      "commodity-option",
+      "continuous",
+      "contract",
+      "weighted-index"
+    ],
+    "CN-SSE": [
+      "etf",
+      "etf-option",
+      "index",
+      "stock"
+    ],
+    "CN-SZSE": [
+      "etf",
+      "etf-option",
+      "index",
+      "stock"
+    ],
+    "GLOBAL-CRYPTO": [
+      "crypto"
+    ],
+    "GLOBAL-OTC": [
+      "forex"
+    ],
+    "HK-HKEX": [
+      "etf",
+      "stock"
+    ],
+    "US-CBOE": [
+      "etf",
+      "stock"
+    ],
+    "US-NASDAQ": [
+      "etf",
+      "stock"
+    ],
+    "US-NYSE": [
+      "etf",
+      "stock"
+    ]
+  }
+}

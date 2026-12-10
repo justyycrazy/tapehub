@@ -1,0 +1,586 @@
+package remote
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/justyycrazy/tapehub/gateway/configs"
+	"github.com/justyycrazy/tapehub/gateway/internal/contract"
+	"github.com/justyycrazy/tapehub/gateway/internal/domain"
+	"github.com/justyycrazy/tapehub/gateway/internal/providers"
+)
+
+func akshareManifest(t *testing.T) providers.Manifest {
+	t.Helper()
+	manifest, err := providers.LoadManifest(configs.FS, "providers/akshare.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return manifest
+}
+
+func newBoundAdapter(provider string, manifest providers.Manifest, client *http.Client, baseURL string) *Adapter {
+	adapter := NewWithClient(provider, manifest, client)
+	adapter.baseURL = strings.TrimRight(baseURL, "/")
+	adapter.instanceID = "test-instance"
+	adapter.registrationID = "reg_test"
+	adapter.expiresAt = time.Now().Add(time.Hour)
+	adapter.contractStatus = providers.RemoteContractVerified
+	return adapter
+}
+
+func barQuery() domain.BarQuery {
+	instrument, _ := domain.ParseInstrument("CN-SSE-600000")
+	start, _ := time.Parse(time.RFC3339, "2026-01-01T00:00:00+08:00")
+	end, _ := time.Parse(time.RFC3339, "2026-01-31T23:59:59+08:00")
+	return domain.BarQuery{AssetType: domain.MustAssetType("stock"), Instrument: instrument, Interval: "P1D", Start: start, End: end, Adjust: domain.MustAdjust("qfq"), Variant: "eastmoney", Offset: 1, Limit: 1}
+}
+
+func TestBarsRequestStandardizationAndPagination(t *testing.T) {
+	var received map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/internal/v1/bars" || request.Method != http.MethodPost {
+			t.Errorf("unexpected request %s %s", request.Method, request.URL.Path)
+		}
+		if err := json.NewDecoder(request.Body).Decode(&received); err != nil {
+			t.Error(err)
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(writer, `{"bars":[{"timestamp":"2026-01-06T00:00:00+08:00","open":3,"high":3,"low":3,"close":3,"volume":30,"amount":300,"extensions":null},{"timestamp":"2025-12-31T00:00:00+08:00","open":null,"high":null,"low":null,"close":null,"volume":null,"amount":null,"extensions":null},{"timestamp":"2026-01-02T05:00:00Z","open":2,"high":2,"low":2,"close":2,"volume":20,"amount":200,"extensions":{"pct_change":1.2}},{"timestamp":"2026-01-05T00:00:00+08:00","open":1,"high":1,"low":1,"close":1,"volume":10,"amount":100,"extensions":null}],"source_time":null,"partial":true}`)
+	}))
+	defer server.Close()
+	adapter := newBoundAdapter("akshare", akshareManifest(t), server.Client(), server.URL)
+	query := barQuery()
+	query.Offset = 0
+	query.Limit = 2
+	batch, err := adapter.FetchBars(context.Background(), query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if received["operation"] != "stock_zh_a_hist_em" || received["variant"] != "eastmoney" {
+		t.Fatalf("unexpected internal request %+v", received)
+	}
+	if _, exists := received["offset"]; exists {
+		t.Fatalf("offset must not be sent to adapter: %+v", received)
+	}
+	if _, exists := received["limit"]; exists {
+		t.Fatalf("limit must not be sent to adapter: %+v", received)
+	}
+	if len(batch.Bars) != 2 || batch.Bars[0].Timestamp.Format(time.RFC3339) != "2026-01-02T00:00:00+08:00" || batch.Bars[1].Timestamp.Format(time.RFC3339) != "2026-01-05T00:00:00+08:00" {
+		t.Fatalf("unexpected filtered page %+v", batch.Bars)
+	}
+	if batch.Provider != "akshare" || !batch.Partial || batch.Offset != 0 || batch.Limit != 2 {
+		t.Fatalf("unexpected batch meta %+v", batch)
+	}
+	if batch.Bars[0].Extensions["pct_change"] != json.Number("1.2") {
+		t.Fatalf("unexpected extensions %+v", batch.Bars[0].Extensions)
+	}
+}
+
+func TestDefaultVariantByAsset(t *testing.T) {
+	query := barQuery()
+	query.AssetType = domain.MustAssetType("continuous")
+	query.Instrument, _ = domain.ParseInstrument("CN-SHFE-RB")
+	query.Adjust = domain.MustAdjust("none")
+	query.Variant = ""
+	query.Offset = 0
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		var payload map[string]any
+		_ = json.NewDecoder(request.Body).Decode(&payload)
+		if payload["operation"] != "futures_zh_daily_sina" || payload["variant"] != "sina" {
+			t.Errorf("unexpected continuous mapping %+v", payload)
+		}
+		_, _ = io.WriteString(writer, `{"bars":[],"source_time":null,"partial":false}`)
+	}))
+	defer server.Close()
+	adapter := newBoundAdapter("akshare", akshareManifest(t), server.Client(), server.URL)
+	if _, err := adapter.FetchBars(context.Background(), query); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestQuoteMapping(t *testing.T) {
+	manifest := providers.Manifest{
+		Provider: "tqsdk", DefaultVariant: "tqsdk",
+		Capabilities: []providers.Capability{{DataType: domain.MustDataType("quotes"), Markets: []string{"CN"}, AssetTypes: []domain.AssetType{domain.MustAssetType("contract")}, Variants: []string{"tqsdk"}}},
+		Operations:   []providers.Operation{{Match: providers.OperationMatch{DataType: domain.MustDataType("quotes"), Market: "CN", AssetType: domain.MustAssetType("contract"), Variant: "tqsdk"}, Operation: "get_quote"}},
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		var payload map[string]any
+		_ = json.NewDecoder(request.Body).Decode(&payload)
+		if payload["operation"] != "get_quote" || payload["instrument"] != "CN-SHFE-CU2701" {
+			t.Errorf("unexpected quote request %+v", payload)
+		}
+		_, _ = io.WriteString(writer, `{"quote":{"timestamp":"2026-01-02T02:00:00Z","last_price":10.5,"bid_price1":10.4,"bid_volume1":2,"ask_price1":10.6,"ask_volume1":3,"volume":100,"amount":1000,"extensions":{"open_interest":5}}}`)
+	}))
+	defer server.Close()
+	instrument, _ := domain.ParseInstrument("CN-SHFE-CU2701")
+	adapter := newBoundAdapter("tqsdk", manifest, server.Client(), server.URL)
+	quote, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("contract"), Instrument: instrument, Variant: "tqsdk"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if quote.Provider != "tqsdk" || quote.ReceivedAt.IsZero() || quote.Timestamp.Format(time.RFC3339) != "2026-01-02T10:00:00+08:00" || *quote.LastPrice != 10.5 {
+		t.Fatalf("unexpected quote %+v", quote)
+	}
+}
+
+// 受控错误以 internal/contract 的声明为准：每个码都经真实 HTTP 响应原样映射，状态查 domain 的映射。
+func TestRemoteErrors(t *testing.T) {
+	for _, item := range contract.ProtocolErrors() {
+		status, _ := domain.ErrorHTTPStatus(item.Code)
+		t.Run(item.Code, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				writer.WriteHeader(status)
+				_ = json.NewEncoder(writer).Encode(map[string]any{"error": map[string]any{"code": item.Code, "message": "sensitive raw text", "request_id": "req_internal", "details": map[string]any{"symbol": "SHFE.cu2701", "retry_after": 12.5, "raw": "must not escape"}}})
+			}))
+			defer server.Close()
+			adapter := newBoundAdapter("akshare", akshareManifest(t), server.Client(), server.URL)
+			_, err := adapter.FetchBars(context.Background(), barQuery())
+			var domainErr *domain.Error
+			if !errors.As(err, &domainErr) || domainErr.Code != item.Code || domainErr.HTTPStatus != status {
+				t.Fatalf("unexpected error %+v", err)
+			}
+			if domainErr.Details["symbol"] != "SHFE.cu2701" {
+				t.Fatalf("missing safe details %+v", domainErr.Details)
+			}
+			if _, exists := domainErr.Details["raw"]; exists {
+				t.Fatalf("unknown detail escaped %+v", domainErr.Details)
+			}
+			if item.Code == domain.CodeUpstreamRateLimited && domainErr.Details["retry_after"] != 12.5 {
+				t.Fatalf("retry_after was not preserved %+v", domainErr.Details)
+			}
+		})
+	}
+}
+
+func TestSanitizeDetailsRejectsInvalidRetryAfter(t *testing.T) {
+	for _, value := range []any{json.Number("-1"), json.Number("NaN"), json.Number("+Inf"), "12.5", true} {
+		details := sanitizeDetails("akshare", map[string]any{"retry_after": value})
+		if _, exists := details["retry_after"]; exists {
+			t.Fatalf("invalid retry_after %v escaped: %+v", value, details)
+		}
+	}
+}
+
+func TestInvalidSuccessResponses(t *testing.T) {
+	responses := []string{
+		`not-json`,
+		`{"bars":null,"source_time":null,"partial":false}`,
+		`{"bars":[{"open":1}],"source_time":null,"partial":false}`,
+		`{"bars":[],"source_time":null,"partial":false,"raw":{}}`,
+	}
+	for _, content := range responses {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			_, _ = io.WriteString(writer, content)
+		}))
+		adapter := newBoundAdapter("akshare", akshareManifest(t), server.Client(), server.URL)
+		_, err := adapter.FetchBars(context.Background(), barQuery())
+		var domainErr *domain.Error
+		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamError {
+			t.Fatalf("content %q: unexpected error %+v", content, err)
+		}
+		server.Close()
+	}
+}
+
+func TestUnregisteredAdapter(t *testing.T) {
+	adapter := NewWithClient("akshare", akshareManifest(t), http.DefaultClient)
+	_, err := adapter.FetchBars(context.Background(), barQuery())
+	var domainErr *domain.Error
+	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeProviderDisabled || domainErr.Details["reason"] != "adapter_not_registered" {
+		t.Fatalf("unexpected error %+v", err)
+	}
+}
+
+func TestHTTPTimeout(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		time.Sleep(100 * time.Millisecond)
+		_, _ = io.WriteString(writer, `{"bars":[],"source_time":null,"partial":false}`)
+	}))
+	defer server.Close()
+	client := server.Client()
+	client.Timeout = 10 * time.Millisecond
+	adapter := newBoundAdapter("akshare", akshareManifest(t), client, server.URL)
+	_, err := adapter.FetchBars(context.Background(), barQuery())
+	var domainErr *domain.Error
+	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamTimeout || domainErr.HTTPStatus != 504 {
+		t.Fatalf("unexpected timeout error %+v", err)
+	}
+}
+
+const remoteStreamQuote = `{"timestamp":"2026-01-02T02:00:00Z","last_price":10.5,"bid_price1":10.4,"bid_volume1":2,"ask_price1":10.6,"ask_volume1":3,"volume":100,"amount":1000,"extensions":{"open_interest":5}}`
+
+func remoteStreamManifest(delivery ...string) providers.Manifest {
+	return providers.Manifest{
+		Provider: "tqsdk", DefaultVariant: "tqsdk",
+		Capabilities: []providers.Capability{{
+			DataType: domain.MustDataType("quotes"), Markets: []string{"CN"}, AssetTypes: []domain.AssetType{domain.MustAssetType("contract")},
+			Delivery: delivery, Variants: []string{"tqsdk"}, Intervals: []providers.IntervalEntry{}, Adjustments: []domain.Adjust{},
+		}},
+		Operations: []providers.Operation{{Match: providers.OperationMatch{DataType: domain.MustDataType("quotes"), Market: "CN", AssetType: domain.MustAssetType("contract"), Variant: "tqsdk"}, Operation: "get_quote"}},
+	}
+}
+
+func remoteStreamQuery() domain.QuoteQuery {
+	instrument, _ := domain.ParseInstrument("CN-SHFE-CU2701")
+	return domain.QuoteQuery{AssetType: domain.MustAssetType("contract"), Instrument: instrument, Variant: "tqsdk"}
+}
+
+func writeRemoteStreamFrame(writer http.ResponseWriter, event, data string) {
+	_, _ = fmt.Fprintf(writer, "event: %s\ndata: %s\n\n", event, data)
+	writer.(http.Flusher).Flush()
+}
+
+func nextRemoteStreamEvent(t *testing.T, events <-chan domain.StreamEvent) domain.StreamEvent {
+	t.Helper()
+	select {
+	case event, ok := <-events:
+		if !ok {
+			t.Fatal("stream closed unexpectedly")
+		}
+		return event
+	case <-time.After(3 * time.Second):
+		t.Fatal("stream event timed out")
+		return domain.StreamEvent{}
+	}
+}
+
+func TestStreamQuoteMappingAndHeartbeat(t *testing.T) {
+	disconnected := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/internal/v1/quotes/stream" || request.Method != http.MethodPost || request.Header.Get("Accept") != "text/event-stream" {
+			t.Errorf("unexpected stream request %s %s", request.Method, request.URL.Path)
+		}
+		var payload map[string]any
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || payload["operation"] != "get_quote" || payload["instrument"] != "CN-SHFE-CU2701" {
+			t.Errorf("unexpected stream payload %+v", payload)
+		}
+		writer.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+		writeRemoteStreamFrame(writer, "heartbeat", `{"type":"heartbeat","ts":"2026-01-02T10:00:00+08:00"}`)
+		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
+		writeRemoteStreamFrame(writer, "quote", `{"quote":`+remoteStreamQuote+`}`)
+		writeRemoteStreamFrame(writer, "heartbeat", `{"type":"heartbeat","ts":"2026-01-02T10:00:15+08:00"}`)
+		<-request.Context().Done()
+		close(disconnected)
+	}))
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := nextRemoteStreamEvent(t, events)
+	second := nextRemoteStreamEvent(t, events)
+	if first.Kind != domain.StatusSubscribed || first.Heartbeat || second.Quote == nil {
+		t.Fatalf("unexpected stream events %+v %+v", first, second)
+	}
+	if second.Quote.Provider != "tqsdk" || second.Quote.ReceivedAt.IsZero() || second.Quote.Timestamp.Format(time.RFC3339) != "2026-01-02T10:00:00+08:00" || *second.Quote.LastPrice != 10.5 {
+		t.Fatalf("unexpected streamed quote %+v", second.Quote)
+	}
+	cancel()
+	adapter.Close()
+	select {
+	case <-disconnected:
+	case <-time.After(3 * time.Second):
+		t.Fatal("adapter did not observe stream cancellation")
+	}
+	server.Close()
+}
+
+func TestStreamQuoteReconnectsAfterEOF(t *testing.T) {
+	var connections atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		connection := connections.Add(1)
+		writer.Header().Set("Content-Type", "text/event-stream")
+		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
+		price := "10.5"
+		if connection > 1 {
+			price = "11.5"
+		}
+		writeRemoteStreamFrame(writer, "quote", `{"quote":{"timestamp":"2026-01-02T02:00:00Z","last_price":`+price+`,"extensions":null}}`)
+		if connection == 1 {
+			return
+		}
+		<-request.Context().Done()
+	}))
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+	adapter.streamReconnectBackoff = 10 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantStatuses := []domain.StreamStatus{domain.StatusSubscribed, domain.StatusUpstreamDisconnected, domain.StatusSubscribed}
+	var lastQuote *domain.Quote
+	for _, want := range wantStatuses {
+		for {
+			event := nextRemoteStreamEvent(t, events)
+			if event.Quote != nil {
+				lastQuote = event.Quote
+				continue
+			}
+			if event.Kind != want {
+				t.Fatalf("got status %q, want %q", event.Kind, want)
+			}
+			break
+		}
+	}
+	for lastQuote == nil || *lastQuote.LastPrice != 11.5 {
+		event := nextRemoteStreamEvent(t, events)
+		if event.Quote != nil {
+			lastQuote = event.Quote
+		}
+	}
+	cancel()
+	adapter.Close()
+	server.Close()
+	if connections.Load() < 2 {
+		t.Fatalf("expected a reconnect, got %d connections", connections.Load())
+	}
+}
+
+func TestStreamQuoteProtocolErrorsDisconnect(t *testing.T) {
+	tests := map[string]string{
+		"invalid json":      `event: status` + "\n" + `data: {bad}` + "\n\n",
+		"unknown field":     `event: status` + "\n" + `data: {"status":"subscribed","raw":true}` + "\n\n",
+		"quote first":       `event: quote` + "\n" + `data: {"quote":` + remoteStreamQuote + `}` + "\n\n",
+		"missing timestamp": `event: status` + "\n" + `data: {"status":"subscribed"}` + "\n\n" + `event: quote` + "\n" + `data: {"quote":{"last_price":1}}` + "\n\n",
+		"unknown status":    `event: status` + "\n" + `data: {"status":"idle_unsubscribed"}` + "\n\n",
+	}
+	for name, content := range tests {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				writer.Header().Set("Content-Type", "text/event-stream")
+				_, _ = io.WriteString(writer, content)
+				writer.(http.Flusher).Flush()
+				<-request.Context().Done()
+			}))
+			adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+			adapter.streamReconnectBackoff = time.Hour
+			events, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for {
+				event := nextRemoteStreamEvent(t, events)
+				if event.Kind == domain.StatusUpstreamDisconnected {
+					break
+				}
+			}
+			adapter.Close()
+			server.Close()
+		})
+	}
+}
+
+func TestStreamQuoteOversizedFrameDisconnects(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(writer, "event: heartbeat\ndata: "+strings.Repeat(" ", maxStreamFrameBytes+1)+"\n\n")
+		writer.(http.Flusher).Flush()
+		<-request.Context().Done()
+	}))
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+	adapter.streamReconnectBackoff = time.Hour
+	events, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if event := nextRemoteStreamEvent(t, events); event.Kind != domain.StatusUpstreamDisconnected {
+		t.Fatalf("unexpected event %+v", event)
+	}
+	adapter.Close()
+	server.Close()
+}
+
+func TestStreamQuoteInitialErrorsAndCapability(t *testing.T) {
+	t.Run("remote error", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			writer.WriteHeader(http.StatusConflict)
+			_, _ = io.WriteString(writer, `{"error":{"code":"PROVIDER_DISABLED","message":"raw","request_id":"req","details":{"raw":"hidden"}}}`)
+		}))
+		adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+		_, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
+		var domainErr *domain.Error
+		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeProviderDisabled {
+			t.Fatalf("unexpected error %+v", err)
+		}
+		if _, exists := domainErr.Details["raw"]; exists {
+			t.Fatalf("unsafe details escaped %+v", domainErr.Details)
+		}
+		adapter.Close()
+		server.Close()
+	})
+	t.Run("content type", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			writer.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(writer, `{}`)
+		}))
+		adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+		_, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
+		var domainErr *domain.Error
+		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamError {
+			t.Fatalf("unexpected error %+v", err)
+		}
+		adapter.Close()
+		server.Close()
+	})
+	t.Run("error body timeout", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			writer.WriteHeader(http.StatusConflict)
+			writer.(http.Flusher).Flush()
+			<-request.Context().Done()
+		}))
+		adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+		adapter.streamOpenTimeout = 20 * time.Millisecond
+		_, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
+		var domainErr *domain.Error
+		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamTimeout {
+			t.Fatalf("unexpected error %+v", err)
+		}
+		adapter.Close()
+		server.Close()
+	})
+	t.Run("delivery not declared", func(t *testing.T) {
+		var calls atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			calls.Add(1)
+		}))
+		adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest"), server.Client(), server.URL)
+		_, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
+		var domainErr *domain.Error
+		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUnsupportedCapability || calls.Load() != 0 {
+			t.Fatalf("unexpected error %+v or calls %d", err, calls.Load())
+		}
+		adapter.Close()
+		server.Close()
+	})
+}
+
+func TestStreamQuoteIgnoresRESTClientTotalTimeout(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "text/event-stream")
+		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
+		writeRemoteStreamFrame(writer, "quote", `{"quote":{"timestamp":"2026-01-02T02:00:00Z","last_price":1,"extensions":null}}`)
+		time.Sleep(60 * time.Millisecond)
+		writeRemoteStreamFrame(writer, "quote", `{"quote":{"timestamp":"2026-01-02T02:00:01Z","last_price":2,"extensions":null}}`)
+		<-request.Context().Done()
+	}))
+	client := server.Client()
+	client.Timeout = 20 * time.Millisecond
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), client, server.URL)
+	events, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if event := nextRemoteStreamEvent(t, events); event.Kind != domain.StatusSubscribed {
+		t.Fatalf("unexpected first event %+v", event)
+	}
+	first := nextRemoteStreamEvent(t, events)
+	second := nextRemoteStreamEvent(t, events)
+	if first.Quote == nil || second.Quote == nil || *second.Quote.LastPrice != 2 {
+		t.Fatalf("stream was interrupted by REST timeout: %+v %+v", first, second)
+	}
+	adapter.Close()
+	server.Close()
+}
+
+func TestRemoteStreamBufferCoalescesQuotesAndKeepsStatus(t *testing.T) {
+	adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), http.DefaultClient)
+	buffer := providers.NewStreamBuffer(1)
+	subscribed := false
+	var err error
+	if subscribed, err = adapter.handleStreamFrame("status", `{"status":"subscribed"}`, subscribed, buffer); err != nil {
+		t.Fatal(err)
+	}
+	if subscribed, err = adapter.handleStreamFrame("quote", `{"quote":{"timestamp":"2026-01-02T02:00:00Z","last_price":1,"extensions":null}}`, subscribed, buffer); err != nil {
+		t.Fatal(err)
+	}
+	if subscribed, err = adapter.handleStreamFrame("status", `{"status":"recycling"}`, subscribed, buffer); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = adapter.handleStreamFrame("quote", `{"quote":{"timestamp":"2026-01-02T02:00:01Z","last_price":2,"extensions":null}}`, subscribed, buffer); err != nil {
+		t.Fatal(err)
+	}
+	first, _ := buffer.Get(context.Background())
+	second, _ := buffer.Get(context.Background())
+	third, _ := buffer.Get(context.Background())
+	if first.Kind != domain.StatusSubscribed || second.Kind != domain.StatusRecycling || third.Quote == nil || *third.Quote.LastPrice != 2 {
+		t.Fatalf("unexpected buffered events %+v %+v %+v", first, second, third)
+	}
+	buffer.Close()
+	adapter.Close()
+}
+
+func TestStreamQuoteSilenceWatchdogReconnects(t *testing.T) {
+	var connections atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		connection := connections.Add(1)
+		writer.Header().Set("Content-Type", "text/event-stream")
+		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
+		if connection == 1 {
+			writeRemoteStreamFrame(writer, "heartbeat", `{"type":"heartbeat","ts":"2026-01-02T10:00:00+08:00"}`)
+		} else {
+			writeRemoteStreamFrame(writer, "quote", `{"quote":{"timestamp":"2026-01-02T02:00:00Z","last_price":2,"extensions":null}}`)
+		}
+		<-request.Context().Done()
+	}))
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+	adapter.streamReadTimeout = 30 * time.Millisecond
+	adapter.streamReconnectBackoff = 10 * time.Millisecond
+	events, err := adapter.StreamQuote(context.Background(), remoteStreamQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []domain.StreamStatus{domain.StatusSubscribed, domain.StatusUpstreamDisconnected, domain.StatusSubscribed}
+	for _, status := range want {
+		if event := nextRemoteStreamEvent(t, events); event.Kind != status {
+			t.Fatalf("got status %q, want %q", event.Kind, status)
+		}
+	}
+	if event := nextRemoteStreamEvent(t, events); event.Quote == nil || *event.Quote.LastPrice != 2 {
+		t.Fatalf("unexpected quote after watchdog reconnect %+v", event)
+	}
+	adapter.Close()
+	server.Close()
+}
+
+func TestRemoteDataAndStreamDoNotFollowRedirects(t *testing.T) {
+	var targetCalls atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		targetCalls.Add(1)
+	}))
+	defer target.Close()
+	source := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Location", target.URL)
+		writer.WriteHeader(http.StatusTemporaryRedirect)
+	}))
+	defer source.Close()
+	t.Run("bars", func(t *testing.T) {
+		adapter := newBoundAdapter("akshare", akshareManifest(t), source.Client(), source.URL)
+		defer adapter.Close()
+		if _, err := adapter.FetchBars(context.Background(), barQuery()); err == nil {
+			t.Fatal("redirect response unexpectedly succeeded")
+		}
+	})
+	t.Run("stream", func(t *testing.T) {
+		adapter := newBoundAdapter("tqsdk", remoteStreamManifest("sse"), source.Client(), source.URL)
+		defer adapter.Close()
+		if _, err := adapter.StreamQuote(context.Background(), remoteStreamQuery()); err == nil {
+			t.Fatal("redirect response unexpectedly succeeded")
+		}
+	})
+	if targetCalls.Load() != 0 {
+		t.Fatalf("redirect target received %d requests", targetCalls.Load())
+	}
+}

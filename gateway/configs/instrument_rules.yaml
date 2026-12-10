@@ -1,0 +1,228 @@
+# /v1/instruments/resolve 的内置识别规则。
+# 品种清单维护规则见 gateway/docs/operations.md。
+# http://www.shfe.com.cn/products/futures/
+# http://www.ine.cn/products/futures/
+# http://www.dce.com.cn/
+# http://www.czce.com.cn/
+# http://www.gfex.com.cn/
+# http://www.cffex.com.cn/
+
+version: 1
+
+# 标准码允许的市场、交易所和资产类型组合；不代表任一 Provider 的能力承诺。
+# Forex/Crypto 的组合由各自配置段补充，避免重复维护命名空间。
+standard_instruments:
+  - {market: CN, exchange: SSE, asset_types: [stock, index, etf, etf-option]}
+  - {market: CN, exchange: SZSE, asset_types: [stock, index, etf, etf-option]}
+  - {market: CN, exchange: BSE, asset_types: [stock, index]}
+  - {market: CN, exchange: SHFE, asset_types: [contract, continuous, weighted-index, commodity-option]}
+  - {market: CN, exchange: INE, asset_types: [contract, continuous, weighted-index, commodity-option]}
+  - {market: CN, exchange: DCE, asset_types: [contract, continuous, weighted-index, commodity-option]}
+  - {market: CN, exchange: CZCE, asset_types: [contract, continuous, weighted-index, commodity-option]}
+  - {market: CN, exchange: GFEX, asset_types: [contract, continuous, weighted-index, commodity-option]}
+  - {market: CN, exchange: CFFEX, asset_types: [contract, continuous, weighted-index, index-option]}
+  - {market: HK, exchange: HKEX, asset_types: [stock, etf]}
+  - {market: US, exchange: NASDAQ, asset_types: [stock, etf]}
+  - {market: US, exchange: NYSE, asset_types: [stock, etf]}
+  - {market: US, exchange: CBOE, asset_types: [stock, etf]}
+
+aliases:
+  symbol_pattern: '^[A-Z0-9]+$'
+  suffixes:
+    SH: {market: CN, exchange: SSE, generator: cn-security}
+    SZ: {market: CN, exchange: SZSE, generator: cn-security}
+    BJ: {market: CN, exchange: BSE, generator: cn-security}
+    HK: {market: HK, exchange: HKEX, generator: hk-stock}
+    US: {market: US, generator: us-stock}
+
+  prefixes:
+    SH: SSE
+    SZ: SZSE
+    BJ: BSE
+
+cn_security:
+  market: CN
+  pattern: '^[0-9]{6}$'
+  rules:
+    - prefixes: ["6"]
+      candidates:
+        - {exchange: SSE, asset_type: stock}
+    - prefixes: ["3", "001", "002", "003"]
+      candidates:
+        - {exchange: SZSE, asset_type: stock}
+    - prefixes: ["000"]
+      candidates:
+        - {exchange: SZSE, asset_type: stock}
+        - {exchange: SSE, asset_type: index}
+    - prefixes: ["399"]
+      candidates:
+        - {exchange: SZSE, asset_type: index}
+    - prefixes: ["5"]
+      candidates:
+        - {exchange: SSE, asset_type: etf}
+    - prefixes: ["159"]
+      candidates:
+        - {exchange: SZSE, asset_type: etf}
+    - prefixes: ["4", "8", "92"]
+      candidates:
+        - {exchange: BSE, asset_type: stock}
+    - prefixes: ["899"]
+      candidates:
+        - {exchange: BSE, asset_type: index}
+
+cn_futures:
+  market: CN
+  continuous_pattern: '^(?P<product>[A-Z]{1,2})$'
+  continuous_asset_type: continuous
+  continuous_hint_asset_types: [continuous, weighted-index]
+  contract_pattern: '^(?P<product>[A-Z]{1,2})(?P<year>[0-9]{2})(?P<month>0[1-9]|1[0-2])$'
+  contract_asset_type: contract
+
+  # 仅用于标准 contract/continuous/weighted-index
+  products:
+    # 上海期货交易所（20）
+    AD: SHFE # 铸造铝合金
+    AG: SHFE # 白银
+    AL: SHFE # 铝
+    AO: SHFE # 氧化铝
+    AU: SHFE # 黄金
+    BR: SHFE # 丁二烯橡胶
+    BU: SHFE # 石油沥青
+    CU: SHFE # 铜
+    FU: SHFE # 燃料油
+    HC: SHFE # 热轧卷板
+    NI: SHFE # 镍
+    OP: SHFE # 胶版印刷纸
+    PB: SHFE # 铅
+    RB: SHFE # 螺纹钢
+    RU: SHFE # 天然橡胶
+    SN: SHFE # 锡
+    SP: SHFE # 纸浆
+    SS: SHFE # 不锈钢
+    WR: SHFE # 线材
+    ZN: SHFE # 锌
+
+    # 上海国际能源交易中心（5）
+    BC: INE # 国际铜
+    EC: INE # 集运指数（欧线）
+    LU: INE # 低硫燃料油
+    NR: INE # 20号胶
+    SC: INE # 原油
+
+    # 大连商品交易所（23）
+    A: DCE # 黄大豆1号
+    B: DCE # 黄大豆2号
+    BB: DCE # 胶合板
+    BZ: DCE # 纯苯
+    C: DCE # 玉米
+    CS: DCE # 玉米淀粉
+    EB: DCE # 苯乙烯
+    EG: DCE # 乙二醇
+    FB: DCE # 纤维板
+    I: DCE # 铁矿石
+    J: DCE # 焦炭
+    JD: DCE # 鸡蛋
+    JM: DCE # 焦煤
+    L: DCE # 线型低密度聚乙烯
+    LG: DCE # 原木
+    LH: DCE # 生猪
+    M: DCE # 豆粕
+    P: DCE # 棕榈油
+    PG: DCE # 液化石油气
+    PP: DCE # 聚丙烯
+    RR: DCE # 粳米
+    V: DCE # 聚氯乙烯
+    Y: DCE # 豆油
+
+    # 郑州商品交易所（28）
+    AP: CZCE # 苹果
+    CF: CZCE # 棉花
+    CJ: CZCE # 红枣
+    CY: CZCE # 棉纱
+    FG: CZCE # 玻璃
+    JR: CZCE # 粳稻
+    LR: CZCE # 晚籼稻
+    MA: CZCE # 甲醇
+    OI: CZCE # 菜籽油
+    PF: CZCE # 短纤
+    PK: CZCE # 花生
+    PL: CZCE # 丙烯
+    PM: CZCE # 普麦
+    PR: CZCE # 瓶片
+    PX: CZCE # 对二甲苯
+    RI: CZCE # 早籼稻
+    RM: CZCE # 菜籽粕
+    RS: CZCE # 油菜籽
+    SA: CZCE # 纯碱
+    SF: CZCE # 硅铁
+    SH: CZCE # 烧碱
+    SM: CZCE # 锰硅
+    SO: CZCE # 葵花籽油
+    SR: CZCE # 白糖
+    TA: CZCE # PTA
+    UR: CZCE # 尿素
+    WH: CZCE # 强麦
+    ZC: CZCE # 动力煤
+
+    # 广州期货交易所（6）
+    LC: GFEX # 碳酸锂
+    LI: GFEX # 氢氧化锂
+    PD: GFEX # 钯
+    PS: GFEX # 多晶硅
+    PT: GFEX # 铂
+    SI: GFEX # 工业硅
+
+    # 中国金融期货交易所（8）
+    IC: CFFEX # 中证500股指期货
+    IF: CFFEX # 沪深300股指期货
+    IH: CFFEX # 上证50股指期货
+    IM: CFFEX # 中证1000股指期货
+    T: CFFEX # 10年期国债期货
+    TF: CFFEX # 5年期国债期货
+    TL: CFFEX # 30年期国债期货
+    TS: CFFEX # 2年期国债期货
+
+cn_options:
+  market: CN
+  pattern: '^(?P<product>[A-Z]{1,2})[0-9]{4}[CP][0-9]+(?:\.[0-9]+)?$'
+  asset_types: [commodity-option, index-option]
+  etf_asset_type: etf-option
+
+  # 仅期权专属品种；商品期权复用 cn_futures.products，不得重复声明。
+  products:
+    IO: CFFEX
+    MO: CFFEX
+    HO: CFFEX
+
+  etf_options:
+    - {exchange: SSE, pattern: '^1[0-9]{7}$'}
+    - {exchange: SZSE, pattern: '^9[0-9]{7}$'}
+
+hk_stock:
+  market: HK
+  exchange: HKEX
+  asset_type: stock
+  max_digits: 5
+  symbol_width: 5
+
+us_stock:
+  market: US
+  asset_type: stock
+  pattern: '^[A-Z]{1,5}(?:\.[A-Z])?$'
+  exchanges: [NYSE, NASDAQ, CBOE]
+  bare_with_exchange: true
+
+forex:
+  market: GLOBAL
+  exchange: OTC
+  asset_type: forex
+  pattern: '^(?P<base>[A-Z]{3})(?P<quote>[A-Z]{3})$'
+  currency_pattern: '^[A-Z]{3}$'
+  require_distinct: true
+  currencies: [CNY, HKD, USD, EUR, GBP, AUD, NZD, JPY, CAD, CHF]
+
+crypto:
+  market: GLOBAL
+  exchange: CRYPTO
+  asset_type: crypto
+  pattern: '^(?P<base>[A-Z0-9]+)(?P<quote>USD)$'

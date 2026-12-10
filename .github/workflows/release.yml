@@ -1,0 +1,471 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tapehub-release
+  cancel-in-progress: false
+
+env:
+  TRIVY_VERSION: v0.77.0
+  TAPEHUB_IMAGE_REGISTRY: ghcr.io/justyycrazy
+  COMPOSE_PROFILES: akshare,baostock,tqsdk
+  TAPEHUB_ADAPTER_REGISTRATION_TOKEN: release-smoke-registration-token
+  TAPEHUB_PORT: 18000
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      image_tag: ${{ steps.release.outputs.image_tag }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: 确认发布标签指向 main HEAD
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main:refs/remotes/origin/main
+          tagged_commit="$(git rev-parse 'HEAD^{commit}')"
+          main_commit="$(git rev-parse 'refs/remotes/origin/main^{commit}')"
+          if [[ "$tagged_commit" != "$main_commit" ]]; then
+            echo "发布 tag 必须指向 main 的最新提交" >&2
+            exit 1
+          fi
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: '1.59.0'
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: 1.27.x
+          cache: true
+          cache-dependency-path: gateway/go.sum
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: 0.11.24
+          enable-cache: true
+          cache-dependency-glob: |
+            adapters/uv.lock
+            probes/uv.lock
+      - name: 校验发布版本与 Git 标签
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < gateway/configs/version.txt)"
+          tag="v${version}"
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            tag="$GITHUB_REF_NAME"
+          fi
+          just release-check "$version" "$tag" "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+      - name: 检查工作流语法
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/*.yml
+      - name: 扫描仓库依赖漏洞
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
+          scan-type: filesystem
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          skip-dirs: .git
+          timeout: 10m
+      - run: just check
+      - run: just gateway-test-race
+      - run: just probes-test-min-deps
+      - run: just test-without-docs
+
+  images:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+      TAPEHUB_IMAGE_TAG: ${{ needs.verify.outputs.image_tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: 构建四个发布镜像
+        shell: bash
+        run: |
+          set -euo pipefail
+          names=(tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter)
+          dockerfiles=(gateway/Dockerfile adapters/akshare/Dockerfile adapters/baostock/Dockerfile adapters/tqsdk/Dockerfile)
+          for index in "${!names[@]}"; do
+            docker build --platform linux/amd64 \
+              --build-arg "RELEASE_VERSION=${RELEASE_VERSION}" \
+              --build-arg "RELEASE_REVISION=${GITHUB_SHA}" \
+              --build-arg "RELEASE_SOURCE=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+              --file "${dockerfiles[$index]}" \
+              --tag "${TAPEHUB_IMAGE_REGISTRY}/${names[$index]}:${TAPEHUB_IMAGE_TAG}" .
+          done
+          docker compose config --quiet
+      - name: 扫描网关镜像
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
+          scan-type: image
+          scanners: vuln
+          image-ref: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub:${{ env.TAPEHUB_IMAGE_TAG }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          timeout: 10m
+      - name: 扫描 AkShare 镜像
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
+          scan-type: image
+          scanners: vuln
+          image-ref: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-akshare-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          timeout: 10m
+      - name: 扫描 Baostock 镜像
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
+          scan-type: image
+          scanners: vuln
+          image-ref: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-baostock-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          timeout: 10m
+      - name: 扫描 TqSdk 镜像
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          trivyignores: .trivyignore.yaml
+          scan-type: image
+          scanners: vuln
+          image-ref: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-tqsdk-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: 1
+          timeout: 10m
+      - name: 验证待发布完整栈
+        uses: ./.github/actions/compose-smoke
+      - name: 生成网关 SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub:${{ env.TAPEHUB_IMAGE_TAG }}
+          format: spdx-json
+          output-file: release-assets/tapehub.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: 生成 AkShare SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-akshare-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
+          format: spdx-json
+          output-file: release-assets/tapehub-akshare-adapter.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: 生成 Baostock SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-baostock-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
+          format: spdx-json
+          output-file: release-assets/tapehub-baostock-adapter.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: 生成 TqSdk SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-tqsdk-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
+          format: spdx-json
+          output-file: release-assets/tapehub-tqsdk-adapter.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: 汇总许可证审核材料
+        shell: bash
+        run: python3 adapters/tools/licensereview.py
+      - name: 保存已验收的镜像和发布资产
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p images
+          cp compose.yaml release-assets/compose.yaml
+          cp .env.example release-assets/tapehub.env.example
+          for name in tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
+            docker save --output "images/${name}.tar" "${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-images
+          path: images/*.tar
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-source-assets
+          path: release-assets/*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [images, verify]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+      RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+      RELEASE_SOURCE: ${{ github.server_url }}/${{ github.repository }}
+      TAPEHUB_IMAGE_TAG: ${{ needs.verify.outputs.image_tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-images
+          path: images
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-source-assets
+          path: release-assets
+      - name: 恢复已验收的镜像
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
+            docker load --input "images/${name}.tar"
+          done
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 推送缺失镜像并复用匹配的已有制品
+        id: push
+        shell: bash
+        run: |
+          set -euo pipefail
+          : > release-assets/image-digests.txt
+          for name in tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
+            image="${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}"
+            if output="$(docker manifest inspect "$image" 2>&1)"; then
+              local_id="$(docker image inspect --format '{{.Id}}' "$image")"
+              docker pull "$image"
+              remote_id="$(docker image inspect --format '{{.Id}}' "$image")"
+              if [[ "$local_id" != "$remote_id" ]]; then
+                echo "已有镜像 ${image} 的内容与本次构建不同，请使用新版本号" >&2
+                exit 1
+              fi
+              actual_version="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$image")"
+              actual_revision="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")"
+              actual_source="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$image")"
+              if [[ "$actual_version" != "$RELEASE_VERSION" || "$actual_revision" != "$GITHUB_SHA" || "$actual_source" != "$RELEASE_SOURCE" ]]; then
+                echo "已有镜像 ${image} 的 OCI 身份与本次发布不一致，拒绝覆盖" >&2
+                exit 1
+              fi
+              echo "复用身份匹配的已有镜像 ${image}"
+            else
+              case "$output" in
+                *"manifest unknown"*|*"no such manifest"*) docker push "$image" ;;
+                *) printf '%s\n' "$output" >&2; exit 1 ;;
+              esac
+            fi
+            digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
+            repository="${image%:*}"
+            case "$digest" in
+              "${repository}"@sha256:*) ;;
+              *) echo "无法确定 ${image} 的远程 digest" >&2; exit 1 ;;
+            esac
+            echo "$digest" >> release-assets/image-digests.txt
+            case "$name" in
+              tapehub) key=tapehub ;;
+              tapehub-akshare-adapter) key=akshare ;;
+              tapehub-baostock-adapter) key=baostock ;;
+              tapehub-tqsdk-adapter) key=tqsdk ;;
+            esac
+            echo "${key}=${digest#*@}" >> "$GITHUB_OUTPUT"
+          done
+      - name: 按最终镜像更新许可证审核材料
+        shell: bash
+        run: python3 adapters/tools/licensereview.py
+      - name: 按最终镜像重新生成网关 SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub:${{ env.TAPEHUB_IMAGE_TAG }}
+          format: spdx-json
+          output-file: release-assets/tapehub.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: 按最终镜像重新生成 AkShare SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-akshare-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
+          format: spdx-json
+          output-file: release-assets/tapehub-akshare-adapter.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: 按最终镜像重新生成 Baostock SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-baostock-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
+          format: spdx-json
+          output-file: release-assets/tapehub-baostock-adapter.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: 按最终镜像重新生成 TqSdk SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-tqsdk-adapter:${{ env.TAPEHUB_IMAGE_TAG }}
+          format: spdx-json
+          output-file: release-assets/tapehub-tqsdk-adapter.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: 为网关镜像生成来源证明
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-name: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub
+          subject-digest: ${{ steps.push.outputs.tapehub }}
+          push-to-registry: true
+      - name: 为 AkShare 镜像生成来源证明
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-name: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-akshare-adapter
+          subject-digest: ${{ steps.push.outputs.akshare }}
+          push-to-registry: true
+      - name: 为 Baostock 镜像生成来源证明
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-name: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-baostock-adapter
+          subject-digest: ${{ steps.push.outputs.baostock }}
+          push-to-registry: true
+      - name: 为 TqSdk 镜像生成来源证明
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-name: ${{ env.TAPEHUB_IMAGE_REGISTRY }}/tapehub-tqsdk-adapter
+          subject-digest: ${{ steps.push.outputs.tqsdk }}
+          push-to-registry: true
+      - name: 汇总发布资产
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum -- compose.yaml tapehub.env.example image-digests.txt *.json > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-assets
+          path: release-assets/*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  verify-published:
+    if: github.event_name == 'push'
+    needs: [publish, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      TAPEHUB_IMAGE_TAG: ${{ needs.verify.outputs.image_tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-assets
+          path: release-assets
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 拉取并核对远程镜像 digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose pull
+          while read -r reference; do
+            repository="${reference%@*}"
+            name="${repository##*/}"
+            tagged="${repository}:${TAPEHUB_IMAGE_TAG}"
+            docker pull "$reference"
+            expected_id="$(docker image inspect --format '{{.Id}}' "$reference")"
+            tagged_id="$(docker image inspect --format '{{.Id}}' "$tagged")"
+            if [[ "$expected_id" != "$tagged_id" ]]; then
+              echo "${name} 的版本标签与已发布 digest 不一致" >&2
+              exit 1
+            fi
+          done < release-assets/image-digests.txt
+      - name: 验证远程制品组成的完整栈
+        uses: ./.github/actions/compose-smoke
+
+  github-release:
+    if: github.event_name == 'push'
+    needs: [verify-published, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+      PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-assets
+          path: release-assets
+      - name: 创建或补齐 GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            actual_prerelease="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq '.isPrerelease')"
+            if [[ "$actual_prerelease" != "$PRERELEASE" ]]; then
+              echo "已有 Release ${RELEASE_TAG} 的预发布状态不一致" >&2
+              exit 1
+            fi
+          else
+            arguments=(--verify-tag --generate-notes --title "$RELEASE_TAG")
+            if [[ "$PRERELEASE" == "true" ]]; then
+              arguments+=(--prerelease)
+            fi
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${arguments[@]}"
+          fi
+          existing_assets="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          for asset in release-assets/*; do
+            asset_name="${asset##*/}"
+            if grep -F -x -q -- "$asset_name" <<< "$existing_assets"; then
+              echo "保留已有 Release 资产 ${asset_name}"
+              continue
+            fi
+            gh release upload "$RELEASE_TAG" "$asset" --repo "$GITHUB_REPOSITORY"
+          done

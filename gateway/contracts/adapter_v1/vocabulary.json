@@ -1,0 +1,177 @@
+{
+  "errors": [
+    {
+      "code": "INVALID_REQUEST",
+      "description": "请求校验失败或请求体超限",
+      "status": 422
+    },
+    {
+      "code": "UNSUPPORTED_CAPABILITY",
+      "description": "请求的 operation 或能力不受 adapter 支持",
+      "status": 422
+    },
+    {
+      "code": "PROVIDER_DISABLED",
+      "description": "Provider 被禁用或凭据不完整",
+      "status": 409
+    },
+    {
+      "code": "PROVIDER_NOT_IMPLEMENTED",
+      "description": "运行前提缺失：SDK 未安装、operation 不可用或能力未实现",
+      "status": 501
+    },
+    {
+      "code": "QUOTE_NOT_READY",
+      "description": "普通 REST 快照在首包超时前未就绪",
+      "status": 408
+    },
+    {
+      "code": "UPSTREAM_RATE_LIMITED",
+      "description": "上游限频",
+      "status": 429
+    },
+    {
+      "code": "CONCURRENCY_LIMIT",
+      "description": "adapter 侧并发或上游在飞请求达到上限",
+      "status": 429
+    },
+    {
+      "code": "UPSTREAM_TIMEOUT",
+      "description": "上游请求超时",
+      "status": 504
+    },
+    {
+      "code": "UPSTREAM_ERROR",
+      "description": "上游其他错误或契约违背",
+      "status": 502
+    }
+  ],
+  "parameters": [
+    {
+      "description": "网关读取内部 SSE 的静默看门狗，必须大于 adapter 心跳间隔的上限",
+      "name": "stream_read_watchdog",
+      "side": "gateway",
+      "unit": "second",
+      "value": 45
+    },
+    {
+      "description": "内部 SSE 单帧（event 与 data 行合计）的字节上限，超限即协议错误",
+      "name": "stream_frame_max",
+      "side": "gateway",
+      "unit": "byte",
+      "value": 1048576
+    },
+    {
+      "description": "冷流反复在首个业务帧前断开时网关的最多尝试次数",
+      "name": "stream_cold_attempts",
+      "side": "gateway",
+      "unit": "count",
+      "value": 3
+    },
+    {
+      "description": "网关重连内部 SSE 的初始退避",
+      "name": "stream_reconnect_backoff",
+      "side": "gateway",
+      "unit": "second",
+      "value": 2
+    },
+    {
+      "description": "网关重连内部 SSE 的退避上限",
+      "name": "stream_reconnect_backoff_max",
+      "side": "gateway",
+      "unit": "second",
+      "value": 30
+    },
+    {
+      "description": "网关读取 adapter REST 响应及 SSE 建连错误响应体的字节上限，超限显式报错；成功 SSE 仅受 stream_frame_max 的单帧限制",
+      "name": "response_max",
+      "side": "gateway",
+      "unit": "byte",
+      "value": 67108864
+    },
+    {
+      "description": "adapter 接受的数据端点请求体上限，超限返回 INVALID_REQUEST",
+      "name": "request_body_max",
+      "side": "adapter",
+      "unit": "byte",
+      "value": 65536
+    },
+    {
+      "description": "adapter 注册失败及心跳 404 后的初始退避；其他心跳失败按心跳间隔重试",
+      "name": "registration_backoff",
+      "side": "adapter",
+      "unit": "second",
+      "value": 0.2
+    },
+    {
+      "description": "adapter 注册失败及心跳 404 后的退避上限",
+      "name": "registration_backoff_max",
+      "side": "adapter",
+      "unit": "second",
+      "value": 5
+    },
+    {
+      "description": "adapter 读取网关注册与健康响应的字节上限",
+      "name": "registration_response_max",
+      "side": "adapter",
+      "unit": "byte",
+      "value": 65536
+    },
+    {
+      "description": "adapter 停机时等待注销与 Runtime 清理的预算",
+      "name": "shutdown_prepare",
+      "side": "adapter",
+      "unit": "second",
+      "value": 9
+    },
+    {
+      "description": "清理预算之后等待连接排空的时间，与清理预算之和须小于 Compose 的停止宽限期",
+      "name": "shutdown_drain",
+      "side": "adapter",
+      "unit": "second",
+      "value": 5
+    }
+  ],
+  "stream_events": [
+    {
+      "data_fields": [
+        "status"
+      ],
+      "description": "订阅状态通知",
+      "event": "status",
+      "statuses": [
+        {
+          "description": "订阅建立、休眠唤醒或代际重订后的首包确认",
+          "status": "subscribed"
+        },
+        {
+          "description": "TqApi 等上游连接异常或 adapter 停机",
+          "status": "upstream_disconnected"
+        },
+        {
+          "description": "Runtime 代际重建中，仍被引用的订阅将自动恢复",
+          "status": "recycling"
+        },
+        {
+          "description": "标的权限/存在性等确定性订阅失败；重试耗尽后的终态，不应重连",
+          "status": "subscription_failed"
+        }
+      ]
+    },
+    {
+      "data_fields": [
+        "quote"
+      ],
+      "description": "与普通 quotes 相同的标准 Quote，不含公共元数据",
+      "event": "quote"
+    },
+    {
+      "data_fields": [
+        "type",
+        "ts"
+      ],
+      "description": "内部连接保活，不是公共客户端事件",
+      "event": "heartbeat"
+    }
+  ]
+}

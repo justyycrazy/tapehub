@@ -1,0 +1,178 @@
+{
+  "cn_securities": [
+    {
+      "candidates": [
+        {
+          "asset_type": "stock",
+          "exchange": "SZSE"
+        },
+        {
+          "asset_type": "index",
+          "exchange": "SSE"
+        }
+      ],
+      "prefix": "000"
+    },
+    {
+      "candidates": [
+        {
+          "asset_type": "stock",
+          "exchange": "SZSE"
+        }
+      ],
+      "prefix": "001"
+    },
+    {
+      "candidates": [
+        {
+          "asset_type": "stock",
+          "exchange": "SZSE"
+        }
+      ],
+      "prefix": "002"
+    },
+    {
+      "candidates": [
+        {
+          "asset_type": "stock",
+          "exchange": "SZSE"
+        }
+      ],
+      "prefix": "003"
+    },
+    {
+      "candidates": [
+        {
+          "asset_type": "etf",
+          "exchange": "SZSE"
+        }
+      ],
+      "prefix": "159"
+    },
+    {
+      "candidates": [
+        {
+          "asset_type": "index",
+          "exchange": "SZSE"
+        }
+      ],
+      "prefix": "399"
+    },
+    {
+      "candidates": [
+        {
+          "asset_type": "index",
+          "exchange": "BSE"
+        }
+      ],
+      "prefix": "899"
+    },
+    {
+      "candidates": [
+        {
+          "asset_type": "stock",
+          "exchange": "BSE"
+        }
+      ],
+      "prefix": "92"
+    },
+    {
+      "candidates": [
+        {
+          "asset_type": "stock",
+          "exchange": "SZSE"
+        }
+      ],
+      "prefix": "3"
+    },
+    {
+      "candidates": [
+        {
+          "asset_type": "stock",
+          "exchange": "BSE"
+        }
+      ],
+      "prefix": "4"
+    },
+    {
+      "candidates": [
+        {
+          "asset_type": "etf",
+          "exchange": "SSE"
+        }
+      ],
+      "prefix": "5"
+    },
+    {
+      "candidates": [
+        {
+          "asset_type": "stock",
+          "exchange": "SSE"
+        }
+      ],
+      "prefix": "6"
+    },
+    {
+      "candidates": [
+        {
+          "asset_type": "stock",
+          "exchange": "BSE"
+        }
+      ],
+      "prefix": "8"
+    }
+  ],
+  "forex_currencies": [
+    "AUD",
+    "CAD",
+    "CHF",
+    "CNY",
+    "EUR",
+    "GBP",
+    "HKD",
+    "JPY",
+    "NZD",
+    "USD"
+  ],
+  "markets": {
+    "CN": [
+      "BSE",
+      "CFFEX",
+      "CZCE",
+      "DCE",
+      "GFEX",
+      "INE",
+      "SHFE",
+      "SSE",
+      "SZSE"
+    ],
+    "GLOBAL": [
+      "CRYPTO",
+      "OTC"
+    ],
+    "HK": [
+      "HKEX"
+    ],
+    "US": [
+      "CBOE",
+      "NASDAQ",
+      "NYSE"
+    ]
+  },
+  "options": {
+    "commodity-option": [
+      "CZCE",
+      "DCE",
+      "GFEX",
+      "INE",
+      "SHFE"
+    ],
+    "etf-option": [
+      "SSE",
+      "SZSE"
+    ],
+    "index-option": [
+      "CFFEX"
+    ]
+  }
+}

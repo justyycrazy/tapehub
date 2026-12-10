@@ -1,0 +1,360 @@
+{
+  "$defs": {
+    "Bar": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "close": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "extensions": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "low": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "open": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "timestamp": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "volume": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "timestamp"
+      ],
+      "type": "object"
+    },
+    "GeneratedHeartbeatFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "const": "heartbeat"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "type": "object"
+    },
+    "GeneratedRegistrationResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "heartbeat_interval_seconds": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "lease_seconds": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "registration_id": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Quote": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price1": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price3": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price4": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_price5": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume1": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume3": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume4": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ask_volume5": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price1": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price3": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price4": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_price5": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume1": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume3": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume4": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bid_volume5": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "extensions": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "last_price": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "timestamp": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "volume": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "timestamp"
+      ],
+      "type": "object"
+    },
+    "barRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "adjust": {
+          "type": "string"
+        },
+        "asset_type": {
+          "type": "string"
+        },
+        "end": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "instrument": {
+          "type": "string"
+        },
+        "interval": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "operation": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "start": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "variant": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation",
+        "asset_type",
+        "instrument",
+        "interval",
+        "start",
+        "end",
+        "adjust",
+        "variant"
+      ],
+      "type": "object"
+    },
+    "barsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "bars": {
+          "items": {
+            "$ref": "#/$defs/Bar"
+          },
+          "type": "array"
+        },
+        "partial": {
+          "default": false,
+          "type": "boolean"
+        },
+        "source_time": {
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "bars"
+      ],
+      "type": "object"
+    },
+    "quoteRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_type": {
+          "type": "string"
+        },
+        "instrument": {
+          "type": "string"
+        },
+        "operation": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "variant": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation",
+        "asset_type",
+        "instrument",
+        "variant"
+      ],
+      "type": "object"
+    },
+    "quoteResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "quote": {
+          "$ref": "#/$defs/Quote"
+        }
+      },
+      "required": [
+        "quote"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

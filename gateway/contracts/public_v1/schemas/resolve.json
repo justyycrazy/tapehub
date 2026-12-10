@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "description": "解析结果",
+      "properties": {
+        "ambiguous": {
+          "description": "候选是否多于一个",
+          "type": "boolean"
+        },
+        "candidates": {
+          "description": "按格式推导的候选；不验证标的是否存在",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "asset_type": {
+                "description": "推导出的资产类型",
+                "enum": [
+                  "commodity-option",
+                  "continuous",
+                  "contract",
+                  "crypto",
+                  "etf",
+                  "etf-option",
+                  "forex",
+                  "index",
+                  "index-option",
+                  "stock",
+                  "weighted-index"
+                ],
+                "type": "string"
+              },
+              "exchange": {
+                "description": "交易所代码",
+                "minLength": 1,
+                "type": "string"
+              },
+              "instrument": {
+                "description": "标准代码，统一大写",
+                "minLength": 1,
+                "type": "string"
+              },
+              "market": {
+                "description": "市场代码",
+                "minLength": 1,
+                "type": "string"
+              },
+              "symbol": {
+                "description": "品种代码",
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "instrument",
+              "market",
+              "exchange",
+              "symbol",
+              "asset_type"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "query": {
+          "description": "解析用的查询串",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query",
+        "ambiguous",
+        "candidates"
+      ],
+      "type": "object"
+    },
+    "meta": {
+      "additionalProperties": false,
+      "description": "请求归属信息",
+      "properties": {
+        "generated_at": {
+          "description": "响应时刻，统一北京时间",
+          "format": "date-time",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "请求追踪 ID，与 `X-Request-ID` 响应头一致",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "generated_at"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "data",
+    "meta"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,135 @@
+# Baostock 数据探针：全声明维度可用性、复权生效性、历史深度与错误指纹。
+#
+# chain 部分是目标 TapeHub 公共交付链路的黑盒验证：Baostock 是免费无凭据数据平台，
+# 探针本机同样不需要任何凭据。当前目录只声明 bars，不展开 quote / stream case。
+probe: baostock
+version: 1
+
+pacing:
+  # 上游无公开限频数值，但有 IP 黑名单机制：2s 间隔保守节流
+  call_interval_s: 2.0
+  # 分钟族重查询时延波动大（同一 case 轮间可从数秒到数十秒），60s 余量不足
+  timeout_s: 120
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  # ⚠ 分钟族重查询时延波动大、可能贴线/超时（属上游瞬时时延非能力缺口），
+  #   failed 时重跑复验即可
+  max_calls: 500
+
+# 基准标的采用早上市标的（破除「二分收敛点 = 标的自身上市日」伪影）
+targets:
+  stock:
+    instrument: CN-SSE-600602
+    # 云赛智联（原真空电子），1990-12-19 上交所开业首批「老八股」且现存续
+    window: {start: 2025-01-01, end: 2025-12-31}
+    # 跨周期下限（日 ≈243 / 周 ≈52 / 月 ≈12 / 分钟 ≈每交易日 48 根），只拦截空结果
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  stock@CN-SZSE:
+    instrument: CN-SZSE-000001
+    # 平安银行：交易所限定追加目标。不进历史深度：与 stock 同库同查询，
+    # 库底证据已由基准标的承载
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  index:
+    instrument: CN-SSE-000001
+    # 上证指数
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  index@CN-SZSE:
+    instrument: CN-SZSE-399001
+    # 深证成指：交易所限定追加目标
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  etf:
+    instrument: CN-SSE-510050
+    # 华夏上证 50ETF。窗口锚定 ETF 分钟族起点（2026-01-01），
+    # ETF 分钟族 case 依赖此窗
+    window: {start: 2026-01-01, end: 2026-12-31}
+    # 月线根数最稀，min_bars 10 贴近其真实值
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  etf@CN-SZSE:
+    instrument: CN-SZSE-159915
+    # 易方达创业板 ETF：交易所限定追加目标，窗口对齐基准 etf 的分钟族起点
+    window: {start: 2026-01-01, end: 2026-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+
+chain:
+  include_declared: true
+  skip: []
+  adjust_diff:
+    # 个股复权生效性；etf 三复权常态复验。指数复权为 no-op（仅 none），无可比。
+    # 周/月线与日线同端点同复权参数，收敛到 P1D 控制预算
+    targets: [stock, stock@CN-SZSE, etf]
+    window: {start: 2024-06-01, end: 2024-08-31}   # 分红除权高发窗口
+    intervals: [P1D]
+    pairs: [[none, qfq], [none, hfq]]
+    fields: [close]
+  # 按目录声明做抽验（个股/指数的日/周/月线）。分钟族与 ETF 不进历史深度：
+  # 其起点已通过 raw 边界探测确定，漂移风险低。
+  history_depth:
+    targets: [stock, index]
+    earliest: 1990-01-01
+    era_step_years: 5
+    max_calls: 20
+    intervals: [P1D, P1W, P1M]
+
+raw:
+  # ── 错误指纹（仅观察；供错误分类与文档回填）──
+  # raw 链统一形态：login → query_history_k_data_plus → get_data → to_dict(orient=records)，
+  # 末步把结果转为 list[dict] 使 min_rows 行数判定可用。
+  # 该 SDK 的登出是模块级函数，没有需要释放的受管客户端，因此不声明 client / close。
+  # extras 是探针本机的执行前提，与 chain 是否可运行无关。
+  - id: bs-invalid-code-fingerprint
+    purpose: 无效证券代码指纹（观察错误码或空结果）
+    requires:
+      extras: [baostock]
+    assert: false
+    module: baostock
+    call:
+      - {module_func: login}
+      - {module_func: query_history_k_data_plus, kwargs: {code: "ab.12345",
+         fields: "date,code,open,high,low,close",
+         start_date: "2025-06-01", end_date: "2025-06-30",
+         frequency: "d", adjustflag: "3"}}
+      - {method: get_data}
+      - {method: to_dict, kwargs: {orient: records}}
+    expect: {status: ok, min_rows: 0}
+  - id: bs-beyond-date-fingerprint
+    purpose: >-
+      超日期支持范围指纹：查询 1970 年（早于个股库底），观察错误码或空结果——
+      空结果即「早于库底返回空」的诚实口径证据
+    requires:
+      extras: [baostock]
+    assert: false
+    module: baostock
+    call:
+      - {module_func: login}
+      - {module_func: query_history_k_data_plus, kwargs: {code: "sh.600602",
+         fields: "date,code,open,high,low,close",
+         start_date: "1970-01-01", end_date: "1970-12-31",
+         frequency: "d", adjustflag: "3"}}
+      - {method: get_data}
+      - {method: to_dict, kwargs: {orient: records}}
+    expect: {status: ok, min_rows: 0}
+  - id: bs-invalid-frequency-fingerprint
+    purpose: 无效周期指纹（frequency="7"，观察错误码或空结果）
+    requires:
+      extras: [baostock]
+    assert: false
+    module: baostock
+    call:
+      - {module_func: login}
+      - {module_func: query_history_k_data_plus, kwargs: {code: "sh.600602",
+         fields: "date,code,open,high,low,close",
+         start_date: "2025-06-01", end_date: "2025-06-30",
+         frequency: "7", adjustflag: "3"}}
+      - {method: get_data}
+      - {method: to_dict, kwargs: {orient: records}}
+    expect: {status: ok, min_rows: 0}
+
+notes: 探针框架规范见 docs/probes.md；结论回填由人工确认后单独提交，探针不自动修改任何 manifest。

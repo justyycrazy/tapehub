@@ -1,0 +1,58 @@
+[
+  {
+    "data": {
+      "asset_type": "forex",
+      "instrument": "GLOBAL-OTC-EURUSD",
+      "provider": "tiingo",
+      "status": "subscribed"
+    },
+    "event": "status"
+  },
+  {
+    "data": {
+      "asset_type": "forex",
+      "instrument": "GLOBAL-OTC-EURUSD",
+      "provider": "tiingo",
+      "quote": {
+        "amount": null,
+        "ask_price1": 1.11,
+        "ask_price2": null,
+        "ask_price3": null,
+        "ask_price4": null,
+        "ask_price5": null,
+        "ask_volume1": 3,
+        "ask_volume2": null,
+        "ask_volume3": null,
+        "ask_volume4": null,
+        "ask_volume5": null,
+        "bid_price1": 1.1,
+        "bid_price2": null,
+        "bid_price3": null,
+        "bid_price4": null,
+        "bid_price5": null,
+        "bid_volume1": 2,
+        "bid_volume2": null,
+        "bid_volume3": null,
+        "bid_volume4": null,
+        "bid_volume5": null,
+        "extensions": {
+          "snapshot_age_ms": 0
+        },
+        "last_price": 1.105,
+        "timestamp": "2026-01-01T08:00:00+08:00",
+        "volume": null
+      },
+      "received_at": "2026-01-01T00:00:00+08:00",
+      "variant": "tiingo"
+    },
+    "event": "quote"
+  },
+  {
+    "data": {
+      "request_id": "req_sample",
+      "ts": "2026-01-01T00:00:00+08:00",
+      "type": "heartbeat"
+    },
+    "event": "heartbeat"
+  }
+]

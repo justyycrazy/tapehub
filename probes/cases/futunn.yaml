@@ -1,0 +1,132 @@
+# 富途 OpenAPI（futunn）数据探针：三市场（CN/HK/US）全声明维度可用性、逐所细分
+# （SZSE/BSE）、复权生效性、历史深度、公共链路截断观察、快照可用性与错误指纹。
+#
+# chain 部分是目标 TapeHub 公共交付链路的黑盒验证：凭据（AppKey 与私钥）属于
+# 目标部署，探针本机不需要任何 Provider 凭据。
+#
+# 限频与额度（官方口径）：IP 入口层行情类 100 次/分钟；业务限流走
+# HTTP 200 + ret_code=-11。历史 K 线独立额度池：每标的首次成功返回非空即占用一个
+# 额度（默认 7×24 小时后释放，重复读取不延期）——历史深度复用可用性已占额度的
+# 基准标的。pacing 2 秒（任意 60 秒窗口 ≤30 次，留 3 倍余量）。
+probe: futunn
+version: 1
+
+pacing:
+  call_interval_s: 2.0
+  timeout_s: 60
+  # 总预算覆盖公共 API 与本地 SDK 调用；声明抽验命中时深度 case 只需 1 调。
+  max_calls: 1500
+
+# 跨三市场（CN/HK/US）声明能力：用市场限定目标（asset@MARKET）为每个市场提供
+# 独立基准标的；case id 以限定键为前缀（如 stock@HK-P1D-none-futunn）。
+targets:
+  stock@CN:
+    instrument: CN-SSE-600602
+    # 云赛智联（原真空电子），1990-12-19 上交所开业首批「老八股」且现存续
+    window: {start: 2025-01-01, end: 2025-12-31}
+    # 跨周期下限（分钟族数千 / 日 ≈243 / 周 ≈52 / 月 ≈12 根），以最稀的月线标定
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  index@CN:
+    instrument: CN-SSE-000001
+    # 上证指数：指数无复权语义，volume 口径一并观察
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  etf@CN:
+    instrument: CN-SSE-510050
+    # 华夏上证 50ETF
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  stock@CN-SZSE:
+    instrument: CN-SZSE-000001
+    # 平安银行：交易所限定追加目标，逐所复验
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  stock@CN-BSE:
+    instrument: CN-BSE-920000
+    # 北交所个股（920 段）：逐所复验，不通过则如实记录
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  index@CN-BSE:
+    instrument: CN-BSE-899050
+    # 北证 50 指数
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  index@CN-SZSE:
+    instrument: CN-SZSE-399001
+    # 深证成指：交易所限定追加目标
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  etf@CN-SZSE:
+    instrument: CN-SZSE-159915
+    # 易方达创业板 ETF：交易所限定追加目标
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  stock@HK:
+    instrument: HK-HKEX-00002
+    # 中电控股，港股最古老上市标的之一
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  etf@HK:
+    instrument: HK-HKEX-02800
+    # 盈富基金。amount 必填：该上游 HK ETF 成交额为真实值
+    # （与 alphafeed/tickflow 的 HK「amount 原值 0」口径相反，以此锚定跨源差异）
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+  stock@US:
+    instrument: US-NYSE-GE
+    # GE，1892 年 NYSE 上市且现存续
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume]
+  etf@US:
+    instrument: US-NYSE-SPY
+    # SPY。amount 必填：该上游 US ETF 成交额为真实值
+    window: {start: 2025-01-01, end: 2025-12-31}
+    min_bars: 10
+    required_fields: [open, high, low, close, volume, amount]
+
+chain:
+  include_declared: true
+  skip: []
+  adjust_diff:
+    # 三市场个股与 ETF 的复权生效性：日线足以判定，收敛 interval 控制预算；
+    # 分红除权高发窗口放大前复权差异
+    targets: [stock@CN, stock@HK, stock@US, etf@US, etf@HK]
+    window: {start: 2024-06-01, end: 2024-08-31}
+    intervals: [P1D]
+    pairs: [[none, qfq], [none, hfq]]
+    fields: [close]
+  # 历史深度：七目标 × 8 周期逐周期独立探测（机制边界外推不作为逐周期证据）。
+  # 新目标复用可用性已占额度标的，不新增历史额度占用；触底一律不回填
+  history_depth:
+    targets: [stock@CN, index@CN, etf@CN, stock@HK, stock@US, etf@US, etf@HK]
+    earliest: 1990-01-01
+    era_step_years: 5
+    max_calls: 20
+    intervals: [PT1M, PT5M, PT15M, PT30M, PT1H, P1D, P1W, P1M]
+
+raw:
+  # 错误指纹仅观察：采集无签名 / 无效 AppKey 请求的错误报文形态（字面量假 Key，
+  # 非真实凭据；HTTP 401 形态）。httpx 是本项目核心依赖，不需要额外前提
+  - id: futunn-no-signature-fingerprint
+    purpose: 采集无签名/无效 AppKey 请求的错误指纹（HTTP 401 形态；仅观察）
+    assert: false
+    module: httpx
+    client: {attr: Client, kwargs: {}}
+    call:
+      - {method: get, kwargs: {url: "https://webapi.futunn.com/api/v1.0/quote/HK.00700/history-kline?start=2025-01-01&end=2025-01-02&ktype=2&autype=0&num=10", headers: {"X-Api-Key": "probe-invalid-key-not-a-credential"}}}
+      - {method: json, kwargs: {}, target: result}
+    expect: {status: error, error_contains: ""}
+    close: {method: close, kwargs: {}}
+
+notes: 探针框架规范见 docs/probes.md；结论回填由人工确认后单独提交，探针不自动修改任何 manifest。
