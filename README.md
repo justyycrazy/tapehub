@@ -48,7 +48,7 @@ curl http://127.0.0.1:8000/health
 # TAPEHUB_ADAPTER_REGISTRATION_TOKEN=请替换为随机共享令牌
 ```
 
-正式 Compose 从 GHCR 拉取四个同版本的 `linux/amd64` 镜像，不含源码构建配置。`.env` 中的 `TAPEHUB_IMAGE_REGISTRY` 和 `TAPEHUB_IMAGE_TAG` 同时作用于网关与三个 adapter；默认标签由 `version.txt` 派生，升级和回滚必须整套进行。发布流程与发布材料要求见[发布文档](gateway/docs/release.md)。
+正式 Compose 默认从 GHCR 拉取四个同版本的 `linux/amd64` 镜像，不含源码构建配置。将 `.env` 中的 `TAPEHUB_IMAGE_REGISTRY` 设为 `docker.io/justyycrazy` 可改用 Docker Hub；两个仓库的同版本镜像具有相同的 OCI digest 和 image ID。`TAPEHUB_IMAGE_REGISTRY` 和 `TAPEHUB_IMAGE_TAG` 同时作用于网关与三个 adapter；默认标签由 `version.txt` 派生，升级和回滚必须整套进行。发布流程与发布材料要求见[发布文档](gateway/docs/release.md)。
 
 adapter 启动后主动向 TapeHub 注册，可随时独立上下线；TapeHub 会在租约到期后停止选源，并在 adapter 恢复注册后自动启用，无需修改配置或重启。adapter 不发布宿主机端口；TqSdk 账户只注入 `tapehub-tqsdk-adapter`，配置项见 `.env.example`。
 

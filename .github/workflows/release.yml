@@ -16,6 +16,7 @@ concurrency:
 env:
   TRIVY_VERSION: v0.77.0
   TAPEHUB_IMAGE_REGISTRY: ghcr.io/justyycrazy
+  TAPEHUB_DOCKERHUB_IMAGE_REGISTRY: docker.io/justyycrazy
   COMPOSE_PROFILES: akshare,baostock,tqsdk
   TAPEHUB_ADAPTER_REGISTRATION_TOKEN: release-smoke-registration-token
   TAPEHUB_PORT: 18000
@@ -269,16 +270,27 @@ jobs:
       - name: 推送前校验许可证审核材料
         shell: bash
         run: python3 adapters/tools/licensereview.py
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: 推送缺失镜像并复用匹配的已有制品
+      - name: 登录 Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: 推送缺失镜像并同步相同 digest 到 Docker Hub
         id: push
         shell: bash
         run: |
           set -euo pipefail
+          manifest_digest() {
+            docker buildx imagetools inspect --format '{{json .Manifest}}' "$1" |
+              python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])'
+          }
           : > release-assets/image-digests.txt
           for name in tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
             image="${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}"
@@ -304,20 +316,43 @@ jobs:
                 *) printf '%s\n' "$output" >&2; exit 1 ;;
               esac
             fi
-            digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
+            digest_reference="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
             repository="${image%:*}"
-            case "$digest" in
+            case "$digest_reference" in
               "${repository}"@sha256:*) ;;
               *) echo "无法确定 ${image} 的远程 digest" >&2; exit 1 ;;
             esac
-            echo "$digest" >> release-assets/image-digests.txt
+            digest="${digest_reference#*@}"
+            dockerhub_image="${TAPEHUB_DOCKERHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}"
+            if output="$(manifest_digest "$dockerhub_image" 2>&1)"; then
+              if [[ "$output" != "$digest" ]]; then
+                echo "已有镜像 ${dockerhub_image} 的 digest 与 GHCR 不同，请使用新版本号" >&2
+                exit 1
+              fi
+              echo "复用 digest 匹配的已有镜像 ${dockerhub_image}"
+            else
+              case "$output" in
+                *"manifest unknown"*|*"no such manifest"*|*": not found"*)
+                  docker buildx imagetools create --prefer-index=false \
+                    --tag "$dockerhub_image" "${repository}@${digest}"
+                  ;;
+                *) printf '%s\n' "$output" >&2; exit 1 ;;
+              esac
+            fi
+            dockerhub_digest="$(manifest_digest "$dockerhub_image")"
+            if [[ "$dockerhub_digest" != "$digest" ]]; then
+              echo "${dockerhub_image} 的远程 digest 与 GHCR 不一致" >&2
+              exit 1
+            fi
+            echo "$digest_reference" >> release-assets/image-digests.txt
+            echo "${TAPEHUB_DOCKERHUB_IMAGE_REGISTRY}/${name}@${digest}" >> release-assets/image-digests.txt
             case "$name" in
               tapehub) key=tapehub ;;
               tapehub-akshare-adapter) key=akshare ;;
               tapehub-baostock-adapter) key=baostock ;;
               tapehub-tqsdk-adapter) key=tqsdk ;;
             esac
-            echo "${key}=${digest#*@}" >> "$GITHUB_OUTPUT"
+            echo "${key}=${digest}" >> "$GITHUB_OUTPUT"
           done
       - name: 按最终镜像重新生成网关 SBOM
         uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
@@ -404,28 +439,56 @@ jobs:
         with:
           name: release-assets
           path: release-assets
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: 拉取并核对远程镜像 digest
+      - name: 登录 Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: 拉取并核对双仓库镜像 digest 与 image ID
         shell: bash
         run: |
           set -euo pipefail
+          manifest_digest() {
+            docker buildx imagetools inspect --format '{{json .Manifest}}' "$1" |
+              python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])'
+          }
           docker compose pull
-          while read -r reference; do
+          declare -A ghcr_ids=()
+          for name in tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
+            image="${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}"
+            ghcr_ids["$name"]="$(docker image inspect --format '{{.Id}}' "$image")"
+          done
+          mapfile -t references < release-assets/image-digests.txt
+          if [[ "${#references[@]}" -ne 8 ]]; then
+            echo "双仓库 digest 清单必须包含八个引用" >&2
+            exit 1
+          fi
+          for reference in "${references[@]}"; do
             repository="${reference%@*}"
+            expected_digest="${reference#*@}"
             name="${repository##*/}"
             tagged="${repository}:${TAPEHUB_IMAGE_TAG}"
-            docker pull "$reference"
-            expected_id="$(docker image inspect --format '{{.Id}}' "$reference")"
-            tagged_id="$(docker image inspect --format '{{.Id}}' "$tagged")"
-            if [[ "$expected_id" != "$tagged_id" ]]; then
-              echo "${name} 的版本标签与已发布 digest 不一致" >&2
+            remote_digest="$(manifest_digest "$tagged")"
+            if [[ "$remote_digest" != "$expected_digest" ]]; then
+              echo "${tagged} 的远程 digest 与发布清单不一致" >&2
               exit 1
             fi
-          done < release-assets/image-digests.txt
+            docker pull "$tagged"
+            docker pull "$reference"
+            reference_id="$(docker image inspect --format '{{.Id}}' "$reference")"
+            tagged_id="$(docker image inspect --format '{{.Id}}' "$tagged")"
+            if [[ "$reference_id" != "$tagged_id" || "$reference_id" != "${ghcr_ids[$name]}" ]]; then
+              echo "${repository} 的版本标签、digest 或 GHCR 镜像 image ID 不一致" >&2
+              exit 1
+            fi
+          done
       - name: 验证远程制品组成的完整栈
         uses: ./.github/actions/compose-smoke
 
