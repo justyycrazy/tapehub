@@ -1,0 +1,40 @@
+{
+  "exceptions": [
+    {
+      "name": "baostock",
+      "version": "0.9.4",
+      "expired_at": "2027-03-31",
+      "statement": "元数据声明 BSD，但发布包不含许可证文本，源码文件头写有 All Rights Reserved，两种声明互相矛盾；维护者知情接受，到期前向上游确认许可条款。"
+    },
+    {
+      "name": "shinny-structlog",
+      "version": "0.0.4",
+      "expired_at": "2027-03-31",
+      "statement": "分类器声明 Apache-2.0，但 wheel 与 sdist 均不含许可证文本和版权声明，其登记的代码仓库不公开；随 tqsdk 引入，维护者知情接受，到期前向上游索取许可证文本。"
+    },
+    {
+      "name": "tqsdk",
+      "version": "3.10.4",
+      "expired_at": "2027-03-31",
+      "statement": "Apache-2.0 许可证全文已随镜像分发，上游仅缺少机器可读的许可证表达式；维护者确认无需补充，到期前复核上游是否补齐。"
+    },
+    {
+      "name": "tqsdk-ctpse",
+      "version": "1.2.1",
+      "expired_at": "2027-03-31",
+      "statement": "上游未随包提供许可证元数据、许可证文本或描述，内容为原生二进制，随 tqsdk 引入；维护者知情接受，到期前向上游索取许可条款。"
+    },
+    {
+      "name": "tqsdk-sm",
+      "version": "1.0.5",
+      "expired_at": "2027-03-31",
+      "statement": "上游未随包提供许可证元数据、许可证文本或描述，内容为原生二进制，随 tqsdk 引入；维护者知情接受，到期前向上游索取许可条款。"
+    },
+    {
+      "name": "webencodings",
+      "version": "0.6.1",
+      "expired_at": "2027-03-31",
+      "statement": "BSD 3-Clause 许可证全文已随镜像分发，上游仅缺少机器可读的许可证表达式；维护者确认无需补充，到期前复核上游是否补齐。"
+    }
+  ]
+}
