@@ -21,9 +21,9 @@
 
 发布审批必须审核 SBOM 与镜像内 `/licenses/` 的收集结果。`images` 阶段会将三个 adapter 的原始报告和 `license-review.json` 缺失项摘要写入预审批工件 `release-source-assets`，审批人应在批准前下载核对。Python 依赖的 `/licenses/python/report.json` 若缺少许可证表达式、许可证文本和已收集文件，或者 Go/操作系统组件无法自动确认 notice，维护者必须查阅对应上游并补齐；SBOM 中存在许可证字段不等于其要求的全文已经随制品分发。摘要把缺少许可证元数据或文本的第三方包分为待审和已登记接受两类，工作区自有包单独列出，其许可证随镜像内的项目许可证分发。
 
-知情接受的包登记在 `adapters/licenses/exceptions.json`。每条必须限定到具体包版本、写明理由并设置到期日，到期日当天起自动回到待审；已登记但不再命中的条目会在摘要的 `unused_exceptions` 中列出，应及时删除。
+知情接受的包登记在 `adapters/licenses/exceptions.json`。每条必须限定到具体包版本和可豁免的缺失类型、写明理由并设置到期日；到期日当天起自动回到待审，缺失类型超出登记范围的问题同样待审。已登记但不再命中的条目会在摘要的 `unused_exceptions` 中列出，应及时删除。
 
-`license-review.json` 的 `review_required` 为 true 时不得批准发布：审批前必须补齐对应的许可证文本，或者按上述规则登记限期接受的例外。登记不等于取得许可证；缺少许可证信息的包仍须向上游索取条款，并在到期前完成复核。
+摘要存在待审项时 `tools/licensereview.py` 写出摘要后以非零状态结束：`images` job 在进入审批前失败，`publish` job 在推送任何镜像前失败，所以 `review_required` 为 true 的摘要不会进入审批，也不会对应到已发布的制品。审批前必须补齐对应的许可证文本，或者按上述规则登记限期接受的例外。登记不等于取得许可证；缺少许可证信息的包仍须向上游索取条款，并在到期前完成复核。
 
 ## 分支与依赖更新
 
@@ -95,7 +95,7 @@ tag 触发的工作流按以下顺序执行：
 1. 重新执行版本校验、全部质量门禁、race、最低依赖测试、无文档测试、workflow 静态检查和仓库漏洞扫描。
 2. 构建四个带版本与提交标签的镜像，扫描 HIGH/CRITICAL 漏洞，执行完整栈版本、注册、digest 和网关重启冒烟，再生成 SBOM。可修复漏洞必须修复后发布。
    独立例外源位于 `security/trivy/debian.yaml` 和 `security/trivy/tqsdk-sm.yaml`；`just gen` 聚合生成根 `.trivyignore.yaml`，聚合文件不得手改。每项必须通过 `purls` 限定具体包版本，说明调用面并设置 `expired_at`，到期后自动恢复阻断。TqSdk 条目还须通过 `paths` 限定三个 SM 二进制，并明确记录维护者知情接受的可达风险，不得无证据写成不可达。上游重编译请求见 [shinnytech/tqsdk-python#555](https://github.com/shinnytech/tqsdk-python/issues/555)，该链接也会写入每项聚合后的例外说明。不得用全局 `ignore-unfixed` 或关闭扫描替代逐项审查。
-3. 在 `release` Environment 获得批准后恢复刚才验收的镜像 tar。已有远程镜像除 OCI 身份匹配外，还必须与本次构建具有相同 image ID；内容不同则要求新版本，不得复用。只推送缺失镜像并生成构建来源证明。无论复用还是新推送，都按最终实际发布的镜像重新生成 SBOM、原始许可证报告和缺失项摘要，保证发布材料始终对应实际发布的镜像。
+3. 在 `release` Environment 获得批准后恢复刚才验收的镜像 tar，先重新生成原始许可证报告和缺失项摘要：摘要存在待审项（例如例外在审批后到期）时直接失败，不推送任何镜像。已有远程镜像除 OCI 身份匹配外，还必须与本次构建具有相同 image ID；内容不同则要求新版本，不得复用。只推送缺失镜像并生成构建来源证明。无论复用还是新推送，都按最终实际发布的镜像重新生成 SBOM，保证发布材料始终对应实际发布的镜像。
 4. 在全新 runner 中按版本标签拉取，再按 digest 拉取并比较镜像 ID，确认标签与 digest 指向同一制品；随后只使用正式 Compose 执行 `up --no-build` 和完整栈复验。
 5. 远程制品复验通过后才创建 GitHub Release。SemVer 预发布版本自动标记为 prerelease；发布资产附在 Release 中。
 

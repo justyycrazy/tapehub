@@ -265,6 +265,9 @@ jobs:
           for name in tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
             docker load --input "images/${name}.tar"
           done
+      - name: 推送前校验许可证审核材料
+        shell: bash
+        run: python3 adapters/tools/licensereview.py
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
@@ -315,9 +318,6 @@ jobs:
             esac
             echo "${key}=${digest#*@}" >> "$GITHUB_OUTPUT"
           done
-      - name: 按最终镜像更新许可证审核材料
-        shell: bash
-        run: python3 adapters/tools/licensereview.py
       - name: 按最终镜像重新生成网关 SBOM
         uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:

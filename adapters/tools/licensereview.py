@@ -1,8 +1,9 @@
-"""从实际发布镜像提取许可证报告，并按登记的例外生成缺失项摘要。"""
+"""从实际发布镜像提取许可证报告，按登记的例外生成缺失项摘要；存在待审项时以非零状态结束。"""
 
 import json
 import os
 import subprocess
+import sys
 import tomllib
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
@@ -16,13 +17,17 @@ IMAGES = (
 ADAPTERS_ROOT = Path(__file__).resolve().parents[1]
 EXCEPTIONS_FILE = ADAPTERS_ROOT / "licenses" / "exceptions.json"
 WORKSPACE_FILE = ADAPTERS_ROOT / "pyproject.toml"
-EXCEPTION_FIELDS = ("name", "version", "expired_at", "statement")
+MISSING_METADATA = "缺少许可证元数据"
+MISSING_FILES = "未收集到许可证或 notice 文件"
+REASONS = (MISSING_METADATA, MISSING_FILES)
+EXCEPTION_FIELDS = ("name", "version", "reasons", "expired_at", "statement")
 
 
 @dataclass(frozen=True)
 class LicenseException:
     name: str
     version: str
+    reasons: frozenset[str]
     statement: str
     expired_at: date
 
@@ -57,8 +62,20 @@ def parse_expiry(value: str, name: str) -> date:
     return expiry
 
 
+def parse_reasons(value: object, item: dict[str, object]) -> frozenset[str]:
+    """例外只豁免登记范围内的缺失类型，范围之外的新问题仍然待审。"""
+    if (
+        not isinstance(value, list)
+        or not value
+        or any(not isinstance(reason, str) or reason not in REASONS for reason in value)
+        or len(set(value)) != len(value)
+    ):
+        raise ValueError(f"许可证例外的 reasons 必须是 {REASONS} 的非空子集：{item!r}")
+    return frozenset(value)
+
+
 def load_exceptions(path: Path) -> dict[tuple[str, str], LicenseException]:
-    """读取限期接受的例外；每条必须限定包版本、写明理由并设置到期日，条目按包名和版本排序。"""
+    """读取限期接受的例外；每条必须限定包版本和缺失类型、写明理由并设置到期日，按包名和版本排序。"""
     document = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(document, dict) or list(document) != ["exceptions"]:
         raise ValueError("许可证例外必须只包含 exceptions 列表")
@@ -66,14 +83,16 @@ def load_exceptions(path: Path) -> dict[tuple[str, str], LicenseException]:
     for item in document["exceptions"]:
         if not isinstance(item, dict) or set(item) != set(EXCEPTION_FIELDS):
             raise ValueError(f"许可证例外必须且只能包含 {'、'.join(EXCEPTION_FIELDS)}：{item!r}")
-        for field, value in item.items():
+        for field in ("name", "version", "expired_at", "statement"):
+            value = item[field]
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"许可证例外的 {field} 不能为空：{item!r}")
+        reasons = parse_reasons(item["reasons"], item)
         expiry = parse_expiry(item["expired_at"], item["name"])
         key = (item["name"], item["version"])
         if key in exceptions:
             raise ValueError(f"许可证例外重复声明：{key[0]} {key[1]}")
-        exceptions[key] = LicenseException(key[0], key[1], item["statement"], expiry)
+        exceptions[key] = LicenseException(key[0], key[1], reasons, item["statement"], expiry)
     if list(exceptions) != sorted(exceptions):
         raise ValueError("许可证例外必须按包名和版本排序")
     return exceptions
@@ -95,9 +114,9 @@ def missing_reasons(package: dict[str, object]) -> list[str]:
     license_expression = str(package.get("license_expression") or "").strip()
     license_text = str(package.get("license") or "").strip()
     if not license_expression and (not license_text or license_text.upper() == "UNKNOWN"):
-        reasons.append("缺少许可证元数据")
+        reasons.append(MISSING_METADATA)
     if not package.get("files"):
-        reasons.append("未收集到许可证或 notice 文件")
+        reasons.append(MISSING_FILES)
     return reasons
 
 
@@ -107,7 +126,7 @@ def summarize(
     first_party: set[str],
     today: date,
 ) -> dict[str, object]:
-    """缺失项分为待审与已登记接受两类；登记在到期日当天起失效，等同未登记。"""
+    """缺失项分为待审与已登记接受两类；登记在到期日当天起失效，且只豁免登记范围内的缺失类型。"""
     review: list[dict[str, object]] = []
     accepted: list[dict[str, object]] = []
     own: list[dict[str, object]] = []
@@ -125,21 +144,24 @@ def summarize(
             if not reasons:
                 continue
             exception = exceptions.get((name, version))
+            finding = {**entry, "reasons": reasons}
             if exception is None:
-                review.append({**entry, "reasons": reasons, "status": "unregistered"})
+                review.append({**finding, "status": "unregistered"})
                 continue
             matched.add((name, version))
-            if exception.expired_at > today:
+            uncovered = [reason for reason in reasons if reason not in exception.reasons]
+            if exception.expired_at <= today:
+                review.append({**finding, "status": "expired"})
+            elif uncovered:
+                review.append({**finding, "status": "out_of_scope"})
+            else:
                 accepted.append(
                     {
-                        **entry,
-                        "reasons": reasons,
+                        **finding,
                         "expired_at": exception.expired_at.isoformat(),
                         "statement": exception.statement,
                     }
                 )
-            else:
-                review.append({**entry, "reasons": reasons, "status": "expired"})
     unused = [
         {"name": name, "version": version} for name, version in sorted(exceptions.keys() - matched)
     ]
@@ -150,6 +172,10 @@ def summarize(
         "first_party": own,
         "unused_exceptions": unused,
     }
+
+
+def utc_today() -> date:
+    return datetime.now(timezone.utc).date()
 
 
 def main() -> None:
@@ -164,12 +190,20 @@ def main() -> None:
         paths,
         load_exceptions(EXCEPTIONS_FILE),
         first_party_names(WORKSPACE_FILE),
-        datetime.now(timezone.utc).date(),
+        utc_today(),
     )
     (output / "license-review.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    if report["review_required"]:
+        for item in report["packages"]:
+            print(
+                f"待审 {item['image']} {item['name']} {item['version']}（{item['status']}）："
+                f"{'、'.join(item['reasons'])}",
+                file=sys.stderr,
+            )
+        raise SystemExit("许可证摘要存在待审项，不得发布；补齐许可证文本或登记限期接受的例外")
 
 
 if __name__ == "__main__":
