@@ -19,17 +19,19 @@
 
 每个镜像包含项目许可证、可提取的第三方许可证/notice 和 OCI source/revision/version/licenses 标签。Release 附带正式 Compose、配置模板、四个 SPDX SBOM、三个 adapter 的原始许可证报告、缺失项审核摘要、镜像 digest 清单和 SHA-256 校验文件；镜像另有 GitHub 构建来源证明。
 
-发布审批必须审核 SBOM 与镜像内 `/licenses/` 的收集结果。`images` 阶段会将三个 adapter 的原始报告和 `license-review.json` 缺失项摘要写入预审批工件 `release-source-assets`，审批人应在批准前下载核对。Python 依赖的 `/licenses/python/report.json` 若缺少许可证表达式、许可证文本和已收集文件，或者 Go/操作系统组件无法自动确认 notice，维护者必须查阅对应上游并补齐；SBOM 中存在许可证字段不等于其要求的全文已经随制品分发。
+发布审批必须审核 SBOM 与镜像内 `/licenses/` 的收集结果。`images` 阶段会将三个 adapter 的原始报告和 `license-review.json` 缺失项摘要写入预审批工件 `release-source-assets`，审批人应在批准前下载核对。Python 依赖的 `/licenses/python/report.json` 若缺少许可证表达式、许可证文本和已收集文件，或者 Go/操作系统组件无法自动确认 notice，维护者必须查阅对应上游并补齐；SBOM 中存在许可证字段不等于其要求的全文已经随制品分发。摘要把缺少许可证元数据或文本的第三方包分为待审和已登记接受两类，工作区自有包单独列出，其许可证随镜像内的项目许可证分发。
 
-当前 `tqsdk-sm` 和 `tqsdk-ctpse` 均缺少许可证元数据。缺少元数据不等于没有许可证，也不等于可以自由分发；审批人必须取得对应上游的许可证条款或许可证明，并确认需要随镜像保留的 notice。未完成该项确认时不得批准发布。
+知情接受的包登记在 `adapters/licenses/exceptions.json`。每条必须限定到具体包版本和可豁免的缺失类型、写明理由并设置到期日；到期日当天起自动回到待审，缺失类型超出登记范围的问题同样待审。已登记但不再命中的条目会在摘要的 `unused_exceptions` 中列出，应及时删除。
+
+摘要存在待审项时 `tools/licensereview.py` 写出摘要后以非零状态结束：`images` job 在进入审批前失败，`publish` job 在推送任何镜像前失败，所以 `review_required` 为 true 的摘要不会进入审批，也不会对应到已发布的制品。审批前必须补齐对应的许可证文本，或者按上述规则登记限期接受的例外。登记不等于取得许可证；缺少许可证信息的包仍须向上游索取条款，并在到期前完成复核。
 
 ## 分支与依赖更新
 
 `main` 是默认分支，只接收 `release/*` 与 `hotfix/*` 发布 PR；每次 squash merge 对应一个唯一版本。`next` 是下一次发布的集成分支，不直接打 tag，也不作为正式发布来源。两个分支都要求 PR 和完整 CI，禁止直接推送、force push 和删除。
 
-功能分支从最新 `next` 创建，PR 也以 `next` 为目标，合并后删除。正常发布从 `next` 创建 `release/v<SemVer>`；紧急修复从最新 `main` 创建 `hotfix/v<SemVer>`。发布分支通过验收后 squash 到 `main`，tag 必须指向合并后的 `main` HEAD，不得指向 `next` 或功能分支。
+功能分支从最新 `next` 创建，PR 也以 `next` 为目标，用 squash 合并，合并后删除。正常发布从 `next` 创建 `release/v<SemVer>`；紧急修复从最新 `main` 创建 `hotfix/v<SemVer>`。发布分支通过验收后 squash 到 `main`，tag 必须指向合并后的 `main` HEAD，不得指向 `next` 或功能分支。
 
-每次发布或 hotfix 后，将 `main` 用真实 merge commit 回合 `next`；有冲突时在 `sync/*` 分支解决。回合不能使用 squash、rebase 或强制重置，否则 `main` 的发布提交不会成为 `next` 的祖先，后续发布会重复出现历史差异。回合完成前不得从 `next` 创建下一次发布分支。
+每次发布或 hotfix 后，将 `main` 回合 `next`：从 `next` 创建 `sync/*` 分支，在其中合并 `main` 并提 PR 到 `next`，用 merge commit 合并。回合不能使用 squash、rebase 或强制重置，否则 `main` 的发布提交不会成为 `next` 的祖先，后续发布会重复出现历史差异。回合完成前不得从 `next` 创建下一次发布分支。
 
 Dependabot 配置保存在默认分支 `main`，所有每周版本更新以 `next` 为检查与 PR 目标。依赖 PR 通过 CI 后由维护者合并，不自动合并，也不直接合入 `main`。
 
@@ -93,7 +95,7 @@ tag 触发的工作流按以下顺序执行：
 1. 重新执行版本校验、全部质量门禁、race、最低依赖测试、无文档测试、workflow 静态检查和仓库漏洞扫描。
 2. 构建四个带版本与提交标签的镜像，扫描 HIGH/CRITICAL 漏洞，执行完整栈版本、注册、digest 和网关重启冒烟，再生成 SBOM。可修复漏洞必须修复后发布。
    独立例外源位于 `security/trivy/debian.yaml` 和 `security/trivy/tqsdk-sm.yaml`；`just gen` 聚合生成根 `.trivyignore.yaml`，聚合文件不得手改。每项必须通过 `purls` 限定具体包版本，说明调用面并设置 `expired_at`，到期后自动恢复阻断。TqSdk 条目还须通过 `paths` 限定三个 SM 二进制，并明确记录维护者知情接受的可达风险，不得无证据写成不可达。上游重编译请求见 [shinnytech/tqsdk-python#555](https://github.com/shinnytech/tqsdk-python/issues/555)，该链接也会写入每项聚合后的例外说明。不得用全局 `ignore-unfixed` 或关闭扫描替代逐项审查。
-3. 在 `release` Environment 获得批准后恢复刚才验收的镜像 tar。已有远程镜像除 OCI 身份匹配外，还必须与本次构建具有相同 image ID；内容不同则要求新版本，不得复用。只推送缺失镜像并生成构建来源证明。无论复用还是新推送，都按最终实际发布的镜像重新生成 SBOM、原始许可证报告和缺失项摘要，保证发布材料始终对应实际发布的镜像。
+3. 在 `release` Environment 获得批准后恢复刚才验收的镜像 tar，先重新生成原始许可证报告和缺失项摘要：摘要存在待审项（例如例外在审批后到期）时直接失败，不推送任何镜像。已有远程镜像除 OCI 身份匹配外，还必须与本次构建具有相同 image ID；内容不同则要求新版本，不得复用。只推送缺失镜像并生成构建来源证明。无论复用还是新推送，都按最终实际发布的镜像重新生成 SBOM，保证发布材料始终对应实际发布的镜像。
 4. 在全新 runner 中按版本标签拉取，再按 digest 拉取并比较镜像 ID，确认标签与 digest 指向同一制品；随后只使用正式 Compose 执行 `up --no-build` 和完整栈复验。
 5. 远程制品复验通过后才创建 GitHub Release。SemVer 预发布版本自动标记为 prerelease；发布资产附在 Release 中。
 
@@ -103,11 +105,13 @@ Release 创建并复核后，删除已合并的发布分支，并按分支规则
 
 ## 失败处理
 
-推送前失败不会产生远程发布物，修复后重新 dry-run 即可。
+推送前失败不会产生远程发布物，修复后重新 dry-run 即可。`v*` tag 受规则集保护，禁止删除和更新；修复后 tag 需要改指新的 `main` HEAD 时，先停用该规则集，移动后立即恢复。
 
 镜像开始推送后，如果推送、来源证明、远程复验或 Release 创建失败，只重跑失败的 job（Re-run failed jobs）。重跑沿用本次运行 `images` job 已验收的镜像 tar，远程已有镜像的 image ID 与 tar 中的一致才会被复用，只推送缺失的镜像；已有 Release 不重建，只上传缺失资产，同名资产不得覆盖。工作流 artifacts 允许同一运行的新 attempt 覆盖，以避免卡在重复上传阶段；重跑须在镜像 tar 的 artifacts 保留期内完成，过期后拿不到已验收的镜像，只能换版本号重新发布。
 
 不要选择全部重跑（Re-run all jobs）：`images` job 会重新构建镜像，只要 image ID 与已推送的不同，复用判定就会拒绝，并要求使用新版本号。
+
+首次向 GHCR 推送全新的包名时，各层上传后 manifest 可能被拒绝并报 `error from registry: denied`，该情况只出现在新包名的第一次推送；包名创建后再次推送即可成功。遇到该错误按上面的方式只重跑失败的 job 并重新审批，不要因此更换版本号，也不要删除已推送的镜像。
 
 已有镜像身份不匹配、需要更换镜像内容或修改已有资产时，必须使用新的预发布编号或新的发布版本，并重新执行完整验收。不得删除或覆盖同版本镜像来制造一次“干净通过”。
 
