@@ -376,6 +376,20 @@ def test_error_observation_masks_python_repr_secrets() -> None:
     assert "token=***" in observation["text"]
 
 
+def test_error_observation_masks_escaped_quote_secrets() -> None:
+    """转义引号不提前闭合：证据出口的 repr 秘密整体遮蔽，不留后缀。"""
+    secret = "abcd'ef\"gh"  # 同时含单引号与双引号
+    payload = repr({"token": secret})
+    try:
+        raise RuntimeError(f"login failed: {payload}")
+    except RuntimeError as exc:
+        problem = exc
+    observation = error_observation(problem, SecretMasker())
+    assert observation["type"] == "RuntimeError"
+    # 完整断言脱敏后文本：任何后缀残留（如 ef"gh）都会失败
+    assert observation["text"] == "login failed: {'token=***'}"
+
+
 def test_fields_present() -> None:
     assert fields_present({"code": 0, "message": "ok"}, ["code", "message"])
     assert not fields_present({"code": 0}, ["code", "message"])

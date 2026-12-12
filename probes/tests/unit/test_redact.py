@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from datetime import UTC, datetime
 from typing import Any
@@ -98,6 +99,17 @@ def test_named_secret_pattern_masks_quoted_forms(text: str, secret: str) -> None
     for fragment in secret.split():
         assert fragment not in masked, masked
     assert "***" in masked
+
+
+def test_escaped_quotes_do_not_close_masked_values() -> None:
+    """repr/JSON 转义值内引号与反斜杠：只有未转义的定界引号闭合，秘密整体遮蔽不留后缀。"""
+    secret = "abcd'ef\"gh"  # 同时含单引号与双引号
+    assert redact(repr({"token": secret})) == "{'token=***'}"
+    assert redact(json.dumps({"token": secret})) == '{"token=***"}'
+    # 连续反斜杠先按转义反斜杠配对，随后的 ``\"`` 才是转义引号
+    assert redact(json.dumps({"password": 'a\\b"c'})) == '{"password=***"}'
+    # 已登记秘密经 repr 渲染后原值不再连续出现，仍须整体遮蔽
+    assert redact(repr({"api_key": secret}), SecretMasker([secret])) == "{'api_key=***'}"
 
 
 def test_benign_text_is_untouched() -> None:
