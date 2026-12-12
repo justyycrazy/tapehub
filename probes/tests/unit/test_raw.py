@@ -365,6 +365,17 @@ def test_error_observation_holds_type_and_masked_text() -> None:
     assert "token=***" in observation["text"]
 
 
+def test_error_observation_masks_python_repr_secrets() -> None:
+    """SDK 异常常以 Python repr 携带未登记的凭据：进入证据前由通用形态遮蔽。"""
+    try:
+        raise RuntimeError(f"login failed: {{'token': '{TOKEN}'}}")
+    except RuntimeError as exc:
+        problem = exc
+    observation = error_observation(problem, SecretMasker())
+    assert observation["type"] == "RuntimeError" and TOKEN not in observation["text"]
+    assert "token=***" in observation["text"]
+
+
 def test_fields_present() -> None:
     assert fields_present({"code": 0, "message": "ok"}, ["code", "message"])
     assert not fields_present({"code": 0}, ["code", "message"])
