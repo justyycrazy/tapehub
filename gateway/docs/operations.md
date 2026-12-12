@@ -15,7 +15,7 @@ docker compose logs -f tapehub
 docker compose down
 ```
 
-正式 Compose 只拉取 GHCR 的同版本 `linux/amd64` 镜像，不包含 `build`。从源码构建时改用 `docker compose -f compose.yaml -f compose.dev.yaml up --build -d`；开发覆盖层中的四个镜像都以仓库根目录为构建上下文，由对应 Dockerfile 显式 COPY 所需内容。`.dockerignore` 只缩小构建上下文，不决定镜像内容。网关镜像采用多阶段构建：Go Alpine 编译静态二进制，运行阶段使用 Alpine、CA certificates 和 tzdata，以非 root 用户运行。四个镜像均在 `/licenses/` 携带项目许可证和可提取的第三方许可证/notice。`/health` 同时用于 Dockerfile 与 Compose 健康检查。
+正式 Compose 默认只拉取 GHCR 的同版本 `linux/amd64` 镜像，不包含 `build`；将 `TAPEHUB_IMAGE_REGISTRY` 设为 `docker.io/justyycrazy` 可改用 Docker Hub，两个仓库的同版本镜像具有相同的 OCI digest 和 image ID。从源码构建时改用 `docker compose -f compose.yaml -f compose.dev.yaml up --build -d`；开发覆盖层中的四个镜像都以仓库根目录为构建上下文，由对应 Dockerfile 显式 COPY 所需内容。`.dockerignore` 只缩小构建上下文，不决定镜像内容。网关镜像采用多阶段构建：Go Alpine 编译静态二进制，运行阶段使用 Alpine、CA certificates 和 tzdata，以非 root 用户运行。四个镜像均在 `/licenses/` 携带项目许可证和可提取的第三方许可证/notice。`/health` 同时用于 Dockerfile 与 Compose 健康检查。
 
 Compose 默认发布 `${TAPEHUB_BIND_HOST:-127.0.0.1}:${TAPEHUB_PORT:-8000}`。对外暴露前必须配置入站 API Key 或置于可信网络。容器收到 SIGTERM 后先向 SSE 客户端发送 `stream_closed`（reason=`server_shutdown`），等待 `http.Server.Shutdown` 完成在途请求排空后才关闭 Provider Runtime；排空超过固定的 `ShutdownTimeout`（不可配置）则强制关闭剩余连接；第一次信号后立即恢复后续信号的默认行为，第二次 Ctrl-C/SIGTERM 可强制退出。Compose 的 `stop_grace_period` 大于该排空时限。
 
@@ -98,7 +98,7 @@ Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、P
 
 所有秒数配置必须是有限正数，并能转换为正的 `time.Duration`；NaN、Inf、下溢为 0 或超出 Duration 范围均会在启动时拒绝。
 
-Compose 另识别 `TAPEHUB_BIND_HOST` 和 `TAPEHUB_PORT`，它们只控制宿主机发布地址。`TAPEHUB_IMAGE_REGISTRY` 与 `TAPEHUB_IMAGE_TAG` 同时决定四个发布镜像，默认命名空间为 `ghcr.io/justyycrazy`；不得为不同服务单独选择版本。服务 `/health.version` 来自构建时的 `version.txt`，遗留的 `TAPEHUB_VERSION` 环境变量不会覆盖它。公共路由、`/health.api_version` 与能力目录 `meta.catalog_version` 统一使用 `configs.PublicAPIVersion`；不提供 `TAPEHUB_API_VERSION` 或 `TAPEHUB_CATALOG_VERSION` 环境覆盖。
+Compose 另识别 `TAPEHUB_BIND_HOST` 和 `TAPEHUB_PORT`，它们只控制宿主机发布地址。`TAPEHUB_IMAGE_REGISTRY` 与 `TAPEHUB_IMAGE_TAG` 同时决定四个发布镜像，默认命名空间为 `ghcr.io/justyycrazy`，可整套切换为 `docker.io/justyycrazy`；不得为不同服务单独选择 registry 或版本。服务 `/health.version` 来自构建时的 `version.txt`，遗留的 `TAPEHUB_VERSION` 环境变量不会覆盖它。公共路由、`/health.api_version` 与能力目录 `meta.catalog_version` 统一使用 `configs.PublicAPIVersion`；不提供 `TAPEHUB_API_VERSION` 或 `TAPEHUB_CATALOG_VERSION` 环境覆盖。
 
 开发覆盖层中的 Go 镜像构建参数 `GOPROXY` 默认 `https://proxy.golang.org,direct`，adapter 镜像构建参数 `UV_INDEX` 默认 `https://pypi.org/simple`，两者都取自同名环境变量，网络环境需要时在 `.env` 中换成镜像，例如 `GOPROXY=https://goproxy.cn,direct`，也可以只在单次构建时前置为环境变量。它们只改变下载来源，依赖的版本与哈希仍分别取自 `go.mod`、`go.sum` 与 `uv.lock`。整套升级、回滚和发布验收见[发布文档](release.md)。
 
@@ -114,7 +114,7 @@ HTTP variant 白名单由 Registry 从 default variant、按资产覆盖、capab
 
 普通环境变量只在 `settingDefinitions` 声明名称、说明、读取方式与部署形态，Provider 凭据只在 `credentialDefinitions` 声明；配置加载器只读取这些声明，未声明的进程环境变量不会进入设置。凭据、默认值和回退链区块与 Go 默认配置、Compose 注入保持一致；生成与校验入口由根 `justfile` 的对应配方维护。
 
-CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行 `justfile` 里对应的检查配方（`probes` 另以声明的最低依赖版本重跑测试），`generated` 校验生成物、发布版本、工作流语法和测试的无文档边界，`docs` 检查相对链接，`security` 扫描仓库依赖，`images` 构建并扫描四个开发镜像，再验证正式/开发 Compose 以及完整栈版本、adapter 注册和网关重启恢复。Release 工作流在 tag 上复用这些质量与冒烟边界，推送同一批已验收镜像，并在全新 runner 中按 digest 复核远程制品后创建 GitHub Release；详见[发布文档](release.md)。
+CI 在同一次检出内按工具链执行：`gateway`、`adapters`、`probes` 各自运行 `justfile` 里对应的检查配方（`probes` 另以声明的最低依赖版本重跑测试），`generated` 校验生成物、发布版本、工作流语法和测试的无文档边界，`docs` 检查相对链接，`security` 扫描仓库依赖，`images` 构建并扫描四个开发镜像，再验证正式/开发 Compose 以及完整栈版本、adapter 注册和网关重启恢复。Release 工作流在 tag 上复用这些质量与冒烟边界，将同一批已验收镜像发布到 GHCR 和 Docker Hub，并在全新 runner 中复核两个仓库的 digest 与 image ID 后创建 GitHub Release；详见[发布文档](release.md)。
 
 ## 自定义路由
 
