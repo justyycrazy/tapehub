@@ -23,7 +23,6 @@ from tapehub_adapter_common.errors import (
     ProviderNotImplementedError,
     UpstreamError,
     UpstreamTimeoutError,
-    truncate_message,
 )
 from tapehub_adapter_common.models import BarQuery, BarsResult
 from tapehub_adapter_common.reasons import Reason
@@ -71,18 +70,11 @@ def _error_code(result: Any) -> str:
     return str(getattr(result, "error_code", "") or "")
 
 
-def _error_msg(result: Any) -> str:
-    return str(getattr(result, "error_msg", "") or "")
-
-
 def _upstream_error(message: str, result: Any) -> AdapterError:
     code = _error_code(result)
     logger.warning("baostock upstream error: error_code=%s", code)
-    details = {
-        "provider": "baostock",
-        "upstream_error_code": code,
-        "upstream_error_msg": truncate_message(_error_msg(result)),
-    }
+    # SDK 的 error_msg 是上游报文原文，会经网关直达公共响应，不放入 details。
+    details = {"provider": "baostock", "upstream_error_code": code}
     if reason := _REQUEST_ERROR_REASONS.get(code):
         details["reason"] = reason
         return InvalidRequestError(message, details=details)

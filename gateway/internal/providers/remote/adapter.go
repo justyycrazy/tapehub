@@ -236,7 +236,8 @@ func remoteErrorMessage(code string) string {
 
 func sanitizeDetails(provider string, input map[string]any) map[string]any {
 	result := map[string]any{"provider": provider}
-	allowed := map[string]bool{"param": true, "reason": true, "field": true, "setting": true, "sdk": true, "symbol": true, "timeout_s": true, "limit": true, "upstream_error_code": true, "upstream_error_msg": true, "status_code": true}
+	// details 会原样进入公共错误响应，只放行受控键；上游原文（如 SDK 错误消息）不得加入。
+	allowed := map[string]bool{"param": true, "reason": true, "field": true, "setting": true, "sdk": true, "symbol": true, "timeout_s": true, "limit": true, "upstream_error_code": true, "status_code": true}
 	for key, value := range input {
 		if !allowed[key] {
 			continue

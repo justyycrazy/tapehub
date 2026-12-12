@@ -141,7 +141,7 @@ func TestRemoteErrors(t *testing.T) {
 		t.Run(item.Code, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 				writer.WriteHeader(status)
-				_ = json.NewEncoder(writer).Encode(map[string]any{"error": map[string]any{"code": item.Code, "message": "sensitive raw text", "request_id": "req_internal", "details": map[string]any{"symbol": "SHFE.cu2701", "retry_after": 12.5, "raw": "must not escape"}}})
+				_ = json.NewEncoder(writer).Encode(map[string]any{"error": map[string]any{"code": item.Code, "message": "sensitive raw text", "request_id": "req_internal", "details": map[string]any{"symbol": "SHFE.cu2701", "retry_after": 12.5, "upstream_error_code": "10004011", "upstream_error_msg": "sensitive upstream text", "raw": "must not escape"}}})
 			}))
 			defer server.Close()
 			adapter := newBoundAdapter("akshare", akshareManifest(t), server.Client(), server.URL)
@@ -155,6 +155,12 @@ func TestRemoteErrors(t *testing.T) {
 			}
 			if _, exists := domainErr.Details["raw"]; exists {
 				t.Fatalf("unknown detail escaped %+v", domainErr.Details)
+			}
+			if domainErr.Details["upstream_error_code"] != "10004011" {
+				t.Fatalf("controlled upstream error code was dropped %+v", domainErr.Details)
+			}
+			if _, exists := domainErr.Details["upstream_error_msg"]; exists {
+				t.Fatalf("upstream error message escaped %+v", domainErr.Details)
 			}
 			if item.Code == domain.CodeUpstreamRateLimited && domainErr.Details["retry_after"] != 12.5 {
 				t.Fatalf("retry_after was not preserved %+v", domainErr.Details)

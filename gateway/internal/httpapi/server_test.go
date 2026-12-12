@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -828,6 +829,42 @@ func TestRouteErrorsUnified(t *testing.T) {
 			t.Fatalf("expected redirect for non-canonical path, got %d", response.StatusCode)
 		}
 	})
+}
+
+// 远程 adapter 的 details 经白名单进入公共响应：上游原文不透出，受控键与错误包络不变。
+func TestRemoteAdapterErrorDoesNotExposeUpstreamText(t *testing.T) {
+	const upstreamText = "sensitive upstream text"
+	adapterServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/health" {
+			writeJSON(writer, http.StatusOK, map[string]any{"status": "ok", "service": "tapehub-baostock-adapter", "version": "test", "api_version": "adapter_v1", "timestamp": time.Now().In(domain.Beijing)})
+			return
+		}
+		writeJSON(writer, http.StatusUnprocessableEntity, map[string]any{"error": map[string]any{
+			"code": domain.CodeInvalidRequest, "message": "raw adapter text " + upstreamText, "request_id": "req_internal",
+			"details": map[string]any{"provider": "baostock", "reason": "invalid_instrument", "upstream_error_code": "10004011", "upstream_error_msg": upstreamText, "raw": "must not escape"},
+		}})
+	}))
+	defer adapterServer.Close()
+	environment := newTestEnvironment(t)
+	// 同一实例重新注册会更新网关记录的 adapter 地址。
+	environment.fixture.AdapterURLs["baostock"] = adapterServer.URL
+	environment.registerAdapter(t, "baostock", "instance-baostock")
+	params := url.Values{"provider": {"baostock"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600000"}, "interval": {"PT5M"}, "start": {"2026-01-05T00:00:00+08:00"}, "end": {"2026-01-05T23:59:59+08:00"}}
+	status, content, _ := environment.request(t, "/v1/market/bars", params)
+	var payload routeErrorPayload
+	if err := json.Unmarshal(content, &payload); err != nil {
+		t.Fatalf("invalid error envelope %s", content)
+	}
+	if status != http.StatusUnprocessableEntity || payload.Error.Code != domain.CodeInvalidRequest || payload.Error.Message != "Invalid remote adapter request." {
+		t.Fatalf("unexpected error response %d %s", status, content)
+	}
+	want := map[string]any{"provider": "baostock", "reason": "invalid_instrument", "upstream_error_code": "10004011"}
+	if !reflect.DeepEqual(payload.Error.Details, want) {
+		t.Fatalf("details = %v, want %v", payload.Error.Details, want)
+	}
+	if strings.Contains(string(content), upstreamText) {
+		t.Fatalf("upstream text escaped into the public response %s", content)
+	}
 }
 
 // blockingAdapter 阻塞直到测试放行，用于验证并发闸门。
