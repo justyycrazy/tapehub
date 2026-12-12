@@ -270,7 +270,9 @@ jobs:
       - name: 推送前校验许可证审核材料
         shell: bash
         run: python3 adapters/tools/licensereview.py
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: 检查 Buildx 环境
+        shell: bash
+        run: docker buildx version
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
@@ -282,6 +284,42 @@ jobs:
           registry: docker.io
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: 预检双仓库标签冲突
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest_digest() {
+            docker buildx imagetools inspect --format '{{json .Manifest}}' "$1" |
+              python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])'
+          }
+          for name in tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
+            image="${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}"
+            dockerhub_image="${TAPEHUB_DOCKERHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}"
+            ghcr_digest=""
+            if output="$(manifest_digest "$image" 2>&1)"; then
+              ghcr_digest="$output"
+            else
+              case "$output" in
+                *"manifest unknown"*|*"no such manifest"*|*": not found"*) ;;
+                *) printf '%s\n' "$output" >&2; exit 1 ;;
+              esac
+            fi
+            if output="$(manifest_digest "$dockerhub_image" 2>&1)"; then
+              if [[ -z "$ghcr_digest" ]]; then
+                echo "Docker Hub 已有 ${dockerhub_image}，但 GHCR 同名标签不存在，请使用新版本号" >&2
+                exit 1
+              fi
+              if [[ "$output" != "$ghcr_digest" ]]; then
+                echo "${image} 与 ${dockerhub_image} 的已有 digest 不一致，请使用新版本号" >&2
+                exit 1
+              fi
+            else
+              case "$output" in
+                *"manifest unknown"*|*"no such manifest"*|*": not found"*) ;;
+                *) printf '%s\n' "$output" >&2; exit 1 ;;
+              esac
+            fi
+          done
       - name: 推送缺失镜像并同步相同 digest 到 Docker Hub
         id: push
         shell: bash
@@ -439,7 +477,9 @@ jobs:
         with:
           name: release-assets
           path: release-assets
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: 检查 Buildx 环境
+        shell: bash
+        run: docker buildx version
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
@@ -484,7 +524,7 @@ jobs:
             docker pull "$reference"
             reference_id="$(docker image inspect --format '{{.Id}}' "$reference")"
             tagged_id="$(docker image inspect --format '{{.Id}}' "$tagged")"
-            if [[ "$reference_id" != "$tagged_id" || "$reference_id" != "${ghcr_ids[$name]}" ]]; then
+            if ! [[ "$reference_id" == "$tagged_id" && "$reference_id" == "${ghcr_ids[$name]}" ]]; then
               echo "${repository} 的版本标签、digest 或 GHCR 镜像 image ID 不一致" >&2
               exit 1
             fi

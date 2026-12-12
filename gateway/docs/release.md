@@ -10,7 +10,7 @@
 
 四个镜像共享同一个不可变版本标签。Git tag 使用 `v<SemVer>`；OCI 标签去掉 `v`，并把 SemVer 构建元数据的分隔符 `+` 转为 `_`。下划线不属于合法 SemVer 字符，因此该映射不会与预发布标识符中的点混淆。例如 Git tag `v0.2.0-rc.1+build.2` 对应镜像标签 `0.2.0-rc.1_build.2`，镜像 OCI version 标签和 `/health` 仍报告原始 SemVer。
 
-GHCR 是已验收镜像的源仓库。工作流用 `docker buildx imagetools create --prefer-index=false` 按 GHCR 的顶层 OCI digest 复制到 Docker Hub，并复核目标 digest；全新 runner 还会从两个仓库按标签和 digest 拉取，比较实际 `linux/amd64` 镜像的 image ID。两个仓库的同版本标签因此必须指向相同制品，已有 Docker Hub 标签 digest 不匹配时发布失败，不得覆盖。
+GHCR 是已验收镜像的源仓库。工作流在任何镜像写入前预检全部双仓库标签：Docker Hub 已有标签而 GHCR 同名标签不存在，或者两边已有 digest 不同，都会直接失败。预检通过后，工作流用 `docker buildx imagetools create --prefer-index=false` 按 GHCR 的顶层 OCI digest 复制到 Docker Hub，并复核目标 digest；全新 runner 还会从两个仓库按标签和 digest 拉取，比较实际 `linux/amd64` 镜像的 image ID。两个仓库的同版本标签因此必须指向相同制品，已有 Docker Hub 标签 digest 不匹配时发布失败，不得覆盖。
 
 工作流不移动 Docker `latest` 或大版本标签。部署应固定精确版本；网关与 adapter 不承诺新旧版本混用，升级和回滚都以整套镜像为单位。
 
@@ -71,7 +71,7 @@ Dry-run 用于验收发布基础设施，不替代开发期的真实上游行为
 发布前由仓库维护者确认：
 
 - GHCR 和 Docker Hub 的四个包可见性符合分发目标；私有包需要部署方配置拉取凭据。
-- 仓库级 Actions Secrets 已配置 `DOCKERHUB_USERNAME` 与 `DOCKERHUB_TOKEN`；token 具有目标仓库的 Read & Write 权限，供 `publish` 和 `verify-published` 登录 Docker Hub。
+- 仓库级 Actions Secrets 已配置 `DOCKERHUB_USERNAME` 与 `DOCKERHUB_TOKEN`；token 具有目标仓库的 Read & Write 权限，供 `publish` 推送和 `verify-published` 复核拉取。
 - 发布 PR 来自 `release/*` 或 `hotfix/*`，目标为 `main`，且必需检查与发布审核均已通过。
 - 待发布 tag 指向发布 PR squash merge 后的 `main` HEAD，该提交已经通过 CI。
 - GitHub `release` Environment 已配置 required reviewers，审批人能够核对 SBOM、许可证审核材料和其他发布证据。
@@ -93,8 +93,8 @@ tag 触发的工作流按以下顺序执行：
 1. 重新执行版本校验、全部质量门禁、race、最低依赖测试、无文档测试、workflow 静态检查和仓库漏洞扫描。
 2. 构建四个带版本与提交标签的镜像，扫描 HIGH/CRITICAL 漏洞，执行完整栈版本、注册、digest 和网关重启冒烟，再生成 SBOM。可修复漏洞必须修复后发布。
    独立例外源位于 `security/trivy/debian.yaml` 和 `security/trivy/tqsdk-sm.yaml`；`just gen` 聚合生成根 `.trivyignore.yaml`，聚合文件不得手改。每项必须通过 `purls` 限定具体包版本，说明调用面并设置 `expired_at`，到期后自动恢复阻断。TqSdk 条目还须通过 `paths` 限定三个 SM 二进制，并明确记录维护者知情接受的可达风险，不得无证据写成不可达。上游重编译请求见 [shinnytech/tqsdk-python#555](https://github.com/shinnytech/tqsdk-python/issues/555)，该链接也会写入每项聚合后的例外说明。不得用全局 `ignore-unfixed` 或关闭扫描替代逐项审查。
-3. 在 `release` Environment 获得批准后恢复刚才验收的镜像 tar，先重新生成原始许可证报告和缺失项摘要：摘要存在待审项（例如例外在审批后到期）时直接失败，不推送任何镜像。推送前完成 GHCR 与 Docker Hub 登录。GHCR 已有远程镜像除 OCI 身份匹配外，还必须与本次构建具有相同 image ID；内容不同则要求新版本，不得复用。每个 GHCR 镜像推送或复用后，以其顶层 digest 为源，用 `imagetools` 原样复制到 Docker Hub 的同名称、同版本标签；已有目标标签仅在 digest 相同时复用，不同则失败。复制后再次读取 Docker Hub 远程 digest，必须等于 GHCR digest。发布清单同时记录两边引用；随后生成 GHCR 构建来源证明，并按最终实际发布的镜像重新生成 SBOM，保证发布材料始终对应实际发布的镜像。
-4. 在全新 runner 中核对八个引用的远程标签 digest，分别按版本标签和 digest 拉取并比较镜像 ID，同时与同名 GHCR 镜像比较，确认两个仓库的标签与 digest 均指向同一制品；随后只使用正式 Compose 执行 `up --no-build` 和完整栈复验。
+3. 在 `release` Environment 获得批准后恢复刚才验收的镜像 tar，先重新生成原始许可证报告和缺失项摘要：摘要存在待审项（例如例外在审批后到期）时直接失败，不推送任何镜像。推送前完成 GHCR 与 Docker Hub 登录，并预检全部双仓库标签对：Docker Hub 已有标签但 GHCR 同名标签不存在，或者两边已有 digest 不同，都在任何镜像写入前失败。预检通过后，GHCR 已有远程镜像除 OCI 身份匹配外，还必须与本次构建具有相同 image ID；内容不同则要求新版本，不得复用。每个 GHCR 镜像推送或复用后，以其顶层 digest 为源，用 `imagetools` 原样复制到 Docker Hub 的同名称、同版本标签；已有目标标签仅在 digest 相同时复用，不同则失败。复制后再次读取 Docker Hub 远程 digest，必须等于 GHCR digest。发布清单同时记录两边引用；随后生成 GHCR 构建来源证明，并按最终实际发布的镜像重新生成 SBOM，保证发布材料始终对应实际发布的镜像。
+4. 在全新 runner 中使用同一 Docker Hub 凭据，核对八个引用的远程标签 digest，分别按版本标签和 digest 拉取并比较镜像 ID，同时与同名 GHCR 镜像比较，确认两个仓库的标签与 digest 均指向同一制品；随后只使用正式 Compose 执行 `up --no-build` 和完整栈复验。
 5. 双仓库远程制品复验通过后才创建 GitHub Release。SemVer 预发布版本自动标记为 prerelease；发布资产附在 Release 中。
 
 审批和发布日志不得包含真实 API Key、私钥、账户或完整上游响应。Release 发布后由维护者补充发布摘要和已知限制；可选择附上真实上游探针的安全链接作为补充证据，但不是必需材料，不上传含凭据的原始报告。
