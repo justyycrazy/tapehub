@@ -289,8 +289,12 @@ jobs:
         run: |
           set -euo pipefail
           manifest_digest() {
-            docker buildx imagetools inspect --format '{{json .Manifest}}' "$1" |
-              python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])'
+            local descriptor
+            if ! descriptor="$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$1" 2>&1)"; then
+              printf '%s\n' "$descriptor" >&2
+              return 1
+            fi
+            python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])' <<< "$descriptor"
           }
           for name in tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
             image="${TAPEHUB_IMAGE_REGISTRY}/${name}:${TAPEHUB_IMAGE_TAG}"
@@ -326,8 +330,12 @@ jobs:
         run: |
           set -euo pipefail
           manifest_digest() {
-            docker buildx imagetools inspect --format '{{json .Manifest}}' "$1" |
-              python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])'
+            local descriptor
+            if ! descriptor="$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$1" 2>&1)"; then
+              printf '%s\n' "$descriptor" >&2
+              return 1
+            fi
+            python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])' <<< "$descriptor"
           }
           : > release-assets/image-digests.txt
           for name in tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter; do
@@ -496,8 +504,12 @@ jobs:
         run: |
           set -euo pipefail
           manifest_digest() {
-            docker buildx imagetools inspect --format '{{json .Manifest}}' "$1" |
-              python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])'
+            local descriptor
+            if ! descriptor="$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$1" 2>&1)"; then
+              printf '%s\n' "$descriptor" >&2
+              return 1
+            fi
+            python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])' <<< "$descriptor"
           }
           docker compose pull
           declare -A ghcr_ids=()
