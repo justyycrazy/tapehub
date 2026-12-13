@@ -166,10 +166,10 @@ jobs:
       TAPEHUB_PORT: 18000
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - run: docker build -f gateway/Dockerfile -t tapehub:dev .
-      - run: docker build -f adapters/akshare/Dockerfile -t tapehub-akshare-adapter:dev .
-      - run: docker build -f adapters/baostock/Dockerfile -t tapehub-baostock-adapter:dev .
-      - run: docker build -f adapters/tqsdk/Dockerfile -t tapehub-tqsdk-adapter:dev .
+      - run: docker buildx build --load -f gateway/Dockerfile -t tapehub:dev .
+      - run: docker buildx build --load -f adapters/akshare/Dockerfile -t tapehub-akshare-adapter:dev .
+      - run: docker buildx build --load -f adapters/baostock/Dockerfile -t tapehub-baostock-adapter:dev .
+      - run: docker buildx build --load -f adapters/tqsdk/Dockerfile -t tapehub-tqsdk-adapter:dev .
       - name: 扫描网关镜像
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

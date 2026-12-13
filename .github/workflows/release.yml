@@ -115,7 +115,7 @@ jobs:
           names=(tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter)
           dockerfiles=(gateway/Dockerfile adapters/akshare/Dockerfile adapters/baostock/Dockerfile adapters/tqsdk/Dockerfile)
           for index in "${!names[@]}"; do
-            docker build --platform linux/amd64 \
+            docker buildx build --load --platform linux/amd64 \
               --build-arg "RELEASE_VERSION=${RELEASE_VERSION}" \
               --build-arg "RELEASE_REVISION=${GITHUB_SHA}" \
               --build-arg "RELEASE_SOURCE=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
