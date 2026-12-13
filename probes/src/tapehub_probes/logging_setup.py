@@ -62,6 +62,10 @@ def setup_logging(
     for stale in (_console_handler, _file_handler):
         if stale is not None:
             root.removeHandler(stale)
+    if _file_handler is not None:
+        # 旧文件 handler 持有文件句柄；移除后显式关闭，重复 setup 不再积累描述符
+        # （控制台 handler 包装 stdout，无需也绝不关闭底层流）
+        _file_handler.close()
     _console_handler = None
     _file_handler = None
 
