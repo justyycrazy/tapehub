@@ -119,7 +119,7 @@ var settingDefinitions = []settingDefinition{
 	intSetting("TWELVEDATA_SUBSCRIPTION_LIMIT", "forex/crypto WS 活跃订阅 symbol 软上限", 1, func(settings *Settings) *int { return &settings.TwelvedataSubscriptionLimit }),
 	secondsSetting("TWELVEDATA_FIRST_SNAPSHOT_TIMEOUT", "Twelve Data 冷订阅首包秒数", func(settings *Settings) *time.Duration { return &settings.TwelvedataFirstSnapshotTimeout }),
 	intSetting("STREAM_MAX_CLIENTS", "SSE 并发客户端上限", 1, func(settings *Settings) *int { return &settings.StreamMaxClients }),
-	intSetting("STREAM_QUEUE_SIZE", "每客户端 quote 缓冲长度", 1, func(settings *Settings) *int { return &settings.StreamQueueSize }),
+	intSetting("STREAM_QUEUE_SIZE", "每客户端 quote 与 status 各自的缓冲上限；status 挤满后流受控终止", 1, func(settings *Settings) *int { return &settings.StreamQueueSize }),
 	secondsSetting("STREAM_HEARTBEAT_SECONDS", "SSE 心跳间隔", func(settings *Settings) *time.Duration { return &settings.StreamHeartbeat }),
 	secondsSetting("STREAM_FIRST_STATUS_TIMEOUT_SECONDS", "`StreamService` 统一约束 Tiingo/Twelve Data/TqSdk 公共冷流首个 `subscribed`，超时以 `stream_closed/quote_not_ready` 结束；心跳不延期，不影响已建立流的 idle 规则", func(settings *Settings) *time.Duration { return &settings.StreamFirstStatusTimeout }),
 	secondsSetting("STREAM_IDLE_TIMEOUT_SECONDS", "无行情事件后的本地退订时间", func(settings *Settings) *time.Duration { return &settings.StreamIdleTimeout }),

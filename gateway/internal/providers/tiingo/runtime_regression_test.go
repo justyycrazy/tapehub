@@ -90,7 +90,8 @@ func TestResubscribeInvalidatesCachedSnapshots(t *testing.T) {
 		t.Fatal("stale snapshot survived resubscribe")
 	}
 	called := false
-	remove := runtime.AddListener("eurusd", func(SnapshotEvent) { called = true })
+	remove, replay := runtime.addListener("eurusd", func(SnapshotEvent) { called = true })
+	replay()
 	defer remove()
 	if called {
 		t.Fatal("listener received a stale subscribed snapshot")
@@ -304,7 +305,8 @@ func TestAddListenerObservesExistingSubscriptionFailure(t *testing.T) {
 	}
 	runtime.failSubscription("eurusd")
 	var received SnapshotEvent
-	remove := runtime.AddListener("eurusd", func(event SnapshotEvent) { received = event })
+	remove, replay := runtime.addListener("eurusd", func(event SnapshotEvent) { received = event })
+	replay()
 	defer remove()
 	if received.Kind != domain.StatusStreamClosed || received.Reason != domain.StreamCloseSubscriptionFailed {
 		t.Fatalf("late listener missed terminal state %+v", received)

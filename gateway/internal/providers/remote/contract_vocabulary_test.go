@@ -84,6 +84,17 @@ func assertDeclaredStatusAccepted(t *testing.T, frame contract.ProtocolFrame, st
 		}
 		return
 	}
+	if status.Status == contract.ProtocolStatusStreamClosed {
+		// 终态：结束流且不重连，并向公共层发 stream_closed/upstream_error。
+		if !errors.Is(err, errRemoteStreamClosed) {
+			t.Errorf("%s did not terminate the stream: %v", status.Status, err)
+		}
+		event, err := buffer.Get(context.Background())
+		if err != nil || event.Kind != domain.StatusStreamClosed || event.Reason != domain.StreamCloseUpstreamError {
+			t.Errorf("%s did not emit stream_closed/upstream_error: %+v, %v", status.Status, event, err)
+		}
+		return
+	}
 	if err != nil {
 		t.Errorf("declared status %s was rejected: %v", status.Status, err)
 	}

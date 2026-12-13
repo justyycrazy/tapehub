@@ -503,7 +503,9 @@ func TestStreamQuoteIgnoresRESTClientTotalTimeout(t *testing.T) {
 
 func TestRemoteStreamBufferCoalescesQuotesAndKeepsStatus(t *testing.T) {
 	adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), http.DefaultClient)
-	buffer := providers.NewStreamBuffer(1)
+	// quoteLimit=1 保持 quote 淘汰断言，statusLimit=2 容纳 subscribed 与 recycling 两个过渡态；
+	// 溢出语义见 StreamBuffer 自身的回归测试。
+	buffer := providers.NewStreamBuffer(1, 2)
 	subscribed := false
 	var err error
 	if subscribed, err = adapter.handleStreamFrame("status", `{"status":"subscribed"}`, subscribed, buffer); err != nil {
@@ -526,6 +528,168 @@ func TestRemoteStreamBufferCoalescesQuotesAndKeepsStatus(t *testing.T) {
 	}
 	buffer.Close()
 	adapter.Close()
+}
+
+// status 洪峰挤满缓冲后流以 stream_closed/upstream_error 受控结束，且不再重连放大。
+func TestStreamQuoteStatusFloodTerminatesWithoutReconnect(t *testing.T) {
+	var connections atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		connections.Add(1)
+		writer.Header().Set("Content-Type", "text/event-stream")
+		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
+		for index := 0; index < 200; index++ {
+			writeRemoteStreamFrame(writer, "status", `{"status":"upstream_disconnected"}`)
+		}
+		<-request.Context().Done()
+	}))
+	t.Cleanup(server.Close)
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+	t.Cleanup(func() { adapter.Close() })
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 主测试 goroutine 先不消费：读 goroutine 独自灌入洪峰，缓冲在
+	// subscribed 加 64 帧 status 后必然溢出受控终止，不依赖消费速率竞争。
+	time.Sleep(500 * time.Millisecond)
+	drainCtx, drainCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer drainCancel()
+	drained := drainStreamEvents(t, drainCtx, events)
+	// statusLimit=64：至多 64 帧 status 挤满后注入终态；pump 可能恰好提前取走一帧，
+	// 因此总帧数为 65 或 66。
+	if len(drained) != 65 && len(drained) != 66 {
+		t.Fatalf("drained %d events, want buffered statuses plus exactly one terminal", len(drained))
+	}
+	if drained[0].Kind != domain.StatusSubscribed {
+		t.Fatalf("first event = %+v, want subscribed", drained[0])
+	}
+	for index := 1; index < len(drained)-1; index++ {
+		if drained[index].Kind != domain.StatusUpstreamDisconnected {
+			t.Fatalf("event %d = %+v, want upstream_disconnected", index, drained[index])
+		}
+	}
+	if terminal := drained[len(drained)-1]; terminal.Kind != domain.StatusStreamClosed || terminal.Reason != domain.StreamCloseUpstreamError {
+		t.Fatalf("terminal event = %+v, want stream_closed/upstream_error", terminal)
+	}
+	if connections.Load() != 1 {
+		t.Fatalf("expected no reconnect after overflow, got %d connections", connections.Load())
+	}
+}
+
+// drainStreamEvents 读取流直到其按序关闭；deadline 到期仍未关闭则失败，避免回归时无限挂起。
+func drainStreamEvents(t *testing.T, ctx context.Context, events <-chan domain.StreamEvent) []domain.StreamEvent {
+	t.Helper()
+	var drained []domain.StreamEvent
+	for {
+		select {
+		case event, ok := <-events:
+			if !ok {
+				return drained
+			}
+			drained = append(drained, event)
+		case <-ctx.Done():
+			t.Fatalf("stream did not close before the deadline, drained %d events: %+v", len(drained), drained)
+		}
+	}
+}
+
+// 溢出后消费者暂停超过旧排空期限时，缓冲中剩余事件与受控终态仍须按序送达，
+// 且内部 response 及时关闭；pump 只随外部请求取消截断。
+func TestStreamQuoteOverflowTerminalSurvivesSlowConsumer(t *testing.T) {
+	var connections atomic.Int32
+	responseClosed := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		connections.Add(1)
+		writer.Header().Set("Content-Type", "text/event-stream")
+		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
+		for index := 0; index < 200; index++ {
+			writeRemoteStreamFrame(writer, "status", `{"status":"upstream_disconnected"}`)
+		}
+		<-request.Context().Done()
+		close(responseClosed)
+	}))
+	t.Cleanup(server.Close)
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+	t.Cleanup(func() { adapter.Close() })
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 暂停消费超过原先 2 秒的排空期限：response 应在该窗口内关闭，
+	// 恢复消费后缓冲中的事件与终态完整送达，不重连。
+	time.Sleep(2500 * time.Millisecond)
+	select {
+	case <-responseClosed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("response was not closed after overflow while the consumer was paused")
+	}
+	drainCtx, drainCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer drainCancel()
+	drained := drainStreamEvents(t, drainCtx, events)
+	// statusLimit=64：至多 64 帧 status 挤满后注入终态；pump 可能恰好提前取走一帧，
+	// 因此总帧数为 65 或 66。
+	if len(drained) != 65 && len(drained) != 66 {
+		t.Fatalf("drained %d events, want buffered statuses plus exactly one terminal", len(drained))
+	}
+	if drained[0].Kind != domain.StatusSubscribed {
+		t.Fatalf("first event = %+v, want subscribed", drained[0])
+	}
+	for index := 1; index < len(drained)-1; index++ {
+		if drained[index].Kind != domain.StatusUpstreamDisconnected {
+			t.Fatalf("event %d = %+v, want upstream_disconnected", index, drained[index])
+		}
+	}
+	if terminal := drained[len(drained)-1]; terminal.Kind != domain.StatusStreamClosed || terminal.Reason != domain.StreamCloseUpstreamError {
+		t.Fatalf("terminal event = %+v, want stream_closed/upstream_error", terminal)
+	}
+	if connections.Load() != 1 {
+		t.Fatalf("expected no reconnect after overflow, got %d connections", connections.Load())
+	}
+}
+
+// adapter 发来内部 stream_closed：完整流路径上映射公共 stream_closed/upstream_error，
+// 结束流且不重连，response 及时关闭。
+func TestStreamQuoteAdapterClosedTerminatesWithoutReconnect(t *testing.T) {
+	var connections atomic.Int32
+	responseClosed := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		connections.Add(1)
+		writer.Header().Set("Content-Type", "text/event-stream")
+		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
+		writeRemoteStreamFrame(writer, "status", `{"status":"stream_closed"}`)
+		<-request.Context().Done()
+		close(responseClosed)
+	}))
+	t.Cleanup(server.Close)
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+	t.Cleanup(func() { adapter.Close() })
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	drainCtx, drainCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer drainCancel()
+	drained := drainStreamEvents(t, drainCtx, events)
+	if len(drained) != 2 || drained[0].Kind != domain.StatusSubscribed {
+		t.Fatalf("drained %+v, want subscribed then the terminal", drained)
+	}
+	if terminal := drained[1]; terminal.Kind != domain.StatusStreamClosed || terminal.Reason != domain.StreamCloseUpstreamError {
+		t.Fatalf("terminal event = %+v, want stream_closed/upstream_error", terminal)
+	}
+	select {
+	case <-responseClosed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("response was not closed after the adapter sent stream_closed")
+	}
+	if connections.Load() != 1 {
+		t.Fatalf("expected no reconnect after stream_closed, got %d connections", connections.Load())
+	}
 }
 
 func TestStreamQuoteSilenceWatchdogReconnects(t *testing.T) {

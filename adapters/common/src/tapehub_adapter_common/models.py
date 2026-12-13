@@ -378,6 +378,8 @@ class StreamStatus(StrEnum):
     UPSTREAM_DISCONNECTED = "upstream_disconnected"
     RECYCLING = "recycling"
     SUBSCRIPTION_FAILED = "subscription_failed"
+    # STREAM_CLOSED 只由缓冲溢出受控终止产生，网关映射公共 stream_closed 后不重连。
+    STREAM_CLOSED = "stream_closed"
 
 
 class StatusFrame(BaseModel):

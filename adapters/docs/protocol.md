@@ -139,11 +139,12 @@ data: {"status":"recycling"}
 | status | `{status:"upstream_disconnected"}` | TqApi 等上游连接异常或 adapter 停机 |
 | status | `{status:"recycling"}` | Runtime 代际重建中，仍被引用的订阅将自动恢复 |
 | status | `{status:"subscription_failed"}` | 标的权限/存在性等确定性订阅失败；重试耗尽后的终态，不应重连 |
+| status | `{status:"stream_closed"}` | adapter 侧缓冲溢出等不可继续的受控终态；不应重连 |
 | quote | `{quote}` | 与普通 quotes 相同的标准 Quote，不含公共元数据 |
 | heartbeat | `{type, ts}` | 内部连接保活，不是公共客户端事件 |
 <!-- END GENERATED: protocol-frames -->
 
-每个连接允许 heartbeat 先到达，首个业务帧通常是 `status: subscribed`，有效首包随后以 quote 帧发送；唯一例外是确定性订阅失败可直接发送 `subscription_failed` 终态。休眠唤醒和代际重订也按 `subscribed → quote` 恢复；后续增量只发 quote。`subscription_failed` 只在内部协议使用，Go 将其转换为公共 `stream_closed`（reason=`subscription_failed`）后结束流。`idle_unsubscribed` 是 TapeHub 公共层本地状态，不属于内部协议。
+每个连接允许 heartbeat 先到达，首个业务帧通常是 `status: subscribed`，有效首包随后以 quote 帧发送；唯一例外是确定性订阅失败可直接发送 `subscription_failed` 终态。休眠唤醒和代际重订也按 `subscribed → quote` 恢复；后续增量只发 quote。`subscription_failed` 与 `stream_closed` 只在内部协议使用：前者由 Go 转换为公共 `stream_closed`（reason=`subscription_failed`）后结束流，后者表示 adapter 缓冲溢出等受控终态，由 Go 映射为公共 `stream_closed`（reason=`upstream_error`）后结束流。`idle_unsubscribed` 是 TapeHub 公共层本地状态，不属于内部协议。
 
 instrument、asset_type、provider、variant、received_at 和 request_id 由 TapeHub 在公共出口补充。Go 对事件名、状态和完整 data（含 Quote）严格 JSON 解码；未知字段、未知事件/状态、缺失 timestamp、NaN/Inf 或超大帧均为协议错误，不得静默忽略或编造数据。
 
@@ -152,13 +153,13 @@ instrument、asset_type、provider、variant、received_at 和 request_id 由 Ta
 - adapter 在响应头发出前完成请求、凭据、连接模式和 Runtime 受理校验；此阶段的错误仍使用下文统一 JSON envelope。TqSdk `per_request` 模式返回 422 `UNSUPPORTED_CAPABILITY`，缺凭据返回 409 `PROVIDER_DISABLED`。
 - 200 之后不混入 JSON 错误 envelope。冷订阅等待首包时不返回 `QUOTE_NOT_READY`，而是按 adapter 配置的内部心跳间隔发送 heartbeat（TqSdk 的默认值见 [providers/tqsdk.md](providers/tqsdk.md) 配置表）；普通 REST 快照的首包超时 408 规则不变。
 - TqApi 单次 `wait_update` 异常通常发 `upstream_disconnected`；明确的行情权限异常例外，仅将对应 symbol 或交易所通配范围内的订阅终止为 `subscription_failed`，不触发全局断连或代际重建。代际回收发 `recycling`。可由 Runtime 内部恢复的故障不主动关闭内部 SSE，新一代首包到达后再次发送 `subscribed → quote`。无法继续的映射或运行错误关闭流。
-- TapeHub 与 adapter 之间发生普通 EOF、读错误、静默或协议错误时，由 Go 向公共流发过渡态 `upstream_disconnected`，关闭该连接并以有界指数退避重连（`stream_reconnect_backoff`、`stream_reconnect_backoff_max`），收到有效 quote 后重置退避。收到 `subscription_failed` 时不重连，改发公共 `stream_closed/subscription_failed`；重连遇 `PROVIDER_DISABLED` 时发 `stream_closed/provider_disabled`；冷流反复 EOF 时尝试次数达到 `stream_cold_attempts` 后发 `stream_closed/reconnect_exhausted`，防止无限放大。重连后的首个业务帧仍为 `subscribed`。首次建连失败在公共响应头发出前返回统一错误；重连失败不泄露 adapter 原始异常。
+- TapeHub 与 adapter 之间发生普通 EOF、读错误、静默或协议错误时，由 Go 向公共流发过渡态 `upstream_disconnected`，关闭该连接并以有界指数退避重连（`stream_reconnect_backoff`、`stream_reconnect_backoff_max`），收到有效 quote 后重置退避。收到 `subscription_failed` 时不重连，改发公共 `stream_closed/subscription_failed`；收到 `stream_closed` 时不重连，改发公共 `stream_closed/upstream_error`；重连遇 `PROVIDER_DISABLED` 时发 `stream_closed/provider_disabled`；冷流反复 EOF 时尝试次数达到 `stream_cold_attempts` 后发 `stream_closed/reconnect_exhausted`，防止无限放大。重连后的首个业务帧仍为 `subscribed`。首次建连失败在公共响应头发出前返回统一错误；重连失败不泄露 adapter 原始异常。
 - TapeHub 请求上下文取消会关闭内部 SSE。adapter 检测断开后取消事件生成器，在 `finally` 注销监听并释放一个订阅引用；引用归零后经配置的 linger 时长（`TAPEHUB_TQSDK_SUBSCRIPTION_LINGER_SECONDS`，默认值见 [providers/tqsdk.md](providers/tqsdk.md) 配置表）再转休眠，linger 内重订复用缓存。休眠订阅达到 TqSdk 配置阈值后仍按既有规则代际回收。
 - adapter 正常停机先发 `upstream_disconnected` 再结束响应；runner 在 uvicorn 等待连接前关闭 Runtime，避免 lifespan 与活跃 SSE 循环等待。TapeHub 自身停机由公共 `StreamService` 发 `stream_closed/server_shutdown` 并取消内部连接。
 
 ### 背压与心跳
 
-adapter 和 Go 每跳都为每个客户端设置独立有界缓冲：quote 达到上限时丢最旧 quote 保最新，status 不参与淘汰。adapter 侧的缓冲长度由 `TAPEHUB_TQSDK_STREAM_QUEUE_SIZE` 配置。SSE 写失败或客户端断开时不由 adapter 重写响应，清理引用后由 TapeHub 决定是否重连。
+adapter 和 Go 每跳都为每个客户端设置独立有界缓冲：quote 达到上限时丢最旧 quote 保最新；缓冲中未消费的 status 达到上限时说明消费者严重滞后，生产者停止追加并以受控终态结束流——adapter 发 `status: stream_closed`（网关映射为公共 `stream_closed/upstream_error` 后不重连），网关自身缓冲则直接注入同语义终态——status 不被静默丢弃。两侧的 status 上限与 quote 上限同源：adapter 侧由 `TAPEHUB_TQSDK_STREAM_QUEUE_SIZE` 配置，网关侧由 `TAPEHUB_STREAM_QUEUE_SIZE` 配置。SSE 写失败或客户端断开时不由 adapter 重写响应，清理引用后由 TapeHub 决定是否重连。
 
 内部 heartbeat 只用于刷新 Go 的读看门狗（`stream_read_watchdog`，必须大于 adapter 心跳间隔的允许上限），Go 不透传该事件。公共心跳与无行情 `idle_unsubscribed` 继续由 TapeHub `StreamService` 独立产生（默认值见 gateway [运维文档的环境变量表](../../gateway/docs/operations.md#环境变量)），因此内部保活不会重置公共空闲计时。
 

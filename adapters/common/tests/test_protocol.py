@@ -97,6 +97,59 @@ def test_stream_buffer_drops_old_quotes_but_keeps_status() -> None:
     asyncio.run(scenario())
 
 
+def test_stream_buffer_status_flood_terminates_with_controlled_close() -> None:
+    async def scenario() -> None:
+        buffer = StreamBuffer(2)
+        assert buffer.put(StatusFrame(status=StreamStatus.SUBSCRIBED))
+        assert buffer.put(StatusFrame(status=StreamStatus.UPSTREAM_DISCONNECTED))
+        # status 洪峰挤满上限：拒收当前帧并注入受控终态，生产者停止追加。
+        assert not buffer.put(StatusFrame(status=StreamStatus.UPSTREAM_DISCONNECTED))
+        # 终止后的写入同样被拒绝。
+        assert not buffer.put(StatusFrame(status=StreamStatus.SUBSCRIBED))
+        first = await buffer.get()
+        second = await buffer.get()
+        terminal = await buffer.get()
+        assert isinstance(first, StatusFrame) and first.status is StreamStatus.SUBSCRIBED
+        assert isinstance(second, StatusFrame)
+        assert second.status is StreamStatus.UPSTREAM_DISCONNECTED
+        assert isinstance(terminal, StatusFrame)
+        assert terminal.status is StreamStatus.STREAM_CLOSED
+        assert await buffer.get() is None
+
+    asyncio.run(scenario())
+
+
+def test_stream_buffer_quote_eviction_does_not_affect_status_cap() -> None:
+    async def scenario() -> None:
+        buffer = StreamBuffer(2)
+        assert buffer.put(quote_frame(1))
+        assert buffer.put(quote_frame(2))
+        assert buffer.put(quote_frame(3))
+        assert buffer.put(StatusFrame(status=StreamStatus.SUBSCRIBED))
+        first = await buffer.get()
+        second = await buffer.get()
+        third = await buffer.get()
+        assert isinstance(first, QuoteFrame) and first.quote.last_price == 2
+        assert isinstance(second, QuoteFrame) and second.quote.last_price == 3
+        assert isinstance(third, StatusFrame)
+
+    asyncio.run(scenario())
+
+
+def test_stream_buffer_close_wakes_blocked_get() -> None:
+    async def scenario() -> None:
+        buffer = StreamBuffer(2)
+        task = asyncio.create_task(buffer.get())
+        await asyncio.sleep(0)
+        assert not task.done()
+        buffer.close()
+        # 关闭唤醒阻塞中的 get，且终止后的写入被拒绝。
+        assert await asyncio.wait_for(task, timeout=1) is None
+        assert not buffer.put(quote_frame(1))
+
+    asyncio.run(scenario())
+
+
 def test_stream_frame_encoding_and_time_validation() -> None:
     encoded = encode_frame(HeartbeatFrame(ts="2026-11-04T02:14:46Z"))
     event, data, _ = encoded.decode().splitlines()

@@ -61,6 +61,10 @@ type Runtime struct {
 	listenerID        int
 	linger            map[string]*time.Timer
 	closed            bool
+	// onReplayDone 仅供同包测试注入：注册时状态回放完成、replay 返回前同步调用。
+	// 回放由调用方在收到注销函数后显式触发，故 onReplayDone 必然晚于注销函数交还调用方，
+	// 回归测试借此固定"回放即满、消费者未消费"的溢出交错；生产路径恒为 nil。
+	onReplayDone func()
 }
 
 func NewRuntime(apiKey, endpoint string, limit int) *Runtime {
@@ -242,7 +246,9 @@ func (r *Runtime) WaitSnapshot(ctx context.Context, symbol string, timeout time.
 	}
 }
 
-func (r *Runtime) AddListener(symbol string, listener SnapshotListener) func() {
+// addListener 注册监听并返回注销函数与注册时状态回放；回放由调用方显式触发，
+// 使注销函数先于任何回调可用，回调在终止时不会调用尚未赋值的 remover。
+func (r *Runtime) addListener(symbol string, listener SnapshotListener) (remove func(), replay func()) {
 	r.mu.Lock()
 	r.listenerID++
 	id := r.listenerID
@@ -254,14 +260,7 @@ func (r *Runtime) AddListener(symbol string, listener SnapshotListener) func() {
 	reason, failed := r.failed[symbol]
 	closed := r.closed
 	r.mu.Unlock()
-	if closed {
-		listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseServerShutdown})
-	} else if failed {
-		listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: reason})
-	} else if snapshot != nil {
-		listener(SnapshotEvent{Kind: domain.StatusSubscribed, Snapshot: snapshot})
-	}
-	return func() {
+	remove = func() {
 		r.mu.Lock()
 		delete(r.listeners[symbol], id)
 		if len(r.listeners[symbol]) == 0 {
@@ -269,6 +268,19 @@ func (r *Runtime) AddListener(symbol string, listener SnapshotListener) func() {
 		}
 		r.mu.Unlock()
 	}
+	replay = func() {
+		if closed {
+			listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseServerShutdown})
+		} else if failed {
+			listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: reason})
+		} else if snapshot != nil {
+			listener(SnapshotEvent{Kind: domain.StatusSubscribed, Snapshot: snapshot})
+		}
+		if r.onReplayDone != nil {
+			r.onReplayDone()
+		}
+	}
+	return remove, replay
 }
 
 func (r *Runtime) frame(action, symbol string) map[string]any {

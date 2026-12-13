@@ -155,6 +155,10 @@
         {
           "description": "标的权限/存在性等确定性订阅失败；重试耗尽后的终态，不应重连",
           "status": "subscription_failed"
+        },
+        {
+          "description": "adapter 侧缓冲溢出等不可继续的受控终态；不应重连",
+          "status": "stream_closed"
         }
       ]
     },

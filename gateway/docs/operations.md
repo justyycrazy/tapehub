@@ -87,7 +87,7 @@ Futu 私钥必须是与 AppKey 公钥配对的未加密 PEM，支持 Ed25519、P
 | `TAPEHUB_STREAM_HEARTBEAT_SECONDS` | `15` | SSE 心跳间隔 |
 | `TAPEHUB_STREAM_IDLE_TIMEOUT_SECONDS` | `300` | 无行情事件后的本地退订时间 |
 | `TAPEHUB_STREAM_MAX_CLIENTS` | `8` | SSE 并发客户端上限 |
-| `TAPEHUB_STREAM_QUEUE_SIZE` | `64` | 每客户端 quote 缓冲长度 |
+| `TAPEHUB_STREAM_QUEUE_SIZE` | `64` | 每客户端 quote 与 status 各自的缓冲上限；status 挤满后流受控终止 |
 | `TAPEHUB_TIINGO_FIRST_SNAPSHOT_TIMEOUT` | `5` | Tiingo 冷订阅首包秒数 |
 | `TAPEHUB_TIINGO_SUBSCRIPTION_LIMIT` | `8` | forex/crypto 各自并发 symbol 软上限 |
 | `TAPEHUB_TWELVEDATA_FIRST_SNAPSHOT_TIMEOUT` | `5` | Twelve Data 冷订阅首包秒数 |

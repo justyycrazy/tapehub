@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from typing import Any
 
 from tapehub_adapter_common.base import BaseAdapter
@@ -164,6 +164,16 @@ class TqsdkAdapter(BaseAdapter):
             loop = asyncio.get_running_loop()
             buffer = StreamBuffer(self._stream_queue_size)
             stream_ready = False
+            detached = False
+
+            def detach() -> None:
+                """缓冲终止后幂等注销监听并释放一个订阅引用；消费者独立排空缓冲。"""
+                nonlocal detached
+                if detached or remove_listener is None:
+                    return
+                detached = True
+                remove_listener()
+                runtime.unsubscribe(symbol)
 
             def publish(kind: str, _symbol: str, snapshot: dict[str, Any] | None) -> None:
                 try:
@@ -175,20 +185,27 @@ class TqsdkAdapter(BaseAdapter):
                 nonlocal stream_ready
                 try:
                     if kind == SUBSCRIPTION_FAILED:
-                        buffer.put(StatusFrame(status=StreamStatus.SUBSCRIPTION_FAILED))
-                        buffer.close()
+                        if buffer.put(StatusFrame(status=StreamStatus.SUBSCRIPTION_FAILED)):
+                            buffer.close()
+                        else:
+                            detach()
                         return
                     if kind == "subscribed":
                         if snapshot is None:
                             raise ValueError("subscribed event has no snapshot")
                         quote = to_standard_quote(snapshot)
-                        buffer.put(StatusFrame(status=StreamStatus.SUBSCRIBED))
-                        buffer.put(QuoteFrame(quote=quote))
+                        if not buffer.put(StatusFrame(status=StreamStatus.SUBSCRIBED)):
+                            detach()
+                            return
+                        if not buffer.put(QuoteFrame(quote=quote)):
+                            detach()
+                            return
                         stream_ready = True
                         return
                     if kind == "quote":
                         if stream_ready and snapshot is not None:
-                            buffer.put(QuoteFrame(quote=to_standard_quote(snapshot)))
+                            if not buffer.put(QuoteFrame(quote=to_standard_quote(snapshot))):
+                                detach()
                         return
                     status = StreamStatus(kind)
                     if not stream_ready:
@@ -198,7 +215,9 @@ class TqsdkAdapter(BaseAdapter):
                         ):
                             buffer.close()
                         return
-                    buffer.put(StatusFrame(status=status))
+                    if not buffer.put(StatusFrame(status=status)):
+                        detach()
+                        return
                     if status is StreamStatus.UPSTREAM_DISCONNECTED and runtime.status in (
                         RuntimeStatus.FATAL,
                         RuntimeStatus.CLOSED,
@@ -206,8 +225,11 @@ class TqsdkAdapter(BaseAdapter):
                         buffer.close()
                 except Exception as exc:
                     logger.warning("tqsdk stream mapping failed: %s", type(exc).__name__)
-                    if stream_ready:
-                        buffer.put(StatusFrame(status=StreamStatus.UPSTREAM_DISCONNECTED))
+                    if stream_ready and not buffer.put(
+                        StatusFrame(status=StreamStatus.UPSTREAM_DISCONNECTED)
+                    ):
+                        detach()  # 溢出时终态已由缓冲注入并关闭
+                        return
                     buffer.close()
 
             remove_listener = runtime.add_stream_listener(symbol, publish)
@@ -216,14 +238,12 @@ class TqsdkAdapter(BaseAdapter):
                 remove_listener()
             runtime.unsubscribe(symbol)
             raise
-        return self._stream_events(runtime, symbol, buffer, remove_listener)
+        return self._stream_events(buffer, detach)
 
     async def _stream_events(
         self,
-        runtime: TqSdkRuntime,
-        symbol: str,
         buffer: StreamBuffer,
-        remove_listener: Any,
+        detach: Callable[[], None],
     ) -> AsyncGenerator[StatusFrame | QuoteFrame, None]:
         try:
             while True:
@@ -232,8 +252,7 @@ class TqsdkAdapter(BaseAdapter):
                     return
                 yield frame
         finally:
-            remove_listener()
-            runtime.unsubscribe(symbol)
+            detach()
             buffer.close()
 
     def shutdown(self) -> None:

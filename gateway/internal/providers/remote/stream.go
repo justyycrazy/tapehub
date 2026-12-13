@@ -33,6 +33,9 @@ const remoteSubscriptionFailed domain.StreamStatus = contract.ProtocolStatusSubs
 
 var errRemoteStreamTerminated = errors.New("remote adapter terminated quote stream")
 
+// errRemoteStreamClosed 表示 adapter 发来内部 stream_closed 终态：结束流且不重连。
+var errRemoteStreamClosed = errors.New("remote adapter closed the quote stream")
+
 type streamOpenResult struct {
 	response *http.Response
 	err      error
@@ -69,9 +72,10 @@ func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-c
 	}
 	buffer := providers.NewStreamBuffer(a.streamQueueSize)
 	output := make(chan domain.StreamEvent)
-	pumpDone := make(chan struct{})
-	go a.driveQuoteStream(streamCtx, cancel, payload, response, responseCancel, buffer, pumpDone)
-	go a.pumpQuoteStream(streamCtx, buffer, output, pumpDone)
+	go a.driveQuoteStream(streamCtx, cancel, payload, response, responseCancel, buffer)
+	// pump 以外部请求上下文运行：缓冲终止后的剩余事件与受控终态必须送达，
+	// 不随内部读取取消被截断。
+	go a.pumpQuoteStream(ctx, buffer, output)
 	return output, nil
 }
 
@@ -161,7 +165,6 @@ func (a *Adapter) driveQuoteStream(
 	response *http.Response,
 	responseCancel context.CancelFunc,
 	buffer *providers.StreamBuffer,
-	pumpDone <-chan struct{},
 ) {
 	coldFailures := 0
 	reconnectBackoff := a.streamReconnectBackoff
@@ -172,14 +175,9 @@ func (a *Adapter) driveQuoteStream(
 		reconnectBackoff = maximum
 	}
 	defer func() {
+		// 剩余事件与终态由 pump 按外部请求上下文独立排空，这里立即停止内部
+		// 读取与重连，不再等待消费者。
 		buffer.Close()
-		timer := time.NewTimer(2 * time.Second)
-		defer timer.Stop()
-		select {
-		case <-pumpDone:
-		case <-ctx.Done():
-		case <-timer.C:
-		}
 		cancel()
 	}()
 	for {
@@ -189,6 +187,10 @@ func (a *Adapter) driveQuoteStream(
 		if ctx.Err() == nil {
 			if errors.Is(err, errRemoteStreamTerminated) {
 				slog.Info("remote adapter quote stream terminated", "provider", a.provider, "reason", "subscription_failed")
+			} else if errors.Is(err, errRemoteStreamClosed) {
+				slog.Info("remote adapter quote stream terminated", "provider", a.provider, "reason", "stream_closed")
+			} else if errors.Is(err, providers.ErrStreamBufferOverflow) {
+				slog.Warn("remote adapter quote stream stopped on buffer overflow", "provider", a.provider)
 			} else if err == nil {
 				slog.Warn("remote adapter quote stream ended", "provider", a.provider, "reason", "EOF")
 			} else {
@@ -197,7 +199,7 @@ func (a *Adapter) driveQuoteStream(
 		}
 		response.Body.Close()
 		responseCancel()
-		if ctx.Err() != nil || errors.Is(err, errRemoteStreamTerminated) {
+		if ctx.Err() != nil || errors.Is(err, errRemoteStreamTerminated) || errors.Is(err, errRemoteStreamClosed) || errors.Is(err, providers.ErrStreamBufferOverflow) || errors.Is(err, providers.ErrStreamBufferClosed) {
 			return
 		}
 		if errors.Is(err, io.EOF) && !subscribed {
@@ -208,10 +210,14 @@ func (a *Adapter) driveQuoteStream(
 		if quoteReceived {
 			reconnectBackoff = a.streamReconnectBackoff
 		}
-		buffer.Put(domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected})
+		if err := buffer.Put(domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected}); err != nil {
+			// 缓冲已终止（溢出时终态已注入），不再重连。
+			return
+		}
 		if coldFailures >= maxColdStreamFailures {
 			slog.Warn("remote adapter quote stream stopped after repeated cold EOF", "provider", a.provider, "attempts", coldFailures)
-			buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseReconnectExhausted})
+			// 溢出时终态已由缓冲注入，两种情况都以受控关闭结束。
+			_ = buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseReconnectExhausted})
 			return
 		}
 		if !a.sleepStream(ctx, reconnectBackoff) {
@@ -230,7 +236,8 @@ func (a *Adapter) driveQuoteStream(
 			}
 			var domainErr *domain.Error
 			if errors.As(err, &domainErr) && domainErr.Code == domain.CodeProviderDisabled {
-				buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseProviderDisabled})
+				// 溢出时终态已由缓冲注入，忽略本次结果。
+				_ = buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseProviderDisabled})
 				return
 			}
 			if ctx.Err() != nil || !a.sleepStream(ctx, reconnectBackoff) {
@@ -241,8 +248,9 @@ func (a *Adapter) driveQuoteStream(
 	}
 }
 
-func (a *Adapter) pumpQuoteStream(ctx context.Context, buffer *providers.StreamBuffer, output chan<- domain.StreamEvent, done chan<- struct{}) {
-	defer close(done)
+// pumpQuoteStream 将缓冲事件转发给公共消费者：仅在缓冲排空终止或外部请求取消时结束，
+// 不随内部流取消截断，保证溢出终态与剩余事件按序送达。
+func (a *Adapter) pumpQuoteStream(ctx context.Context, buffer *providers.StreamBuffer, output chan<- domain.StreamEvent) {
 	defer close(output)
 	for {
 		event, err := buffer.Get(ctx)
@@ -367,8 +375,16 @@ func (a *Adapter) handleStreamFrame(eventName, data string, subscribed bool, buf
 		case domain.StatusSubscribed:
 			subscribed = true
 		case remoteSubscriptionFailed:
-			buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseSubscriptionFailed})
+			if err := buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseSubscriptionFailed}); err != nil {
+				return subscribed, err
+			}
 			return subscribed, errRemoteStreamTerminated
+		case contract.ProtocolStatusStreamClosed:
+			// adapter 缓冲溢出等受控终态：映射公共终态后结束流且不重连。
+			if err := buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseUpstreamError}); err != nil {
+				return subscribed, err
+			}
+			return subscribed, errRemoteStreamClosed
 		case domain.StatusUpstreamDisconnected, domain.StatusRecycling:
 			if !subscribed {
 				return subscribed, fmt.Errorf("remote adapter stream status preceded subscription")
@@ -376,7 +392,9 @@ func (a *Adapter) handleStreamFrame(eventName, data string, subscribed bool, buf
 		default:
 			return subscribed, fmt.Errorf("remote adapter stream returned an unknown status")
 		}
-		buffer.Put(domain.StreamEvent{Kind: frame.Status})
+		if err := buffer.Put(domain.StreamEvent{Kind: frame.Status}); err != nil {
+			return subscribed, err
+		}
 		return subscribed, nil
 	case contract.ProtocolEventQuote:
 		if !subscribed {
@@ -389,7 +407,9 @@ func (a *Adapter) handleStreamFrame(eventName, data string, subscribed bool, buf
 		frame.Quote.Timestamp = frame.Quote.Timestamp.In(domain.Beijing)
 		frame.Quote.Provider = a.provider
 		frame.Quote.ReceivedAt = time.Now().In(domain.Beijing)
-		buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &frame.Quote})
+		if err := buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &frame.Quote}); err != nil {
+			return subscribed, err
+		}
 		return subscribed, nil
 	default:
 		return subscribed, fmt.Errorf("remote adapter stream returned an unknown event")

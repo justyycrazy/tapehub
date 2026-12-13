@@ -1,9 +1,17 @@
 import asyncio
+import contextlib
 import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
 import time
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
+import coverage
 import fake_runtime as fake_rt
 import pytest
 import stub_tqsdk
@@ -302,6 +310,177 @@ def test_internal_stream_heartbeat_before_first_packet(monkeypatch: pytest.Monke
         assert frames[0]["event"] == "heartbeat"
         assert frames[0]["data"]["type"] == "heartbeat"
         assert frames[0]["data"]["ts"].endswith("+08:00")
+
+
+# 读流可能卡在无法于进程内取消的位置：用例正文放到可终止的子进程里执行，父进程只限时并回收。
+_STREAM_CHILD_RUN_ENV = "TAPEHUB_TQSDK_STREAM_CHILD_RUN"
+_STREAM_DEADLINE_SECONDS = 10.0
+_STREAM_CHILD_TIMEOUT_SECONDS = 30.0
+_STREAM_CHILD_REAP_SECONDS = 10.0
+
+
+def terminate_process_tree(child: subprocess.Popen[str]) -> None:
+    """结束子进程及其全部后代。
+
+    只结束子进程本身并不够：虚拟环境的 python.exe 可能只是启动器，子进程也可能留下后代；
+    存活的后代会继续占用输出管道，让父进程的等待无法返回。
+    """
+    try:
+        if sys.platform == "win32":
+            subprocess.run(
+                ["taskkill", "/PID", str(child.pid), "/T", "/F"],
+                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        else:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(child.pid, signal.SIGKILL)
+    finally:
+        # 整树终止失败时至少保证子进程本身退出，后续等待才有上界。
+        child.kill()
+
+
+def _subprocess_coverage_config(measured: coverage.Coverage) -> str:
+    """子进程 coverage 的最小配置：并行写入后缀数据文件，分支与采集范围沿用父会话的声明。"""
+    lines = ["[run]", "parallel = true"]
+    if measured.config.branch:
+        lines.append("branch = true")
+    if measured.config.source:
+        entries = ", ".join(json.dumps(entry) for entry in measured.config.source)
+        lines.append(f"source = [{entries}]")
+    return "\n".join(lines) + "\n"
+
+
+def run_pytest_in_child(root: Path, node: str, timeout: float) -> None:
+    """在可终止的子进程里运行单个用例并等待其结束。
+
+    子进程是一次只跑该用例的 pytest，沿用项目配置、conftest 守卫与 fixture。超时即终止
+    整棵子进程树并等到回收后失败；用例失败时把子进程输出原样带回。父会话在采集覆盖率时，
+    子进程执行到的行同样计入。
+    """
+    # 子进程只按项目配置运行目标用例：不带父会话的附加参数，也不写缓存。
+    environment = {key: value for key, value in os.environ.items() if key != "PYTEST_ADDOPTS"}
+    environment[_STREAM_CHILD_RUN_ENV] = "1"
+    environment["PYTHONIOENCODING"] = "utf-8"
+    command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", node]
+    # pytest-cov 7 不采集子进程，改用 coverage 自身的子进程机制：parallel 让子进程把数据写成
+    # 父会话数据文件的同名后缀文件，由父会话结束时合并。采集范围沿用父会话的声明，否则子进程
+    # 导入的测试与 conftest 文件会混进报告。
+    measured = coverage.Coverage.current()
+    with tempfile.TemporaryDirectory() as scratch:
+        if measured is not None:
+            config = Path(scratch) / "coverage.toml"
+            config.write_text(_subprocess_coverage_config(measured), encoding="utf-8")
+            environment["COVERAGE_PROCESS_START"] = str(config)
+            environment["COVERAGE_FILE"] = os.path.abspath(measured.config.data_file)
+        with subprocess.Popen(
+            command,
+            cwd=root,
+            env=environment,
+            start_new_session=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            encoding="utf-8",
+            errors="replace",
+        ) as child:
+            try:
+                output, _ = child.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                terminate_process_tree(child)
+                # 输出管道关闭才说明没有后代存活；这段等待同样有界，父用例不被残留进程拖住。
+                try:
+                    child.communicate(timeout=_STREAM_CHILD_REAP_SECONDS)
+                except subprocess.TimeoutExpired:
+                    raise AssertionError(
+                        f"{node} 未在 {timeout:g} 秒内结束，终止子进程树后仍有后代进程存活"
+                    ) from None
+                raise AssertionError(
+                    f"{node} 未在 {timeout:g} 秒内结束，子进程树已终止并回收"
+                ) from None
+    if child.returncode != 0:
+        raise AssertionError(f"{node} 的子进程退出码 {child.returncode}：\n{output}")
+
+
+def test_internal_stream_status_flood_emits_controlled_close(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    """status 洪峰挤满缓冲后，内部流以唯一的 stream_closed 帧受控结束、自然 EOF 并释放订阅。
+
+    正文在可终止的子进程里执行：父进程负责限时与回收，卡住的读流不会把线程或事件循环
+    留给后续测试。
+    """
+    if os.environ.get(_STREAM_CHILD_RUN_ENV) != "1":
+        run_pytest_in_child(
+            request.config.rootpath, request.node.nodeid, _STREAM_CHILD_TIMEOUT_SECONDS
+        )
+        return
+    fake_rt.install(monkeypatch)
+    service = adapter(stream_queue_size=4)
+    frames: list[dict[str, Any]] = []
+    deadline = time.monotonic() + _STREAM_DEADLINE_SECONDS
+    with TestClient(
+        create_app("tapehub-tqsdk-adapter", service, quote_stream_heartbeat=0.05)
+    ) as http:
+        with http.stream(
+            "POST", "/internal/v1/quotes/stream", json=quote_query().model_dump(mode="json")
+        ) as response:
+            assert response.status_code == 200
+            event: str | None = None
+            flooded = False
+            for line in response.iter_lines():
+                # 帧或心跳持续到达时在这里尽早给出可诊断的失败；传输完全静止时循环体不会
+                # 执行，由父进程的超时兜底。
+                assert time.monotonic() < deadline, "stream did not terminate within deadline"
+                if line.startswith("event: "):
+                    event = line.removeprefix("event: ")
+                elif line.startswith("data: ") and event is not None:
+                    data = json.loads(line.removeprefix("data: "))
+                    frames.append({"event": event, "data": data})
+                    event = None
+                    if not flooded and any(frame["event"] == "quote" for frame in frames):
+                        assert service._runtime is not None
+                        # 订阅建立后从测试线程灌超量 status，模拟慢客户端积压；
+                        # 溢出后监听注销、生产者停止追加，不再有新业务帧。
+                        for _ in range(100):
+                            service._runtime._notify_all_streams("recycling")
+                        flooded = True
+            # 自然 EOF：iter_lines 在终态后由服务端关闭连接而正常结束。
+    closed = [
+        frame
+        for frame in frames
+        if frame["event"] == "status" and frame["data"]["status"] == "stream_closed"
+    ]
+    assert len(closed) == 1
+    business = [frame for frame in frames if frame["event"] != "heartbeat"]
+    assert business[-1]["data"]["status"] == "stream_closed"
+    # 溢出后订阅引用与监听均已释放。
+    assert service._runtime is not None
+    assert "SHFE.au2612" not in service._runtime._sub_refs
+    assert not service._runtime._stream_listeners
+
+
+@pytest.mark.parametrize(
+    ("source", "timeout", "match"),
+    [
+        ("import time\n\n\ndef test_probe() -> None:\n    time.sleep(3600)\n", 2.0, "已终止并回收"),
+        (
+            "def test_probe() -> None:\n    assert 0, 'child-failure-marker'\n",
+            60.0,
+            "child-failure-marker",
+        ),
+    ],
+)
+def test_pytest_child_hang_and_failure_fail_the_test(
+    tmp_path: Path, source: str, timeout: float, match: str
+) -> None:
+    """子进程挂起时在期限内终止并回收；子进程内断言失败时输出被带回父用例。"""
+    (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    (tmp_path / "test_probe.py").write_text(source, encoding="utf-8")
+    started = time.monotonic()
+    with pytest.raises(AssertionError, match=match):
+        run_pytest_in_child(tmp_path, "test_probe.py::test_probe", timeout)
+    assert time.monotonic() - started < timeout + 20
 
 
 def test_internal_stream_rejects_per_request_and_missing_credentials() -> None:

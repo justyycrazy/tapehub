@@ -15,6 +15,10 @@ const (
 
 	// ProtocolStatusSubscriptionFailed 只在内部协议使用，网关收到后结束流且不重连。
 	ProtocolStatusSubscriptionFailed = "subscription_failed"
+
+	// ProtocolStatusStreamClosed 只在内部协议使用：adapter 缓冲溢出等受控终态，
+	// 网关映射公共 stream_closed/upstream_error 后结束流且不重连。
+	ProtocolStatusStreamClosed = "stream_closed"
 )
 
 // ProtocolError 是 adapter 可以经 adapter_v1 返回的受控错误；HTTP 状态不在此声明，统一查 domain 的映射。
@@ -55,6 +59,7 @@ var (
 		{Status: string(domain.StatusUpstreamDisconnected), Description: "TqApi 等上游连接异常或 adapter 停机"},
 		{Status: string(domain.StatusRecycling), Description: "Runtime 代际重建中，仍被引用的订阅将自动恢复"},
 		{Status: ProtocolStatusSubscriptionFailed, Description: "标的权限/存在性等确定性订阅失败；重试耗尽后的终态，不应重连"},
+		{Status: ProtocolStatusStreamClosed, Description: "adapter 侧缓冲溢出等不可继续的受控终态；不应重连"},
 	}
 	protocolFrames = []ProtocolFrame{
 		{Event: ProtocolEventStatus, Fields: []string{"status"}, Description: "订阅状态通知", Statuses: protocolStatuses},
