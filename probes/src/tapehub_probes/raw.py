@@ -7,6 +7,7 @@ docs/probes.md。
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as dt
 import importlib
 import importlib.util
@@ -332,17 +333,33 @@ async def _close_timed(
 
 
 async def _close_all(
-    clients: list[tuple[Any, Callable[..., Any]]], kwargs: dict[str, Any], timeout_s: float
+    clients: list[tuple[Any, Callable[..., Any]]],
+    kwargs: dict[str, Any],
+    timeout_s: float,
+    on_results: Callable[[list[tuple[bool, float]]], None] | None = None,
 ) -> list[tuple[bool, float]]:
     """并发关闭一组客户端，逐实例返回 (是否成功, 耗时毫秒)。
 
-    整体受 ``asyncio.shield`` 保护：外层被取消时本次 await 立即抛
-    ``CancelledError``，但关闭动作在受保护的任务里继续跑完。
+    整体受 ``asyncio.shield`` 保护：外层被取消时本次 await 立即抛 ``CancelledError``，
+    但关闭任务已显式保存，取消方先等它跑完，经 ``on_results`` 交付逐实例结果后再向上
+    传播，保证释放完成且结果不因中断丢失（与 cli._close_client 的取消处理一致）。
     """
     if not clients:
         return []
     jobs = [_close_timed(client, closer, kwargs, timeout_s) for client, closer in clients]
-    return list(await asyncio.shield(asyncio.gather(*jobs)))
+    closing = asyncio.ensure_future(asyncio.gather(*jobs))
+    try:
+        results = list(await asyncio.shield(closing))
+    except asyncio.CancelledError:
+        delivered: list[tuple[bool, float]] | None = None
+        with contextlib.suppress(Exception):
+            delivered = list(await closing)
+        if on_results is not None and delivered is not None:
+            on_results(delivered)
+        raise
+    if on_results is not None:
+        on_results(results)
+    return results
 
 
 @dataclass(slots=True)
@@ -766,18 +783,31 @@ async def run_connection_case(
                 if isinstance(item, BaseException)
             )
             closers = [(item["_client"], run.pending[item["_client"]]) for item in done]
-            for _client, _closer in closers:
-                run.pending.pop(_client, None)
-            for item, (ok, close_ms) in zip(
-                done, await _close_all(closers, close_kwargs, timeout), strict=True
-            ):
-                item["close_ms"] = close_ms
-                if ok:
-                    run.closed += 1
-                    run.released.add(id(item["_client"]))
-                else:
-                    run.errors.append({"type": "CloseError", "text": "close 失败或超时"})
-                run.timings.append({key: value for key, value in item.items() if key != "_client"})
+
+            def record(
+                results: list[tuple[bool, float]], done: list[dict[str, Any]] = done
+            ) -> None:
+                # 取消与正常两条路径共用同一记录点：成功者立即移出 pending，取消传播后
+                # finally 兜底只重试失败或未完成的实例，不会二次关闭已成功的客户端；
+                # done 经默认实参绑定本轮取值，规避循环内闭包的晚绑定
+                for item, (ok, close_ms) in zip(done, results, strict=True):
+                    item["close_ms"] = close_ms
+                    if ok:
+                        run.pending.pop(item["_client"], None)
+                        run.closed += 1
+                        run.released.add(id(item["_client"]))
+                    else:
+                        run.errors.append({"type": "CloseError", "text": "close 失败或超时"})
+                    run.timings.append(
+                        {key: value for key, value in item.items() if key != "_client"}
+                    )
+
+            await _close_all(closers, close_kwargs, timeout, on_results=record)
+            for client, _closer in closers:
+                # 正常返回后清空首批 pending：失败项已有明确结果，不留待 finally 重试，
+                # 保持正常路径单次 close 的既有语义（取消分支经异常跳过此处，失败项
+                # 仍由 finally 兜底重试一次）
+                run.pending.pop(client, None)
             run.first_ok += len(done)
             _step(
                 "connection",
