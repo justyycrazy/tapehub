@@ -2,9 +2,11 @@
 
 import asyncio
 import logging
+import math
+import threading
 import time
 from collections.abc import AsyncGenerator, Callable
-from typing import Any
+from typing import Literal, Protocol, cast, final, override
 
 from tapehub_adapter_common.base import BaseAdapter
 from tapehub_adapter_common.config import declared_default
@@ -39,14 +41,19 @@ from tapehub_adapter_tqsdk.environment import (
     SUBSCRIPTION_LIMIT,
     SUBSCRIPTION_LINGER_SECONDS,
 )
-from tapehub_adapter_tqsdk.request_mapper import UPSTREAM_MAX_BARS, build_request, quote_symbol
+from tapehub_adapter_tqsdk.request_mapper import (
+    UPSTREAM_MAX_BARS,
+    KlineKwargs,
+    build_request,
+    quote_symbol,
+)
 from tapehub_adapter_tqsdk.response_mapper import to_standard_bars, to_standard_quote
 from tapehub_adapter_tqsdk.runtime import (
     SUBSCRIPTION_FAILED,
     RuntimeStatus,
     TqSdkRuntime,
-    _is_permission_error,
-    _permission_error,
+    is_permission_error,
+    permission_error,
 )
 
 _RUNTIME_REPLACE_GRACE_SECONDS = 120.0
@@ -56,6 +63,11 @@ _SNAPSHOT_POLL_INTERVAL = 0.05
 logger = logging.getLogger("tapehub_adapter_tqsdk.adapter")
 
 
+class _RecordsFrame(Protocol):
+    def to_dict(self, orient: Literal["records"]) -> list[dict[str, object]]: ...
+
+
+@final
 class TqsdkAdapter(BaseAdapter):
     def __init__(
         self,
@@ -93,10 +105,13 @@ class TqsdkAdapter(BaseAdapter):
         self._stream_queue_size = declared_default(stream_queue_size, STREAM_QUEUE_SIZE)
         self._runtime: TqSdkRuntime | None = None
         self._runtime_lock = asyncio.Lock()
-        self._runtime_retry_not_before = 0.0
-        self._runtime_fatal_streak = 0
+        self._runtime_retry_not_before: float = 0.0
+        self._runtime_fatal_streak: int = 0
 
-    async def fetch_bars(self, query: BarQuery, cancel_event: Any = None) -> BarsResult:
+    @override
+    async def fetch_bars(
+        self, query: BarQuery, cancel_event: threading.Event | None = None
+    ) -> BarsResult:
         auth = self._ensure_ready()
         kwargs = build_request(query)
         try:
@@ -109,11 +124,11 @@ class TqsdkAdapter(BaseAdapter):
         except AdapterError:
             raise
         except Exception as exc:
-            if _is_permission_error(exc):
+            if is_permission_error(exc):
                 symbol = kwargs.get("symbol")
                 if not isinstance(symbol, str):
                     symbol = query.instrument.code
-                raise _permission_error(symbol) from exc
+                raise permission_error(symbol) from exc
             raise UpstreamError(
                 "tqsdk kline request failed.", details={"provider": "tqsdk"}
             ) from exc
@@ -123,7 +138,10 @@ class TqsdkAdapter(BaseAdapter):
         window = [bar for bar in bars if query.contains_bar(bar.timestamp)]
         return BarsResult(bars=window, partial=partial)
 
-    async def fetch_quote(self, query: QuoteQuery, cancel_event: Any = None) -> QuoteResult:
+    @override
+    async def fetch_quote(
+        self, query: QuoteQuery, cancel_event: threading.Event | None = None
+    ) -> QuoteResult:
         auth = self._ensure_ready()
         symbol = quote_symbol(query)
         try:
@@ -140,12 +158,13 @@ class TqsdkAdapter(BaseAdapter):
         except AdapterError:
             raise
         except Exception as exc:
-            if _is_permission_error(exc):
-                raise _permission_error(symbol) from exc
+            if is_permission_error(exc):
+                raise permission_error(symbol) from exc
             raise UpstreamError(
                 "tqsdk quote request failed.", details={"provider": "tqsdk"}
             ) from exc
 
+    @override
     async def open_quote_stream(
         self, query: QuoteQuery
     ) -> AsyncGenerator[StatusFrame | QuoteFrame, None]:
@@ -175,13 +194,13 @@ class TqsdkAdapter(BaseAdapter):
                 remove_listener()
                 runtime.unsubscribe(symbol)
 
-            def publish(kind: str, _symbol: str, snapshot: dict[str, Any] | None) -> None:
+            def publish(kind: str, _symbol: str, snapshot: dict[str, object] | None) -> None:
                 try:
-                    loop.call_soon_threadsafe(deliver, kind, snapshot)
+                    _ = loop.call_soon_threadsafe(deliver, kind, snapshot)
                 except RuntimeError:
                     return
 
-            def deliver(kind: str, snapshot: dict[str, Any] | None) -> None:
+            def deliver(kind: str, snapshot: dict[str, object] | None) -> None:
                 nonlocal stream_ready
                 try:
                     if kind == SUBSCRIPTION_FAILED:
@@ -255,12 +274,13 @@ class TqsdkAdapter(BaseAdapter):
             detach()
             buffer.close()
 
+    @override
     def shutdown(self) -> None:
         if self._runtime is not None:
             self._runtime.shutdown()
 
     def _ensure_ready(self) -> tuple[str, str]:
-        missing = []
+        missing: list[str] = []
         if not self._auth_user:
             missing.append("TAPEHUB_TQSDK_AUTH_USER")
         if not self._auth_password.strip():
@@ -289,10 +309,11 @@ class TqsdkAdapter(BaseAdapter):
                 self._runtime_retry_not_before = 0.0
             if runtime is not None:
                 fatal_replacement = runtime.status is RuntimeStatus.FATAL
+                delay = 0.0
                 if fatal_replacement:
                     self._runtime_fatal_streak += 1
                     delay = min(
-                        _FATAL_RETRY_INITIAL_SECONDS * (2 ** (self._runtime_fatal_streak - 1)),
+                        _FATAL_RETRY_INITIAL_SECONDS * math.pow(2, self._runtime_fatal_streak - 1),
                         _FATAL_RETRY_CAP_SECONDS,
                     )
                     self._runtime_retry_not_before = now + delay
@@ -325,7 +346,7 @@ class TqsdkAdapter(BaseAdapter):
                 self._runtime = runtime
             return runtime
 
-    async def _await_snapshot(self, runtime: TqSdkRuntime, symbol: str) -> dict[str, Any]:
+    async def _await_snapshot(self, runtime: TqSdkRuntime, symbol: str) -> dict[str, object]:
         deadline = time.monotonic() + self._first_snapshot_timeout
         while True:
             snapshot = runtime.latest(symbol)
@@ -345,8 +366,8 @@ class TqsdkAdapter(BaseAdapter):
             await asyncio.sleep(_SNAPSHOT_POLL_INTERVAL)
 
     def _fetch_rows_per_request(
-        self, auth: tuple[str, str], kwargs: dict[str, Any]
-    ) -> list[dict[str, Any]]:
+        self, auth: tuple[str, str], kwargs: KlineKwargs
+    ) -> list[dict[str, object]]:
         try:
             from tqsdk import TqApi, TqAuth
         except ImportError as exc:
@@ -357,11 +378,14 @@ class TqsdkAdapter(BaseAdapter):
         api = TqApi(auth=TqAuth(auth[0], auth[1]), disable_print=True)
         try:
             frame = api.get_kline_serial(**kwargs)
-            return [] if frame is None else list(frame.to_dict("records"))
+            # SDK 类型声明未覆盖异常返回，保留运行时防御。
+            if frame is None:  # pyright: ignore[reportUnnecessaryComparison]
+                return []
+            return cast(_RecordsFrame, frame).to_dict("records")
         finally:
             api.close()
 
-    def _fetch_quote_per_request(self, auth: tuple[str, str], symbol: str) -> dict[str, Any]:
+    def _fetch_quote_per_request(self, auth: tuple[str, str], symbol: str) -> dict[str, object]:
         try:
             from tqsdk import TqApi, TqAuth
         except ImportError as exc:

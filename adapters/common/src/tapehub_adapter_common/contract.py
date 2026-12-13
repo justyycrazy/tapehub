@@ -3,6 +3,7 @@
 import json
 import re
 from pathlib import Path
+from typing import cast
 
 from tapehub_adapter_common.models import ADAPTER_PROTOCOL_VERSION
 
@@ -11,8 +12,8 @@ _DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 def load_manifest_digest(provider: str, path: str) -> str:
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
-        providers = document["providers"]
+        document = cast(dict[str, object], json.loads(Path(path).read_text(encoding="utf-8")))
+        providers = cast(dict[str, dict[str, object]], document["providers"])
         digest = providers[provider]["manifest_digest"]
         if (
             document["schema_version"] != 1

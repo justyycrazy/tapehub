@@ -9,9 +9,10 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import TypedDict
+from typing import TypedDict, cast
 
 import yaml
 from pydantic import ValidationError
@@ -48,19 +49,25 @@ class _StrictLoader(yaml.SafeLoader):
     """拒绝重复键的 YAML loader：重复的 target / case 块不得被静默覆盖。"""
 
 
-def _construct_mapping(loader: yaml.SafeLoader, node: yaml.Node, deep: bool = False) -> dict:
-    mapping: dict = {}
-    for key_node, value_node in node.value:
-        key = loader.construct_object(key_node, deep=deep)
+def _construct_mapping(
+    loader: yaml.SafeLoader, node: yaml.Node, deep: bool = False
+) -> dict[object, object]:
+    mapping: dict[object, object] = {}
+    construct_object = cast(Callable[..., object], loader.construct_object)
+    pairs = cast(list[tuple[yaml.Node, yaml.Node]], node.value)
+    for key_node, value_node in pairs:
+        key = construct_object(key_node, deep=deep)
         if key in mapping:
             raise yaml.constructor.ConstructorError(
                 None, None, f"duplicate key {key!r} in mapping", key_node.start_mark
             )
-        mapping[key] = loader.construct_object(value_node, deep=deep)
+        mapping[key] = construct_object(value_node, deep=deep)
     return mapping
 
 
-_StrictLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_mapping)
+_StrictLoader.add_constructor(
+    cast(str, yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG), _construct_mapping
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,11 +226,12 @@ def load_probe_file(path: Path) -> ProbeFile:
     except OSError as exc:
         raise ConfigError(f"无法读取探针文件 {path}: {exc}") from exc
     try:
-        data = yaml.load(text, Loader=_StrictLoader)
+        data = cast(object, yaml.load(text, Loader=_StrictLoader))
     except yaml.YAMLError as exc:
         raise ConfigError(f"探针文件 {path} 不是合法 YAML：{exc}") from exc
     if not isinstance(data, dict):
         raise ConfigError(f"探针文件 {path} 顶层必须是映射")
+    data = cast(dict[str, object], data)
     try:
         probe = ProbeFile.model_validate(data)
     except ValidationError as exc:
@@ -304,16 +312,8 @@ def _check_target_coverage(targets: dict[str, ResolvedTarget], view: ProviderVie
         )
         raise ConfigError(
             f"孤儿 target：{orphans} 的 (market, asset_type) 不在目标目录为该 Provider "
-            f"声明的覆盖范围内 {covered}；请对照在线目录修订 cases 文件"
+            + f"声明的覆盖范围内 {covered}；请对照在线目录修订 cases 文件"
         )
-
-
-def _bars_caps(view: ProviderView, asset_type: str, market: str) -> list[Capability]:
-    return [
-        cap
-        for cap in view.capabilities
-        if cap.data_type == "bars" and asset_type in cap.asset_types and market in cap.markets
-    ]
 
 
 def _narrowed(cap: Capability, only: list[str]) -> list[str]:
@@ -370,7 +370,7 @@ def _declared_cases(
         if cap.data_type == "quotes" and (cap.intervals or cap.adjustments):
             warnings.append(
                 "目录中的 quotes 能力携带了非空 intervals/adjustments（已忽略）："
-                f"asset_types={list(cap.asset_types)}"
+                + f"asset_types={list(cap.asset_types)}"
             )
         for asset_type in cap.asset_types:
             for market in cap.markets:
@@ -409,7 +409,7 @@ def _declared_cases(
                                 if key in seen:
                                     warnings.append(
                                         f"目录存在重复声明组合，已去重：{asset_type}/{market}/"
-                                        f"{entry.code}/{adjust}/{variant}"
+                                        + f"{entry.code}/{adjust}/{variant}"
                                     )
                                     continue
                                 seen.add(key)
@@ -433,7 +433,7 @@ def _declared_cases(
                                         declared_history=entry.history,
                                         skip_reason=(
                                             "required fields not declared by capability: "
-                                            f"{undeclared}"
+                                            + f"{undeclared}"
                                             if undeclared
                                             else None
                                         ),
@@ -582,7 +582,7 @@ def _limit_truncation_cases(
             if not any(entry.code == config.interval for entry in cap.intervals):
                 continue
             for variant in cap.variants:
-                owners.setdefault(variant, cap)
+                _ = owners.setdefault(variant, cap)
         if not owners:
             # 没有任何能力块声明该周期：保留一条可见的跳过 case，如实留痕
             first = caps[0]

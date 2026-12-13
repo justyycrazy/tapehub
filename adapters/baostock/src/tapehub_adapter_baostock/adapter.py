@@ -5,7 +5,8 @@ import logging
 import socket
 import threading
 import time
-from typing import Any
+from collections.abc import Callable
+from typing import Protocol, TypeVar, cast, final, override
 
 from tapehub_adapter_baostock.environment import (
     CALL_TIMEOUT_SECONDS,
@@ -55,7 +56,34 @@ _ACCOUNT_ERROR_REASONS = {
 }
 
 
-def _import_sdk() -> Any:
+class _ErrorResult(Protocol):
+    error_code: object
+
+
+class _Result(_ErrorResult, Protocol):
+    data: list[object]
+    fields: list[str]
+    cur_row_num: int
+
+    def next(self) -> bool: ...
+    def get_row_data(self) -> list[object]: ...
+
+
+class _Socket(Protocol):
+    def shutdown(self, how: int) -> None: ...
+    def close(self) -> None: ...
+    def settimeout(self, value: float | None) -> None: ...
+
+
+class _Sdk(Protocol):
+    def login(self) -> _ErrorResult: ...
+    def query_history_k_data_plus(self, **kwargs: str) -> _Result: ...
+
+
+_T = TypeVar("_T")
+
+
+def _import_sdk() -> _Sdk:
     try:
         import baostock as bs
     except ImportError as exc:
@@ -63,18 +91,20 @@ def _import_sdk() -> Any:
             "Provider SDK 'baostock' is not installed.",
             details={"provider": "baostock", "sdk": "baostock"},
         ) from exc
-    return bs
+    module: object = bs
+    # SDK 模块在运行时提供该结构，静态包声明无法证明。
+    return cast(_Sdk, module)  # pyright: ignore[reportInvalidCast]
 
 
-def _error_code(result: Any) -> str:
-    return str(getattr(result, "error_code", "") or "")
+def _error_code(result: _ErrorResult) -> str:
+    return str(result.error_code or "")
 
 
-def _upstream_error(message: str, result: Any) -> AdapterError:
+def _upstream_error(message: str, result: _ErrorResult) -> AdapterError:
     code = _error_code(result)
     logger.warning("baostock upstream error: error_code=%s", code)
     # SDK 的 error_msg 是上游报文原文，会经网关直达公共响应，不放入 details。
-    details = {"provider": "baostock", "upstream_error_code": code}
+    details: dict[str, object] = {"provider": "baostock", "upstream_error_code": code}
     if reason := _REQUEST_ERROR_REASONS.get(code):
         details["reason"] = reason
         return InvalidRequestError(message, details=details)
@@ -87,6 +117,7 @@ class _Stalled(Exception):
     """上游未在时限内应答：socket 超时、被看门狗关闭或 SDK 返回网络类错误码。"""
 
 
+@final
 class _Session:
     """进程内唯一的上游会话：登录态、空闲重登、socket 超时与一次请求的总时限。
 
@@ -99,7 +130,7 @@ class _Session:
         socket_timeout: float | None = None,
         call_timeout: float | None = None,
         idle_relogin: float | None = None,
-        clock: Any = time.monotonic,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         socket_timeout = declared_default(socket_timeout, SOCKET_TIMEOUT_SECONDS)
         call_timeout = declared_default(call_timeout, CALL_TIMEOUT_SECONDS)
@@ -113,7 +144,7 @@ class _Session:
         self.idle_relogin = idle_relogin
         self._clock = clock
         self.logged_in = False
-        self.owner: Any = None
+        self.owner: _Sdk | None = None
         self._last_active: float | None = None
         # lock 在整个请求期间被工作线程持有；_state_lock 只保护看门狗要读的登记信息。
         self.lock = threading.Lock()
@@ -123,16 +154,16 @@ class _Session:
         self._upstream_touched = False
 
     @staticmethod
-    def _socket() -> Any:
+    def _socket() -> _Socket | None:
         """SDK 当前会话 socket；SDK 未安装或尚无会话时为 None。"""
         try:
             from baostock.common import context
         except ImportError:
             return None
-        return getattr(context, "default_socket", None)
+        return cast(_Socket | None, getattr(context, "default_socket", None))
 
     @staticmethod
-    def _close(sock: Any) -> None:
+    def _close(sock: _Socket | None) -> None:
         """先 shutdown 再 close（原因见 adapters/docs/providers/baostock.md）。
 
         尚未连上时 shutdown 报 ENOTCONN，属预期，随后的 close 同样生效。
@@ -148,8 +179,12 @@ class _Session:
         except OSError:
             pass
 
+    def close_current_socket(self) -> None:
+        """由看门狗关闭当前登记的 SDK socket。"""
+        self._close(self._socket())
+
     @staticmethod
-    def _call(func: Any, *args: Any, **kwargs: Any) -> Any:
+    def _call(func: Callable[..., _T], *args: object, **kwargs: object) -> _T:
         """执行一次 SDK 调用；socket 异常（SDK 未吞掉时）按未应答处理。"""
         try:
             return func(*args, **kwargs)
@@ -186,7 +221,7 @@ class _Session:
     def _idle_for(self) -> float:
         return 0.0 if self._last_active is None else max(0.0, self._clock() - self._last_active)
 
-    def ensure_login(self, bs: Any) -> None:
+    def ensure_login(self, bs: _Sdk) -> None:
         if self.logged_in and self.owner is bs:
             idle = self._idle_for()
             if not self.idle_relogin or idle < self.idle_relogin:
@@ -214,7 +249,7 @@ class _Session:
         if sock is not None:
             sock.settimeout(self.socket_timeout)
 
-    def force_relogin(self, bs: Any) -> None:
+    def force_relogin(self, bs: _Sdk) -> None:
         self.logged_in = False
         self.owner = None
         self._last_active = None
@@ -240,14 +275,14 @@ class _Session:
         if self.logged_in and touched:
             self._last_active = self._clock()
 
-    def run(self, func: Any, *args: Any, **kwargs: Any) -> Any:
+    def run(self, func: Callable[..., _T], *args: object, **kwargs: object) -> _T:
         """执行一次 SDK 调用；SDK 未吞掉的 socket 异常转成 _Stalled。"""
         self._mark_upstream()
         return self._call(func, *args, **kwargs)
 
 
 _WATCHDOG_LOCK = threading.Lock()
-_WATCHDOG_STARTED = False
+_watchdog_started = False
 
 
 def _watchdog() -> None:
@@ -264,16 +299,16 @@ def _watchdog() -> None:
             time.sleep(0.05)
             continue
         session.note_expired()
-        session._close(session._socket())
+        session.close_current_socket()
         # 会话 socket 已被关闭，这个会话不能再被后续请求复用。
         session.invalidate()
 
 
 def _ensure_watchdog() -> None:
-    global _WATCHDOG_STARTED
+    global _watchdog_started
     with _WATCHDOG_LOCK:
-        if not _WATCHDOG_STARTED:
-            _WATCHDOG_STARTED = True
+        if not _watchdog_started:
+            _watchdog_started = True
             threading.Thread(target=_watchdog, name="baostock-watchdog", daemon=True).start()
 
 
@@ -287,10 +322,10 @@ def _page_size() -> int:
         from baostock.common import contants
     except ImportError:
         return _SDK_PAGE_SIZE
-    return int(getattr(contants, "BAOSTOCK_PER_PAGE_COUNT", _SDK_PAGE_SIZE))
+    return cast(int, getattr(contants, "BAOSTOCK_PER_PAGE_COUNT", _SDK_PAGE_SIZE))
 
 
-def _page_fetch_failed(result: Any, page: list[Any]) -> bool:
+def _page_fetch_failed(result: _Result, page: list[object]) -> bool:
     """SDK 的 next() 取下一页失败时只返回 False 且不更新当前页，按“仍握着已读完的满页”识别。
 
     正常结束不会呈现这个状态：最后一页不足一页时不取下一页；下一页应答成功但没有数据时，
@@ -298,7 +333,7 @@ def _page_fetch_failed(result: Any, page: list[Any]) -> bool:
     """
     if result.data is not page:
         return False
-    return len(page) == _page_size() and getattr(result, "cur_row_num", 0) >= len(page)
+    return len(page) == _page_size() and result.cur_row_num >= len(page)
 
 
 def _configure_timeouts(socket_timeout: float, call_timeout: float, idle_relogin: float) -> None:
@@ -323,7 +358,7 @@ _SESSION = _Session()
 _SESSION_LOCK = _SESSION.lock
 
 
-def _raise_if_cancelled(cancel_event: Any) -> None:
+def _raise_if_cancelled(cancel_event: threading.Event | None) -> None:
     if cancel_event is not None and cancel_event.is_set():
         raise asyncio.CancelledError
 
@@ -336,7 +371,7 @@ def _stalled_error(exc: _Stalled) -> UpstreamTimeoutError:
     )
 
 
-def _raise_page_fetch_error(result: Any) -> None:
+def _raise_page_fetch_error(result: _ErrorResult) -> None:
     """取下一页失败：显式的上游错误按错误码分类，其余按未在时限内应答处理并作废会话。"""
     code = _error_code(result)
     if code and code != "0" and not _recoverable(code):
@@ -345,6 +380,7 @@ def _raise_page_fetch_error(result: Any) -> None:
     raise _Stalled(f"page fetch failed error_code={code}")
 
 
+@final
 class BaostockAdapter(BaseAdapter):
     def __init__(
         self,
@@ -361,10 +397,15 @@ class BaostockAdapter(BaseAdapter):
             declared_default(idle_relogin, IDLE_RELOGIN_SECONDS),
         )
 
-    async def fetch_bars(self, query: BarQuery, cancel_event: Any = None) -> BarsResult:
+    @override
+    async def fetch_bars(
+        self, query: BarQuery, cancel_event: threading.Event | None = None
+    ) -> BarsResult:
         return await self.call_in_thread(self._fetch_sync, query, cancel_event)
 
-    def _fetch_sync(self, query: BarQuery, cancel_event: Any = None) -> BarsResult:
+    def _fetch_sync(
+        self, query: BarQuery, cancel_event: threading.Event | None = None
+    ) -> BarsResult:
         _raise_if_cancelled(cancel_event)
         kwargs = build_request(query.operation, query)
         bs = _import_sdk()
@@ -390,8 +431,8 @@ class BaostockAdapter(BaseAdapter):
         return BarsResult(bars=window, partial=len(rows) >= _UPSTREAM_ROW_LIMIT)
 
     def _query_with_recovery(
-        self, bs: Any, kwargs: dict[str, str], cancel_event: Any = None
-    ) -> Any:
+        self, bs: _Sdk, kwargs: dict[str, str], cancel_event: threading.Event | None = None
+    ) -> _Result:
         _raise_if_cancelled(cancel_event)
         try:
             result = _SESSION.run(bs.query_history_k_data_plus, **kwargs)
@@ -415,14 +456,16 @@ class BaostockAdapter(BaseAdapter):
             raise _Stalled(f"retry after relogin error_code={_error_code(result)}")
         raise _upstream_error("baostock query failed.", result)
 
-    def _collect_rows(self, result: Any, cancel_event: Any = None) -> list[dict[str, Any]]:
-        fields = list(getattr(result, "fields", None) or [])
-        rows: list[dict[str, Any]] = []
+    def _collect_rows(
+        self, result: _Result, cancel_event: threading.Event | None = None
+    ) -> list[dict[str, object]]:
+        fields = list(result.fields)
+        rows: list[dict[str, object]] = []
         # SDK 翻页失败识别见 adapters/docs/providers/baostock.md。
         while True:
-            page = getattr(result, "data", None)
+            page = cast(object, getattr(result, "data", None))
             if not _SESSION.run(result.next):
-                if isinstance(page, list) and _page_fetch_failed(result, page):
+                if isinstance(page, list) and _page_fetch_failed(result, cast(list[object], page)):
                     _raise_page_fetch_error(result)
                 break
             _raise_if_cancelled(cancel_event)

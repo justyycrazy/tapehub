@@ -34,6 +34,6 @@ class SectionInterrupted(Exception):
 
     def __init__(self, result: object, *, catalog: object = None, plan: object = None) -> None:
         super().__init__("探针段被中断")
-        self.result = result
-        self.catalog = catalog
-        self.plan = plan
+        self.result: object = result
+        self.catalog: object = catalog
+        self.plan: object = plan

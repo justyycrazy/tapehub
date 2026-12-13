@@ -17,9 +17,10 @@ import re
 import statistics
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence, Sized
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from types import ModuleType
+from typing import Protocol, TypeGuard, cast
 
 from tapehub_probes.redact import SecretMasker, is_secret_name, redact, truncate
 from tapehub_probes.report import CaseResult, make_case
@@ -38,7 +39,7 @@ logger = logging.getLogger(__name__)
 _ENV_REF = re.compile(r"^\$(TAPEHUB_PROBES_[A-Z0-9_]+)$")
 
 
-def env_reference_name(value: Any) -> str | None:
+def env_reference_name(value: object) -> str | None:
     """返回合法的本地环境变量引用名；普通值与非法引用返回 None。"""
     if not isinstance(value, str):
         return None
@@ -61,7 +62,7 @@ class MissingEnvError(Exception):
 
     def __init__(self, name: str) -> None:
         super().__init__(name)
-        self.name = name
+        self.name: str = name
 
 
 EnvLookup = Callable[[str], "str | None"]
@@ -91,14 +92,16 @@ def module_available(name: str) -> bool:
 
 def check_local_requires(
     requires: LocalRequires, *, lookup_env: EnvLookup, probe_modules: bool
-) -> tuple[dict[str, Any], list[str]]:
+) -> tuple[dict[str, dict[str, bool | None]], list[str]]:
     """检查本地执行前提，返回（状态字典, 缺失项）。
 
     ``probe_modules=False``（dry-run）时不探测模块安装情况，记为 ``None``。
     状态字典只含布尔值，绝不含变量值。
     """
-    extras = {name: (module_available(name) if probe_modules else None) for name in requires.extras}
-    env = {name: bool(lookup_env(name)) for name in requires.env}
+    extras: dict[str, bool | None] = {
+        name: (module_available(name) if probe_modules else None) for name in requires.extras
+    }
+    env: dict[str, bool | None] = {name: bool(lookup_env(name)) for name in requires.env}
     missing = [name for name, ok in extras.items() if ok is False]
     missing += [name for name, ok in env.items() if not ok]
     return {"extras": extras, "env": env}, missing
@@ -109,7 +112,7 @@ def check_local_requires(
 # ---------------------------------------------------------------------------
 
 
-def interpolate(value: Any, *, default_module: str | None, lookup_env: EnvLookup) -> Any:
+def interpolate(value: object, *, default_module: str | None, lookup_env: EnvLookup) -> object:
     """递归解析 kwargs 引用；引用写法见 docs/probes.md，引用缺失抛 ``MissingEnvError``。"""
     if isinstance(value, str):
         if not value.startswith("$"):
@@ -122,36 +125,44 @@ def interpolate(value: Any, *, default_module: str | None, lookup_env: EnvLookup
             raise MissingEnvError(match[1])
         return resolved
     if isinstance(value, dict):
-        if set(value) == {"$ctor"}:
-            spec = CtorSpec.model_validate(value["$ctor"])
+        mapping = cast(dict[str, object], value)
+        if set(mapping) == {"$ctor"}:
+            spec = CtorSpec.model_validate(mapping["$ctor"])
             module = importlib.import_module(spec.module or default_module or "")
-            constructor = resolve_attr(module, spec.attr)
+            constructor = resolve_callable(module, spec.attr)
             nested = spec.module or default_module
-            kwargs = interpolate(spec.kwargs, default_module=nested, lookup_env=lookup_env)
+            kwargs = cast(
+                dict[str, object],
+                interpolate(spec.kwargs, default_module=nested, lookup_env=lookup_env),
+            )
             return constructor(**kwargs)
-        if set(value) == {"$deadline_s"}:
-            seconds = value["$deadline_s"]
+        if set(mapping) == {"$deadline_s"}:
+            seconds = mapping["$deadline_s"]
             if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
                 raise ValueError("$deadline_s 必须是数值秒数")
             return time.time() + float(seconds)
         return {
             key: interpolate(item, default_module=default_module, lookup_env=lookup_env)
-            for key, item in value.items()
+            for key, item in mapping.items()
         }
     if isinstance(value, list):
         return [
             interpolate(item, default_module=default_module, lookup_env=lookup_env)
-            for item in value
+            for item in cast(list[object], value)
         ]
     return value
 
 
-def resolve_attr(root: Any, attr_path: str) -> Any:
+def resolve_attr(root: object, attr_path: str) -> object:
     """按点链解析属性（如 ``quotes.get``）；路径已在 schema 层拒绝 dunder。"""
     obj = root
     for part in attr_path.split("."):
-        obj = getattr(obj, part)
+        obj = cast(object, getattr(obj, part))
     return obj
+
+
+def resolve_callable(root: object, attr_path: str) -> Callable[..., object]:
+    return cast(Callable[..., object], resolve_attr(root, attr_path))
 
 
 # ---------------------------------------------------------------------------
@@ -159,14 +170,14 @@ def resolve_attr(root: Any, attr_path: str) -> Any:
 # ---------------------------------------------------------------------------
 
 
-def count_rows(result: Any) -> int | None:
+def count_rows(result: object) -> int | None:
     """行数识别：list/tuple/dict 取长度；表形结果（DataFrame/Series）按 ``shape[0]``。
 
     框架不 import pandas（保持 Provider 无关与可选依赖隔离），按 shape 鸭子类型识别。
     """
     if isinstance(result, (list, tuple, Mapping)):
-        return len(result)
-    shape = getattr(result, "shape", None)
+        return len(cast(Sized, result))
+    shape = cast(object, getattr(result, "shape", None))
     if (
         isinstance(shape, tuple)
         and shape
@@ -177,11 +188,15 @@ def count_rows(result: Any) -> int | None:
     return None
 
 
-def _is_numpy_scalar(value: Any) -> bool:
+class _NumpyScalar(Protocol):
+    def item(self) -> object: ...
+
+
+def _is_numpy_scalar(value: object) -> TypeGuard[_NumpyScalar]:
     return type(value).__module__.split(".")[0] == "numpy" and hasattr(value, "item")
 
 
-def _clip(value: Any, depth: int, masker: SecretMasker) -> Any:
+def _clip(value: object, depth: int, masker: SecretMasker) -> object:
     """白名单裁剪：标量脱敏截断、容器限深限量、任意对象只留类型说明。"""
     if value is None or isinstance(value, bool):
         return value
@@ -199,10 +214,11 @@ def _clip(value: Any, depth: int, masker: SecretMasker) -> Any:
         except Exception:  # noqa: BLE001 - 取标量失败则降级
             return f"<{type(value).__name__}>"
     if isinstance(value, Mapping):
+        mapping = cast(dict[object, object], value)
         if depth >= _DEPTH_LIMIT:
-            return f"<{type(value).__name__}: {len(value)} keys>"
-        items = list(value.items())[:RAW_SAMPLE_LIMIT]
-        clipped: dict[str, Any] = {}
+            return f"<{type(mapping).__name__}: {len(mapping)} keys>"
+        items = list(mapping.items())[:RAW_SAMPLE_LIMIT]
+        clipped: dict[str, object] = {}
         for key, item in items:
             label = str(key)[:64]
             clipped[label] = (
@@ -210,38 +226,42 @@ def _clip(value: Any, depth: int, masker: SecretMasker) -> Any:
                 if item is not None and is_secret_name(label)
                 else _clip(item, depth + 1, masker)
             )
-        if len(value) > RAW_SAMPLE_LIMIT:
-            clipped["…"] = f"<+{len(value) - RAW_SAMPLE_LIMIT} keys>"
+        if len(mapping) > RAW_SAMPLE_LIMIT:
+            clipped["…"] = f"<+{len(mapping) - RAW_SAMPLE_LIMIT} keys>"
         return clipped
     if isinstance(value, (list, tuple, set, frozenset)):
+        items = cast(Collection[object], value)
         if depth >= _DEPTH_LIMIT:
-            return f"<{len(value)} items>"
-        clipped_list = [_clip(item, depth + 1, masker) for item in list(value)[:RAW_SAMPLE_LIMIT]]
-        if len(value) > RAW_SAMPLE_LIMIT:
-            clipped_list.append(f"<+{len(value) - RAW_SAMPLE_LIMIT} items>")
+            return f"<{len(items)} items>"
+        clipped_list = [_clip(item, depth + 1, masker) for item in list(items)[:RAW_SAMPLE_LIMIT]]
+        if len(items) > RAW_SAMPLE_LIMIT:
+            clipped_list.append(f"<+{len(items) - RAW_SAMPLE_LIMIT} items>")
         return clipped_list
-    shape = getattr(value, "shape", None)
-    columns = getattr(value, "columns", None)
+    shape = cast(object, getattr(value, "shape", None))
+    columns = cast(object, getattr(value, "columns", None))
     if isinstance(shape, tuple) and columns is not None:
+        shape_items = cast(tuple[object, ...], shape)
         # 表形结果：只记录行数与列名，不读取单元格
         return {
             "_type": type(value).__name__,
-            "rows": shape[0] if shape else None,
-            "columns": [str(name)[:64] for name in list(columns)[:30]],
+            "rows": shape_items[0] if shape_items else None,
+            "columns": [str(name)[:64] for name in list(cast(Iterable[object], columns))[:30]],
         }
     return f"<{type(value).__name__}>"
 
 
-def safe_sample(result: Any, masker: SecretMasker, limit: int = RAW_SAMPLE_LIMIT) -> list[Any]:
+def safe_sample(
+    result: object, masker: SecretMasker, limit: int = RAW_SAMPLE_LIMIT
+) -> list[object]:
     """少量白名单样本：list/tuple 取首 ``limit`` 项，其余结果裁剪为一条。"""
     if result is None:
         return []
     if isinstance(result, (list, tuple)):
-        return [_clip(item, 0, masker) for item in list(result)[:limit]]
+        return [_clip(item, 0, masker) for item in list(cast(Sequence[object], result))[:limit]]
     return [_clip(result, 0, masker)]
 
 
-def fields_present(result: Any, fields: list[str]) -> bool:
+def fields_present(result: object, fields: list[str]) -> bool:
     """mapping 形结果是否包含全部期望字段名。"""
     return isinstance(result, Mapping) and all(name in result for name in fields)
 
@@ -269,22 +289,22 @@ def _stats(values: list[float]) -> dict[str, float] | None:
 # ---------------------------------------------------------------------------
 
 
-async def _run_thread(func: Callable[..., Any], kwargs: dict[str, Any], timeout_s: float) -> Any:
+async def _run_thread[T](func: Callable[..., T], kwargs: dict[str, object], timeout_s: float) -> T:
     """在 daemon 线程执行同步调用；超时停止等待，不阻塞事件循环收尾。"""
     loop = asyncio.get_running_loop()
-    result: asyncio.Future[Any] = loop.create_future()
+    result: asyncio.Future[T] = loop.create_future()
 
-    def complete(value: Any = None, error: BaseException | None = None) -> None:
+    def complete(value: object = None, error: BaseException | None = None) -> None:
         def publish() -> None:
             if result.done():
                 return
             if error is not None:
                 result.set_exception(error)
             else:
-                result.set_result(value)
+                result.set_result(cast(T, value))
 
         try:
-            loop.call_soon_threadsafe(publish)
+            _ = loop.call_soon_threadsafe(publish)
         except RuntimeError:
             return
 
@@ -302,29 +322,29 @@ async def _run_thread(func: Callable[..., Any], kwargs: dict[str, Any], timeout_
     except TimeoutError:
         if result.done():
             raise
-        result.cancel()
+        _ = result.cancel()
         error = TimeoutError("local SDK call timed out")
         error._probe_framework_timeout = True  # pyright: ignore[reportAttributeAccessIssue]
         raise error from None
     except BaseException:
         if not result.done():
-            result.cancel()
+            _ = result.cancel()
         raise
 
 
 async def _close_client(
-    client: Any, closer: Callable[..., Any], kwargs: dict[str, Any], timeout_s: float
+    _client: object, closer: Callable[..., object], kwargs: dict[str, object], timeout_s: float
 ) -> bool:
     """关闭单个客户端；返回是否成功（普通异常只返回 False，取消向上传播）。"""
     try:
-        await _run_thread(closer, kwargs, timeout_s)
+        _ = await _run_thread(closer, kwargs, timeout_s)
         return True
     except Exception:  # noqa: BLE001 - 释放失败如实记录，不上抛
         return False
 
 
 async def _close_timed(
-    client: Any, closer: Callable[..., Any], kwargs: dict[str, Any], timeout_s: float
+    client: object, closer: Callable[..., object], kwargs: dict[str, object], timeout_s: float
 ) -> tuple[bool, float]:
     """关闭单个客户端并计时；返回 (是否成功, 耗时毫秒)。"""
     started = time.perf_counter()
@@ -333,8 +353,8 @@ async def _close_timed(
 
 
 async def _close_all(
-    clients: list[tuple[Any, Callable[..., Any]]],
-    kwargs: dict[str, Any],
+    clients: list[tuple[object, Callable[..., object]]],
+    kwargs: dict[str, object],
     timeout_s: float,
     on_results: Callable[[list[tuple[bool, float]]], None] | None = None,
 ) -> list[tuple[bool, float]]:
@@ -365,17 +385,17 @@ async def _close_all(
 @dataclass(slots=True)
 class _ConstructionState:
     lock: threading.Lock = field(default_factory=threading.Lock)
-    client: Any = None
+    client: object = None
     completed: bool = False
     abandoned: bool = False
 
-    def finish(self, client: Any) -> bool:
+    def finish(self, client: object) -> bool:
         with self.lock:
             self.client = client
             self.completed = True
             return self.abandoned
 
-    def abandon(self) -> tuple[Any, bool]:
+    def abandon(self) -> tuple[object, bool]:
         with self.lock:
             if not self.completed:
                 self.abandoned = True
@@ -384,22 +404,22 @@ class _ConstructionState:
 
 
 async def _construct_client(
-    constructor: Callable[..., Any],
-    kwargs: dict[str, Any],
+    constructor: Callable[..., object],
+    kwargs: dict[str, object],
     *,
     close_attr: str,
-    close_kwargs: dict[str, Any],
+    close_kwargs: dict[str, object],
     timeout_s: float,
     case_id: str,
-) -> Any:
+) -> object:
     """构造客户端；等待超时或取消后，由构造线程关闭迟到返回的实例。"""
     state = _ConstructionState()
 
-    def construct() -> Any:
+    def construct() -> object:
         client = constructor(**kwargs)
         if state.finish(client):
             try:
-                resolve_attr(client, close_attr)(**close_kwargs)
+                _ = resolve_callable(client, close_attr)(**close_kwargs)
             except Exception as exc:  # noqa: BLE001 - 等待方已离开，只能记录释放失败
                 logger.warning("  [step     ] late-close %-18s %s", case_id, type(exc).__name__)
         return client
@@ -410,11 +430,11 @@ async def _construct_client(
         client, should_close = state.abandon()
         if should_close:
             try:
-                closer = resolve_attr(client, close_attr)
+                closer = resolve_callable(client, close_attr)
             except Exception as exc:  # noqa: BLE001 - 不掩盖构造等待的原始异常
                 logger.warning("  [step     ] late-close %-18s %s", case_id, type(exc).__name__)
             else:
-                await _close_client(client, closer, close_kwargs, timeout_s)
+                _ = await _close_client(client, closer, close_kwargs, timeout_s)
         raise
 
 
@@ -425,24 +445,37 @@ def _step(kind: str, case_id: str, detail: str) -> None:
 
 async def _resolve_refs(
     ctx: LocalContext, spec: RawCaseSpec | ConnectionCaseSpec
-) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any]]:
+) -> tuple[dict[str, object], list[dict[str, object]], dict[str, object]]:
     """解析 client / call(s) / close 的 kwargs 引用（在线程里执行，含 ``$ctor`` 构造）。"""
     client_spec = spec.client
     calls = spec.call if isinstance(spec, RawCaseSpec) else [spec.first_call]
     close_spec = spec.close
 
-    def _resolve() -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any]]:
+    def _resolve() -> tuple[dict[str, object], list[dict[str, object]], dict[str, object]]:
         client_kwargs = (
-            interpolate(client_spec.kwargs, default_module=spec.module, lookup_env=ctx.lookup_env)
+            cast(
+                dict[str, object],
+                interpolate(
+                    client_spec.kwargs, default_module=spec.module, lookup_env=ctx.lookup_env
+                ),
+            )
             if client_spec is not None
             else {}
         )
         call_kwargs = [
-            interpolate(call.kwargs, default_module=spec.module, lookup_env=ctx.lookup_env)
+            cast(
+                dict[str, object],
+                interpolate(call.kwargs, default_module=spec.module, lookup_env=ctx.lookup_env),
+            )
             for call in calls
         ]
         close_kwargs = (
-            interpolate(close_spec.kwargs, default_module=spec.module, lookup_env=ctx.lookup_env)
+            cast(
+                dict[str, object],
+                interpolate(
+                    close_spec.kwargs, default_module=spec.module, lookup_env=ctx.lookup_env
+                ),
+            )
             if close_spec is not None
             else {}
         )
@@ -451,7 +484,7 @@ async def _resolve_refs(
     return await _run_thread(_resolve, {}, ctx.timeout_s)
 
 
-async def _import(spec: RawCaseSpec | ConnectionCaseSpec, ctx: LocalContext) -> Any:
+async def _import(spec: RawCaseSpec | ConnectionCaseSpec, ctx: LocalContext) -> ModuleType:
     """延迟导入 case 声明的 SDK 根模块。"""
     return await _run_thread(importlib.import_module, {"name": spec.module}, ctx.timeout_s)
 
@@ -498,11 +531,11 @@ def raw_verdict(
 
 @dataclass(slots=True)
 class _RawRun:
-    client: Any = None
+    client: object = None
     client_created: bool = False
     calls_made: int = 0
     error: BaseException | None = None
-    result: Any = None
+    result: object = None
     budget_exhausted: bool = False
     closed: bool | None = None
     close_error: str | None = None
@@ -511,11 +544,11 @@ class _RawRun:
 async def _execute_raw(
     ctx: LocalContext,
     spec: RawCaseSpec,
-    module: Any,
+    module: ModuleType,
     run: _RawRun,
-    client_kwargs: dict[str, Any],
-    call_kwargs: list[dict[str, Any]],
-    close_kwargs: dict[str, Any],
+    client_kwargs: dict[str, object],
+    call_kwargs: list[dict[str, object]],
+    close_kwargs: dict[str, object],
 ) -> None:
     if spec.client is not None:
         if not await ctx.take_local():
@@ -524,7 +557,7 @@ async def _execute_raw(
         run.calls_made += 1
         assert spec.close is not None
         try:
-            constructor = resolve_attr(module, spec.client.attr)
+            constructor = resolve_callable(module, spec.client.attr)
             run.client = await _construct_client(
                 constructor,
                 client_kwargs,
@@ -539,7 +572,7 @@ async def _execute_raw(
             _step("raw", spec.id, f"client {spec.client.attr} → {type(exc).__name__}")
             run.error = exc
 
-    result: Any = run.client
+    result: object = run.client
     if run.error is not None:
         return
     for call, kwargs in zip(spec.call, call_kwargs, strict=True):
@@ -551,9 +584,9 @@ async def _execute_raw(
         try:
             root = run.client if call.target == "client" else result
             func = (
-                resolve_attr(root, call.method or "")
+                resolve_callable(root, call.method or "")
                 if call.method
-                else resolve_attr(module, call.module_func or "")
+                else resolve_callable(module, call.module_func or "")
             )
             result = await _run_thread(func, kwargs, ctx.timeout_s)
             rows = count_rows(result)
@@ -567,7 +600,7 @@ async def _execute_raw(
                 "raw",
                 spec.id,
                 f"call#{run.calls_made} {label} → {type(exc).__name__}: "
-                f"{truncate(redact(str(exc), ctx.masker), 200)}",
+                + f"{truncate(redact(str(exc), ctx.masker), 200)}",
             )
             run.error = exc
             return
@@ -603,7 +636,7 @@ async def run_raw_case(ctx: LocalContext, spec: RawCaseSpec) -> CaseResult:
         # 客户端释放：成功、异常、超时、预算耗尽、取消路径都尽力执行，不计预算
         if run.client_created and spec.close is not None:
             try:
-                closer = resolve_attr(run.client, spec.close.method or "")
+                closer = resolve_callable(run.client, spec.close.method or "")
             except AttributeError as exc:
                 run.closed = False
                 run.close_error = type(exc).__name__
@@ -611,7 +644,7 @@ async def run_raw_case(ctx: LocalContext, spec: RawCaseSpec) -> CaseResult:
                 run.closed = await _close_client(run.client, closer, close_kwargs, ctx.timeout_s)
                 _step("raw", spec.id, f"close → {'ok' if run.closed else 'failed'}")
 
-    observation: dict[str, Any] = {"calls_made": run.calls_made}
+    observation: dict[str, object] = {"calls_made": run.calls_made}
     if run.budget_exhausted:
         verdict, reason = CaseVerdict.SKIPPED, BUDGET_EXHAUSTED_REASON
     else:
@@ -653,10 +686,10 @@ async def run_raw_case(ctx: LocalContext, spec: RawCaseSpec) -> CaseResult:
 @dataclass(slots=True)
 class _ConnectionRun:
     # 已创建但尚未尝试释放的客户端：client → 释放方法（只用于兜底清理）
-    pending: dict[Any, Callable[..., Any]] = field(default_factory=dict)
+    pending: dict[object, Callable[..., object]] = field(default_factory=dict)
     # 已成功关闭至少一次的实例（按 id 去重）：unreleased = created - len(released)
     released: set[int] = field(default_factory=set)
-    timings: list[dict[str, Any]] = field(default_factory=list)
+    timings: list[dict[str, object]] = field(default_factory=list)
     errors: list[dict[str, str]] = field(default_factory=list)
     attempted: int = 0
     created: int = 0
@@ -707,13 +740,13 @@ async def run_connection_case(
     run = _ConnectionRun()
     timeout = ctx.timeout_s
 
-    def missing_close(**_kwargs: Any) -> None:
+    def missing_close(**_kwargs: object) -> None:
         raise RuntimeError("close method missing")
 
-    async def _spawn(round_index: int, instance_index: int) -> dict[str, Any]:
+    async def _spawn(round_index: int, instance_index: int) -> dict[str, object]:
         """创建单个客户端并完成首次取数，返回计时观测（含尚未释放的客户端）。"""
         started = time.perf_counter()
-        constructor = resolve_attr(module, spec.client.attr)
+        constructor = resolve_callable(module, spec.client.attr)
         client = await _construct_client(
             constructor,
             client_kwargs,
@@ -724,9 +757,9 @@ async def run_connection_case(
         )
         run.created += 1
         create_ms = round((time.perf_counter() - started) * 1000, 1)
-        closer: Callable[..., Any]
+        closer: Callable[..., object]
         try:
-            closer = resolve_attr(client, spec.close.method or "")
+            closer = resolve_callable(client, spec.close.method or "")
         except AttributeError:
             # 声明的 close 方法不存在：如实记录，并登记一个必然失败的释放动作，
             # 保证该实例计入「未释放」而不是被静默遗忘
@@ -737,13 +770,13 @@ async def run_connection_case(
         run.pending[client] = closer
         called = time.perf_counter()
         try:
-            func = resolve_attr(client, spec.first_call.method or "")
+            func = resolve_callable(client, spec.first_call.method or "")
             run.first_call_attempted += 1
-            await _run_thread(func, first_kwargs, timeout)
+            _ = await _run_thread(func, first_kwargs, timeout)
         except BaseException:
             # 首调失败（含超时、取消）也要尽力释放已创建的客户端，防止连接泄漏；
             # 释放失败不掩盖原始异常
-            run.pending.pop(client, None)
+            _ = run.pending.pop(client, None)
             if await _close_client(client, closer, close_kwargs, timeout):
                 run.released.add(id(client))
                 run.released_after_failure += 1
@@ -785,7 +818,7 @@ async def run_connection_case(
             closers = [(item["_client"], run.pending[item["_client"]]) for item in done]
 
             def record(
-                results: list[tuple[bool, float]], done: list[dict[str, Any]] = done
+                results: list[tuple[bool, float]], done: list[dict[str, object]] = done
             ) -> None:
                 # 取消与正常两条路径共用同一记录点：成功者立即移出 pending，取消传播后
                 # finally 兜底只重试失败或未完成的实例，不会二次关闭已成功的客户端；
@@ -793,7 +826,7 @@ async def run_connection_case(
                 for item, (ok, close_ms) in zip(done, results, strict=True):
                     item["close_ms"] = close_ms
                     if ok:
-                        run.pending.pop(item["_client"], None)
+                        _ = run.pending.pop(item["_client"], None)
                         run.closed += 1
                         run.released.add(id(item["_client"]))
                     else:
@@ -802,12 +835,12 @@ async def run_connection_case(
                         {key: value for key, value in item.items() if key != "_client"}
                     )
 
-            await _close_all(closers, close_kwargs, timeout, on_results=record)
+            _ = await _close_all(closers, close_kwargs, timeout, on_results=record)
             for client, _closer in closers:
                 # 正常返回后清空首批 pending：失败项已有明确结果，不留待 finally 重试，
                 # 保持正常路径单次 close 的既有语义（取消分支经异常跳过此处，失败项
                 # 仍由 finally 兜底重试一次）
-                run.pending.pop(client, None)
+                _ = run.pending.pop(client, None)
             run.first_ok += len(done)
             _step(
                 "connection",
@@ -821,7 +854,7 @@ async def run_connection_case(
         # 兜底释放：异常或取消路径上尚未关闭的客户端
         leftovers = list(run.pending.items())
         for client, _closer in leftovers:
-            run.pending.pop(client, None)
+            _ = run.pending.pop(client, None)
         for (client, _closer), (ok, _ms) in zip(
             leftovers, await _close_all(leftovers, close_kwargs, timeout), strict=False
         ):
@@ -844,7 +877,7 @@ async def run_connection_case(
             f"生命周期不完整：created={run.created}/{total}, first_call={run.first_ok}/{total}, "
             f"closed={run.closed}/{total}, unreleased={unreleased}, errors={len(run.errors)}"
         )
-    observation: dict[str, Any] = {
+    observation: dict[str, object] = {
         "instances_expected": total,
         "attempted": run.attempted,
         "created": run.created,
@@ -855,7 +888,9 @@ async def run_connection_case(
         "unreleased": unreleased,
         "timings": run.timings[:_TIMING_LIMIT],
         "timing_stats": {
-            stage: _stats([row[stage] for row in run.timings if row.get(stage) is not None])
+            stage: _stats(
+                [cast(float, row[stage]) for row in run.timings if row.get(stage) is not None]
+            )
             for stage in ("create_ms", "first_call_ms", "close_ms")
         },
         "errors": run.errors[:_ERROR_LIMIT],

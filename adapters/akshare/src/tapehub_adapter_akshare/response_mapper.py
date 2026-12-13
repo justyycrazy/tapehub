@@ -3,7 +3,7 @@
 import math
 from datetime import date as date_type
 from datetime import datetime, tzinfo
-from typing import Any
+from typing import NotRequired, SupportsFloat, TypedDict, cast
 from zoneinfo import ZoneInfo
 
 from tapehub_adapter_common.errors import UpstreamError
@@ -51,7 +51,16 @@ _INDEX_TX_COLUMNS = {
     "close": "close",
     "volume": "volume",
 }
-_MAPPINGS: dict[str, dict[str, Any]] = {
+
+
+class _Mapping(TypedDict):
+    columns: dict[str, str]
+    extensions: NotRequired[dict[str, str]]
+    volume_scale: NotRequired[float]
+    timestamp_tz: NotRequired[tzinfo]
+
+
+_MAPPINGS: dict[str, _Mapping] = {
     "stock_zh_a_hist_em": {
         "columns": _STOCK_EM_COLUMNS,
         "extensions": _STOCK_EM_EXTENSIONS,
@@ -90,17 +99,17 @@ _MAPPINGS: dict[str, dict[str, Any]] = {
 OPERATIONS: tuple[str, ...] = tuple(_MAPPINGS)
 
 
-def _to_float(value: Any) -> float | None:
+def _to_float(value: object) -> float | None:
     if value is None:
         return None
     try:
-        result = float(value)
+        result = float(cast(str | SupportsFloat, value))
     except (TypeError, ValueError):
         return None
     return result if math.isfinite(result) else None
 
 
-def _to_timestamp(value: Any, zone: tzinfo) -> datetime:
+def _to_timestamp(value: object, zone: tzinfo) -> datetime:
     try:
         if isinstance(value, datetime):
             naive = value.replace(tzinfo=None)
@@ -117,7 +126,7 @@ def _to_timestamp(value: Any, zone: tzinfo) -> datetime:
 
 
 def to_bar(
-    row: dict[str, Any],
+    row: dict[str, object],
     *,
     columns: dict[str, str],
     extensions: dict[str, str] | None = None,
@@ -132,7 +141,7 @@ def to_bar(
     volume = values.get("volume")
     if volume_scale is not None and volume is not None:
         values["volume"] = volume * volume_scale
-    bar_extensions: dict[str, Any] = {}
+    bar_extensions: dict[str, object] = {}
     for source, name in (extensions or {}).items():
         value = _to_float(row.get(source))
         if value is not None:
@@ -149,7 +158,7 @@ def to_bar(
     )
 
 
-def to_standard_bars(operation: str, rows: list[dict[str, Any]]) -> list[Bar]:
+def to_standard_bars(operation: str, rows: list[dict[str, object]]) -> list[Bar]:
     config = _MAPPINGS.get(operation)
     if config is None:
         raise UpstreamError(

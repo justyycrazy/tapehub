@@ -1,13 +1,13 @@
 """由 internal/contract 生成，禁止手改。"""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class GeneratedBar(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     timestamp: datetime
     open: float | None = None
@@ -16,12 +16,12 @@ class GeneratedBar(BaseModel):
     close: float | None = None
     volume: float | None = None
     amount: float | None = None
-    extensions: dict[str, Any] | None = None
+    extensions: dict[str, object] | None = None
 
 
 
 class GeneratedQuote(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     timestamp: datetime
     last_price: float | None = None
@@ -47,12 +47,12 @@ class GeneratedQuote(BaseModel):
     ask_volume5: float | None = None
     volume: float | None = None
     amount: float | None = None
-    extensions: dict[str, Any] | None = None
+    extensions: dict[str, object] | None = None
 
 
 
 class GeneratedHeartbeatFrame(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     type: Literal["heartbeat"] = "heartbeat"
     ts: datetime
@@ -60,7 +60,7 @@ class GeneratedHeartbeatFrame(BaseModel):
 
 
 class GeneratedRegistrationResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     registration_id: str = Field(min_length=1)
     heartbeat_interval_seconds: float = Field(gt=0)
@@ -69,6 +69,6 @@ class GeneratedRegistrationResponse(BaseModel):
 
 
 class StatusResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     status: Literal["ok"]

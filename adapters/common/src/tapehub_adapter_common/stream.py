@@ -5,6 +5,7 @@ import logging
 from collections import deque
 from collections.abc import AsyncGenerator
 from datetime import datetime
+from typing import final
 
 from tapehub_adapter_common.models import (
     CN_TIMEZONE,
@@ -18,6 +19,7 @@ logger = logging.getLogger("tapehub_adapter.stream")
 BusinessFrame = StatusFrame | QuoteFrame
 
 
+@final
 class StreamBuffer:
     """单事件循环内使用；缓冲语义见 adapters/docs/protocol.md。"""
 
@@ -60,7 +62,7 @@ class StreamBuffer:
             if self._closed:
                 return None
             self._signal.clear()
-            await self._signal.wait()
+            _ = await self._signal.wait()
         return self._items.popleft()
 
     def close(self) -> None:
@@ -105,6 +107,6 @@ async def encode_sse(
     finally:
         if pending is not None:
             if not pending.done():
-                pending.cancel()
-            await asyncio.gather(pending, return_exceptions=True)
+                _ = pending.cancel()
+            _ = await asyncio.gather(pending, return_exceptions=True)
         await events.aclose()

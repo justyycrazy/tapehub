@@ -14,7 +14,7 @@ import tempfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, ClassVar, Literal, Never, cast
 from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import (
@@ -22,6 +22,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -41,7 +42,7 @@ SNAPSHOT_VERSION = 1
 SNAPSHOT_KIND = "tapehub-probes.capability-snapshot"
 
 
-def _none_to_list(value: Any) -> Any:
+def _none_to_list(value: object) -> object:
     """Go 的 nil 切片序列化为 ``null``：目录列表字段统一按空列表处理。"""
     return [] if value is None else value
 
@@ -52,7 +53,7 @@ _DeliveryList = Annotated[list[Delivery], BeforeValidator(_none_to_list)]
 _AdjustList = Annotated[list[Adjust], BeforeValidator(_none_to_list)]
 
 
-def _unique_non_blank(value: list[str], label: str) -> list[str]:
+def _unique_non_blank(value: list[str], label: str | None) -> list[str]:
     if any(not item.strip() for item in value):
         raise ValueError(f"{label} contains a blank entry")
     if len(set(value)) != len(value):
@@ -61,7 +62,7 @@ def _unique_non_blank(value: list[str], label: str) -> list[str]:
 
 
 class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_default=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", validate_default=True)
 
 
 class HistoryDecl(_Strict):
@@ -94,7 +95,7 @@ class Capability(_Strict):
 
     @field_validator("markets", "variants", "asset_types")
     @classmethod
-    def _entries(cls, value: list[str], info: Any) -> list[str]:
+    def _entries(cls, value: list[str], info: ValidationInfo) -> list[str]:
         return _unique_non_blank(value, info.field_name)
 
     @field_validator("markets")
@@ -121,7 +122,7 @@ class Capability(_Strict):
                 raise ValueError("exchanges contains a blank market")
             if not exchanges:
                 raise ValueError(f"exchanges.{market} must not be empty")
-            _unique_non_blank(exchanges, f"exchanges.{market}")
+            _ = _unique_non_blank(exchanges, f"exchanges.{market}")
         return value
 
     @model_validator(mode="after")
@@ -206,7 +207,7 @@ class SnapshotDoc(_Strict):
         if self.schema_version != SNAPSHOT_VERSION:
             raise ValueError(
                 f"unsupported snapshot schema_version {self.schema_version!r}; "
-                f"expected {SNAPSHOT_VERSION}"
+                + f"expected {SNAPSHOT_VERSION}"
             )
         names = [view.provider for view in self.providers]
         if len(set(names)) != len(names):
@@ -250,7 +251,7 @@ def safe_base_url(base_url: str) -> str:
     return urlunsplit((parts.scheme, netloc, parts.path.rstrip("/"), "", ""))
 
 
-def _reject_non_finite(token: str) -> Any:
+def _reject_non_finite(token: str) -> Never:
     raise ValueError(f"目录快照含非法 JSON 常量 {token}")
 
 
@@ -292,7 +293,7 @@ class Catalog:
     def get(self, provider: str) -> ProviderView | None:
         return self.views.get(provider)
 
-    def summary(self) -> dict[str, Any]:
+    def summary(self) -> dict[str, object]:
         """写入证据的目录摘要：来源、部署版本、内容摘要与逐 Provider 概况。"""
         return {
             "origin": self.origin,
@@ -348,8 +349,8 @@ def write_snapshot(path: Path, catalog: Catalog) -> Path:
     fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(payload)
-            handle.write("\n")
+            _ = handle.write(payload)
+            _ = handle.write("\n")
         os.replace(temp_name, path)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -366,7 +367,7 @@ def load_snapshot(path: Path) -> Catalog:
     except OSError as exc:
         raise CatalogError(f"无法读取能力目录快照 {path}: {exc}") from exc
     try:
-        payload = json.loads(raw, parse_constant=_reject_non_finite)
+        payload = cast(object, json.loads(raw, parse_constant=_reject_non_finite))
         document = SnapshotDoc.model_validate(payload)
     except ValueError as exc:
         raise CatalogError(f"能力目录快照 {path} 不合法：{exc}") from exc

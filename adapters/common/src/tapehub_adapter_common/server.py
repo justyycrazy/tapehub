@@ -3,6 +3,7 @@
 import argparse
 import logging
 import socket
+from typing import cast, override
 
 import uvicorn
 
@@ -13,13 +14,15 @@ _GRACEFUL_SHUTDOWN_SECONDS = 5
 
 
 class _AccessLogFilter(logging.Filter):
+    @override
     def filter(self, record: logging.LogRecord) -> bool:
         return " /health " not in record.getMessage()
 
 
 class AdapterServer(uvicorn.Server):
+    @override
     async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
-        application = self.config.loaded_app
+        application = cast(object, self.config.loaded_app)
         prepare = None
         seen: set[int] = set()
         while application is not None and id(application) not in seen:
@@ -38,9 +41,9 @@ class AdapterServer(uvicorn.Server):
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("app")
-    parser.add_argument("--host", default="0.0.0.0")
-    parser.add_argument("--port", type=int, default=8000)
+    _ = parser.add_argument("app")
+    _ = parser.add_argument("--host", default="0.0.0.0")
+    _ = parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     logging.basicConfig(
         level=logging.INFO,
@@ -49,9 +52,9 @@ def main() -> None:
     )
     logging.getLogger("uvicorn.access").addFilter(_AccessLogFilter())
     config = uvicorn.Config(
-        args.app,
-        host=args.host,
-        port=args.port,
+        cast(str, args.app),
+        host=cast(str, args.host),
+        port=cast(int, args.port),
         workers=1,
         timeout_graceful_shutdown=_GRACEFUL_SHUTDOWN_SECONDS,
         log_config=None,
