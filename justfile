@@ -140,7 +140,7 @@ adapters-check: adapters-gen-check adapters-code-check
 [working-directory: 'adapters']
 adapters-code-check:
     @uv sync --locked
-    @uv run pyright
+    @uv run basedpyright
     @uv run ruff check .
     @uv run ruff format --check .
     @uv run pytest --cov=tapehub_adapter_common --cov=tapehub_adapter_akshare --cov=tapehub_adapter_baostock --cov=tapehub_adapter_tqsdk --cov-report=term-missing
@@ -180,7 +180,7 @@ probes-check: probes-gen-check probes-code-check
 [working-directory: 'probes']
 probes-code-check:
     @uv sync --locked
-    @uv run pyright
+    @uv run basedpyright
     @uv run ruff check .
     @uv run ruff format --check .
     @uv run pytest --cov=tapehub_probes --cov-report=term-missing
