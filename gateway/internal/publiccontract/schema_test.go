@@ -82,8 +82,8 @@ func TestFieldDescriptionsMatchReflectedTypes(t *testing.T) {
 	known := map[string]bool{}
 	for _, model := range reflectedTypes {
 		model := reflect.TypeOf(model)
-		for index := 0; index < model.NumField(); index++ {
-			name, _, _ := strings.Cut(model.Field(index).Tag.Get("json"), ",")
+		for field := range model.Fields() {
+			name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 			if name != "" && name != "-" {
 				known[model.Name()+"."+name] = true
 			}

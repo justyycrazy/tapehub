@@ -54,7 +54,7 @@ func TestProviderBlocksCoverEveryManifest(t *testing.T) {
 		}
 		seen := map[string]bool{}
 		for _, row := range blockRows(t, facts) {
-			label := strings.SplitN(strings.TrimPrefix(row, "| "), " | ", 2)[0]
+			label, _, _ := strings.Cut(strings.TrimPrefix(row, "| "), " | ")
 			if seen[label] {
 				t.Errorf("%s: duplicated fact %q", name, label)
 			}
@@ -70,9 +70,9 @@ func TestCapabilityOperationsFollowSixDimensionExpansion(t *testing.T) {
 		DataType: domain.MustDataType("bars"), Markets: []string{"CN"}, AssetTypes: []domain.AssetType{domain.MustAssetType("stock")},
 		Variants: []string{"a", "b"}, Intervals: []providers.IntervalEntry{{Code: "P1D"}, {Code: "P1W"}}, Adjustments: []domain.Adjust{adjust},
 	}}, Operations: []providers.Operation{
-		{Match: providers.OperationMatch{DataType: domain.MustDataType("bars"), Market: "CN", AssetType: domain.MustAssetType("stock"), Interval: ptr("P1D"), Adjust: &adjust, Variant: "a"}, Operation: "op_daily"},
-		{Match: providers.OperationMatch{DataType: domain.MustDataType("bars"), Market: "CN", AssetType: domain.MustAssetType("stock"), Interval: ptr("P1W"), Adjust: &adjust, Variant: "b"}, Operation: "op_weekly"},
-		{Match: providers.OperationMatch{DataType: domain.MustDataType("bars"), Market: "CN", AssetType: domain.MustAssetType("stock"), Interval: ptr("P1M"), Adjust: &adjust, Variant: "a"}, Operation: "op_outside"},
+		{Match: providers.OperationMatch{DataType: domain.MustDataType("bars"), Market: "CN", AssetType: domain.MustAssetType("stock"), Interval: new("P1D"), Adjust: &adjust, Variant: "a"}, Operation: "op_daily"},
+		{Match: providers.OperationMatch{DataType: domain.MustDataType("bars"), Market: "CN", AssetType: domain.MustAssetType("stock"), Interval: new("P1W"), Adjust: &adjust, Variant: "b"}, Operation: "op_weekly"},
+		{Match: providers.OperationMatch{DataType: domain.MustDataType("bars"), Market: "CN", AssetType: domain.MustAssetType("stock"), Interval: new("P1M"), Adjust: &adjust, Variant: "a"}, Operation: "op_outside"},
 		{Match: providers.OperationMatch{DataType: domain.MustDataType("quotes"), Market: "CN", AssetType: domain.MustAssetType("stock"), Variant: "a"}, Operation: "op_quote"},
 	}}
 
@@ -137,5 +137,3 @@ func TestFactValueRendersDeclarations(t *testing.T) {
 		t.Error("expected a fact without label to be rejected")
 	}
 }
-
-func ptr(value string) *string { return &value }

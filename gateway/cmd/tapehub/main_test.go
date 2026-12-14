@@ -72,7 +72,7 @@ func startHTTPTestServer(t *testing.T, handler http.Handler, closeStreams func()
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &http.Server{Handler: handler}
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: time.Second}
 	ctx, cancel := context.WithCancel(context.Background())
 	stop := cancel
 	if len(stopOverrides) > 0 && stopOverrides[0] != nil {

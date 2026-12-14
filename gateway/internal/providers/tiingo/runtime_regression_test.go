@@ -45,7 +45,7 @@ func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
 			case <-request.Context().Done():
 				return
 			}
-			for index := 0; index < 3; index++ {
+			for index := range 3 {
 				data := map[string]any{"messageType": "A", "data": []any{"Q", "eurusd", "2026-01-01T00:00:00Z", 2, 1.1, 1.105 + float64(index), 3, 1.11}}
 				encoded, _ := json.Marshal(data)
 				if err := conn.Write(request.Context(), websocket.MessageText, encoded); err != nil {
@@ -71,7 +71,7 @@ func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
 	if first.Kind != domain.StatusSubscribed || first.Quote != nil {
 		t.Fatalf("unexpected first event %+v", first)
 	}
-	for index := 0; index < 3; index++ {
+	for index := range 3 {
 		event := receiveEvent(ctx, t, events)
 		if event.Quote == nil {
 			t.Fatalf("tick %d produced a non-quote event %+v", index, event)

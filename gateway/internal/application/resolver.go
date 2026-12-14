@@ -2,6 +2,7 @@ package application
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
@@ -252,12 +253,7 @@ func (r *InstrumentResolver) addCN(value, fixedExchange string, add func(string,
 }
 
 func containsExchange(exchanges []string, target string) bool {
-	for _, exchange := range exchanges {
-		if exchange == target {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(exchanges, target)
 }
 
 func leftPad(value string, length int) string {

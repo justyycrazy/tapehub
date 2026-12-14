@@ -641,7 +641,7 @@ func TestStreamQuoteStatusFloodTerminatesWithoutReconnect(t *testing.T) {
 		connections.Add(1)
 		writer.Header().Set("Content-Type", "text/event-stream")
 		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
-		for index := 0; index < 200; index++ {
+		for range 200 {
 			writeRemoteStreamFrame(writer, "status", `{"status":"upstream_disconnected"}`)
 		}
 		<-request.Context().Done()
@@ -708,7 +708,7 @@ func TestStreamQuoteOverflowTerminalSurvivesSlowConsumer(t *testing.T) {
 		connections.Add(1)
 		writer.Header().Set("Content-Type", "text/event-stream")
 		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
-		for index := 0; index < 200; index++ {
+		for range 200 {
 			writeRemoteStreamFrame(writer, "status", `{"status":"upstream_disconnected"}`)
 		}
 		<-request.Context().Done()

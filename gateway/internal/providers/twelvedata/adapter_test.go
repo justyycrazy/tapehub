@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -70,9 +71,7 @@ func valuesRows(datetimes []string) []any {
 // wsPriceEvent WS price 事件样本（timestamp 为分钟桶 Unix 秒）。
 func wsPriceEvent(symbol, price string, extra map[string]any) map[string]any {
 	event := map[string]any{"event": "price", "symbol": symbol, "timestamp": 1793887260, "price": price}
-	for key, value := range extra {
-		event[key] = value
-	}
+	maps.Copy(event, extra)
 	return event
 }
 
@@ -458,7 +457,7 @@ func TestNoDataWindowAndErrors(t *testing.T) {
 func TestPartialWhenWindowNotCovered(t *testing.T) {
 	// 返回数量达上限且最早一根晚于请求 start：更早数据取不到，标记 partial
 	rows := make([]any, 0, UpstreamMaxBars)
-	for index := 0; index < UpstreamMaxBars; index++ {
+	for range UpstreamMaxBars {
 		rows = append(rows, map[string]any{"datetime": "2026-01-06 00:00:00", "open": "1.0", "high": "1.1", "low": "0.9", "close": "1.0"})
 	}
 	server := newUpstream(t, map[string]any{"/time_series": map[string]any{"values": rows}}, nil)
@@ -823,7 +822,7 @@ func TestStreamQuoteStatusFloodRemovesListenerAndTerminates(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 订阅建立后从测试 goroutine 经 Runtime.notify 灌入 status 洪峰，触发溢出受控终止。
-	for index := 0; index < 4; index++ {
+	for range 4 {
 		runtime.notify(symbol, domain.StatusUpstreamDisconnected, "")
 	}
 	// 溢出在 notify 调用内同步发生：监听应立即注销，而非等到消费者排空。

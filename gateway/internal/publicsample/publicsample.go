@@ -114,7 +114,7 @@ func readSSEFrame(reader *bufio.Reader) (string, error) {
 func parseSSEFrame(frame string) (map[string]any, error) {
 	var event string
 	var data map[string]any
-	for _, line := range strings.Split(frame, "\n") {
+	for line := range strings.SplitSeq(frame, "\n") {
 		// SSE 规范：字段值前的一个空格不属于值。
 		name, content, _ := strings.Cut(line, ":")
 		content = strings.TrimPrefix(content, " ")

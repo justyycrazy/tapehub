@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"time"
 
@@ -66,7 +68,7 @@ func canonicalTime(value *time.Time) *time.Time {
 
 func canonicalStrings[T ~string](values []T) []T {
 	result := append([]T{}, values...)
-	sort.Slice(result, func(i, j int) bool { return result[i] < result[j] })
+	slices.Sort(result)
 	return result
 }
 
@@ -75,9 +77,7 @@ func NormalizeManifest(manifest providers.Manifest) CanonicalManifest {
 		Provider: manifest.Provider, DefaultVariant: manifest.DefaultVariant,
 		DefaultVariantByAsset: map[string]string{}, Capabilities: []CanonicalCapability{}, Operations: []CanonicalOperation{},
 	}
-	for asset, variant := range manifest.DefaultVariantByAsset {
-		result.DefaultVariantByAsset[asset] = variant
-	}
+	maps.Copy(result.DefaultVariantByAsset, manifest.DefaultVariantByAsset)
 	for _, capability := range manifest.Capabilities {
 		canonical := CanonicalCapability{
 			DataType: capability.DataType, Markets: canonicalStrings(capability.Markets),

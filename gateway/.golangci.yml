@@ -9,7 +9,10 @@ linters:
   enable:
     - bodyclose
     - errorlint
+    - gocritic
+    - gosec
     - misspell
+    - modernize
     - nolintlint
     - revive
     - unconvert
@@ -17,6 +20,7 @@ linters:
     - whitespace
   settings:
     nolintlint:
+      allow-unused: false
       require-explanation: true
       require-specific: true
     revive:

@@ -234,7 +234,7 @@ func TestClosedIntervalFilterAndPagination(t *testing.T) {
 func TestPartialWhenUpstreamLimitReached(t *testing.T) {
 	count := UpstreamMaxCount
 	stamps := make([]any, 0, count)
-	for index := 0; index < count; index++ {
+	for index := range count {
 		stamps = append(stamps, beijing("2026-01-01T00:00:00+08:00").UnixMilli()+int64(index)*60000)
 	}
 	columns := map[string]any{"timestamp": stamps, "open": []any{2.0}, "high": []any{2.1}, "low": []any{1.9}, "close": []any{2.0}, "volume": []any{20}, "amount": []any{40.0}}

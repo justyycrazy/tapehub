@@ -43,7 +43,7 @@ func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
 	if first.Kind != domain.StatusSubscribed || first.Quote != nil {
 		t.Fatalf("unexpected first event %+v", first)
 	}
-	for index := 0; index < 3; index++ {
+	for index := range 3 {
 		event := receiveEvent(ctx, t, events)
 		if event.Quote == nil {
 			t.Fatalf("tick %d produced a non-quote event %+v", index, event)

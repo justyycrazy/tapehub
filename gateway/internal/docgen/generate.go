@@ -54,7 +54,7 @@ func GenerateAll(root string, check bool) error {
 	current := map[string]string{}
 	for _, name := range paths {
 		path := filepath.Join(root, filepath.FromSlash(name))
-		content, err := os.ReadFile(path)
+		content, err := os.ReadFile(path) //nolint:gosec // 路径由内部文档生成器按契约目录构造。
 		if err != nil {
 			return err
 		}
@@ -149,7 +149,7 @@ func writeAtomic(path string, content []byte) error {
 	if err := temporary.Close(); err != nil {
 		return err
 	}
-	if err := os.Chmod(name, 0o644); err != nil {
+	if err := os.Chmod(name, 0o644); err != nil { //nolint:gosec // 公开生成文档需要保持仓库可读的 0644 权限。
 		return err
 	}
 	return os.Rename(name, path)
@@ -157,7 +157,7 @@ func writeAtomic(path string, content []byte) error {
 
 func readJSON[T any](path string) (T, error) {
 	var value T
-	content, err := os.ReadFile(path)
+	content, err := os.ReadFile(path) //nolint:gosec // 路径由内部文档生成器按契约目录构造。
 	if err != nil {
 		return value, err
 	}

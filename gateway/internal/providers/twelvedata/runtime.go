@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"sort"
 	"sync"
 	"time"
@@ -270,11 +271,12 @@ func (r *Runtime) addListener(symbol string, listener SnapshotListener) (remove 
 		r.mu.Unlock()
 	}
 	replay = func() {
-		if closed {
+		switch {
+		case closed:
 			listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseServerShutdown})
-		} else if failed {
+		case failed:
 			listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: reason})
-		} else if snapshot != nil {
+		case snapshot != nil:
 			listener(SnapshotEvent{Kind: domain.StatusSubscribed, Snapshot: snapshot})
 		}
 		if r.onReplayDone != nil {
@@ -601,8 +603,6 @@ func clone(source map[string]any) map[string]any {
 		return nil
 	}
 	result := make(map[string]any, len(source))
-	for key, value := range source {
-		result[key] = value
-	}
+	maps.Copy(result, source)
 	return result
 }

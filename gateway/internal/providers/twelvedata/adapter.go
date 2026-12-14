@@ -162,8 +162,7 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 		if ctx.Err() != nil {
 			return domain.Quote{}, ctx.Err()
 		}
-		var domainErr *domain.Error
-		if errors.As(err, &domainErr) {
+		if _, ok := errors.AsType[*domain.Error](err); ok {
 			return domain.Quote{}, err
 		}
 		return domain.Quote{}, domain.NewError(domain.CodeQuoteNotReady, "Quote snapshot not ready within the first-packet timeout.", map[string]any{"provider": "twelvedata", "symbol": symbol, "timeout_s": a.settings.TwelvedataFirstSnapshotTimeout.Seconds()})

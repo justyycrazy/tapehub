@@ -17,7 +17,7 @@ const validFinding = `  - id: CVE-2026-10001
 func writeSource(t *testing.T, root, name, content string) {
 	t.Helper()
 	path := filepath.Join(root, filepath.FromSlash(name))
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
@@ -32,7 +32,7 @@ func TestGenerateAndCheck(t *testing.T) {
 	if err := run(root, false); err != nil {
 		t.Fatal(err)
 	}
-	content, err := os.ReadFile(filepath.Join(root, ".trivyignore.yaml"))
+	content, err := os.ReadFile(filepath.Join(root, ".trivyignore.yaml")) //nolint:gosec // 路径由 t.TempDir 与固定输出文件名组成。
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestGenerateAndCheck(t *testing.T) {
 	if err := run(root, true); err == nil {
 		t.Fatal("陈旧聚合文件未被拒绝")
 	}
-	content, err = os.ReadFile(filepath.Join(root, ".trivyignore.yaml"))
+	content, err = os.ReadFile(filepath.Join(root, ".trivyignore.yaml")) //nolint:gosec // 路径由 t.TempDir 与固定输出文件名组成。
 	if err != nil {
 		t.Fatal(err)
 	}

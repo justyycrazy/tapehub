@@ -2,6 +2,7 @@ package publiccontract
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -11,16 +12,16 @@ import (
 )
 
 var (
-	anyType    = reflect.TypeOf((*any)(nil)).Elem()
-	timeType   = reflect.TypeOf(time.Time{})
+	anyType    = reflect.TypeFor[any]()
+	timeType   = reflect.TypeFor[time.Time]()
 	timeSchema = map[string]any{"type": "string", "format": "date-time"}
 )
 
 // stringEnums 让领域里的具名字符串类型在 schema 中带上枚举，取值直接来自注册表。
 var stringEnums = map[reflect.Type]func() []string{
-	reflect.TypeOf(domain.AssetType("")): domain.AssetTypes,
-	reflect.TypeOf(domain.DataType("")):  domain.DataTypes,
-	reflect.TypeOf(domain.Adjust("")):    domain.Adjustments,
+	reflect.TypeFor[domain.AssetType](): domain.AssetTypes,
+	reflect.TypeFor[domain.DataType]():  domain.DataTypes,
+	reflect.TypeFor[domain.Adjust]():    domain.Adjustments,
 }
 
 // fieldDescriptions 是反射生成时逐字段的中文说明，键为「类型名.json 名」；缺文案即生成失败。
@@ -94,9 +95,7 @@ func (d *definitions) named(name string, schema map[string]any) map[string]any {
 // document 把根 schema 与 $defs 组成一份可独立使用的 Draft 2020-12 文档。
 func (d *definitions) document(root map[string]any) map[string]any {
 	document := map[string]any{"$schema": schemaDialect}
-	for key, value := range root {
-		document[key] = value
-	}
+	maps.Copy(document, root)
 	if len(d.order) == 0 {
 		return document
 	}
@@ -130,8 +129,7 @@ func (d *definitions) useType(t reflect.Type) (map[string]any, error) {
 func (d *definitions) structSchema(t reflect.Type) (map[string]any, error) {
 	properties := map[string]any{}
 	required := []string{}
-	for index := 0; index < t.NumField(); index++ {
-		field := t.Field(index)
+	for field := range t.Fields() {
 		tag := field.Tag.Get("json")
 		name, _, _ := strings.Cut(tag, ",")
 		if name == "-" {
@@ -211,9 +209,7 @@ func (d *definitions) schemaFor(t reflect.Type) (map[string]any, error) {
 // described 返回带上说明的片段副本，不改动被共享的片段。
 func described(schema map[string]any, description string) map[string]any {
 	result := make(map[string]any, len(schema)+1)
-	for key, value := range schema {
-		result[key] = value
-	}
+	maps.Copy(result, schema)
 	result["description"] = description
 	return result
 }
@@ -221,9 +217,7 @@ func described(schema map[string]any, description string) map[string]any {
 // nullable 在片段副本上追加 null：扩展 type，带 enum 的一并加入 null，引用则改为 anyOf。
 func nullable(schema map[string]any) map[string]any {
 	result := make(map[string]any, len(schema))
-	for key, value := range schema {
-		result[key] = value
-	}
+	maps.Copy(result, schema)
 	switch kind := schema["type"].(type) {
 	case string:
 		result["type"] = []string{kind, "null"}

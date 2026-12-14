@@ -164,14 +164,12 @@ func TestRegistrationConcurrentReaders(t *testing.T) {
 	}
 	var wait sync.WaitGroup
 	for range 8 {
-		wait.Add(1)
-		go func() {
-			defer wait.Done()
+		wait.Go(func() {
 			for range 50 {
 				_ = adapter.Availability()
 				_, _ = adapter.endpoint()
 			}
-		}()
+		})
 	}
 	for range 20 {
 		if err := adapter.Heartbeat(context.Background(), session.RegistrationID, time.Hour); err != nil {

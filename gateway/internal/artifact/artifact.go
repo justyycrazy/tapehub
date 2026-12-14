@@ -16,7 +16,7 @@ var ErrStale = errors.New("generated file is stale")
 // WriteOrCheck 把 content 写到 path；check 时不写文件，要求现有内容逐字节一致。
 func WriteOrCheck(path string, content []byte, check bool) error {
 	if check {
-		actual, err := os.ReadFile(path)
+		actual, err := os.ReadFile(path) //nolint:gosec // 路径由内部生成器按契约位置构造。
 		if err != nil {
 			return fmt.Errorf("read generated file %s: %w", path, err)
 		}
@@ -25,10 +25,10 @@ func WriteOrCheck(path string, content []byte, check bool) error {
 		}
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil { //nolint:gosec // 公开生成制品的目录需要保持仓库可读的 0755 权限。
 		return err
 	}
-	return os.WriteFile(path, content, 0o644)
+	return os.WriteFile(path, content, 0o644) //nolint:gosec // 公开生成制品需要保持仓库可读的 0644 权限。
 }
 
 // WriteJSONOrCheck 以两空格缩进、对象键排序写出 JSON，末尾带换行。

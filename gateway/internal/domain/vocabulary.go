@@ -1,6 +1,9 @@
 package domain
 
-import "sort"
+import (
+	"maps"
+	"sort"
+)
 
 // registryNames 按字典序返回注册表的全部合法值。
 func registryNames[T ~string](registry map[T]struct{}) []string {
@@ -24,8 +27,6 @@ func Adjustments() []string { return registryNames(adjustments) }
 // ErrorStatuses 返回错误码到 HTTP 状态映射的副本。
 func ErrorStatuses() map[string]int {
 	statuses := make(map[string]int, len(errorHTTPStatus))
-	for code, status := range errorHTTPStatus {
-		statuses[code] = status
-	}
+	maps.Copy(statuses, errorHTTPStatus)
 	return statuses
 }

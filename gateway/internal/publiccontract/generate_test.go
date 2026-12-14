@@ -64,7 +64,7 @@ func generatedFiles(t *testing.T, dir string) map[string]string {
 		if err != nil || entry.IsDir() {
 			return err
 		}
-		content, err := os.ReadFile(path)
+		content, err := os.ReadFile(path) //nolint:gosec // 路径由 t.TempDir 与固定 schema 名组成。
 		if err != nil {
 			return err
 		}
@@ -100,7 +100,7 @@ func TestGeneratedArtifactsAreDeterministicAndChecked(t *testing.T) {
 	if err := GenerateAll(first, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(first, "schemas", "bars.json"), []byte("stale"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(first, "schemas", "bars.json"), []byte("stale"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	err := GenerateAll(first, true)

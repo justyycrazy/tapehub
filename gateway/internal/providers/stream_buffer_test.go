@@ -39,7 +39,7 @@ func TestStreamBufferCoalescesOnlyQuotes(t *testing.T) {
 // 消费者按序消化已有事件后以终态结束；终止后的写入以 ErrStreamBufferClosed 拒绝，生产者停止追加。
 func TestStreamBufferStatusFloodTerminatesWithControlledClose(t *testing.T) {
 	buffer := NewStreamBuffer(2)
-	for index := 0; index < 2; index++ {
+	for index := range 2 {
 		if err := buffer.Put(domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected}); err != nil {
 			t.Fatalf("buffered status %d was rejected: %v", index, err)
 		}

@@ -53,10 +53,10 @@ func check(t testing.TB, dir, name string, v any) {
 		t.Fatal(err)
 	}
 	if update {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // 公开契约夹具的目录需要保持仓库可读的 0755 权限。
 			t.Fatalf("golden %s: %v", name, err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, name+".json"), encode(value), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name+".json"), encode(value), 0o644); err != nil { //nolint:gosec // 公开契约夹具需要保持仓库可读的 0644 权限。
 			t.Fatalf("golden %s: %v", name, err)
 		}
 		return
@@ -93,10 +93,10 @@ func writePublicExample(dir, name string, v any) error {
 	if err != nil {
 		return fmt.Errorf("public example %s: %w", name, err)
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // 公开契约夹具的目录需要保持仓库可读的 0755 权限。
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, name+".json"), encode(value), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, name+".json"), encode(value), 0o644); err != nil { //nolint:gosec // 公开契约夹具需要保持仓库可读的 0644 权限。
 		return fmt.Errorf("public example %s: %w", name, err)
 	}
 	return nil
@@ -115,7 +115,7 @@ func updateRequested(name string) (bool, error) {
 
 func raw(t testing.TB, dir, name string) []byte {
 	t.Helper()
-	content, err := os.ReadFile(filepath.Join(dir, name+".json"))
+	content, err := os.ReadFile(filepath.Join(dir, name+".json")) //nolint:gosec // 路径由 contractsDir 与受控夹具名生成。
 	if err != nil {
 		t.Fatalf("golden %s: %v", name, err)
 	}
@@ -133,7 +133,7 @@ func contractsDir(parts ...string) string {
 }
 
 func read(dir, name string) (any, error) {
-	content, err := os.ReadFile(filepath.Join(dir, name+".json"))
+	content, err := os.ReadFile(filepath.Join(dir, name+".json")) //nolint:gosec // 路径由 contractsDir 与受控夹具名生成。
 	if err != nil {
 		return nil, err
 	}

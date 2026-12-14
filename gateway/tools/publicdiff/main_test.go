@@ -34,7 +34,7 @@ func TestExtractContractArchive(t *testing.T) {
 	if err := extractContractArchive(&archive, destination); err != nil {
 		t.Fatal(err)
 	}
-	actual, err := os.ReadFile(filepath.Join(destination, filepath.FromSlash(contractArchivePrefix), "api.json"))
+	actual, err := os.ReadFile(filepath.Join(destination, filepath.FromSlash(contractArchivePrefix), "api.json")) //nolint:gosec // 路径由 t.TempDir 和固定契约相对路径组成。
 	if err != nil {
 		t.Fatal(err)
 	}

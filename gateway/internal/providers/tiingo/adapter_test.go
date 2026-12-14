@@ -237,7 +237,7 @@ func TestStreamQuoteStatusFloodRemovesListenerAndTerminates(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 订阅建立后从测试 goroutine 经 Runtime.notify 灌入 status 洪峰，触发溢出受控终止。
-	for index := 0; index < 4; index++ {
+	for range 4 {
 		runtime.notify(symbol, domain.StatusUpstreamDisconnected, "")
 	}
 	// 溢出在 notify 调用内同步发生：监听应立即注销，而非等到消费者排空。

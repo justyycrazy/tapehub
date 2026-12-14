@@ -45,7 +45,7 @@ func LoadDefault() (Contract, error) {
 }
 
 func Load(path string) (Contract, error) {
-	content, err := os.ReadFile(path)
+	content, err := os.ReadFile(path) //nolint:gosec // 路径由内部契约目录和固定 schema 文件名构造。
 	if err != nil {
 		return Contract{}, err
 	}

@@ -406,7 +406,7 @@ func TestFuturesMapping(t *testing.T) {
 
 func TestFuturesPartialOnRowLimit(t *testing.T) {
 	rows := futuresRows([]string{"2026-01-05"})
-	for index := 0; index < FutDailyMaxRows-1; index++ {
+	for range FutDailyMaxRows - 1 {
 		rows = append(rows, rows[0])
 	}
 	server := newUpstream(t, map[string][]map[string]any{"fut_daily": rows}, nil)

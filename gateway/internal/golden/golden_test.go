@@ -32,7 +32,7 @@ func TestUpdateThenCompareOutsideCI(t *testing.T) {
 	t.Setenv("CI", "")
 	t.Setenv("UPDATE_GOLDEN", "1")
 	check(t, dir, "sample", map[string]any{"ok": true})
-	content, err := os.ReadFile(filepath.Join(dir, "sample.json"))
+	content, err := os.ReadFile(filepath.Join(dir, "sample.json")) //nolint:gosec // 路径由 t.TempDir 和固定夹具名组成。
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestPublicExampleComparisonIgnoresGoldenUpdate(t *testing.T) {
 	}
 	t.Setenv("UPDATE_GOLDEN", "1")
 	checkPublicExample(t, dir, "sample", map[string]any{"ok": true})
-	actual, err := os.ReadFile(path)
+	actual, err := os.ReadFile(path) //nolint:gosec // 路径由 t.TempDir 和固定夹具名组成。
 	if err != nil {
 		t.Fatal(err)
 	}

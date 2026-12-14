@@ -24,7 +24,7 @@ const nonceAlphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234
 const nonceLength = 32
 
 func loadSigningKey(path string) (any, error) {
-	content, err := os.ReadFile(path)
+	content, err := os.ReadFile(path) //nolint:gosec // 私钥路径由部署管理员显式配置，进程只读取该文件。
 	if err != nil {
 		return nil, keyConfigError()
 	}

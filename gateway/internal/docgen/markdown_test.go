@@ -95,7 +95,7 @@ func TestWriteAtomic(t *testing.T) {
 	if err := writeAtomic(path, []byte("新内容\n")); err != nil {
 		t.Fatal(err)
 	}
-	content, err := os.ReadFile(path)
+	content, err := os.ReadFile(path) //nolint:gosec // 路径由 t.TempDir 和固定文档名组成。
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -48,7 +48,7 @@ func compile() (map[string]*jsonschema.Schema, error) {
 		if entry.IsDir() || entry.Name()[0] == '.' || filepath.Ext(entry.Name()) != ".json" {
 			continue
 		}
-		handle, err := os.Open(filepath.Join(dir, entry.Name()))
+		handle, err := os.Open(filepath.Join(dir, entry.Name())) //nolint:gosec // 目录由 runtime.Caller 定位，文件名来自 os.ReadDir 的契约清单。
 		if err != nil {
 			return nil, err
 		}

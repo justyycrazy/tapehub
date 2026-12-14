@@ -29,40 +29,46 @@ import (
 )
 
 func main() {
+	os.Exit(runMain())
+}
+
+func runMain() int {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
 	settings, err := config.Load()
 	if err != nil {
 		logger.Error("configuration failed", "error", err)
-		os.Exit(1)
+		return 1
 	}
 	instruments, err := application.LoadInstrumentResolver(configs.FS, "instrument_rules.yaml")
 	if err != nil {
 		logger.Error("instrument resolver initialization failed", "error", err)
-		os.Exit(1)
+		return 1
 	}
 	registry, err := buildRegistry(settings, instruments)
 	if err != nil {
 		logger.Error("provider initialization failed", "error", err)
-		os.Exit(1)
+		return 1
 	}
 	api := httpapi.NewServer(settings, registry, instruments, logger)
 	server := &http.Server{Addr: settings.ListenAddress, Handler: api, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	logger.Info("tapehub started", "address", settings.ListenAddress, "inbound_auth", len(settings.APIKeys) > 0)
+	exitCode := 0
 	if err := runHTTPServer(ctx, stop, server, server.ListenAndServe, api.CloseStreams, settings.ShutdownTimeout, logger); err != nil {
 		logger.Error("http server failed", "error", err)
-		os.Exit(1)
+		exitCode = 1
 	}
 	if err := registry.Close(); err != nil {
 		logger.Error("provider shutdown failed", "error", err)
 	}
+	return exitCode
 }
 
 func runHTTPServer(ctx context.Context, stop context.CancelFunc, server *http.Server, serve func() error, closeStreams func(), shutdownTimeout time.Duration, logger *slog.Logger) error {
 	shutdownDone := make(chan error, 1)
-	go func() {
+	go func() { //nolint:gosec // 停机阶段信号上下文已取消，必须使用独立上下文完成优雅停机。
 		<-ctx.Done()
 		stop()
 		closeStreams()

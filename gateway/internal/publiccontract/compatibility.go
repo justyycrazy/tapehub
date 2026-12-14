@@ -126,7 +126,7 @@ func contractJSONFiles(root string) (map[string]string, error) {
 }
 
 func readContractJSON(path string) (any, error) {
-	content, err := os.ReadFile(path)
+	content, err := os.ReadFile(path) //nolint:gosec // 路径由内部契约目录和固定 schema 文件名构造。
 	if err != nil {
 		return nil, err
 	}

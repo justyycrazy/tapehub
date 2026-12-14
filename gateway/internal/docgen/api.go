@@ -3,6 +3,7 @@ package docgen
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -39,7 +40,7 @@ type instrumentSecurityRule struct {
 
 func goldenBlock(root, name string) (string, error) {
 	path := filepath.Join(root, "contracts", "public_v1", "examples", name+".json")
-	content, err := os.ReadFile(path)
+	content, err := os.ReadFile(path) //nolint:gosec // 路径由内部文档生成器按契约目录构造。
 	if err != nil {
 		return "", err
 	}
@@ -309,9 +310,7 @@ func apiDocumentBlocks(root string) (map[string]string, error) {
 		rows = append(rows, []string{code, strconv.Itoa(vocabulary.ErrorStatus[code]), errorLabels[code]})
 	}
 	blocks["error-codes"] = table([]string{"错误码", "HTTP", "含义"}, rows)
-	for id, content := range fields {
-		blocks[id] = content
-	}
+	maps.Copy(blocks, fields)
 	variants, err := variantDefaultsTable()
 	if err != nil {
 		return nil, err

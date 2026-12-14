@@ -53,7 +53,7 @@ func run(root string, check bool) error {
 	content = append([]byte("# 由 security/trivy/ 下的独立清单生成，不得手改。\n"), content...)
 	output := filepath.Join(root, ".trivyignore.yaml")
 	if check {
-		current, err := os.ReadFile(output)
+		current, err := os.ReadFile(output) //nolint:gosec // output 由维护者指定根目录与固定 .trivyignore.yaml 组成。
 		if err != nil {
 			return err
 		}
@@ -62,14 +62,14 @@ func run(root string, check bool) error {
 		}
 		return nil
 	}
-	return os.WriteFile(output, content, 0o644)
+	return os.WriteFile(output, content, 0o644) //nolint:gosec // 公开的 Trivy 聚合配置需要保持仓库可读的 0644 权限。
 }
 
 func load(root string) ([]finding, error) {
 	merged := []finding{}
 	seen := map[string]bool{}
 	for _, name := range sourceFiles {
-		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))) //nolint:gosec // 路径由维护者指定根目录与固定例外源清单构造。
 		if err != nil {
 			return nil, err
 		}

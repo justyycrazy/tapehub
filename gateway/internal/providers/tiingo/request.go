@@ -52,10 +52,7 @@ func BuildRequest(baseURL, operation string, query domain.BarQuery) (string, err
 	switch operationAsset {
 	case domain.MustAssetType("forex"):
 		path = "/tiingo/fx/" + ticker + "/prices"
-		start := boundary(query.Start)
-		if start < FXArchiveFloor {
-			start = FXArchiveFloor
-		}
+		start := max(boundary(query.Start), FXArchiveFloor)
 		params.Set("startDate", start)
 	case domain.MustAssetType("crypto"):
 		path = "/tiingo/crypto/prices"

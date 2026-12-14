@@ -69,7 +69,7 @@ func TestSignatures(t *testing.T) {
 		}
 	})
 	t.Run("rsa", func(t *testing.T) {
-		private, err := rsa.GenerateKey(rand.Reader, 1024)
+		private, err := rsa.GenerateKey(rand.Reader, 2048)
 		if err != nil {
 			t.Fatal(err)
 		}

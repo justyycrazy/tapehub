@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -297,7 +298,7 @@ func New(options Options) (_ *Environment, returnErr error) {
 	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), 0o600); err != nil {
 		return nil, err
 	}
-	settings := config.Settings{Version: "test", APIVersion: configs.PublicAPIVersion, CatalogVersion: configs.PublicAPIVersion, DeploymentMode: "single", MaxLimit: 5000,
+	settings := config.Settings{Version: "test", APIVersion: configs.PublicAPIVersion, CatalogVersion: configs.PublicAPIVersion, DeploymentMode: "single", MaxLimit: 5000, //nolint:gosec // 以下均为合成离线测试凭据，不对应真实上游或部署。
 		APIKeys: []string{"client-key"}, ProviderEnabledOverrides: options.Overrides, AdapterRegistrationToken: "adapter-test-token",
 		AdapterHeartbeatInterval: 50 * time.Millisecond, AdapterLease: time.Hour,
 		THSAPIKey: "ths-key", FutunnAppKey: "futunn-app", FutunnPrivateKeyPath: keyPath, TiingoAPIKey: "tiingo-key",
@@ -377,8 +378,8 @@ func (e *Environment) Close() error {
 		if e.Registry != nil {
 			e.closeErr = e.Registry.Close()
 		}
-		for index := len(e.cleanups) - 1; index >= 0; index-- {
-			e.cleanups[index]()
+		for _, v := range slices.Backward(e.cleanups) {
+			v()
 		}
 	})
 	return e.closeErr

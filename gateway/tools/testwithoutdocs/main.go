@@ -103,7 +103,7 @@ func copyFiles(sourceRoot, destinationRoot string, files []string) error {
 			return fmt.Errorf("只支持复制普通文件：%s", clean)
 		}
 		destination := filepath.Join(destinationRoot, filepath.FromSlash(clean))
-		if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(destination), 0o750); err != nil {
 			return err
 		}
 		if err := copyFile(source, destination, info.Mode().Perm()); err != nil {
@@ -114,7 +114,7 @@ func copyFiles(sourceRoot, destinationRoot string, files []string) error {
 }
 
 func copyFile(source, destination string, mode fs.FileMode) error {
-	input, err := os.Open(source)
+	input, err := os.Open(source) //nolint:gosec // source 经 copyFiles 的仓库相对路径校验。
 	if err != nil {
 		return err
 	}
@@ -122,7 +122,7 @@ func copyFile(source, destination string, mode fs.FileMode) error {
 		// 关闭错误不覆盖复制结果。
 		_ = input.Close()
 	}()
-	output, err := os.OpenFile(destination, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
+	output, err := os.OpenFile(destination, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode) //nolint:gosec // destination 由受控临时目录与已校验的 Git 相对路径组成。
 	if err != nil {
 		return err
 	}
@@ -134,8 +134,16 @@ func copyFile(source, destination string, mode fs.FileMode) error {
 	return output.Close()
 }
 
-func removeMarkdown(root string) error {
-	return filepath.WalkDir(root, func(name string, entry fs.DirEntry, err error) error {
+func removeMarkdown(rootPath string) error {
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		// 关闭 Root 不覆盖 Markdown 删除结果。
+		_ = root.Close()
+	}()
+	return filepath.WalkDir(rootPath, func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -143,14 +151,18 @@ func removeMarkdown(root string) error {
 			return filepath.SkipDir
 		}
 		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".md") {
-			return os.Remove(name)
+			relative, err := filepath.Rel(rootPath, name)
+			if err != nil {
+				return err
+			}
+			return root.Remove(relative)
 		}
 		return nil
 	})
 }
 
 func runCommand(directory, name string, arguments ...string) error {
-	command := exec.Command(name, arguments...)
+	command := exec.Command(name, arguments...) //nolint:gosec // 命令与参数由 verify 固定，不经 shell，工作目录为受控临时副本。
 	command.Dir = directory
 	command.Stdin = os.Stdin
 	command.Stdout = os.Stdout

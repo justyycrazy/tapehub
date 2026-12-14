@@ -47,7 +47,7 @@ func writeFixture(t *testing.T, root string) {
 			content = "[project]\n" + content + "\n[tool.ruff]\nversion = \"unchanged\"\n"
 		}
 		path := filepath.Join(root, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
@@ -68,7 +68,7 @@ func TestUpdateAllVersionConsumers(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range fixturePaths {
-		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))) //nolint:gosec // 路径由 t.TempDir 和固定测试相对路径组成。
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -80,21 +80,21 @@ func TestUpdateAllVersionConsumers(t *testing.T) {
 			t.Fatalf("%s 未更新到 %s：%s", name, expected, content)
 		}
 	}
-	compose, err := os.ReadFile(filepath.Join(root, "compose.yaml"))
+	compose, err := os.ReadFile(filepath.Join(root, "compose.yaml")) //nolint:gosec // 路径由 t.TempDir 和固定测试文件名组成。
 	if err != nil {
 		t.Fatal(err)
 	}
 	if count := strings.Count(string(compose), "${TAPEHUB_IMAGE_TAG:-"+info.ImageTag+"}"); count != 4 {
 		t.Fatalf("Compose 版本化镜像数量 = %d，应为 4", count)
 	}
-	content, err := os.ReadFile(filepath.Join(root, "adapters", "pyproject.toml"))
+	content, err := os.ReadFile(filepath.Join(root, "adapters", "pyproject.toml")) //nolint:gosec // 路径由 t.TempDir 和固定测试相对路径组成。
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(content), "[tool.ruff]\nversion = \"unchanged\"") {
 		t.Fatal("其他段落的 version 被误改")
 	}
-	adapterSource, err := os.ReadFile(filepath.Join(root, "adapters", "common", "src", "tapehub_adapter_common", "app.py"))
+	adapterSource, err := os.ReadFile(filepath.Join(root, "adapters", "common", "src", "tapehub_adapter_common", "app.py")) //nolint:gosec // 路径由 t.TempDir 和固定测试相对路径组成。
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestUpdateRejectsInvalidVersionWithoutWriting(t *testing.T) {
 	if err := update(root, "0.1"); err == nil {
 		t.Fatal("非法 SemVer 未被拒绝")
 	}
-	content, err := os.ReadFile(filepath.Join(root, "gateway", "configs", "version.txt"))
+	content, err := os.ReadFile(filepath.Join(root, "gateway", "configs", "version.txt")) //nolint:gosec // 路径由 t.TempDir 和固定测试相对路径组成。
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestCheckVersionDoesNotWriteOnMismatch(t *testing.T) {
 	writeFixture(t, root)
 	before := map[string]string{}
 	for _, name := range fixturePaths {
-		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))) //nolint:gosec // 路径由 t.TempDir 和固定测试相对路径组成。
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -139,7 +139,7 @@ func TestCheckVersionDoesNotWriteOnMismatch(t *testing.T) {
 		t.Fatal("版本不一致未被拒绝")
 	}
 	for _, name := range fixturePaths {
-		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))) //nolint:gosec // 路径由 t.TempDir 和固定测试相对路径组成。
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -181,7 +181,7 @@ func TestWriteReleaseMetadata(t *testing.T) {
 	if err := writeReleaseMetadata(path, info); err != nil {
 		t.Fatal(err)
 	}
-	content, err := os.ReadFile(path)
+	content, err := os.ReadFile(path) //nolint:gosec // 路径由 t.TempDir 和固定测试文件名组成。
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -41,7 +41,7 @@ func composeServices(t *testing.T) map[string]composeService {
 
 func readComposeServices(t *testing.T, name string) map[string]composeService {
 	t.Helper()
-	content, err := os.ReadFile(filepath.Join(repositoryRoot(), name))
+	content, err := os.ReadFile(filepath.Join(repositoryRoot(), name)) //nolint:gosec // 相对路径来自固定测试清单，根目录由 repositoryRoot 确定。
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func exampleEnvironment(t *testing.T) map[string]string {
 		t.Fatal(err)
 	}
 	values := map[string]string{}
-	for _, line := range strings.Split(string(content), "\n") {
+	for line := range strings.SplitSeq(string(content), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue

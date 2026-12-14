@@ -118,8 +118,8 @@ func TestRemoteAcceptsDeclaredProtocolFrames(t *testing.T) {
 			t.Fatalf("vocabulary event %s has no decoder model", frame.Event)
 		}
 		var fields []string
-		for index := 0; index < typ.NumField(); index++ {
-			fields = append(fields, typ.Field(index).Tag.Get("json"))
+		for field := range typ.Fields() {
+			fields = append(fields, field.Tag.Get("json"))
 		}
 		if !slices.Equal(fields, frame.Fields) {
 			t.Errorf("event %s decodes fields %v, vocabulary declares %v", frame.Event, fields, frame.Fields)

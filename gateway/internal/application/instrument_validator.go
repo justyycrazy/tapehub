@@ -2,6 +2,7 @@ package application
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
@@ -130,10 +131,5 @@ func (r *InstrumentResolver) cnSecurityMatches(instrument domain.Instrument, ass
 }
 
 func containsAsset(assets []domain.AssetType, target domain.AssetType) bool {
-	for _, asset := range assets {
-		if asset == target {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(assets, target)
 }

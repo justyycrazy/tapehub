@@ -96,7 +96,7 @@ func extractGitBaseline(revision, destination string) error {
 		return fmt.Errorf("定位仓库根目录失败：%w：%s", err, strings.TrimSpace(string(output)))
 	}
 	root := strings.TrimSpace(string(output))
-	command := exec.Command("git", "archive", "--format=tar", revision, "--", contractArchivePrefix)
+	command := exec.Command("git", "archive", "--format=tar", revision, "--", contractArchivePrefix) //nolint:gosec // revision 已拒绝选项前缀且不经 shell，归档路径固定。
 	command.Dir = root
 	var errorOutput bytes.Buffer
 	command.Stderr = &errorOutput
@@ -131,11 +131,11 @@ func extractContractArchive(input io.Reader, destination string) error {
 		target := filepath.Join(destination, filepath.FromSlash(name))
 		switch header.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(target, 0o755); err != nil {
+			if err := os.MkdirAll(target, 0o750); err != nil {
 				return err
 			}
 		case tar.TypeReg:
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 				return err
 			}
 			if err := writeArchiveFile(target, reader); err != nil {
@@ -148,7 +148,7 @@ func extractContractArchive(input io.Reader, destination string) error {
 }
 
 func writeArchiveFile(name string, input io.Reader) error {
-	output, err := os.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	output, err := os.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) //nolint:gosec // name 已经过 path.Clean 与固定契约前缀校验，不会逃逸临时目录。
 	if err != nil {
 		return err
 	}

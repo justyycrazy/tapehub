@@ -196,15 +196,16 @@ func (a *Adapter) driveQuoteStream(
 		quoteReceived := false
 		err := a.consumeQuoteStream(ctx, response, buffer, &subscription, &quoteReceived)
 		if ctx.Err() == nil {
-			if errors.Is(err, errRemoteStreamTerminated) {
+			switch {
+			case errors.Is(err, errRemoteStreamTerminated):
 				slog.Info("remote adapter quote stream terminated", "provider", a.provider, "reason", "subscription_failed")
-			} else if errors.Is(err, errRemoteStreamClosed) {
+			case errors.Is(err, errRemoteStreamClosed):
 				slog.Info("remote adapter quote stream terminated", "provider", a.provider, "reason", "stream_closed")
-			} else if errors.Is(err, providers.ErrStreamBufferOverflow) {
+			case errors.Is(err, providers.ErrStreamBufferOverflow):
 				slog.Warn("remote adapter quote stream stopped on buffer overflow", "provider", a.provider)
-			} else if err == nil {
+			case err == nil:
 				slog.Warn("remote adapter quote stream ended", "provider", a.provider, "reason", "EOF")
-			} else {
+			default:
 				slog.Warn("remote adapter quote stream ended", "provider", a.provider, "error", providers.TruncateMessage(err))
 			}
 		}
