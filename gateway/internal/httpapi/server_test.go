@@ -81,10 +81,18 @@ func (e *testEnvironment) registerAdapter(t *testing.T, provider, instanceID str
 	return registrationID
 }
 
+func (e *testEnvironment) apiKey() string {
+	return e.fixture.Settings.APIKeys[0]
+}
+
+func (e *testEnvironment) adapterToken() string {
+	return e.fixture.Settings.AdapterRegistrationToken
+}
+
 func (e *testEnvironment) request(t *testing.T, path string, params url.Values) (int, []byte, http.Header) {
 	t.Helper()
 	request, _ := http.NewRequest(http.MethodGet, e.server.URL+path+"?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", e.apiKey())
 	response, err := e.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -510,7 +518,7 @@ func TestSSEEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", environment.apiKey())
 	response, err := environment.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -538,7 +546,7 @@ func TestTwelvedataSSEEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", environment.apiKey())
 	response, err := environment.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -574,7 +582,7 @@ func TestTqsdkSSEEndToEnd(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-			request.Header.Set("X-Api-Key", "client-key")
+			request.Header.Set("X-Api-Key", environment.apiKey())
 			response, err := environment.server.Client().Do(request)
 			if err != nil {
 				t.Fatal(err)
@@ -603,7 +611,7 @@ func TestTqsdkSSERecyclingEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", environment.apiKey())
 	response, err := environment.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -632,7 +640,7 @@ func TestInternalHeartbeatDoesNotDelayPublicIdleUnsubscribe(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", environment.apiKey())
 	response, err := environment.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -657,7 +665,7 @@ func TestTqsdkSSETerminalEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", environment.apiKey())
 	response, err := environment.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -689,7 +697,7 @@ func TestTqsdkSSEFirstStatusTimeoutEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", environment.apiKey())
 	response, err := environment.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -830,7 +838,7 @@ func TestRouteErrorsUnified(t *testing.T) {
 	})
 	t.Run("business endpoint method not allowed", func(t *testing.T) {
 		request, _ := http.NewRequest(http.MethodPost, environment.server.URL+"/v1/capabilities", nil)
-		request.Header.Set("X-Api-Key", "client-key")
+		request.Header.Set("X-Api-Key", environment.apiKey())
 		response, err := environment.server.Client().Do(request)
 		if err != nil {
 			t.Fatal(err)
@@ -850,7 +858,7 @@ func TestRouteErrorsUnified(t *testing.T) {
 	})
 	t.Run("wildcard provider path method not allowed", func(t *testing.T) {
 		request, _ := http.NewRequest(http.MethodPost, environment.server.URL+"/v1/providers/ths/capabilities", nil)
-		request.Header.Set("X-Api-Key", "client-key")
+		request.Header.Set("X-Api-Key", environment.apiKey())
 		response, err := environment.server.Client().Do(request)
 		if err != nil {
 			t.Fatal(err)
@@ -874,7 +882,7 @@ func TestRouteErrorsUnified(t *testing.T) {
 	t.Run("non-canonical path still redirects", func(t *testing.T) {
 		// 双斜杠等非规范路径由 mux 清洗重定向，发生在树匹配之前，不受兜底 404 影响。
 		request, _ := http.NewRequest(http.MethodGet, environment.server.URL+"/v1//market/bars", nil)
-		request.Header.Set("X-Api-Key", "client-key")
+		request.Header.Set("X-Api-Key", environment.apiKey())
 		noRedirect := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 		response, err := noRedirect.Do(request)
 		if err != nil {
@@ -965,7 +973,7 @@ func TestUpstreamConcurrencyGate(t *testing.T) {
 	firstDone := make(chan int, 1)
 	go func() {
 		request, _ := http.NewRequest(http.MethodGet, environment.server.URL+"/v1/market/bars?"+barsParams.Encode(), nil)
-		request.Header.Set("X-Api-Key", "client-key")
+		request.Header.Set("X-Api-Key", environment.apiKey())
 		response, err := environment.server.Client().Do(request)
 		if err != nil {
 			firstDone <- -1

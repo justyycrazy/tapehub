@@ -298,11 +298,11 @@ func New(options Options) (_ *Environment, returnErr error) {
 	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), 0o600); err != nil {
 		return nil, err
 	}
-	settings := config.Settings{Version: "test", APIVersion: configs.PublicAPIVersion, CatalogVersion: configs.PublicAPIVersion, DeploymentMode: "single", MaxLimit: 5000, //nolint:gosec // 以下均为合成离线测试凭据，不对应真实上游或部署。
-		APIKeys: []string{"client-key"}, ProviderEnabledOverrides: options.Overrides, AdapterRegistrationToken: "adapter-test-token",
+	settings := config.Settings{Version: "test", APIVersion: configs.PublicAPIVersion, CatalogVersion: configs.PublicAPIVersion, DeploymentMode: "single", MaxLimit: 5000,
+		APIKeys: []string{rand.Text()}, ProviderEnabledOverrides: options.Overrides, AdapterRegistrationToken: rand.Text(),
 		AdapterHeartbeatInterval: 50 * time.Millisecond, AdapterLease: time.Hour,
-		THSAPIKey: "ths-key", FutunnAppKey: "futunn-app", FutunnPrivateKeyPath: keyPath, TiingoAPIKey: "tiingo-key",
-		AlphafeedAPIKey: "alphafeed-key", TickflowAPIKey: "tickflow-key", TushareToken: "tushare-token", TwelvedataAPIKey: "twelvedata-key",
+		THSAPIKey: rand.Text(), FutunnAppKey: rand.Text(), FutunnPrivateKeyPath: keyPath, TiingoAPIKey: rand.Text(),
+		AlphafeedAPIKey: rand.Text(), TickflowAPIKey: rand.Text(), TushareToken: rand.Text(), TwelvedataAPIKey: rand.Text(),
 		UpstreamTimeout: 2 * time.Second, TiingoSubscriptionLimit: 8, TiingoFirstSnapshotTimeout: 2 * time.Second, TwelvedataSubscriptionLimit: 8, TwelvedataFirstSnapshotTimeout: 2 * time.Second, StreamMaxClients: 8, StreamQueueSize: 64, StreamHeartbeat: 50 * time.Millisecond, StreamIdleTimeout: 5 * time.Second}
 	for _, name := range options.MissingCredentials {
 		switch name {

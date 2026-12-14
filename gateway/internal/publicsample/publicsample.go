@@ -34,6 +34,7 @@ type collector struct {
 	serverURL string
 	client    *http.Client
 	contract  publiccontract.Contract
+	apiKey    string
 	samples   []Sample
 	covered   map[string]bool
 }
@@ -70,7 +71,7 @@ func (c *collector) requestJSON(request publiccontract.Request) (int, any, error
 	if err != nil {
 		return 0, nil, err
 	}
-	httpRequest.Header.Set("X-Api-Key", "client-key")
+	httpRequest.Header.Set("X-Api-Key", c.apiKey)
 	for name, value := range request.Headers {
 		httpRequest.Header.Set(name, value)
 	}
@@ -141,7 +142,7 @@ func (c *collector) streamFrames(contractRequest publiccontract.Request, count i
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", c.apiKey)
 	for name, value := range contractRequest.Headers {
 		request.Header.Set(name, value)
 	}
@@ -209,9 +210,9 @@ func (c *collector) addStream(name string, count int) error {
 	return c.add(request, frames)
 }
 
-// Collect 按公共请求清单采集全部正式样本；version 是健康检查对外发布的版本。
-func Collect(serverURL string, client *http.Client, contract publiccontract.Contract, version string) ([]Sample, error) {
-	c := &collector{serverURL: serverURL, client: client, contract: contract, covered: map[string]bool{}}
+// Collect 按公共请求清单采集全部正式样本；version 是健康检查对外发布的版本，apiKey 用于公共业务端点鉴权。
+func Collect(serverURL string, client *http.Client, contract publiccontract.Contract, version string, apiKey string) ([]Sample, error) {
+	c := &collector{serverURL: serverURL, client: client, contract: contract, apiKey: apiKey, covered: map[string]bool{}}
 	steps := []struct {
 		name     string
 		status   int
