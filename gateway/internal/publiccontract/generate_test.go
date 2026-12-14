@@ -11,6 +11,7 @@ import (
 
 	"github.com/justyycrazy/tapehub/gateway/internal/application"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
+	"github.com/justyycrazy/tapehub/gateway/internal/testfs"
 )
 
 func TestVocabularyIntervalExamplesAreAccepted(t *testing.T) {
@@ -60,18 +61,16 @@ func TestInstrumentNamespaceCarriesResolutionRules(t *testing.T) {
 func generatedFiles(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	files := map[string]string{}
+	root := testfs.Open(t, dir)
 	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
-			return err
-		}
-		content, err := os.ReadFile(path) //nolint:gosec // 路径由 t.TempDir 与固定 schema 名组成。
-		if err != nil {
 			return err
 		}
 		relative, err := filepath.Rel(dir, path)
 		if err != nil {
 			return err
 		}
+		content := testfs.ReadFile(t, root, relative)
 		files[filepath.ToSlash(relative)] = string(content)
 		return nil
 	})

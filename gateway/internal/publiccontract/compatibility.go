@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 // ContractChange 描述一处公共契约变化；Breaking 表示旧消费者可能无法接收新响应。
@@ -126,7 +128,7 @@ func contractJSONFiles(root string) (map[string]string, error) {
 }
 
 func readContractJSON(path string) (any, error) {
-	content, err := os.ReadFile(path) //nolint:gosec // 路径由内部契约目录和固定 schema 文件名构造。
+	content, err := fileio.ReadFile(filepath.Dir(path), filepath.Base(path))
 	if err != nil {
 		return nil, err
 	}

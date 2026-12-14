@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 	"github.com/justyycrazy/tapehub/gateway/internal/publiccontract"
 )
 
@@ -138,7 +139,7 @@ func extractContractArchive(input io.Reader, destination string) error {
 			if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 				return err
 			}
-			if err := writeArchiveFile(target, reader); err != nil {
+			if err := writeArchiveFile(destination, filepath.FromSlash(name), reader); err != nil {
 				return err
 			}
 		default:
@@ -147,8 +148,8 @@ func extractContractArchive(input io.Reader, destination string) error {
 	}
 }
 
-func writeArchiveFile(name string, input io.Reader) error {
-	output, err := os.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) //nolint:gosec // name 已经过 path.Clean 与固定契约前缀校验，不会逃逸临时目录。
+func writeArchiveFile(root, name string, input io.Reader) error {
+	output, err := fileio.OpenFile(root, name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}

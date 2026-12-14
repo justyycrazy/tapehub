@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 var sourceFiles = []string{"security/trivy/debian.yaml", "security/trivy/tqsdk-sm.yaml"}
@@ -53,7 +55,7 @@ func run(root string, check bool) error {
 	content = append([]byte("# 由 security/trivy/ 下的独立清单生成，不得手改。\n"), content...)
 	output := filepath.Join(root, ".trivyignore.yaml")
 	if check {
-		current, err := os.ReadFile(output) //nolint:gosec // output 由维护者指定根目录与固定 .trivyignore.yaml 组成。
+		current, err := fileio.ReadFile(root, ".trivyignore.yaml")
 		if err != nil {
 			return err
 		}
@@ -69,7 +71,7 @@ func load(root string) ([]finding, error) {
 	merged := []finding{}
 	seen := map[string]bool{}
 	for _, name := range sourceFiles {
-		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))) //nolint:gosec // 路径由维护者指定根目录与固定例外源清单构造。
+		content, err := fileio.ReadFile(root, name)
 		if err != nil {
 			return nil, err
 		}

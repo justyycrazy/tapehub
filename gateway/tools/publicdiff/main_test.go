@@ -3,9 +3,10 @@ package main
 import (
 	"archive/tar"
 	"bytes"
-	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/testfs"
 )
 
 func TestExtractContractArchive(t *testing.T) {
@@ -34,10 +35,7 @@ func TestExtractContractArchive(t *testing.T) {
 	if err := extractContractArchive(&archive, destination); err != nil {
 		t.Fatal(err)
 	}
-	actual, err := os.ReadFile(filepath.Join(destination, filepath.FromSlash(contractArchivePrefix), "api.json")) //nolint:gosec // 路径由 t.TempDir 和固定契约相对路径组成。
-	if err != nil {
-		t.Fatal(err)
-	}
+	actual := testfs.ReadFile(t, testfs.Open(t, destination), filepath.Join(filepath.FromSlash(contractArchivePrefix), "api.json"))
 	if !bytes.Equal(actual, content) {
 		t.Fatalf("归档内容不一致：%q", actual)
 	}

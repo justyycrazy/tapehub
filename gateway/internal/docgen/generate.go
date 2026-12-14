@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 func DefaultRoot() string {
@@ -54,7 +56,7 @@ func GenerateAll(root string, check bool) error {
 	current := map[string]string{}
 	for _, name := range paths {
 		path := filepath.Join(root, filepath.FromSlash(name))
-		content, err := os.ReadFile(path) //nolint:gosec // 路径由内部文档生成器按契约目录构造。
+		content, err := fileio.ReadFile(filepath.Dir(path), filepath.Base(path))
 		if err != nil {
 			return err
 		}
@@ -157,7 +159,7 @@ func writeAtomic(path string, content []byte) error {
 
 func readJSON[T any](path string) (T, error) {
 	var value T
-	content, err := os.ReadFile(path) //nolint:gosec // 路径由内部文档生成器按契约目录构造。
+	content, err := fileio.ReadFile(filepath.Dir(path), filepath.Base(path))
 	if err != nil {
 		return value, err
 	}

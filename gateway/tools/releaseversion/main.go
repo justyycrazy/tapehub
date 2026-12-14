@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/justyycrazy/tapehub/gateway/configs"
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 type fileUpdate struct {
@@ -162,8 +163,7 @@ func planUpdates(root, version string) ([]fileUpdate, error) {
 }
 
 func replaceFromFile(root, name, section string, pattern *regexp.Regexp, replacement string) ([]byte, error) {
-	path := filepath.Join(root, filepath.FromSlash(name))
-	content, err := os.ReadFile(path) //nolint:gosec // 路径由仓库根目录与 releaseversion 的固定相对路径清单构造。
+	content, err := fileio.ReadFile(root, name)
 	if err != nil {
 		return nil, err
 	}
@@ -175,8 +175,7 @@ func replaceFromFile(root, name, section string, pattern *regexp.Regexp, replace
 }
 
 func replaceAllFromFile(root, name string, pattern *regexp.Regexp, replacement string, count int) ([]byte, error) {
-	path := filepath.Join(root, filepath.FromSlash(name))
-	content, err := os.ReadFile(path) //nolint:gosec // 路径由仓库根目录与 releaseversion 的固定相对路径清单构造。
+	content, err := fileio.ReadFile(root, name)
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +212,7 @@ func replaceLine(content, section string, pattern *regexp.Regexp, replacement st
 }
 
 func writeReleaseMetadata(path string, info configs.ReleaseInfo) error {
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // 输出路径由维护者显式指定，文件以 0600 追加写入。
+	file, err := fileio.OpenFile(filepath.Dir(path), filepath.Base(path), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}

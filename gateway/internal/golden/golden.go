@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 // Check 的夹具更新流程见 gateway/README.md。
@@ -115,7 +117,7 @@ func updateRequested(name string) (bool, error) {
 
 func raw(t testing.TB, dir, name string) []byte {
 	t.Helper()
-	content, err := os.ReadFile(filepath.Join(dir, name+".json")) //nolint:gosec // 路径由 contractsDir 与受控夹具名生成。
+	content, err := fileio.ReadFile(dir, name+".json")
 	if err != nil {
 		t.Fatalf("golden %s: %v", name, err)
 	}
@@ -133,7 +135,7 @@ func contractsDir(parts ...string) string {
 }
 
 func read(dir, name string) (any, error) {
-	content, err := os.ReadFile(filepath.Join(dir, name+".json")) //nolint:gosec // 路径由 contractsDir 与受控夹具名生成。
+	content, err := fileio.ReadFile(dir, name+".json")
 	if err != nil {
 		return nil, err
 	}

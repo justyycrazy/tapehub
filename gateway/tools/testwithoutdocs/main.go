@@ -9,6 +9,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 type fileLister func(string) ([]string, error)
@@ -106,15 +108,15 @@ func copyFiles(sourceRoot, destinationRoot string, files []string) error {
 		if err := os.MkdirAll(filepath.Dir(destination), 0o750); err != nil {
 			return err
 		}
-		if err := copyFile(source, destination, info.Mode().Perm()); err != nil {
+		if err := copyFile(sourceRoot, destinationRoot, filepath.FromSlash(clean), info.Mode().Perm()); err != nil {
 			return fmt.Errorf("复制 %s 失败：%w", clean, err)
 		}
 	}
 	return nil
 }
 
-func copyFile(source, destination string, mode fs.FileMode) error {
-	input, err := os.Open(source) //nolint:gosec // source 经 copyFiles 的仓库相对路径校验。
+func copyFile(sourceRoot, destinationRoot, name string, mode fs.FileMode) error {
+	input, err := fileio.Open(sourceRoot, name)
 	if err != nil {
 		return err
 	}
@@ -122,7 +124,7 @@ func copyFile(source, destination string, mode fs.FileMode) error {
 		// 关闭错误不覆盖复制结果。
 		_ = input.Close()
 	}()
-	output, err := os.OpenFile(destination, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode) //nolint:gosec // destination 由受控临时目录与已校验的 Git 相对路径组成。
+	output, err := fileio.OpenFile(destinationRoot, name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
 	if err != nil {
 		return err
 	}

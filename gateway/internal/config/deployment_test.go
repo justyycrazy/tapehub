@@ -12,6 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/justyycrazy/tapehub/gateway/configs"
+	"github.com/justyycrazy/tapehub/gateway/internal/testfs"
 )
 
 // repositoryRoot 相对本文件定位：部署文件在仓库根，不能依赖测试的工作目录。
@@ -41,10 +42,7 @@ func composeServices(t *testing.T) map[string]composeService {
 
 func readComposeServices(t *testing.T, name string) map[string]composeService {
 	t.Helper()
-	content, err := os.ReadFile(filepath.Join(repositoryRoot(), name)) //nolint:gosec // 相对路径来自固定测试清单，根目录由 repositoryRoot 确定。
-	if err != nil {
-		t.Fatal(err)
-	}
+	content := testfs.ReadFile(t, testfs.Open(t, repositoryRoot()), name)
 	var document struct {
 		Services map[string]composeService `yaml:"services"`
 	}

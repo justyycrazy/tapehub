@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/testfs"
 )
 
 func TestReplaceBlockIgnoresHeadingsAndProse(t *testing.T) {
@@ -95,10 +97,7 @@ func TestWriteAtomic(t *testing.T) {
 	if err := writeAtomic(path, []byte("新内容\n")); err != nil {
 		t.Fatal(err)
 	}
-	content, err := os.ReadFile(path) //nolint:gosec // 路径由 t.TempDir 和固定文档名组成。
-	if err != nil {
-		t.Fatal(err)
-	}
+	content := testfs.ReadFile(t, testfs.Open(t, filepath.Dir(path)), filepath.Base(path))
 	if string(content) != "新内容\n" {
 		t.Fatalf("content = %q", content)
 	}

@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 	"github.com/justyycrazy/tapehub/gateway/internal/publiccontract"
 )
 
@@ -40,7 +40,7 @@ type instrumentSecurityRule struct {
 
 func goldenBlock(root, name string) (string, error) {
 	path := filepath.Join(root, "contracts", "public_v1", "examples", name+".json")
-	content, err := os.ReadFile(path) //nolint:gosec // 路径由内部文档生成器按契约目录构造。
+	content, err := fileio.ReadFile(filepath.Dir(path), filepath.Base(path))
 	if err != nil {
 		return "", err
 	}

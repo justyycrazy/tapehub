@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 // ErrStale 表示已提交的生成制品与当前实现不一致，只能经再生成入口更新。
@@ -16,7 +18,7 @@ var ErrStale = errors.New("generated file is stale")
 // WriteOrCheck 把 content 写到 path；check 时不写文件，要求现有内容逐字节一致。
 func WriteOrCheck(path string, content []byte, check bool) error {
 	if check {
-		actual, err := os.ReadFile(path) //nolint:gosec // 路径由内部生成器按契约位置构造。
+		actual, err := fileio.ReadFile(filepath.Dir(path), filepath.Base(path))
 		if err != nil {
 			return fmt.Errorf("read generated file %s: %w", path, err)
 		}
