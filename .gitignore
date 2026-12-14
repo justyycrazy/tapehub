@@ -32,6 +32,7 @@ htmlcov/
 # 本地工具缓存与中断残留
 /.kimi-code/
 /.zcode/
+/start-serena.cmd
 .docgen-*
 
 # 编辑器与操作系统
