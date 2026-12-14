@@ -72,7 +72,8 @@ func assertDeclaredStatusAccepted(t *testing.T, frame contract.ProtocolFrame, st
 	t.Helper()
 	buffer := providers.NewStreamBuffer(1)
 	data := fmt.Sprintf(`{"%s":%q}`, frame.Fields[0], status.Status)
-	_, err := (&Adapter{}).handleStreamFrame(frame.Event, data, true, buffer)
+	subscribed := &streamSubscription{established: true, subscribed: true}
+	err := (&Adapter{}).handleStreamFrame(frame.Event, data, subscribed, buffer)
 	if status.Status == contract.ProtocolStatusSubscriptionFailed {
 		// 终态：结束流，并向公共层发 stream_closed/subscription_failed。
 		if !errors.Is(err, errRemoteStreamTerminated) {
@@ -128,7 +129,8 @@ func TestRemoteAcceptsDeclaredProtocolFrames(t *testing.T) {
 		}
 		if len(frame.Statuses) == 0 {
 			buffer := providers.NewStreamBuffer(1)
-			if _, err := (&Adapter{}).handleStreamFrame(frame.Event, protocolFrameSample(frame.Event), true, buffer); err != nil {
+			subscribed := &streamSubscription{established: true, subscribed: true}
+			if err := (&Adapter{}).handleStreamFrame(frame.Event, protocolFrameSample(frame.Event), subscribed, buffer); err != nil {
 				t.Errorf("declared event %s was rejected: %v", frame.Event, err)
 			}
 		}

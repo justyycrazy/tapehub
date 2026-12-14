@@ -183,6 +183,7 @@ class TqsdkAdapter(BaseAdapter):
             loop = asyncio.get_running_loop()
             buffer = StreamBuffer(self._stream_queue_size)
             stream_ready = False
+            established = False
             detached = False
 
             def detach() -> None:
@@ -201,7 +202,7 @@ class TqsdkAdapter(BaseAdapter):
                     return
 
             def deliver(kind: str, snapshot: dict[str, object] | None) -> None:
-                nonlocal stream_ready
+                nonlocal stream_ready, established
                 try:
                     if kind == SUBSCRIPTION_FAILED:
                         if buffer.put(StatusFrame(status=StreamStatus.SUBSCRIPTION_FAILED)):
@@ -220,6 +221,7 @@ class TqsdkAdapter(BaseAdapter):
                             detach()
                             return
                         stream_ready = True
+                        established = True
                         return
                     if kind == "quote":
                         if stream_ready and snapshot is not None:
@@ -227,13 +229,15 @@ class TqsdkAdapter(BaseAdapter):
                                 detach()
                         return
                     status = StreamStatus(kind)
-                    if not stream_ready:
+                    if not established:
                         if status is StreamStatus.UPSTREAM_DISCONNECTED and runtime.status in (
                             RuntimeStatus.FATAL,
                             RuntimeStatus.CLOSED,
                         ):
                             buffer.close()
                         return
+                    # 过渡态撤销订阅确认：恢复的 subscribed 到达之前不再下发 quote。
+                    stream_ready = False
                     if not buffer.put(StatusFrame(status=status)):
                         detach()
                         return

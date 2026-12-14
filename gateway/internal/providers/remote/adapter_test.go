@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -355,11 +356,100 @@ func TestStreamQuoteReconnectsAfterEOF(t *testing.T) {
 	}
 }
 
+func streamEventLabel(event domain.StreamEvent) string {
+	if event.Quote != nil {
+		return fmt.Sprintf("quote(%g)", *event.Quote.LastPrice)
+	}
+	return string(event.Kind)
+}
+
+// 按序读取 count 个事件并压成可比较的标签。
+func nextRemoteStreamLabels(t *testing.T, events <-chan domain.StreamEvent, count int) []string {
+	t.Helper()
+	labels := make([]string, 0, count)
+	for range count {
+		labels = append(labels, streamEventLabel(nextRemoteStreamEvent(t, events)))
+	}
+	return labels
+}
+
+// adapter 在过渡态之后未经恢复 subscribed 就发 quote：按协议错误断开并重连，
+// 未恢复的 quote 不得进入公共流。
+func TestStreamQuoteUnrecoveredQuoteReconnects(t *testing.T) {
+	var connections atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		connection := connections.Add(1)
+		writer.Header().Set("Content-Type", "text/event-stream")
+		if connection == 1 {
+			writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
+			writeRemoteStreamFrame(writer, "quote", `{"quote":{"timestamp":"2026-01-02T02:00:00Z","last_price":1,"extensions":null}}`)
+			writeRemoteStreamFrame(writer, "status", `{"status":"upstream_disconnected"}`)
+			writeRemoteStreamFrame(writer, "quote", `{"quote":{"timestamp":"2026-01-02T02:00:01Z","last_price":2,"extensions":null}}`)
+			return
+		}
+		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
+		writeRemoteStreamFrame(writer, "quote", `{"quote":{"timestamp":"2026-01-02T02:00:02Z","last_price":3,"extensions":null}}`)
+		<-request.Context().Done()
+	}))
+	defer server.Close()
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+	adapter.streamReconnectBackoff = 10 * time.Millisecond
+	defer adapter.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"subscribed", "quote(1)", "upstream_disconnected", "upstream_disconnected", "subscribed", "quote(3)"}
+	if got := nextRemoteStreamLabels(t, events, len(want)); !slices.Equal(got, want) {
+		t.Fatalf("stream events = %v, want %v", got, want)
+	}
+	if connections.Load() != 2 {
+		t.Fatalf("connections = %d, want 2", connections.Load())
+	}
+}
+
+// upstream_disconnected 之后紧跟 recycling 是看门狗重建的合法过渡态链：原样转发，不触发重连。
+func TestStreamQuoteForwardsChainedTransitions(t *testing.T) {
+	var connections atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		connections.Add(1)
+		writer.Header().Set("Content-Type", "text/event-stream")
+		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
+		writeRemoteStreamFrame(writer, "quote", `{"quote":{"timestamp":"2026-01-02T02:00:00Z","last_price":1,"extensions":null}}`)
+		writeRemoteStreamFrame(writer, "status", `{"status":"upstream_disconnected"}`)
+		writeRemoteStreamFrame(writer, "status", `{"status":"recycling"}`)
+		writeRemoteStreamFrame(writer, "status", `{"status":"subscribed"}`)
+		writeRemoteStreamFrame(writer, "quote", `{"quote":{"timestamp":"2026-01-02T02:00:01Z","last_price":2,"extensions":null}}`)
+		<-request.Context().Done()
+	}))
+	defer server.Close()
+	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
+	// 意外重连会撞上这段退避而拿不到事件，使断言超时失败。
+	adapter.streamReconnectBackoff = time.Hour
+	defer adapter.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"subscribed", "quote(1)", "upstream_disconnected", "recycling", "subscribed", "quote(2)"}
+	if got := nextRemoteStreamLabels(t, events, len(want)); !slices.Equal(got, want) {
+		t.Fatalf("stream events = %v, want %v", got, want)
+	}
+	if connections.Load() != 1 {
+		t.Fatalf("connections = %d, want 1", connections.Load())
+	}
+}
+
 func TestStreamQuoteProtocolErrorsDisconnect(t *testing.T) {
 	tests := map[string]string{
 		"invalid json":      `event: status` + "\n" + `data: {bad}` + "\n\n",
 		"unknown field":     `event: status` + "\n" + `data: {"status":"subscribed","raw":true}` + "\n\n",
 		"quote first":       `event: quote` + "\n" + `data: {"quote":` + remoteStreamQuote + `}` + "\n\n",
+		"status first":      `event: status` + "\n" + `data: {"status":"upstream_disconnected"}` + "\n\n",
 		"missing timestamp": `event: status` + "\n" + `data: {"status":"subscribed"}` + "\n\n" + `event: quote` + "\n" + `data: {"quote":{"last_price":1}}` + "\n\n",
 		"unknown status":    `event: status` + "\n" + `data: {"status":"idle_unsubscribed"}` + "\n\n",
 	}
@@ -503,28 +593,35 @@ func TestStreamQuoteIgnoresRESTClientTotalTimeout(t *testing.T) {
 
 func TestRemoteStreamBufferCoalescesQuotesAndKeepsStatus(t *testing.T) {
 	adapter := NewWithClient("tqsdk", remoteStreamManifest("rest", "sse"), http.DefaultClient)
-	// quoteLimit=1 保持 quote 淘汰断言，statusLimit=2 容纳 subscribed 与 recycling 两个过渡态；
+	// quoteLimit=1 保持 quote 淘汰断言，statusLimit=3 容纳 subscribed、recycling 与恢复 subscribed；
 	// 溢出语义见 StreamBuffer 自身的回归测试。
-	buffer := providers.NewStreamBuffer(1, 2)
-	subscribed := false
-	var err error
-	if subscribed, err = adapter.handleStreamFrame("status", `{"status":"subscribed"}`, subscribed, buffer); err != nil {
+	buffer := providers.NewStreamBuffer(1, 3)
+	subscription := streamSubscription{}
+	if err := adapter.handleStreamFrame("status", `{"status":"subscribed"}`, &subscription, buffer); err != nil {
 		t.Fatal(err)
 	}
-	if subscribed, err = adapter.handleStreamFrame("quote", `{"quote":{"timestamp":"2026-01-02T02:00:00Z","last_price":1,"extensions":null}}`, subscribed, buffer); err != nil {
+	if err := adapter.handleStreamFrame("quote", `{"quote":{"timestamp":"2026-01-02T02:00:00Z","last_price":1,"extensions":null}}`, &subscription, buffer); err != nil {
 		t.Fatal(err)
 	}
-	if subscribed, err = adapter.handleStreamFrame("status", `{"status":"recycling"}`, subscribed, buffer); err != nil {
+	if err := adapter.handleStreamFrame("status", `{"status":"recycling"}`, &subscription, buffer); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = adapter.handleStreamFrame("quote", `{"quote":{"timestamp":"2026-01-02T02:00:01Z","last_price":2,"extensions":null}}`, subscribed, buffer); err != nil {
+	// 过渡态撤销订阅确认：恢复 subscribed 之前的 quote 是协议错误，不得进入缓冲。
+	if err := adapter.handleStreamFrame("quote", `{"quote":{"timestamp":"2026-01-02T02:00:01Z","last_price":2,"extensions":null}}`, &subscription, buffer); err == nil {
+		t.Fatal("quote after a transitional status was accepted without a recovery subscription")
+	}
+	if err := adapter.handleStreamFrame("status", `{"status":"subscribed"}`, &subscription, buffer); err != nil {
+		t.Fatal(err)
+	}
+	if err := adapter.handleStreamFrame("quote", `{"quote":{"timestamp":"2026-01-02T02:00:01Z","last_price":2,"extensions":null}}`, &subscription, buffer); err != nil {
 		t.Fatal(err)
 	}
 	first, _ := buffer.Get(context.Background())
 	second, _ := buffer.Get(context.Background())
 	third, _ := buffer.Get(context.Background())
-	if first.Kind != domain.StatusSubscribed || second.Kind != domain.StatusRecycling || third.Quote == nil || *third.Quote.LastPrice != 2 {
-		t.Fatalf("unexpected buffered events %+v %+v %+v", first, second, third)
+	fourth, _ := buffer.Get(context.Background())
+	if first.Kind != domain.StatusSubscribed || second.Kind != domain.StatusRecycling || third.Kind != domain.StatusSubscribed || fourth.Quote == nil || *fourth.Quote.LastPrice != 2 {
+		t.Fatalf("unexpected buffered events %+v %+v %+v %+v", first, second, third, fourth)
 	}
 	buffer.Close()
 	adapter.Close()

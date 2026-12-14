@@ -242,7 +242,13 @@ def test_shutdown_fails_pending_fetch(monkeypatch: pytest.MonkeyPatch) -> None:
         pending.result()
 
 
-def read_stream_until(response: Any, done: Any, limit: int = 200) -> list[dict[str, Any]]:
+def read_stream_until(
+    response: Any,
+    done: Any,
+    limit: int = 200,
+    on_frame: Any = None,
+) -> list[dict[str, Any]]:
+    """读到 ``done`` 成立；``on_frame`` 在每帧入列后回调，供用例在读流过程中注入上游事件。"""
     frames: list[dict[str, Any]] = []
     event = None
     for line in response.iter_lines():
@@ -251,6 +257,8 @@ def read_stream_until(response: Any, done: Any, limit: int = 200) -> list[dict[s
         elif line.startswith("data: ") and event is not None:
             frames.append({"event": event, "data": json.loads(line.removeprefix("data: "))})
             event = None
+            if on_frame is not None:
+                on_frame(frames)
             if done(frames):
                 return frames
             if len(frames) >= limit:
@@ -310,6 +318,229 @@ def test_internal_stream_heartbeat_before_first_packet(monkeypatch: pytest.Monke
         assert frames[0]["event"] == "heartbeat"
         assert frames[0]["data"]["type"] == "heartbeat"
         assert frames[0]["data"]["ts"].endswith("+08:00")
+
+
+def frame_status(frame: dict[str, Any]) -> Any:
+    return frame["data"].get("status")
+
+
+def has_status(frames: list[dict[str, Any]], status: str) -> bool:
+    return any(frame_status(frame) == status for frame in frames)
+
+
+def business_frames(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [frame for frame in frames if frame["event"] != "heartbeat"]
+
+
+def disconnect_index(business: list[dict[str, Any]]) -> int:
+    return next(
+        index
+        for index, frame in enumerate(business)
+        if frame_status(frame) == "upstream_disconnected"
+    )
+
+
+def transition_tail_read(frames: list[dict[str, Any]]) -> bool:
+    """首个 upstream_disconnected 及其后两帧业务事件均已读到。"""
+    business = business_frames(frames)
+    return (
+        has_status(business, "upstream_disconnected")
+        and len(business) > disconnect_index(business) + 2
+    )
+
+
+def assert_recovers_with_subscribed(frames: list[dict[str, Any]]) -> None:
+    """断言内部流在 upstream_disconnected 之后按 subscribed → quote 恢复。"""
+    business = business_frames(frames)
+    disconnected = disconnect_index(business)
+    assert business[0]["data"] == {"status": "subscribed"}
+    assert business[disconnected]["data"] == {"status": "upstream_disconnected"}
+    assert business[disconnected + 1]["data"] == {"status": "subscribed"}
+    assert business[disconnected + 2]["event"] == "quote"
+
+
+def test_internal_stream_soft_disconnect_recovers_with_subscribed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """单次 wait_update 异常后，内部流按 upstream_disconnected → subscribed → quote 恢复。"""
+    fake_rt.install(monkeypatch)
+    FakeTqApi.quote_update_every_ticks = 1
+    service = adapter()
+    armed = False
+
+    def arm_after_first_quote(frames: list[dict[str, Any]]) -> None:
+        # 首个 quote 下发后注入一次可恢复的 wait_update 异常。
+        nonlocal armed
+        if not armed and any(frame["event"] == "quote" for frame in frames):
+            armed = True
+            FakeTqApi.fail_wait_update_times = 1
+
+    with TestClient(
+        create_app("tapehub-tqsdk-adapter", service, quote_stream_heartbeat=0.05)
+    ) as http:
+        with http.stream(
+            "POST", "/internal/v1/quotes/stream", json=quote_query().model_dump(mode="json")
+        ) as response:
+            assert response.status_code == 200
+            frames = read_stream_until(
+                response, transition_tail_read, on_frame=arm_after_first_quote
+            )
+    assert armed
+    assert_recovers_with_subscribed(frames)
+
+
+def test_internal_stream_withholds_quotes_until_recovered_subscription(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """过渡态之后、恢复 subscribed 之前的 quote 不下发。
+
+    恢复的 subscribed 到达后按 subscribed → quote 恢复。
+    """
+    fake_rt.install(monkeypatch)
+    service = adapter()
+    symbol = "SHFE.au2612"
+    stage = 0
+
+    def inject(frames: list[dict[str, Any]]) -> None:
+        # 绕过 Runtime 的恢复登记直接驱动监听，单独检验 adapter 侧的订阅确认屏障。
+        nonlocal stage
+        runtime = service._runtime
+        assert runtime is not None
+        if stage == 0 and any(frame["event"] == "quote" for frame in frames):
+            runtime._notify_all_streams("upstream_disconnected")
+            stage = 1
+        elif stage == 1 and has_status(frames, "upstream_disconnected"):
+            # 未恢复的 quote 与紧随其后的恢复 subscribed 一起入队：二者之间不得出现 quote。
+            snapshot = runtime.latest(symbol)
+            assert snapshot is not None
+            runtime._notify_stream(symbol, "quote", snapshot)
+            runtime._notify_stream(symbol, "subscribed", snapshot)
+            stage = 2
+
+    with TestClient(
+        create_app("tapehub-tqsdk-adapter", service, quote_stream_heartbeat=0.05)
+    ) as http:
+        with http.stream(
+            "POST", "/internal/v1/quotes/stream", json=quote_query().model_dump(mode="json")
+        ) as response:
+            assert response.status_code == 200
+            frames = read_stream_until(response, transition_tail_read, on_frame=inject)
+    assert stage == 2
+    assert_recovers_with_subscribed(frames)
+
+
+def test_internal_stream_opened_during_soft_disconnect_waits_for_recovery(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """断连窗口内新开的内部流不回放断连前缓存。
+
+    此前只有 heartbeat，恢复后才按 subscribed → quote 开始。
+    """
+    fake_rt.install(monkeypatch)
+    service = adapter(subscription_linger=5)
+    armed = False
+
+    def arm_after_first_quote(frames: list[dict[str, Any]]) -> None:
+        nonlocal armed
+        if not armed and any(frame["event"] == "quote" for frame in frames):
+            armed = True
+            FakeTqApi.fail_wait_update_times = 1
+
+    def resume_after_heartbeats(frames: list[dict[str, Any]]) -> None:
+        if len(frames) >= 8:
+            FakeTqApi.quote_update_every_ticks = 1
+
+    with TestClient(
+        create_app("tapehub-tqsdk-adapter", service, quote_stream_heartbeat=0.05)
+    ) as http:
+        # 首条流经历软断连后关闭；行情不再变更，窗口持续。
+        with http.stream(
+            "POST", "/internal/v1/quotes/stream", json=quote_query().model_dump(mode="json")
+        ) as response:
+            assert response.status_code == 200
+            read_stream_until(
+                response,
+                lambda items: has_status(items, "upstream_disconnected"),
+                on_frame=arm_after_first_quote,
+            )
+        with http.stream(
+            "POST", "/internal/v1/quotes/stream", json=quote_query().model_dump(mode="json")
+        ) as response:
+            assert response.status_code == 200
+            frames = read_stream_until(
+                response,
+                lambda items: any(frame["event"] == "quote" for frame in items),
+                on_frame=resume_after_heartbeats,
+            )
+    assert armed
+    assert [frame["event"] for frame in frames[:8]] == ["heartbeat"] * 8
+    business = business_frames(frames)
+    assert [frame["event"] for frame in business] == ["status", "quote"]
+    assert business[0]["data"] == {"status": "subscribed"}
+    # 恢复后的首包是断连之后的新快照，而不是断连前的缓存。
+    assert business[1]["data"]["quote"]["last_price"] > 848.24
+
+
+def test_internal_stream_resubscribe_waits_for_own_snapshot_after_other_symbols_recover(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """其他 symbol 先恢复时，断连窗口内重订的内部流仍不回放断连前缓存。"""
+    module = fake_rt.install(monkeypatch)
+    module.TqApi = fake_rt.SelectiveFakeTqApi
+    service = adapter(subscription_linger=0)
+    other = "SHFE.cu2701"
+    probe: list[str] = []
+    armed = False
+
+    def arm_after_first_quote(frames: list[dict[str, Any]]) -> None:
+        # 首个 quote 之后让另一 symbol 持续更新，再注入一次可恢复的 wait_update 异常。
+        nonlocal armed
+        runtime = service._runtime
+        assert runtime is not None
+        if not armed and any(frame["event"] == "quote" for frame in frames):
+            armed = True
+            runtime.add_stream_listener(other, lambda kind, _s, _snapshot: probe.append(kind))
+            runtime.subscribe(other)
+            # 价格持续变动；恢复时只切换变更集合这一个开关，避免两次赋值之间被插拍。
+            FakeTqApi.quote_update_every_ticks = 1
+            fake_rt.SelectiveFakeTqApi.changing = {other}
+            fake_rt.SelectiveFakeTqApi.armed = True
+
+    def resume_after_heartbeats(frames: list[dict[str, Any]]) -> None:
+        if len(frames) >= 8:
+            fake_rt.SelectiveFakeTqApi.changing = {other, "SHFE.au2612"}
+
+    with TestClient(
+        create_app("tapehub-tqsdk-adapter", service, quote_stream_heartbeat=0.05)
+    ) as http:
+        # 首条流经历软断连后关闭；linger 为 0，标的立即转休眠。
+        with http.stream(
+            "POST", "/internal/v1/quotes/stream", json=quote_query().model_dump(mode="json")
+        ) as response:
+            assert response.status_code == 200
+            read_stream_until(
+                response,
+                lambda items: has_status(items, "upstream_disconnected"),
+                on_frame=arm_after_first_quote,
+            )
+        # 另一 symbol 已恢复并持续更新；本标的的断连前缓存仍未获自身有效快照确认。
+        wait_until(lambda: bool(probe) and probe[-1] == "quote")
+        with http.stream(
+            "POST", "/internal/v1/quotes/stream", json=quote_query().model_dump(mode="json")
+        ) as response:
+            assert response.status_code == 200
+            frames = read_stream_until(
+                response,
+                lambda items: any(frame["event"] == "quote" for frame in items),
+                on_frame=resume_after_heartbeats,
+            )
+    assert armed
+    assert [frame["event"] for frame in frames[:8]] == ["heartbeat"] * 8
+    business = business_frames(frames)
+    assert [frame["event"] for frame in business] == ["status", "quote"]
+    assert business[0]["data"] == {"status": "subscribed"}
+    # 恢复后的首包是标的自身断连之后的新快照，而不是断连前的缓存。
+    assert business[1]["data"]["quote"]["last_price"] > 848.24
 
 
 # 读流可能卡在无法于进程内取消的位置：用例正文放到可终止的子进程里执行，父进程只限时并回收。
@@ -529,6 +760,123 @@ def test_stream_listener_recycle_and_wait_failure(monkeypatch: pytest.MonkeyPatc
         while "upstream_disconnected" not in [kind for kind, _ in received]:
             assert time.monotonic() < deadline
             time.sleep(0.02)
+    finally:
+        runtime.shutdown()
+
+
+def wait_until(predicate: Any, timeout: float = 10.0) -> None:
+    """轮询到条件成立或超时；超时后由调用方的断言报告。"""
+    deadline = time.monotonic() + timeout
+    while not predicate() and time.monotonic() < deadline:
+        time.sleep(0.02)
+
+
+def test_soft_disconnect_recovers_with_subscribed_before_quote(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """单次 wait_update 异常后，首个有效快照以 subscribed 恢复，之后才恢复 quote。"""
+    fake_rt.install(monkeypatch)
+    FakeTqApi.quote_update_every_ticks = 1
+    runtime = TqSdkRuntime(
+        auth_user="u", auth_password="p", construct_timeout=2, subscription_linger=0
+    )
+    received: list[tuple[str, dict[str, Any] | None]] = []
+    runtime.start()
+    try:
+        runtime.add_stream_listener(
+            "SHFE.au2612", lambda kind, _symbol, snapshot: received.append((kind, snapshot))
+        )
+        runtime.subscribe("SHFE.au2612")
+        wait_until(lambda: "quote" in [kind for kind, _ in received])
+        FakeTqApi.fail_wait_update_times = 1
+        wait_until(lambda: "upstream_disconnected" in [kind for kind, _ in received])
+        index = [kind for kind, _ in received].index("upstream_disconnected")
+        wait_until(lambda: len(received) >= index + 3)
+        assert [kind for kind, _ in received[index : index + 3]] == [
+            "upstream_disconnected",
+            "subscribed",
+            "quote",
+        ]
+        assert received[index + 1][1] is not None
+    finally:
+        runtime.shutdown()
+
+
+def test_listener_joining_during_soft_disconnect_waits_for_recovery(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """断连窗口内加入的监听不回放断连前缓存，只收到一次恢复 subscribed。"""
+    fake_rt.install(monkeypatch)
+    runtime = TqSdkRuntime(
+        auth_user="u", auth_password="p", construct_timeout=2, subscription_linger=0
+    )
+    old: list[tuple[str, dict[str, Any] | None]] = []
+    late: list[tuple[str, dict[str, Any] | None]] = []
+    runtime.start()
+    try:
+        runtime.add_stream_listener(
+            "SHFE.au2612", lambda kind, _symbol, snapshot: old.append((kind, snapshot))
+        )
+        runtime.subscribe("SHFE.au2612")
+        wait_until(lambda: "quote" in [kind for kind, _ in old])
+        FakeTqApi.fail_wait_update_times = 1
+        wait_until(lambda: "upstream_disconnected" in [kind for kind, _ in old])
+        runtime.add_stream_listener(
+            "SHFE.au2612", lambda kind, _symbol, snapshot: late.append((kind, snapshot))
+        )
+        # 行情不再变更时窗口持续，晚加入的监听保持静默，不得拿到断连前的缓存。
+        time.sleep(0.2)
+        assert late == []
+        FakeTqApi.quote_update_every_ticks = 1
+        wait_until(lambda: len(late) >= 3)
+        assert [kind for kind, _ in late[:3]] == ["subscribed", "quote", "quote"]
+        assert [kind for kind, _ in late].count("subscribed") == 1
+        old_kinds = [kind for kind, _ in old]
+        assert old_kinds[old_kinds.index("upstream_disconnected") :][:2] == [
+            "upstream_disconnected",
+            "subscribed",
+        ]
+    finally:
+        runtime.shutdown()
+
+
+@pytest.mark.parametrize("dormant_before_disconnect", [False, True])
+def test_linger_resubscribe_during_soft_disconnect_waits_for_recovery(
+    monkeypatch: pytest.MonkeyPatch, dormant_before_disconnect: bool
+) -> None:
+    """断连窗口内经 linger 重订的订阅不回放断连前缓存，恢复后按 subscribed → quote 开始。"""
+    fake_rt.install(monkeypatch)
+    runtime = TqSdkRuntime(
+        auth_user="u", auth_password="p", construct_timeout=2, subscription_linger=0
+    )
+    probe: list[str] = []
+    resubscribed: list[tuple[str, dict[str, Any] | None]] = []
+    runtime.start()
+    try:
+        # 另一 symbol 的监听只用来观察断连广播，被重订的标的自身没有监听。
+        runtime.add_stream_listener(
+            "SHFE.cu2701", lambda kind, _symbol, _snapshot: probe.append(kind)
+        )
+        runtime.subscribe("SHFE.cu2701")
+        runtime.subscribe("SHFE.au2612")
+        wait_until(lambda: runtime.latest("SHFE.au2612") is not None)
+        if dormant_before_disconnect:
+            runtime.unsubscribe("SHFE.au2612")
+        FakeTqApi.fail_wait_update_times = 1
+        wait_until(lambda: "upstream_disconnected" in probe)
+        if not dormant_before_disconnect:
+            runtime.unsubscribe("SHFE.au2612")
+        assert runtime.latest("SHFE.au2612") is None
+        runtime.add_stream_listener(
+            "SHFE.au2612",
+            lambda kind, _symbol, snapshot: resubscribed.append((kind, snapshot)),
+        )
+        runtime.subscribe("SHFE.au2612")
+        time.sleep(0.2)
+        assert resubscribed == []
+        FakeTqApi.quote_update_every_ticks = 1
+        wait_until(lambda: len(resubscribed) >= 2)
+        assert [kind for kind, _ in resubscribed[:2]] == ["subscribed", "quote"]
     finally:
         runtime.shutdown()
 

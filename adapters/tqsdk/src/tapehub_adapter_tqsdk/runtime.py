@@ -199,6 +199,8 @@ class TqSdkRuntime:
         self._linger_deadlines: dict[str, float] = {}
         self._snapshots: dict[str, dict[str, object]] = {}
         self._stream_listeners: dict[str, set[StreamListener]] = {}
+        # 软断连后缓存尚未被自身有效快照重新确认的订阅（含休眠），确认前不回放缓存
+        self._recovering_streams: set[str] = set()
         self._kline_series_keys: set[tuple[object, ...]] = set()
         self._recycle_pending = False
         self._last_recycle_at = time.monotonic()
@@ -456,6 +458,7 @@ class TqSdkRuntime:
         refs = self._sub_refs.pop(symbol, 0)
         self._pending_quotes.discard(symbol)
         self._started_quotes.discard(symbol)
+        self._recovering_streams.discard(symbol)
         _ = self._live_quotes.pop(symbol, None)
         _ = self._dormant_quotes.pop(symbol, None)
         _ = self._linger_deadlines.pop(symbol, None)
@@ -532,9 +535,12 @@ class TqSdkRuntime:
     def add_stream_listener(self, symbol: str, callback: StreamListener) -> Callable[[], None]:
         with self._lock:
             self._stream_listeners.setdefault(symbol, set()).add(callback)
-            snapshot = self._snapshots.get(symbol)
-            if snapshot is not None:
-                snapshot = dict(snapshot)
+            # 恢复登记中的订阅缓存可能陈旧：不回放，等恢复广播的 subscribed。
+            snapshot = (
+                dict(self._snapshots[symbol])
+                if symbol in self._snapshots and symbol not in self._recovering_streams
+                else None
+            )
 
         def remove() -> None:
             with self._lock:
@@ -568,13 +574,25 @@ class TqSdkRuntime:
 
     def _notify_all_streams(self, kind: str) -> None:
         with self._lock:
-            items = [
-                (symbol, callback)
-                for symbol, listeners in self._stream_listeners.items()
-                for callback in listeners
-            ]
+            items = self._stream_listener_items_locked()
         for symbol, callback in items:
             self._notify_callback(callback, symbol, kind, None)
+
+    def _notify_streams_disconnected(self) -> None:
+        """广播软断连并登记恢复屏障：现存缓存须待自身有效快照以 subscribed 恢复。"""
+        with self._lock:
+            items = self._stream_listener_items_locked()
+            self._recovering_streams.update(self._live_quotes)
+            self._recovering_streams.update(self._dormant_quotes)
+        for symbol, callback in items:
+            self._notify_callback(callback, symbol, "upstream_disconnected", None)
+
+    def _stream_listener_items_locked(self) -> list[tuple[str, StreamListener]]:
+        return [
+            (symbol, callback)
+            for symbol, listeners in self._stream_listeners.items()
+            for callback in listeners
+        ]
 
     def shutdown(self, timeout: float = 10.0) -> None:
         with self._lock:
@@ -752,7 +770,7 @@ class TqSdkRuntime:
                     self._reject_subscription(symbol)
                     raise _GenerationReset(f"non-existent instrument query: {symbol}") from exc
                 if not disconnected:
-                    self._notify_all_streams("upstream_disconnected")
+                    self._notify_streams_disconnected()
                     disconnected = True
                 if wait_exc_streak >= _WATCHDOG_STREAK_LIMIT:
                     raise _GenerationReset("watchdog: consecutive wait_update failures") from exc
@@ -785,7 +803,9 @@ class TqSdkRuntime:
                 if refs > 0:
                     self._live_quotes[symbol] = quote
                     self._snapshots[symbol] = self._stamp_snapshot(quote)
-                    wakeup = dict(self._snapshots[symbol])
+                    # 断连后尚未获自身有效快照确认的缓存不回放，等确认以 subscribed 恢复。
+                    if symbol not in self._recovering_streams:
+                        wakeup = dict(self._snapshots[symbol])
                 else:
                     self._dormant_quotes[symbol] = quote
             elif refs <= 0:
@@ -852,6 +872,7 @@ class TqSdkRuntime:
         with self._lock:
             live = list(self._live_quotes.items())
         changed: dict[str, dict[str, object]] = {}
+        recoveries: list[tuple[str, list[StreamListener], dict[str, object]]] = []
         for symbol, quote in live:
             try:
                 if not api.is_changing(quote):
@@ -867,7 +888,18 @@ class TqSdkRuntime:
             with self._lock:
                 if symbol in self._live_quotes:
                     self._snapshots[symbol] = snapshot
-                    changed[symbol] = snapshot
+                    if symbol in self._recovering_streams:
+                        # 恢复确认只发给此刻已登记的监听；之后登记者自行回放已更新的快照，避免重复。
+                        self._recovering_streams.discard(symbol)
+                        recoveries.append(
+                            (symbol, list(self._stream_listeners.get(symbol, ())), snapshot)
+                        )
+                    else:
+                        changed[symbol] = snapshot
+        for symbol, callbacks, snapshot in recoveries:
+            # 软断连后的首个有效快照以 subscribed 恢复，与代际重订一致。
+            for callback in callbacks:
+                self._notify_callback(callback, symbol, "subscribed", snapshot)
         for symbol, snapshot in changed.items():
             self._notify_stream(symbol, "quote", snapshot)
 
@@ -881,6 +913,7 @@ class TqSdkRuntime:
             self._linger_deadlines.clear()
             self._snapshots.clear()
             self._kline_series_keys.clear()
+            self._recovering_streams.clear()
             self._recycle_pending = False
             self._last_recycle_at = time.monotonic()
             for symbol in active:

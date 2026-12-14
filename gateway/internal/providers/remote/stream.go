@@ -36,6 +36,14 @@ var errRemoteStreamTerminated = errors.New("remote adapter terminated quote stre
 // errRemoteStreamClosed 表示 adapter 发来内部 stream_closed 终态：结束流且不重连。
 var errRemoteStreamClosed = errors.New("remote adapter closed the quote stream")
 
+// streamSubscription 跟踪单条内部连接的订阅期：过渡态撤销 subscribed，之后必须重新
+// 收到 subscribed 才接受 quote；established 记录本连接是否订阅过，过渡态只在其后有效。
+// 它只由读 goroutine 写入，consumeQuoteStream 等到读 goroutine 退出后才交给调用方读取。
+type streamSubscription struct {
+	established bool
+	subscribed  bool
+}
+
 type streamOpenResult struct {
 	response *http.Response
 	err      error
@@ -181,9 +189,9 @@ func (a *Adapter) driveQuoteStream(
 		cancel()
 	}()
 	for {
-		subscribed := false
+		var subscription streamSubscription
 		quoteReceived := false
-		err := a.consumeQuoteStream(ctx, response, buffer, &subscribed, &quoteReceived)
+		err := a.consumeQuoteStream(ctx, response, buffer, &subscription, &quoteReceived)
 		if ctx.Err() == nil {
 			if errors.Is(err, errRemoteStreamTerminated) {
 				slog.Info("remote adapter quote stream terminated", "provider", a.provider, "reason", "subscription_failed")
@@ -202,9 +210,10 @@ func (a *Adapter) driveQuoteStream(
 		if ctx.Err() != nil || errors.Is(err, errRemoteStreamTerminated) || errors.Is(err, errRemoteStreamClosed) || errors.Is(err, providers.ErrStreamBufferOverflow) || errors.Is(err, providers.ErrStreamBufferClosed) {
 			return
 		}
-		if errors.Is(err, io.EOF) && !subscribed {
+		// 冷流以是否订阅过判定：过渡态之后断开的连接已交付过业务帧，不消耗冷流尝试次数。
+		if errors.Is(err, io.EOF) && !subscription.established {
 			coldFailures++
-		} else if subscribed {
+		} else if subscription.established {
 			coldFailures = 0
 		}
 		if quoteReceived {
@@ -265,11 +274,11 @@ func (a *Adapter) pumpQuoteStream(ctx context.Context, buffer *providers.StreamB
 	}
 }
 
-func (a *Adapter) consumeQuoteStream(ctx context.Context, response *http.Response, buffer *providers.StreamBuffer, subscribed, quoteReceived *bool) error {
+func (a *Adapter) consumeQuoteStream(ctx context.Context, response *http.Response, buffer *providers.StreamBuffer, subscription *streamSubscription, quoteReceived *bool) error {
 	activity := make(chan struct{}, 1)
 	done := make(chan error, 1)
 	go func() {
-		done <- a.readQuoteStream(response.Body, buffer, activity, subscribed, quoteReceived)
+		done <- a.readQuoteStream(response.Body, buffer, activity, subscription, quoteReceived)
 	}()
 	timer := time.NewTimer(a.streamReadTimeout)
 	defer timer.Stop()
@@ -297,12 +306,11 @@ func (a *Adapter) consumeQuoteStream(ctx context.Context, response *http.Respons
 	}
 }
 
-func (a *Adapter) readQuoteStream(body io.Reader, buffer *providers.StreamBuffer, activity chan<- struct{}, subscribed, quoteReceived *bool) error {
+func (a *Adapter) readQuoteStream(body io.Reader, buffer *providers.StreamBuffer, activity chan<- struct{}, subscription *streamSubscription, quoteReceived *bool) error {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 4096), maxStreamFrameBytes+1)
 	eventName, data := "", ""
 	frameBytes := 0
-	currentSubscribed := false
 	for scanner.Scan() {
 		line := scanner.Text()
 		frameBytes += len(line) + 1
@@ -317,15 +325,12 @@ func (a *Adapter) readQuoteStream(body io.Reader, buffer *providers.StreamBuffer
 			if eventName == "" || data == "" {
 				return fmt.Errorf("remote adapter stream frame is incomplete")
 			}
-			nextSubscribed, err := a.handleStreamFrame(eventName, data, currentSubscribed, buffer)
-			if err != nil {
+			if err := a.handleStreamFrame(eventName, data, subscription, buffer); err != nil {
 				return err
 			}
 			if eventName == contract.ProtocolEventQuote {
 				*quoteReceived = true
 			}
-			currentSubscribed = nextSubscribed
-			*subscribed = currentSubscribed
 			select {
 			case activity <- struct{}{}:
 			default:
@@ -358,61 +363,65 @@ func (a *Adapter) readQuoteStream(body io.Reader, buffer *providers.StreamBuffer
 	return io.EOF
 }
 
-func (a *Adapter) handleStreamFrame(eventName, data string, subscribed bool, buffer *providers.StreamBuffer) (bool, error) {
+func (a *Adapter) handleStreamFrame(eventName, data string, subscription *streamSubscription, buffer *providers.StreamBuffer) error {
 	switch eventName {
 	case contract.ProtocolEventHeartbeat:
 		var frame streamHeartbeatFrame
 		if err := decodeStrict([]byte(data), &frame); err != nil || frame.Type != "heartbeat" || frame.TS.IsZero() {
-			return subscribed, fmt.Errorf("remote adapter stream returned an invalid heartbeat")
+			return fmt.Errorf("remote adapter stream returned an invalid heartbeat")
 		}
-		return subscribed, nil
+		return nil
 	case contract.ProtocolEventStatus:
 		var frame streamStatusFrame
 		if err := decodeStrict([]byte(data), &frame); err != nil {
-			return subscribed, fmt.Errorf("remote adapter stream returned an invalid status")
+			return fmt.Errorf("remote adapter stream returned an invalid status")
 		}
 		switch frame.Status {
 		case domain.StatusSubscribed:
-			subscribed = true
+			subscription.established = true
+			subscription.subscribed = true
 		case remoteSubscriptionFailed:
 			if err := buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseSubscriptionFailed}); err != nil {
-				return subscribed, err
+				return err
 			}
-			return subscribed, errRemoteStreamTerminated
+			return errRemoteStreamTerminated
 		case contract.ProtocolStatusStreamClosed:
 			// adapter 缓冲溢出等受控终态：映射公共终态后结束流且不重连。
 			if err := buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseUpstreamError}); err != nil {
-				return subscribed, err
+				return err
 			}
-			return subscribed, errRemoteStreamClosed
+			return errRemoteStreamClosed
 		case domain.StatusUpstreamDisconnected, domain.StatusRecycling:
-			if !subscribed {
-				return subscribed, fmt.Errorf("remote adapter stream status preceded subscription")
+			// 过渡态撤销订阅确认，之后的 quote 必须先有恢复的 subscribed；
+			// 过渡态可以连续出现（如软断连后进入代际重建）。
+			if !subscription.established {
+				return fmt.Errorf("remote adapter stream status preceded subscription")
 			}
+			subscription.subscribed = false
 		default:
-			return subscribed, fmt.Errorf("remote adapter stream returned an unknown status")
+			return fmt.Errorf("remote adapter stream returned an unknown status")
 		}
 		if err := buffer.Put(domain.StreamEvent{Kind: frame.Status}); err != nil {
-			return subscribed, err
+			return err
 		}
-		return subscribed, nil
+		return nil
 	case contract.ProtocolEventQuote:
-		if !subscribed {
-			return subscribed, fmt.Errorf("remote adapter stream quote preceded subscription")
+		if !subscription.subscribed {
+			return fmt.Errorf("remote adapter stream quote preceded subscription")
 		}
 		var frame streamQuoteFrame
 		if err := decodeStrict([]byte(data), &frame); err != nil || frame.Quote.Timestamp.IsZero() {
-			return subscribed, fmt.Errorf("remote adapter stream returned an invalid quote")
+			return fmt.Errorf("remote adapter stream returned an invalid quote")
 		}
 		frame.Quote.Timestamp = frame.Quote.Timestamp.In(domain.Beijing)
 		frame.Quote.Provider = a.provider
 		frame.Quote.ReceivedAt = time.Now().In(domain.Beijing)
 		if err := buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &frame.Quote}); err != nil {
-			return subscribed, err
+			return err
 		}
-		return subscribed, nil
+		return nil
 	default:
-		return subscribed, fmt.Errorf("remote adapter stream returned an unknown event")
+		return fmt.Errorf("remote adapter stream returned an unknown event")
 	}
 }
 
