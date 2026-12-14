@@ -51,14 +51,14 @@ func resolveRelease(version, tag string) (configs.ReleaseInfo, error) {
 	tag = strings.TrimSpace(tag)
 	if tag != "" {
 		if !strings.HasPrefix(tag, "v") {
-			return configs.ReleaseInfo{}, fmt.Errorf("Git 发布标签 %q 必须采用 v<SemVer> 格式", tag)
+			return configs.ReleaseInfo{}, fmt.Errorf("git 发布标签 %q 必须采用 v<SemVer> 格式", tag)
 		}
 		tagVersion := strings.TrimPrefix(tag, "v")
 		if _, err := configs.DescribeRelease(tagVersion); err != nil {
-			return configs.ReleaseInfo{}, fmt.Errorf("Git 发布标签无效: %w", err)
+			return configs.ReleaseInfo{}, fmt.Errorf("git 发布标签无效: %w", err)
 		}
 		if version != "" && version != tagVersion {
-			return configs.ReleaseInfo{}, fmt.Errorf("Git 发布标签 %q 与发布版本 %q 不一致", tag, version)
+			return configs.ReleaseInfo{}, fmt.Errorf("git 发布标签 %q 与发布版本 %q 不一致", tag, version)
 		}
 		version = tagVersion
 	}
@@ -218,7 +218,8 @@ func writeReleaseMetadata(path string, info configs.ReleaseInfo) error {
 		return err
 	}
 	if _, err := fmt.Fprintf(file, "version=%s\nimage_tag=%s\nprerelease=%t\n", info.Version, info.ImageTag, info.Prerelease); err != nil {
-		file.Close()
+		// 保留原始写入错误。
+		_ = file.Close()
 		return err
 	}
 	return file.Close()
@@ -234,9 +235,13 @@ func writeAtomic(path string, content []byte) error {
 		return err
 	}
 	name := temporary.Name()
-	defer os.Remove(name)
+	defer func() {
+		// 临时文件删除失败不覆盖写入或重命名结果。
+		_ = os.Remove(name)
+	}()
 	if _, err := temporary.Write(content); err != nil {
-		temporary.Close()
+		// 保留原始写入错误。
+		_ = temporary.Close()
 		return err
 	}
 	if err := temporary.Close(); err != nil {

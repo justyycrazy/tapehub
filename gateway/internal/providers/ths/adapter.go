@@ -146,7 +146,10 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (map[string]any, 
 	if err != nil {
 		return nil, providers.UpstreamTransportError("ths", "ths upstream request failed.", err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖响应读取与解析结果。
+		_ = response.Body.Close()
+	}()
 	content, err := providers.ReadResponseBody("ths", response.Body, maxResponseBytes)
 	if err != nil {
 		return nil, providers.UpstreamTransportError("ths", "failed to read ths response.", err)

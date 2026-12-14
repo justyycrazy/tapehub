@@ -25,7 +25,7 @@ func GenerateAll(root string, check bool) error {
 	if err != nil {
 		return err
 	}
-	operationBlocks, err := operationDocumentBlocks(root)
+	operationBlocks, err := operationDocumentBlocks()
 	if err != nil {
 		return err
 	}
@@ -137,9 +137,13 @@ func writeAtomic(path string, content []byte) error {
 		return err
 	}
 	name := temporary.Name()
-	defer os.Remove(name)
+	defer func() {
+		// 临时文件删除失败不覆盖写入或重命名结果。
+		_ = os.Remove(name)
+	}()
 	if _, err := temporary.Write(content); err != nil {
-		temporary.Close()
+		// 保留原始写入错误。
+		_ = temporary.Close()
 		return err
 	}
 	if err := temporary.Close(); err != nil {

@@ -82,13 +82,13 @@ func New(options Options) (_ *Environment, returnErr error) {
 		}
 	}()
 
-	thsUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	thsUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(writer).Encode(map[string]any{"code": 0, "data": map[string]any{"item": []any{map[string]any{"date_ms": 1767225600000, "open_price": 10, "high_price": 11, "low_price": 9, "close_price": 10.5, "volume": 100, "turnover": 1050}}}})
 	}))
-	futunnUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	futunnUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(writer).Encode(map[string]any{"ret_code": 0, "data": map[string]any{"quote_list": []any{map[string]any{"code": "US.AAPL", "data_time": 1767225600000, "last_price": 200.5, "volume": 20, "turnover": 4010}}}})
 	}))
-	tiingoUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	tiingoUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = writer.Write([]byte(`[{"date":"2026-01-01T00:00:00Z","open":1.1,"high":1.2,"low":1.0,"close":1.15}]`))
 	}))
 	alphafeedUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

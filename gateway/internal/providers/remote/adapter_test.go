@@ -20,6 +20,13 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
+func closeTestResource(t *testing.T, resource io.Closer) {
+	t.Helper()
+	if err := resource.Close(); err != nil {
+		t.Errorf("close test resource: %v", err)
+	}
+}
+
 func akshareManifest(t *testing.T) providers.Manifest {
 	t.Helper()
 	manifest, err := providers.LoadManifest(configs.FS, "providers/akshare.yaml")
@@ -140,7 +147,7 @@ func TestRemoteErrors(t *testing.T) {
 	for _, item := range contract.ProtocolErrors() {
 		status, _ := domain.ErrorHTTPStatus(item.Code)
 		t.Run(item.Code, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 				writer.WriteHeader(status)
 				_ = json.NewEncoder(writer).Encode(map[string]any{"error": map[string]any{"code": item.Code, "message": "sensitive raw text", "request_id": "req_internal", "details": map[string]any{"symbol": "SHFE.cu2701", "retry_after": 12.5, "upstream_error_code": "10004011", "upstream_error_msg": "sensitive upstream text", "raw": "must not escape"}}})
 			}))
@@ -187,7 +194,7 @@ func TestInvalidSuccessResponses(t *testing.T) {
 		`{"bars":[],"source_time":null,"partial":false,"raw":{}}`,
 	}
 	for _, content := range responses {
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(writer, content)
 		}))
 		adapter := newBoundAdapter("akshare", akshareManifest(t), server.Client(), server.URL)
@@ -210,7 +217,7 @@ func TestUnregisteredAdapter(t *testing.T) {
 }
 
 func TestHTTPTimeout(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		time.Sleep(100 * time.Millisecond)
 		_, _ = io.WriteString(writer, `{"bars":[],"source_time":null,"partial":false}`)
 	}))
@@ -295,7 +302,7 @@ func TestStreamQuoteMappingAndHeartbeat(t *testing.T) {
 		t.Fatalf("unexpected streamed quote %+v", second.Quote)
 	}
 	cancel()
-	adapter.Close()
+	closeTestResource(t, adapter)
 	select {
 	case <-disconnected:
 	case <-time.After(3 * time.Second):
@@ -349,7 +356,7 @@ func TestStreamQuoteReconnectsAfterEOF(t *testing.T) {
 		}
 	}
 	cancel()
-	adapter.Close()
+	closeTestResource(t, adapter)
 	server.Close()
 	if connections.Load() < 2 {
 		t.Fatalf("expected a reconnect, got %d connections", connections.Load())
@@ -394,7 +401,7 @@ func TestStreamQuoteUnrecoveredQuoteReconnects(t *testing.T) {
 	defer server.Close()
 	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
 	adapter.streamReconnectBackoff = 10 * time.Millisecond
-	defer adapter.Close()
+	defer closeTestResource(t, adapter)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
@@ -428,7 +435,7 @@ func TestStreamQuoteForwardsChainedTransitions(t *testing.T) {
 	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
 	// 意外重连会撞上这段退避而拿不到事件，使断言超时失败。
 	adapter.streamReconnectBackoff = time.Hour
-	defer adapter.Close()
+	defer closeTestResource(t, adapter)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
@@ -473,7 +480,7 @@ func TestStreamQuoteProtocolErrorsDisconnect(t *testing.T) {
 					break
 				}
 			}
-			adapter.Close()
+			closeTestResource(t, adapter)
 			server.Close()
 		})
 	}
@@ -495,13 +502,13 @@ func TestStreamQuoteOversizedFrameDisconnects(t *testing.T) {
 	if event := nextRemoteStreamEvent(t, events); event.Kind != domain.StatusUpstreamDisconnected {
 		t.Fatalf("unexpected event %+v", event)
 	}
-	adapter.Close()
+	closeTestResource(t, adapter)
 	server.Close()
 }
 
 func TestStreamQuoteInitialErrorsAndCapability(t *testing.T) {
 	t.Run("remote error", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 			writer.WriteHeader(http.StatusConflict)
 			_, _ = io.WriteString(writer, `{"error":{"code":"PROVIDER_DISABLED","message":"raw","request_id":"req","details":{"raw":"hidden"}}}`)
 		}))
@@ -514,11 +521,11 @@ func TestStreamQuoteInitialErrorsAndCapability(t *testing.T) {
 		if _, exists := domainErr.Details["raw"]; exists {
 			t.Fatalf("unsafe details escaped %+v", domainErr.Details)
 		}
-		adapter.Close()
+		closeTestResource(t, adapter)
 		server.Close()
 	})
 	t.Run("content type", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 			writer.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(writer, `{}`)
 		}))
@@ -528,7 +535,7 @@ func TestStreamQuoteInitialErrorsAndCapability(t *testing.T) {
 		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamError {
 			t.Fatalf("unexpected error %+v", err)
 		}
-		adapter.Close()
+		closeTestResource(t, adapter)
 		server.Close()
 	})
 	t.Run("error body timeout", func(t *testing.T) {
@@ -544,12 +551,12 @@ func TestStreamQuoteInitialErrorsAndCapability(t *testing.T) {
 		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamTimeout {
 			t.Fatalf("unexpected error %+v", err)
 		}
-		adapter.Close()
+		closeTestResource(t, adapter)
 		server.Close()
 	})
 	t.Run("delivery not declared", func(t *testing.T) {
 		var calls atomic.Int32
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 			calls.Add(1)
 		}))
 		adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest"), server.Client(), server.URL)
@@ -558,7 +565,7 @@ func TestStreamQuoteInitialErrorsAndCapability(t *testing.T) {
 		if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUnsupportedCapability || calls.Load() != 0 {
 			t.Fatalf("unexpected error %+v or calls %d", err, calls.Load())
 		}
-		adapter.Close()
+		closeTestResource(t, adapter)
 		server.Close()
 	})
 }
@@ -587,7 +594,7 @@ func TestStreamQuoteIgnoresRESTClientTotalTimeout(t *testing.T) {
 	if first.Quote == nil || second.Quote == nil || *second.Quote.LastPrice != 2 {
 		t.Fatalf("stream was interrupted by REST timeout: %+v %+v", first, second)
 	}
-	adapter.Close()
+	closeTestResource(t, adapter)
 	server.Close()
 }
 
@@ -624,7 +631,7 @@ func TestRemoteStreamBufferCoalescesQuotesAndKeepsStatus(t *testing.T) {
 		t.Fatalf("unexpected buffered events %+v %+v %+v %+v", first, second, third, fourth)
 	}
 	buffer.Close()
-	adapter.Close()
+	closeTestResource(t, adapter)
 }
 
 // status 洪峰挤满缓冲后流以 stream_closed/upstream_error 受控结束，且不再重连放大。
@@ -641,7 +648,7 @@ func TestStreamQuoteStatusFloodTerminatesWithoutReconnect(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
-	t.Cleanup(func() { adapter.Close() })
+	t.Cleanup(func() { closeTestResource(t, adapter) })
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
@@ -653,7 +660,7 @@ func TestStreamQuoteStatusFloodTerminatesWithoutReconnect(t *testing.T) {
 	time.Sleep(500 * time.Millisecond)
 	drainCtx, drainCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer drainCancel()
-	drained := drainStreamEvents(t, drainCtx, events)
+	drained := drainStreamEvents(drainCtx, t, events)
 	// statusLimit=64：至多 64 帧 status 挤满后注入终态；pump 可能恰好提前取走一帧，
 	// 因此总帧数为 65 或 66。
 	if len(drained) != 65 && len(drained) != 66 {
@@ -676,7 +683,7 @@ func TestStreamQuoteStatusFloodTerminatesWithoutReconnect(t *testing.T) {
 }
 
 // drainStreamEvents 读取流直到其按序关闭；deadline 到期仍未关闭则失败，避免回归时无限挂起。
-func drainStreamEvents(t *testing.T, ctx context.Context, events <-chan domain.StreamEvent) []domain.StreamEvent {
+func drainStreamEvents(ctx context.Context, t *testing.T, events <-chan domain.StreamEvent) []domain.StreamEvent {
 	t.Helper()
 	var drained []domain.StreamEvent
 	for {
@@ -709,7 +716,7 @@ func TestStreamQuoteOverflowTerminalSurvivesSlowConsumer(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
-	t.Cleanup(func() { adapter.Close() })
+	t.Cleanup(func() { closeTestResource(t, adapter) })
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
@@ -726,7 +733,7 @@ func TestStreamQuoteOverflowTerminalSurvivesSlowConsumer(t *testing.T) {
 	}
 	drainCtx, drainCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer drainCancel()
-	drained := drainStreamEvents(t, drainCtx, events)
+	drained := drainStreamEvents(drainCtx, t, events)
 	// statusLimit=64：至多 64 帧 status 挤满后注入终态；pump 可能恰好提前取走一帧，
 	// 因此总帧数为 65 或 66。
 	if len(drained) != 65 && len(drained) != 66 {
@@ -763,7 +770,7 @@ func TestStreamQuoteAdapterClosedTerminatesWithoutReconnect(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
-	t.Cleanup(func() { adapter.Close() })
+	t.Cleanup(func() { closeTestResource(t, adapter) })
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	events, err := adapter.StreamQuote(ctx, remoteStreamQuery())
@@ -772,7 +779,7 @@ func TestStreamQuoteAdapterClosedTerminatesWithoutReconnect(t *testing.T) {
 	}
 	drainCtx, drainCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer drainCancel()
-	drained := drainStreamEvents(t, drainCtx, events)
+	drained := drainStreamEvents(drainCtx, t, events)
 	if len(drained) != 2 || drained[0].Kind != domain.StatusSubscribed {
 		t.Fatalf("drained %+v, want subscribed then the terminal", drained)
 	}
@@ -818,7 +825,7 @@ func TestStreamQuoteSilenceWatchdogReconnects(t *testing.T) {
 	if event := nextRemoteStreamEvent(t, events); event.Quote == nil || *event.Quote.LastPrice != 2 {
 		t.Fatalf("unexpected quote after watchdog reconnect %+v", event)
 	}
-	adapter.Close()
+	closeTestResource(t, adapter)
 	server.Close()
 }
 
@@ -835,14 +842,14 @@ func TestRemoteDataAndStreamDoNotFollowRedirects(t *testing.T) {
 	defer source.Close()
 	t.Run("bars", func(t *testing.T) {
 		adapter := newBoundAdapter("akshare", akshareManifest(t), source.Client(), source.URL)
-		defer adapter.Close()
+		defer closeTestResource(t, adapter)
 		if _, err := adapter.FetchBars(context.Background(), barQuery()); err == nil {
 			t.Fatal("redirect response unexpectedly succeeded")
 		}
 	})
 	t.Run("stream", func(t *testing.T) {
 		adapter := newBoundAdapter("tqsdk", remoteStreamManifest("sse"), source.Client(), source.URL)
-		defer adapter.Close()
+		defer closeTestResource(t, adapter)
 		if _, err := adapter.StreamQuote(context.Background(), remoteStreamQuery()); err == nil {
 			t.Fatal("redirect response unexpectedly succeeded")
 		}

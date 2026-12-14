@@ -14,7 +14,7 @@ TapeHub 的 Go 网关：对外提供 REST/SSE API，通过适配器接入行情�
 
 ## 本机 Go 开发
 
-要求 Go 1.27 工具链，在本目录执行。程序只读取环境变量，不自动加载 `.env`（配置模板在仓库根目录）；POSIX shell 可这样启动：
+要求 Go 1.27 工具链，在本目录执行。质量检查还需安装 golangci-lint 官方发布二进制，版本以 [`.golangci-lint-version`](.golangci-lint-version) 为准。程序只读取环境变量，不自动加载 `.env`（配置模板在仓库根目录）；POSIX shell 可这样启动：
 
 ```bash
 set -a
@@ -29,7 +29,7 @@ go run ./cmd/tapehub
 go run ./cmd/tapehub
 ```
 
-质量门禁在仓库根目录执行 `just gateway-check`（格式、静态检查、覆盖率测试、构建与生成制品的陈旧检查）；只需代码质量检查时执行 `just gateway-code-check`，竞态检测用 `just gateway-test-race`（需要 CGO 与 C 编译器，CI 在 Ubuntu 执行）。覆盖率只用于发现盲区，不设数值门槛。
+质量门禁在仓库根目录执行 `just gateway-check`（格式、golangci-lint、静态检查、覆盖率测试、构建与生成制品的陈旧检查）；只需代码质量检查时执行 `just gateway-code-check`，独立运行 lint 时执行 `just gateway-lint`，竞态检测用 `just gateway-test-race`（需要 CGO 与 C 编译器，CI 在 Ubuntu 执行）。覆盖率只用于发现盲区，不设数值门槛。
 
 共享 adapter 夹具由 `contracts/adapter_v1/golden/` 保存。普通测试只比较；确认契约变更后用 `just gateway-golden-adapter` 更新 Go 侧，再由 adapter 侧复核同一夹具。更新模式在 CI 环境中直接拒绝，避免比较被意外改成写入。
 

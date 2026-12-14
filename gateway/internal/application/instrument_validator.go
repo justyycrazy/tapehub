@@ -66,7 +66,7 @@ func (r *InstrumentResolver) validateInstrument(instrument domain.Instrument, as
 		}
 		return nil, fmt.Errorf("invalid %s symbol %q for exchange %s", asset, instrument.Symbol, instrument.Exchange)
 	case containsAsset(r.rules.derivatives.optionAssets, asset):
-		inferred, _, ok := r.inferCNDerivativeAsset(instrument)
+		inferred, ok := r.inferCNDerivativeAsset(instrument)
 		if !ok || inferred != asset {
 			return nil, fmt.Errorf("symbol %q does not match asset type %s", instrument.Symbol, asset)
 		}

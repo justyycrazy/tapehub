@@ -9,14 +9,21 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 )
 
+func putTestStreamEvent(t *testing.T, buffer *StreamBuffer, event domain.StreamEvent) {
+	t.Helper()
+	if err := buffer.Put(event); err != nil {
+		t.Fatalf("put stream event: %v", err)
+	}
+}
+
 func TestStreamBufferCoalescesOnlyQuotes(t *testing.T) {
 	buffer := NewStreamBuffer(2)
 	price := func(value float64) *float64 { return &value }
-	buffer.Put(domain.StreamEvent{Kind: domain.StatusSubscribed})
-	buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &domain.Quote{LastPrice: price(1)}})
-	buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &domain.Quote{LastPrice: price(2)}})
-	buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &domain.Quote{LastPrice: price(3)}})
-	buffer.Put(domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected})
+	putTestStreamEvent(t, buffer, domain.StreamEvent{Kind: domain.StatusSubscribed})
+	putTestStreamEvent(t, buffer, domain.StreamEvent{Kind: "quote", Quote: &domain.Quote{LastPrice: price(1)}})
+	putTestStreamEvent(t, buffer, domain.StreamEvent{Kind: "quote", Quote: &domain.Quote{LastPrice: price(2)}})
+	putTestStreamEvent(t, buffer, domain.StreamEvent{Kind: "quote", Quote: &domain.Quote{LastPrice: price(3)}})
+	putTestStreamEvent(t, buffer, domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected})
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	first, _ := buffer.Get(ctx)
@@ -69,9 +76,9 @@ func TestStreamBufferStatusFloodTerminatesWithControlledClose(t *testing.T) {
 func TestStreamBufferStatusCapIndependentOfQuotes(t *testing.T) {
 	buffer := NewStreamBuffer(2)
 	price := func(value float64) *float64 { return &value }
-	buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &domain.Quote{LastPrice: price(1)}})
-	buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &domain.Quote{LastPrice: price(2)}})
-	buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &domain.Quote{LastPrice: price(3)}})
+	putTestStreamEvent(t, buffer, domain.StreamEvent{Kind: "quote", Quote: &domain.Quote{LastPrice: price(1)}})
+	putTestStreamEvent(t, buffer, domain.StreamEvent{Kind: "quote", Quote: &domain.Quote{LastPrice: price(2)}})
+	putTestStreamEvent(t, buffer, domain.StreamEvent{Kind: "quote", Quote: &domain.Quote{LastPrice: price(3)}})
 	if err := buffer.Put(domain.StreamEvent{Kind: domain.StatusUpstreamDisconnected}); err != nil {
 		t.Fatalf("status after quote eviction was rejected: %v", err)
 	}

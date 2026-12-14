@@ -3,6 +3,7 @@ package tiingo
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,11 +11,19 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
 	"github.com/justyycrazy/tapehub/gateway/configs"
 	"github.com/justyycrazy/tapehub/gateway/internal/config"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
+
+func closeTestResource(t *testing.T, resource io.Closer) {
+	t.Helper()
+	if err := resource.Close(); err != nil {
+		t.Errorf("close test resource: %v", err)
+	}
+}
 
 func testManifest(t *testing.T) providers.Manifest {
 	t.Helper()
@@ -25,14 +34,14 @@ func testManifest(t *testing.T) providers.Manifest {
 	return manifest
 }
 
-func testPairInstrument(code, base, quote string) domain.Instrument {
+func testPairInstrument(code, base string) domain.Instrument {
 	instrument, _ := domain.ParseInstrument(code)
-	instrument.Pair = &domain.CurrencyPair{Base: base, Quote: quote}
+	instrument.Pair = &domain.CurrencyPair{Base: base, Quote: "USD"}
 	return instrument
 }
 
 func TestRequestAndResponseMapping(t *testing.T) {
-	instrument := testPairInstrument("GLOBAL-OTC-EURUSD", "EUR", "USD")
+	instrument := testPairInstrument("GLOBAL-OTC-EURUSD", "EUR")
 	query := domain.BarQuery{AssetType: domain.MustAssetType("forex"), Instrument: instrument, Interval: "PT1H", Start: time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2020, 1, 2, 0, 0, 0, 0, time.UTC)}
 	requestURL, err := BuildRequest(DefaultRESTBase, "fx_prices", query)
 	if err != nil {
@@ -66,7 +75,7 @@ func TestFetchCryptoBars(t *testing.T) {
 	}))
 	defer server.Close()
 	adapter := NewWithClient(testManifest(t), config.Settings{TiingoAPIKey: "test-token"}, server.URL, server.Client())
-	instrument := testPairInstrument("GLOBAL-CRYPTO-BTCUSD", "BTC", "USD")
+	instrument := testPairInstrument("GLOBAL-CRYPTO-BTCUSD", "BTC")
 	start := time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
 	end := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
 	batch, err := adapter.FetchBars(context.Background(), domain.BarQuery{AssetType: domain.MustAssetType("crypto"), Instrument: instrument, Interval: "P1D", Start: start, End: end, Adjust: domain.MustAdjust("none"), Variant: "tiingo", Limit: 500})
@@ -81,7 +90,10 @@ func TestQuoteAndStreamOverWebSocket(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer conn.Close(websocket.StatusNormalClosure, "")
+		defer func() {
+			// 对端先断开是测试结束的正常路径，清理错误不作为失败。
+			_ = conn.Close(websocket.StatusNormalClosure, "")
+		}()
 		for {
 			_, content, err := conn.Read(request.Context())
 			if err != nil {
@@ -108,8 +120,8 @@ func TestQuoteAndStreamOverWebSocket(t *testing.T) {
 	settings := config.Settings{TiingoAPIKey: "test-token", TiingoSubscriptionLimit: 8, TiingoFirstSnapshotTimeout: 2 * time.Second, StreamQueueSize: 64}
 	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
 	adapter.SetWSEndpoint(domain.MustAssetType("forex"), "ws"+strings.TrimPrefix(server.URL, "http"))
-	defer adapter.Close()
-	instrument := testPairInstrument("GLOBAL-OTC-EURUSD", "EUR", "USD")
+	defer closeTestResource(t, adapter)
+	instrument := testPairInstrument("GLOBAL-OTC-EURUSD", "EUR")
 	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: instrument, Variant: "tiingo"}
 	quote, err := adapter.FetchQuote(context.Background(), query)
 	if err != nil {
@@ -124,14 +136,14 @@ func TestQuoteAndStreamOverWebSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := receiveEvent(t, ctx, events)
-	second := receiveEvent(t, ctx, events)
+	first := receiveEvent(ctx, t, events)
+	second := receiveEvent(ctx, t, events)
 	if first.Kind != domain.StatusSubscribed || second.Quote == nil || *second.Quote.LastPrice != 1.105 {
 		t.Fatalf("unexpected events %+v %+v", first, second)
 	}
 }
 
-func receiveEvent(t *testing.T, ctx context.Context, events <-chan domain.StreamEvent) domain.StreamEvent {
+func receiveEvent(ctx context.Context, t *testing.T, events <-chan domain.StreamEvent) domain.StreamEvent {
 	t.Helper()
 	select {
 	case event := <-events:
@@ -143,7 +155,7 @@ func receiveEvent(t *testing.T, ctx context.Context, events <-chan domain.Stream
 }
 
 // drainStreamEvents 读取流直到其按序关闭；deadline 到期仍未关闭则失败，避免回归时无限挂起。
-func drainStreamEvents(t *testing.T, ctx context.Context, events <-chan domain.StreamEvent) []domain.StreamEvent {
+func drainStreamEvents(ctx context.Context, t *testing.T, events <-chan domain.StreamEvent) []domain.StreamEvent {
 	t.Helper()
 	var drained []domain.StreamEvent
 	for {
@@ -175,7 +187,10 @@ func TestStreamQuoteStatusFloodRemovesListenerAndTerminates(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer conn.Close(websocket.StatusNormalClosure, "")
+		defer func() {
+			// 对端先断开是测试结束的正常路径，清理错误不作为失败。
+			_ = conn.Close(websocket.StatusNormalClosure, "")
+		}()
 		for {
 			_, content, err := conn.Read(request.Context())
 			if err != nil {
@@ -199,8 +214,8 @@ func TestStreamQuoteStatusFloodRemovesListenerAndTerminates(t *testing.T) {
 	settings := config.Settings{TiingoAPIKey: "test-token", TiingoSubscriptionLimit: 8, TiingoFirstSnapshotTimeout: 2 * time.Second, StreamQueueSize: 2}
 	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
 	adapter.SetWSEndpoint(domain.MustAssetType("forex"), "ws"+strings.TrimPrefix(server.URL, "http"))
-	t.Cleanup(func() { adapter.Close() })
-	instrument := testPairInstrument("GLOBAL-OTC-EURUSD", "EUR", "USD")
+	t.Cleanup(func() { closeTestResource(t, adapter) })
+	instrument := testPairInstrument("GLOBAL-OTC-EURUSD", "EUR")
 	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: instrument, Variant: "tiingo"}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	t.Cleanup(cancel)
@@ -208,8 +223,8 @@ func TestStreamQuoteStatusFloodRemovesListenerAndTerminates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := receiveEvent(t, ctx, events)
-	second := receiveEvent(t, ctx, events)
+	first := receiveEvent(ctx, t, events)
+	second := receiveEvent(ctx, t, events)
 	if first.Kind != domain.StatusSubscribed || second.Quote == nil {
 		t.Fatalf("unexpected first events %+v %+v", first, second)
 	}
@@ -231,7 +246,7 @@ func TestStreamQuoteStatusFloodRemovesListenerAndTerminates(t *testing.T) {
 	}
 	drainCtx, drainCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer drainCancel()
-	drained := drainStreamEvents(t, drainCtx, events)
+	drained := drainStreamEvents(drainCtx, t, events)
 	// statusLimit=2：至多两帧 upstream_disconnected 挤满后注入终态；pump 可能恰好
 	// 提前取走一帧，因此总帧数为 3 或 4。
 	if len(drained) != 3 && len(drained) != 4 {
@@ -259,7 +274,10 @@ func TestStreamQuoteSnapshotReplayFloodRemovesListenerAndTerminates(t *testing.T
 		if err != nil {
 			return
 		}
-		defer conn.Close(websocket.StatusNormalClosure, "")
+		defer func() {
+			// 对端先断开是测试结束的正常路径，清理错误不作为失败。
+			_ = conn.Close(websocket.StatusNormalClosure, "")
+		}()
 		for {
 			_, content, err := conn.Read(request.Context())
 			if err != nil {
@@ -283,8 +301,8 @@ func TestStreamQuoteSnapshotReplayFloodRemovesListenerAndTerminates(t *testing.T
 	settings := config.Settings{TiingoAPIKey: "test-token", TiingoSubscriptionLimit: 8, TiingoFirstSnapshotTimeout: 2 * time.Second, StreamQueueSize: 1}
 	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
 	adapter.SetWSEndpoint(domain.MustAssetType("forex"), "ws"+strings.TrimPrefix(server.URL, "http"))
-	t.Cleanup(func() { adapter.Close() })
-	instrument := testPairInstrument("GLOBAL-OTC-EURUSD", "EUR", "USD")
+	t.Cleanup(func() { closeTestResource(t, adapter) })
+	instrument := testPairInstrument("GLOBAL-OTC-EURUSD", "EUR")
 	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: instrument, Variant: "tiingo"}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	t.Cleanup(cancel)
@@ -294,8 +312,8 @@ func TestStreamQuoteSnapshotReplayFloodRemovesListenerAndTerminates(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := receiveEvent(t, ctx, firstEvents)
-	second := receiveEvent(t, ctx, firstEvents)
+	first := receiveEvent(ctx, t, firstEvents)
+	second := receiveEvent(ctx, t, firstEvents)
 	if first.Kind != domain.StatusSubscribed || second.Quote == nil {
 		t.Fatalf("unexpected first events %+v %+v", first, second)
 	}
@@ -320,7 +338,7 @@ func TestStreamQuoteSnapshotReplayFloodRemovesListenerAndTerminates(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	drained := drainStreamEvents(t, ctx, secondEvents)
+	drained := drainStreamEvents(ctx, t, secondEvents)
 	if len(drained) != 3 {
 		t.Fatalf("drained %+v, want replayed subscribed, quote and one terminal", drained)
 	}

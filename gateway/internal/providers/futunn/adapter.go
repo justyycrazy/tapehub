@@ -174,7 +174,10 @@ func (a *Adapter) call(ctx context.Context, key any, upstream UpstreamRequest) (
 	if err != nil {
 		return nil, providers.UpstreamTransportError("futunn", "futunn upstream request failed.", err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖响应读取与解析结果。
+		_ = response.Body.Close()
+	}()
 	content, err := providers.ReadResponseBody("futunn", response.Body, maxResponseBytes)
 	if err != nil {
 		return nil, providers.UpstreamTransportError("futunn", "failed to read futunn response.", err)

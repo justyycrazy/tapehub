@@ -29,7 +29,7 @@ func loadSigningKey(path string) (any, error) {
 		return nil, keyConfigError()
 	}
 	block, _ := pem.Decode(content)
-	if block == nil || x509.IsEncryptedPEMBlock(block) {
+	if block == nil || block.Headers["Proc-Type"] == "4,ENCRYPTED" {
 		return nil, keyConfigError()
 	}
 	var key any

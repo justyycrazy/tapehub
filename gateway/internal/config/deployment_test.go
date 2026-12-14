@@ -9,8 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/justyycrazy/tapehub/gateway/configs"
 	"gopkg.in/yaml.v3"
+
+	"github.com/justyycrazy/tapehub/gateway/configs"
 )
 
 // repositoryRoot 相对本文件定位：部署文件在仓库根，不能依赖测试的工作目录。

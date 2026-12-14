@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
@@ -200,9 +201,9 @@ func (r *Runtime) WaitSnapshot(ctx context.Context, symbol string, timeout time.
 		return nil, subscriptionFailedError(symbol)
 	}
 	if snapshot := r.snapshots[symbol]; snapshot != nil {
-		copy := clone(snapshot)
+		cloned := clone(snapshot)
 		r.mu.Unlock()
-		return copy, nil
+		return cloned, nil
 	}
 	waiter := make(chan map[string]any, 1)
 	r.waiters[symbol] = append(r.waiters[symbol], waiter)
@@ -291,7 +292,7 @@ func (r *Runtime) run() {
 		default:
 		}
 		dialCtx, cancel := context.WithTimeout(r.ctx, openTimeout)
-		conn, _, err := websocket.Dial(dialCtx, r.endpoint, nil)
+		conn, _, err := websocket.Dial(dialCtx, r.endpoint, nil) //nolint:bodyclose // coder/websocket.Dial 明确由库负责关闭握手响应 Body。
 		cancel()
 		if err != nil {
 			slog.Warn("tiingo ws connect failed", "asset_type", r.asset, "error", providers.Scrub(err.Error(), []string{r.apiKey}))
@@ -301,7 +302,8 @@ func (r *Runtime) run() {
 			continue
 		}
 		if !r.attach(conn) {
-			conn.Close(websocket.StatusNormalClosure, "")
+			// 连接清理不覆盖当前生命周期结果。
+			_ = conn.Close(websocket.StatusNormalClosure, "")
 			return
 		}
 		err = r.resubscribe()
@@ -316,7 +318,8 @@ func (r *Runtime) run() {
 		r.pending = map[string]bool{}
 		closed := r.closed
 		r.mu.Unlock()
-		conn.Close(websocket.StatusNormalClosure, "")
+		// 连接清理不覆盖当前生命周期结果。
+		_ = conn.Close(websocket.StatusNormalClosure, "")
 		if closed {
 			return
 		}
@@ -575,7 +578,8 @@ func (r *Runtime) Close() error {
 		r.mu.Unlock()
 		r.cancel()
 		if conn != nil {
-			conn.Close(websocket.StatusNormalClosure, "")
+			// 连接清理不覆盖当前生命周期结果。
+			_ = conn.Close(websocket.StatusNormalClosure, "")
 		}
 		r.notifyAll(domain.StatusStreamClosed, domain.StreamCloseServerShutdown)
 	})

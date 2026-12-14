@@ -168,7 +168,10 @@ func (a *Adapter) post(ctx context.Context, path string, payload any) ([]byte, e
 	if err != nil {
 		return nil, providers.UpstreamTransportError(a.provider, "Remote adapter request failed.", err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖响应读取与解析结果。
+		_ = response.Body.Close()
+	}()
 	content, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, providers.UpstreamTransportError(a.provider, "Failed to read remote adapter response.", err)

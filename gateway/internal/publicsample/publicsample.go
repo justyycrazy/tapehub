@@ -78,7 +78,10 @@ func (c *collector) requestJSON(request publiccontract.Request) (int, any, error
 	if err != nil {
 		return 0, nil, err
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖样本采集结果。
+		_ = response.Body.Close()
+	}()
 	content, err := io.ReadAll(response.Body)
 	if err != nil {
 		return 0, nil, err
@@ -146,7 +149,10 @@ func (c *collector) streamFrames(contractRequest publiccontract.Request, count i
 	if err != nil {
 		return nil, err
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖样本采集结果。
+		_ = response.Body.Close()
+	}()
 	if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "text/event-stream" {
 		content, _ := io.ReadAll(response.Body)
 		return nil, fmt.Errorf("unexpected stream response %d %s", response.StatusCode, content)

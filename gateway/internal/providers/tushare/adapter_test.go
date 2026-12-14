@@ -78,7 +78,7 @@ func optionRows(days []string) []map[string]any {
 	return rows
 }
 
-func response(apiName string, rows []map[string]any) map[string]any {
+func response(_ string, rows []map[string]any) map[string]any {
 	fields := make([]any, 0)
 	if len(rows) > 0 {
 		for name := range rows[0] {
@@ -141,7 +141,7 @@ func TestStockRequestAndResponseMapping(t *testing.T) {
 	var seen []callRecord
 	server := newUpstream(t, map[string][]map[string]any{
 		"daily":      stockRows([]string{"2026-01-05", "2026-01-06"}),
-		"adj_factor": []map[string]any{{"trade_date": "20260105", "adj_factor": 1.0}, {"trade_date": "20260106", "adj_factor": 1.0}},
+		"adj_factor": {{"trade_date": "20260105", "adj_factor": 1.0}, {"trade_date": "20260106", "adj_factor": 1.0}},
 	}, &seen)
 	adapter := NewWithClient(testManifest(t), config.Settings{TushareToken: "test-token"}, server.URL, server.Client())
 	batch, err := adapter.FetchBars(context.Background(), query(domain.MustAssetType("stock"), "CN-SSE-600000", "P1D", domain.MustAdjust("qfq"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
@@ -458,7 +458,7 @@ func TestEmptyBatchAndUpstreamErrors(t *testing.T) {
 		assertCode(t, err, domain.CodeUpstreamError)
 	})
 	t.Run("business error code", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 			_, _ = writer.Write([]byte(`{"code":2002,"msg":"抱歉，您每天最多访问该接口1次"}`))
 		}))
 		defer server.Close()
@@ -479,7 +479,7 @@ func TestEmptyBatchAndUpstreamErrors(t *testing.T) {
 		{name: "40002 remains unclassified", payload: `{"code":40002,"msg":"抱歉，您没有访问该接口的权限"}`, want: domain.CodeUpstreamError},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 				_, _ = writer.Write([]byte(test.payload))
 			}))
 			defer server.Close()
@@ -489,7 +489,7 @@ func TestEmptyBatchAndUpstreamErrors(t *testing.T) {
 		})
 	}
 	t.Run("http 429", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 			writer.WriteHeader(http.StatusTooManyRequests)
 		}))
 		defer server.Close()
@@ -498,7 +498,7 @@ func TestEmptyBatchAndUpstreamErrors(t *testing.T) {
 		assertCode(t, err, domain.CodeUpstreamRateLimited)
 	})
 	t.Run("malformed response", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 			_, _ = writer.Write([]byte(`{"code":0,"data":{"fields":["trade_date"],"items":[[1,2]]}}`))
 		}))
 		defer server.Close()

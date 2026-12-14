@@ -73,7 +73,7 @@ func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-c
 		case <-streamCtx.Done():
 		}
 	}()
-	response, responseCancel, err := a.openQuoteStream(streamCtx, payload)
+	response, responseCancel, err := a.openQuoteStream(streamCtx, payload) //nolint:bodyclose // 成功响应由 driveQuoteStream 在每次读取结束后关闭。
 	if err != nil {
 		cancel()
 		return nil, err
@@ -103,7 +103,7 @@ func (a *Adapter) openQuoteStream(ctx context.Context, payload []byte) (*http.Re
 	request.Header.Set("Accept", "text/event-stream")
 	resultChannel := make(chan streamOpenResult, 1)
 	go func() {
-		response, err := a.streamClient.Do(request)
+		response, err := a.streamClient.Do(request) //nolint:bodyclose // 成功响应由 openQuoteStream 的调用方持有并关闭。
 		resultChannel <- streamOpenResult{response: response, err: err}
 	}()
 	timer := time.NewTimer(a.streamOpenTimeout)
@@ -128,7 +128,8 @@ func (a *Adapter) openQuoteStream(ctx context.Context, payload []byte) (*http.Re
 			bodyTimer := time.AfterFunc(a.streamOpenTimeout, cancel)
 			content, readErr := io.ReadAll(io.LimitReader(result.response.Body, maxResponseBytes+1))
 			expired := !bodyTimer.Stop()
-			result.response.Body.Close()
+			// 关闭错误不覆盖当前建连结果。
+			_ = result.response.Body.Close()
 			cancel()
 			if readErr != nil {
 				if expired {
@@ -143,7 +144,8 @@ func (a *Adapter) openQuoteStream(ctx context.Context, payload []byte) (*http.Re
 		}
 		mediaType, _, mediaErr := mime.ParseMediaType(result.response.Header.Get("Content-Type"))
 		if mediaErr != nil || mediaType != "text/event-stream" {
-			result.response.Body.Close()
+			// 关闭错误不覆盖当前建连结果。
+			_ = result.response.Body.Close()
 			cancel()
 			return nil, nil, domain.Upstream(a.provider, "Remote adapter stream returned an invalid content type.", map[string]any{"reason": "invalid contract"})
 		}
@@ -162,7 +164,8 @@ func (a *Adapter) openQuoteStream(ctx context.Context, payload []byte) (*http.Re
 func discardStreamOpenResult(results <-chan streamOpenResult) {
 	result := <-results
 	if result.response != nil && result.response.Body != nil {
-		result.response.Body.Close()
+		// 超时后的迟来响应只做清理，不再影响已返回的超时结果。
+		_ = result.response.Body.Close()
 	}
 }
 
@@ -205,7 +208,8 @@ func (a *Adapter) driveQuoteStream(
 				slog.Warn("remote adapter quote stream ended", "provider", a.provider, "error", providers.TruncateMessage(err))
 			}
 		}
-		response.Body.Close()
+		// 关闭错误不覆盖重连与终态判定。
+		_ = response.Body.Close()
 		responseCancel()
 		if ctx.Err() != nil || errors.Is(err, errRemoteStreamTerminated) || errors.Is(err, errRemoteStreamClosed) || errors.Is(err, providers.ErrStreamBufferOverflow) || errors.Is(err, providers.ErrStreamBufferClosed) {
 			return
@@ -285,12 +289,14 @@ func (a *Adapter) consumeQuoteStream(ctx context.Context, response *http.Respons
 	for {
 		select {
 		case <-ctx.Done():
-			response.Body.Close()
-			<-done
+			// 等待仅用于确认读协程退出，取消原因优先于读取与关闭结果。
+			_ = response.Body.Close()
+			_ = <-done //nolint:staticcheck // 等待读协程退出即可，返回的取消或超时原因优先。
 			return ctx.Err()
 		case <-timer.C:
-			response.Body.Close()
-			<-done
+			// 等待仅用于确认读协程退出，取消原因优先于读取与关闭结果。
+			_ = response.Body.Close()
+			_ = <-done //nolint:staticcheck // 等待读协程退出即可，返回的取消或超时原因优先。
 			return fmt.Errorf("remote adapter stream silence watchdog expired")
 		case err := <-done:
 			return err

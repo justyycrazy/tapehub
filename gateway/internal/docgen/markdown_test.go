@@ -78,7 +78,7 @@ func TestDocumentBlocksUseMachineContracts(t *testing.T) {
 	if !strings.Contains(api["stream-events"], "| event | data | 语义 |\n| --- | --- | --- |") {
 		t.Fatalf("generated table is missing its Markdown separator:\n%s", api["stream-events"])
 	}
-	operations, err := operationDocumentBlocks(DefaultRoot())
+	operations, err := operationDocumentBlocks()
 	if err != nil {
 		t.Fatal(err)
 	}

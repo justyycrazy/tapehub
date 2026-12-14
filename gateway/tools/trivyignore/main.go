@@ -80,7 +80,7 @@ func load(root string) ([]finding, error) {
 		issue := strings.TrimSpace(document.UpstreamIssue)
 		for _, item := range document.Vulnerabilities {
 			if seen[item.ID] {
-				return nil, fmt.Errorf("Trivy 例外 %s 重复声明", item.ID)
+				return nil, fmt.Errorf("trivy 例外 %s 重复声明", item.ID)
 			}
 			if issue != "" {
 				item.Statement = strings.TrimSpace(item.Statement) + " 上游重编译请求：" + issue
@@ -97,7 +97,7 @@ func load(root string) ([]finding, error) {
 
 func validateFinding(item finding) error {
 	if item.ID == "" || strings.TrimSpace(item.Statement) == "" || item.ExpiredAt.IsZero() {
-		return fmt.Errorf("Trivy 例外必须包含 ID、说明和到期日")
+		return fmt.Errorf("trivy 例外必须包含 ID、说明和到期日")
 	}
 	if len(item.PURLs) == 0 {
 		return fmt.Errorf("%s 未使用 purls 限定具体包", item.ID)

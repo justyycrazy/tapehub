@@ -89,7 +89,11 @@ func (e *testEnvironment) request(t *testing.T, path string, params url.Values) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	content, err := io.ReadAll(response.Body)
 	if err != nil {
 		t.Fatal(err)
@@ -210,7 +214,11 @@ func TestHTTPEndToEnd(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		if response.StatusCode != 200 {
 			t.Fatalf("status %d", response.StatusCode)
 		}
@@ -220,7 +228,11 @@ func TestHTTPEndToEnd(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		if response.StatusCode != 401 {
 			t.Fatalf("status %d", response.StatusCode)
 		}
@@ -503,7 +515,11 @@ func TestSSEEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	if response.StatusCode != 200 || response.Header.Get("Content-Type") != "text/event-stream" {
 		t.Fatalf("unexpected response %d %s", response.StatusCode, response.Header.Get("Content-Type"))
 	}
@@ -527,7 +543,11 @@ func TestTwelvedataSSEEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	if response.StatusCode != 200 || response.Header.Get("Content-Type") != "text/event-stream" {
 		t.Fatalf("unexpected response %d %s", response.StatusCode, response.Header.Get("Content-Type"))
 	}
@@ -559,7 +579,11 @@ func TestTqsdkSSEEndToEnd(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer response.Body.Close()
+			defer func() {
+				if err := response.Body.Close(); err != nil {
+					t.Errorf("close response body: %v", err)
+				}
+			}()
 			if response.StatusCode != 200 || response.Header.Get("Content-Type") != "text/event-stream" {
 				t.Fatalf("unexpected response %d %s", response.StatusCode, response.Header.Get("Content-Type"))
 			}
@@ -584,7 +608,11 @@ func TestTqsdkSSERecyclingEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	reader := bufio.NewReader(response.Body)
 	frames := make([]string, 5)
 	for index := range frames {
@@ -609,7 +637,11 @@ func TestInternalHeartbeatDoesNotDelayPublicIdleUnsubscribe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	reader := bufio.NewReader(response.Body)
 	for {
 		frame := readSSEFrame(t, reader)
@@ -630,7 +662,11 @@ func TestTqsdkSSETerminalEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("unexpected response status %d", response.StatusCode)
 	}
@@ -658,7 +694,11 @@ func TestTqsdkSSEFirstStatusTimeoutEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("unexpected response status %d", response.StatusCode)
 	}
@@ -751,7 +791,11 @@ func TestRouteErrorsUnified(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		content, err := io.ReadAll(response.Body)
 		if err != nil {
 			t.Fatal(err)
@@ -767,7 +811,11 @@ func TestRouteErrorsUnified(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		content, err := io.ReadAll(response.Body)
 		if err != nil {
 			t.Fatal(err)
@@ -787,7 +835,11 @@ func TestRouteErrorsUnified(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		content, err := io.ReadAll(response.Body)
 		if err != nil {
 			t.Fatal(err)
@@ -803,7 +855,11 @@ func TestRouteErrorsUnified(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		if response.StatusCode != 405 {
 			t.Fatalf("status %d", response.StatusCode)
 		}
@@ -824,7 +880,11 @@ func TestRouteErrorsUnified(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		if response.StatusCode < 300 || response.StatusCode >= 400 {
 			t.Fatalf("expected redirect for non-canonical path, got %d", response.StatusCode)
 		}
@@ -911,7 +971,11 @@ func TestUpstreamConcurrencyGate(t *testing.T) {
 			firstDone <- -1
 			return
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		firstDone <- response.StatusCode
 	}()
 	select {

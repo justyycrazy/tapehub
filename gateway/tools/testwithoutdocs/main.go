@@ -28,7 +28,7 @@ func main() {
 func repositoryRoot() (string, error) {
 	output, err := exec.Command("git", "rev-parse", "--show-toplevel").CombinedOutput()
 	if err != nil {
-		return "", fmt.Errorf("定位仓库根目录失败：%v：%s", err, strings.TrimSpace(string(output)))
+		return "", fmt.Errorf("定位仓库根目录失败：%w：%s", err, strings.TrimSpace(string(output)))
 	}
 	return strings.TrimSpace(string(output)), nil
 }
@@ -38,7 +38,7 @@ func trackedFiles(root string) ([]string, error) {
 	command.Dir = root
 	output, err := command.CombinedOutput()
 	if err != nil {
-		return nil, fmt.Errorf("列出工作树文件失败：%v：%s", err, strings.TrimSpace(string(output)))
+		return nil, fmt.Errorf("列出工作树文件失败：%w：%s", err, strings.TrimSpace(string(output)))
 	}
 	parts := strings.Split(string(output), "\x00")
 	files := make([]string, 0, len(parts))
@@ -55,7 +55,10 @@ func verify(root string, list fileLister, run commandRunner) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(temporary)
+	defer func() {
+		// 临时目录删除失败不覆盖测试结果。
+		_ = os.RemoveAll(temporary)
+	}()
 	files, err := list(root)
 	if err != nil {
 		return err
@@ -115,13 +118,17 @@ func copyFile(source, destination string, mode fs.FileMode) error {
 	if err != nil {
 		return err
 	}
-	defer input.Close()
+	defer func() {
+		// 关闭错误不覆盖复制结果。
+		_ = input.Close()
+	}()
 	output, err := os.OpenFile(destination, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
 	if err != nil {
 		return err
 	}
 	if _, err := io.Copy(output, input); err != nil {
-		output.Close()
+		// 保留原始复制错误。
+		_ = output.Close()
 		return err
 	}
 	return output.Close()

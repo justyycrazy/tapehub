@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
 	"github.com/justyycrazy/tapehub/gateway/internal/config"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 )
@@ -26,7 +27,10 @@ func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer conn.Close(websocket.StatusNormalClosure, "")
+		defer func() {
+			// 对端先断开是测试结束的正常路径，清理错误不作为失败。
+			_ = conn.Close(websocket.StatusNormalClosure, "")
+		}()
 		for {
 			_, content, err := conn.Read(request.Context())
 			if err != nil {
@@ -54,8 +58,8 @@ func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
 	settings := config.Settings{TiingoAPIKey: "test-token", TiingoSubscriptionLimit: 8, StreamQueueSize: 64}
 	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
 	adapter.SetWSEndpoint(domain.MustAssetType("forex"), "ws"+strings.TrimPrefix(server.URL, "http"))
-	defer adapter.Close()
-	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: testPairInstrument("GLOBAL-OTC-EURUSD", "EUR", "USD"), Variant: "tiingo"}
+	defer closeTestResource(t, adapter)
+	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: testPairInstrument("GLOBAL-OTC-EURUSD", "EUR"), Variant: "tiingo"}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	events, err := adapter.StreamQuote(ctx, query)
@@ -63,12 +67,12 @@ func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
 		t.Fatal(err)
 	}
 	releaseOnce()
-	first := receiveEvent(t, ctx, events)
+	first := receiveEvent(ctx, t, events)
 	if first.Kind != domain.StatusSubscribed || first.Quote != nil {
 		t.Fatalf("unexpected first event %+v", first)
 	}
 	for index := 0; index < 3; index++ {
-		event := receiveEvent(t, ctx, events)
+		event := receiveEvent(ctx, t, events)
 		if event.Quote == nil {
 			t.Fatalf("tick %d produced a non-quote event %+v", index, event)
 		}
@@ -124,7 +128,10 @@ func (f *fakeTiingoWS) handler() http.HandlerFunc {
 		if err != nil {
 			return
 		}
-		defer conn.Close(websocket.StatusNormalClosure, "")
+		defer func() {
+			// 对端先断开是测试结束的正常路径，清理错误不作为失败。
+			_ = conn.Close(websocket.StatusNormalClosure, "")
+		}()
 		for {
 			_, content, err := conn.Read(request.Context())
 			if err != nil {
@@ -165,16 +172,10 @@ func (f *fakeTiingoWS) handler() http.HandlerFunc {
 	}
 }
 
-func (f *fakeTiingoWS) countSubscriptions(symbol string) int {
+func (f *fakeTiingoWS) countSubscriptions() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	count := 0
-	for _, candidate := range f.subscriptions {
-		if candidate == symbol {
-			count++
-		}
-	}
-	return count
+	return len(f.subscriptions)
 }
 
 func (f *fakeTiingoWS) countUnsubscribes(symbol string) int {
@@ -196,15 +197,15 @@ func TestStreamQuoteRejectedSubscriptionClosesAndFailsSnapshot(t *testing.T) {
 	settings := config.Settings{TiingoAPIKey: "k", TiingoSubscriptionLimit: 8, TiingoFirstSnapshotTimeout: time.Second, StreamQueueSize: 64}
 	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
 	adapter.SetWSEndpoint(domain.MustAssetType("forex"), "ws"+strings.TrimPrefix(server.URL, "http"))
-	defer adapter.Close()
-	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: testPairInstrument("GLOBAL-OTC-EURUSD", "EUR", "USD"), Variant: "tiingo"}
+	defer closeTestResource(t, adapter)
+	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: testPairInstrument("GLOBAL-OTC-EURUSD", "EUR"), Variant: "tiingo"}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	events, err := adapter.StreamQuote(ctx, query)
 	if err != nil {
 		t.Fatal(err)
 	}
-	event := receiveEvent(t, ctx, events)
+	event := receiveEvent(ctx, t, events)
 	if event.Kind != domain.StatusStreamClosed || event.Reason != domain.StreamCloseSubscriptionFailed {
 		t.Fatalf("unexpected terminal event %+v", event)
 	}
@@ -225,8 +226,8 @@ func TestStreamQuoteColdCancellationReleasesPendingQuota(t *testing.T) {
 	settings := config.Settings{TiingoAPIKey: "k", TiingoSubscriptionLimit: 1, StreamQueueSize: 64}
 	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
 	adapter.SetWSEndpoint(domain.MustAssetType("forex"), "ws"+strings.TrimPrefix(server.URL, "http"))
-	defer adapter.Close()
-	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: testPairInstrument("GLOBAL-OTC-EURUSD", "EUR", "USD"), Variant: "tiingo"}
+	defer closeTestResource(t, adapter)
+	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: testPairInstrument("GLOBAL-OTC-EURUSD", "EUR"), Variant: "tiingo"}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	events, err := adapter.StreamQuote(ctx, query)
@@ -234,7 +235,7 @@ func TestStreamQuoteColdCancellationReleasesPendingQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	subscribeDeadline := time.Now().Add(time.Second)
-	for upstream.countSubscriptions("eurusd") != 1 {
+	for upstream.countSubscriptions() != 1 {
 		if time.Now().After(subscribeDeadline) {
 			t.Fatal("upstream did not receive the initial subscribe")
 		}
@@ -267,7 +268,7 @@ func TestStreamQuoteColdCancellationReleasesPendingQuota(t *testing.T) {
 func TestSharedPendingAndTiingoErrorTickerRules(t *testing.T) {
 	runtime := NewRuntime("k", domain.MustAssetType("forex"), "ws://unused", 5, 1)
 	runtime.startOnce.Do(func() {})
-	defer runtime.Close()
+	defer closeTestResource(t, runtime)
 	if err := runtime.Subscribe("eurusd"); err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +300,7 @@ func TestSharedPendingAndTiingoErrorTickerRules(t *testing.T) {
 func TestAddListenerObservesExistingSubscriptionFailure(t *testing.T) {
 	runtime := NewRuntime("k", domain.MustAssetType("forex"), "ws://unused", 5, 1)
 	runtime.startOnce.Do(func() {})
-	defer runtime.Close()
+	defer closeTestResource(t, runtime)
 	if err := runtime.Subscribe("eurusd"); err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +318,7 @@ func TestAddListenerObservesExistingSubscriptionFailure(t *testing.T) {
 func TestSubscriptionLimitIncludesRefsDuringReconnect(t *testing.T) {
 	runtime := NewRuntime("k", domain.MustAssetType("forex"), "ws://unused", 5, 1)
 	runtime.startOnce.Do(func() {})
-	defer runtime.Close()
+	defer closeTestResource(t, runtime)
 	if err := runtime.Subscribe("eurusd"); err != nil {
 		t.Fatal(err)
 	}
@@ -359,11 +360,11 @@ func TestSubscribeSentOncePerConnection(t *testing.T) {
 	server := httptest.NewServer(upstream.handler())
 	defer server.Close()
 	runtime := NewRuntime("k", domain.MustAssetType("forex"), "ws"+strings.TrimPrefix(server.URL, "http"), 5, 8)
-	defer runtime.Close()
+	defer closeTestResource(t, runtime)
 	if err := runtime.Subscribe("eurusd"); err != nil {
 		t.Fatal(err)
 	}
-	waitFrames(t, "subscribes", func() int { return upstream.countSubscriptions("eurusd") }, 1)
+	waitFrames(t, "subscribes", func() int { return upstream.countSubscriptions() }, 1)
 	// 被延迟到拨号之后的直发：此刻 resubscribe 已经为该 symbol 发过帧。
 	for range 3 {
 		if err := runtime.sendSubscribe("eurusd"); err != nil {
@@ -371,7 +372,7 @@ func TestSubscribeSentOncePerConnection(t *testing.T) {
 		}
 	}
 	time.Sleep(50 * time.Millisecond)
-	if count := upstream.countSubscriptions("eurusd"); count != 1 {
+	if count := upstream.countSubscriptions(); count != 1 {
 		t.Fatalf("duplicate subscribe reached upstream: %d frames", count)
 	}
 	runtime.UnsubscribeNow("eurusd")
@@ -379,7 +380,7 @@ func TestSubscribeSentOncePerConnection(t *testing.T) {
 	if err := runtime.Subscribe("eurusd"); err != nil {
 		t.Fatal(err)
 	}
-	waitFrames(t, "subscribes after release", func() int { return upstream.countSubscriptions("eurusd") }, 2)
+	waitFrames(t, "subscribes after release", func() int { return upstream.countSubscriptions() }, 2)
 }
 
 // 重连换到新连接后，resubscribe 必须重新发出订阅，且在新连接上仍只发一帧。
@@ -389,18 +390,22 @@ func TestReattachResubscribesOncePerConnection(t *testing.T) {
 	defer server.Close()
 	endpoint := "ws" + strings.TrimPrefix(server.URL, "http")
 	runtime := NewRuntime("k", domain.MustAssetType("forex"), endpoint, 5, 8)
-	defer runtime.Close()
+	defer closeTestResource(t, runtime)
 	if err := runtime.Subscribe("eurusd"); err != nil {
 		t.Fatal(err)
 	}
-	waitFrames(t, "subscribes", func() int { return upstream.countSubscriptions("eurusd") }, 1)
+	waitFrames(t, "subscribes", func() int { return upstream.countSubscriptions() }, 1)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	conn, _, err := websocket.Dial(ctx, endpoint, nil)
+	conn, _, err := websocket.Dial(ctx, endpoint, nil) //nolint:bodyclose // coder/websocket.Dial 明确由库负责关闭握手响应 Body。
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close(websocket.StatusNormalClosure, "")
+	defer func() {
+		if err := conn.Close(websocket.StatusNormalClosure, ""); err != nil {
+			t.Errorf("close WebSocket connection: %v", err)
+		}
+	}()
 	if !runtime.attach(conn) {
 		t.Fatal("runtime rejected a connection")
 	}
@@ -409,9 +414,9 @@ func TestReattachResubscribesOncePerConnection(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	waitFrames(t, "subscribes after reattach", func() int { return upstream.countSubscriptions("eurusd") }, 2)
+	waitFrames(t, "subscribes after reattach", func() int { return upstream.countSubscriptions() }, 2)
 	time.Sleep(50 * time.Millisecond)
-	if count := upstream.countSubscriptions("eurusd"); count != 2 {
+	if count := upstream.countSubscriptions(); count != 2 {
 		t.Fatalf("duplicate subscribe after reattach: %d frames", count)
 	}
 }

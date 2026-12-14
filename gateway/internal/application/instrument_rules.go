@@ -2,6 +2,7 @@ package application
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -9,8 +10,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 	"gopkg.in/yaml.v3"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 )
 
 type InstrumentResolver struct {
@@ -198,7 +200,7 @@ func LoadInstrumentResolver(files fs.FS, path string) (*InstrumentResolver, erro
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
 	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
 		if err == nil {
 			return nil, fmt.Errorf("parse %s: multiple YAML documents", path)
 		}

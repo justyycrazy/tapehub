@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
 	"github.com/justyycrazy/tapehub/gateway/internal/config"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 )
@@ -29,7 +30,7 @@ func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
 	settings := config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8, StreamQueueSize: 64}
 	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
 	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
-	defer adapter.Close()
+	defer closeTestResource(t, adapter)
 	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: mustInstrument("GLOBAL-OTC-EURUSD"), Variant: "twelvedata"}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -38,12 +39,12 @@ func TestStreamQuoteEmitsOnlyQuotesAfterFirstTick(t *testing.T) {
 		t.Fatal(err)
 	}
 	releaseOnce()
-	first := receiveEvent(t, ctx, events)
+	first := receiveEvent(ctx, t, events)
 	if first.Kind != domain.StatusSubscribed || first.Quote != nil {
 		t.Fatalf("unexpected first event %+v", first)
 	}
 	for index := 0; index < 3; index++ {
-		event := receiveEvent(t, ctx, events)
+		event := receiveEvent(ctx, t, events)
 		if event.Quote == nil {
 			t.Fatalf("tick %d produced a non-quote event %+v", index, event)
 		}
@@ -93,7 +94,7 @@ func TestStreamQuoteRejectedSubscriptionClosesAndFailsSnapshot(t *testing.T) {
 	settings := config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 8, StreamQueueSize: 64, TwelvedataFirstSnapshotTimeout: time.Second}
 	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
 	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
-	defer adapter.Close()
+	defer closeTestResource(t, adapter)
 	query := domain.QuoteQuery{AssetType: domain.MustAssetType("crypto"), Instrument: mustInstrument("GLOBAL-CRYPTO-BTCUSD"), Variant: "twelvedata"}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -101,7 +102,7 @@ func TestStreamQuoteRejectedSubscriptionClosesAndFailsSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	event := receiveEvent(t, ctx, events)
+	event := receiveEvent(ctx, t, events)
 	if event.Kind != domain.StatusStreamClosed || event.Reason != domain.StreamCloseSubscriptionFailed {
 		t.Fatalf("unexpected terminal event %+v", event)
 	}
@@ -122,7 +123,7 @@ func TestStreamQuoteColdCancellationReleasesPendingQuota(t *testing.T) {
 	settings := config.Settings{TwelvedataAPIKey: "k", TwelvedataSubscriptionLimit: 1, StreamQueueSize: 64}
 	adapter := NewWithClient(testManifest(t), settings, "http://unused", server.Client())
 	adapter.SetWSEndpoint("ws" + strings.TrimPrefix(server.URL, "http"))
-	defer adapter.Close()
+	defer closeTestResource(t, adapter)
 	query := domain.QuoteQuery{AssetType: domain.MustAssetType("forex"), Instrument: mustInstrument("GLOBAL-OTC-EURUSD"), Variant: "twelvedata"}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -149,7 +150,7 @@ func TestStreamQuoteColdCancellationReleasesPendingQuota(t *testing.T) {
 		t.Fatalf("pending symbol survived cold cancellation: %v", active)
 	}
 	deadline := time.Now().Add(time.Second)
-	for upstream.countUnsubscribes("EUR/USD") != 1 {
+	for upstream.countUnsubscribes() != 1 {
 		if time.Now().After(deadline) {
 			t.Fatal("cold cancellation did not send one upstream unsubscribe")
 		}
@@ -164,7 +165,7 @@ func TestStreamQuoteColdCancellationReleasesPendingQuota(t *testing.T) {
 func TestUnsubscribeNowKeepsSharedPendingUntilLastReference(t *testing.T) {
 	runtime := NewRuntime("k", "ws://unused", 1)
 	runtime.startOnce.Do(func() {})
-	defer runtime.Close()
+	defer closeTestResource(t, runtime)
 	if err := runtime.Subscribe("EUR/USD"); err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +188,7 @@ func TestUnsubscribeNowKeepsSharedPendingUntilLastReference(t *testing.T) {
 func TestAddListenerObservesExistingSubscriptionFailure(t *testing.T) {
 	runtime := NewRuntime("k", "ws://unused", 1)
 	runtime.startOnce.Do(func() {})
-	defer runtime.Close()
+	defer closeTestResource(t, runtime)
 	if err := runtime.Subscribe("BTC/USD"); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +206,7 @@ func TestAddListenerObservesExistingSubscriptionFailure(t *testing.T) {
 func TestSubscriptionLimitIncludesRefsDuringReconnect(t *testing.T) {
 	runtime := NewRuntime("k", "ws://unused", 1)
 	runtime.startOnce.Do(func() {})
-	defer runtime.Close()
+	defer closeTestResource(t, runtime)
 	if err := runtime.Subscribe("EUR/USD"); err != nil {
 		t.Fatal(err)
 	}
@@ -247,11 +248,11 @@ func TestSubscribeSentOncePerConnection(t *testing.T) {
 	server := httptest.NewServer(upstream.handler())
 	defer server.Close()
 	runtime := NewRuntime("k", "ws"+strings.TrimPrefix(server.URL, "http"), 8)
-	defer runtime.Close()
+	defer closeTestResource(t, runtime)
 	if err := runtime.Subscribe("EUR/USD"); err != nil {
 		t.Fatal(err)
 	}
-	waitFrames(t, "subscribes", func() int { return upstream.countSubscriptions("EUR/USD") }, 1)
+	waitFrames(t, "subscribes", func() int { return upstream.countSubscriptions() }, 1)
 	// 被延迟到拨号之后的直发：此刻 resubscribe 已经为该 symbol 发过帧。
 	for range 3 {
 		if err := runtime.sendSubscribe("EUR/USD"); err != nil {
@@ -259,15 +260,15 @@ func TestSubscribeSentOncePerConnection(t *testing.T) {
 		}
 	}
 	time.Sleep(50 * time.Millisecond)
-	if count := upstream.countSubscriptions("EUR/USD"); count != 1 {
+	if count := upstream.countSubscriptions(); count != 1 {
 		t.Fatalf("duplicate subscribe reached upstream: %d frames", count)
 	}
 	runtime.UnsubscribeNow("EUR/USD")
-	waitFrames(t, "unsubscribes", func() int { return upstream.countUnsubscribes("EUR/USD") }, 1)
+	waitFrames(t, "unsubscribes", func() int { return upstream.countUnsubscribes() }, 1)
 	if err := runtime.Subscribe("EUR/USD"); err != nil {
 		t.Fatal(err)
 	}
-	waitFrames(t, "subscribes after release", func() int { return upstream.countSubscriptions("EUR/USD") }, 2)
+	waitFrames(t, "subscribes after release", func() int { return upstream.countSubscriptions() }, 2)
 }
 
 // 重连换到新连接后，resubscribe 必须重新发出订阅，且在新连接上仍只发一帧。
@@ -277,18 +278,22 @@ func TestReattachResubscribesOncePerConnection(t *testing.T) {
 	defer server.Close()
 	endpoint := "ws" + strings.TrimPrefix(server.URL, "http")
 	runtime := NewRuntime("k", endpoint, 8)
-	defer runtime.Close()
+	defer closeTestResource(t, runtime)
 	if err := runtime.Subscribe("EUR/USD"); err != nil {
 		t.Fatal(err)
 	}
-	waitFrames(t, "subscribes", func() int { return upstream.countSubscriptions("EUR/USD") }, 1)
+	waitFrames(t, "subscribes", func() int { return upstream.countSubscriptions() }, 1)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	conn, _, err := websocket.Dial(ctx, endpoint, nil)
+	conn, _, err := websocket.Dial(ctx, endpoint, nil) //nolint:bodyclose // coder/websocket.Dial 明确由库负责关闭握手响应 Body。
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close(websocket.StatusNormalClosure, "")
+	defer func() {
+		if err := conn.Close(websocket.StatusNormalClosure, ""); err != nil {
+			t.Errorf("close WebSocket connection: %v", err)
+		}
+	}()
 	if !runtime.attach(conn) {
 		t.Fatal("runtime rejected a connection")
 	}
@@ -297,9 +302,9 @@ func TestReattachResubscribesOncePerConnection(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	waitFrames(t, "subscribes after reattach", func() int { return upstream.countSubscriptions("EUR/USD") }, 2)
+	waitFrames(t, "subscribes after reattach", func() int { return upstream.countSubscriptions() }, 2)
 	time.Sleep(50 * time.Millisecond)
-	if count := upstream.countSubscriptions("EUR/USD"); count != 2 {
+	if count := upstream.countSubscriptions(); count != 2 {
 		t.Fatalf("duplicate subscribe after reattach: %d frames", count)
 	}
 }

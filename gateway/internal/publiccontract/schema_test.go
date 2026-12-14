@@ -123,7 +123,7 @@ func TestReflectionRules(t *testing.T) {
 		t.Errorf("omitempty 字段可选、其余必填: %v", required)
 	}
 	assetTypes := properties["asset_types"].(map[string]any)["items"].(map[string]any)
-	if !reflect.DeepEqual(assetTypes["enum"], []string(domain.AssetTypes())) {
+	if !reflect.DeepEqual(assetTypes["enum"], domain.AssetTypes()) {
 		t.Errorf("资产类型枚举应取自注册表: %v", assetTypes["enum"])
 	}
 	intervals := properties["intervals"].(map[string]any)

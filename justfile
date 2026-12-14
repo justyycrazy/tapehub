@@ -67,10 +67,17 @@ gateway-gen-check:
 [group('gateway')]
 gateway-check: gateway-gen-check gateway-code-check
 
-# 格式、静态检查、覆盖率测试与构建，可独立于文档陈旧检查执行
+# golangci-lint 配置与全量源码检查
 [group('gateway')]
 [working-directory: 'gateway']
-gateway-code-check:
+gateway-lint:
+    @golangci-lint config verify
+    @golangci-lint run ./...
+
+# 格式、golangci-lint、静态检查、覆盖率测试与构建，可独立于文档陈旧检查执行
+[group('gateway')]
+[working-directory: 'gateway']
+gateway-code-check: gateway-lint
     @go run ./tools/gofmtcheck cmd configs internal tools
     @go vet ./...
     @go test -cover ./...

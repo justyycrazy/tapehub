@@ -11,7 +11,7 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
-func (s *Server) health(writer http.ResponseWriter, request *http.Request) {
+func (s *Server) health(writer http.ResponseWriter, _ *http.Request) {
 	writeJSON(writer, http.StatusOK, map[string]any{"status": "ok", "service": "tapehub", "version": s.settings.Version, "api_version": s.settings.APIVersion, "timestamp": time.Now().In(domain.Beijing)})
 }
 

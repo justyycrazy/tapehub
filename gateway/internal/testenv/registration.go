@@ -43,7 +43,10 @@ func (e *Environment) RegisterAdapter(serverURL string, client *http.Client, pro
 	if err != nil {
 		return "", err
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖注册结果。
+		_ = response.Body.Close()
+	}()
 	if response.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(response.Body)
 		return "", fmt.Errorf("register %s: status=%d body=%s", provider, response.StatusCode, body)

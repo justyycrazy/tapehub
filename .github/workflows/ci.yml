@@ -48,6 +48,12 @@ jobs:
           go-version: 1.27.x
           cache: true
           cache-dependency-path: gateway/go.sum
+      - name: 安装 golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          working-directory: gateway
+          version-file: .golangci-lint-version
+          install-only: true
       - run: just gateway-code-check
       - name: 检查公共响应契约兼容性
         if: github.event_name == 'pull_request'

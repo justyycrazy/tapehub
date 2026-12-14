@@ -68,7 +68,7 @@ func (r *InstrumentResolver) Resolve(input, assetHint, exchangeHint string) Reso
 			return result
 		}
 		if instrument.Market == r.rules.derivatives.futuresMarket || instrument.Market == r.rules.derivatives.optionsMarket {
-			if inferred, _, ok := r.inferCNDerivativeAsset(instrument); ok {
+			if inferred, ok := r.inferCNDerivativeAsset(instrument); ok {
 				if inferred == r.rules.derivatives.continuousAsset {
 					inferred = r.continuousAssetForHint(assetHint)
 				}
@@ -186,20 +186,20 @@ func currencyPairParts(rule compiledCurrencyPairRule, symbol string) (*domain.Cu
 	return &domain.CurrencyPair{Base: base, Quote: quote}, true
 }
 
-func (r *InstrumentResolver) inferCNDerivativeAsset(instrument domain.Instrument) (domain.AssetType, []string, bool) {
+func (r *InstrumentResolver) inferCNDerivativeAsset(instrument domain.Instrument) (domain.AssetType, bool) {
 	if instrument.Market == r.rules.derivatives.optionsMarket {
 		for _, rule := range r.rules.derivatives.etfOptions {
 			if instrument.Exchange == rule.exchange && rule.pattern.MatchString(instrument.Symbol) {
-				return r.rules.derivatives.etfOptionAsset, nil, true
+				return r.rules.derivatives.etfOptionAsset, true
 			}
 		}
 	}
 	if instrument.Market == r.rules.derivatives.futuresMarket {
-		if match := r.rules.derivatives.continuous.FindStringSubmatch(instrument.Symbol); match != nil {
-			return r.rules.derivatives.continuousAsset, match, true
+		if r.rules.derivatives.continuous.MatchString(instrument.Symbol) {
+			return r.rules.derivatives.continuousAsset, true
 		}
-		if match := r.rules.derivatives.contract.FindStringSubmatch(instrument.Symbol); match != nil {
-			return r.rules.derivatives.contractAsset, match, true
+		if r.rules.derivatives.contract.MatchString(instrument.Symbol) {
+			return r.rules.derivatives.contractAsset, true
 		}
 	}
 	if instrument.Market == r.rules.derivatives.optionsMarket {
@@ -210,16 +210,16 @@ func (r *InstrumentResolver) inferCNDerivativeAsset(instrument domain.Instrument
 				exchange, listed = r.rules.futuresProducts[product]
 			}
 			if !listed || exchange != instrument.Exchange {
-				return "", nil, false
+				return "", false
 			}
 			asset, ok := r.optionAssetForExchange(instrument.Market, exchange)
 			if !ok {
-				return "", nil, false
+				return "", false
 			}
-			return asset, match, true
+			return asset, true
 		}
 	}
-	return "", nil, false
+	return "", false
 }
 
 func (r *InstrumentResolver) optionAssetForExchange(market, exchange string) (domain.AssetType, bool) {

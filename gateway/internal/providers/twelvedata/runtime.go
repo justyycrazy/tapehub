@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
@@ -208,9 +209,9 @@ func (r *Runtime) WaitSnapshot(ctx context.Context, symbol string, timeout time.
 		return nil, subscriptionFailedError(symbol)
 	}
 	if snapshot := r.snapshots[symbol]; snapshot != nil {
-		copy := clone(snapshot)
+		cloned := clone(snapshot)
 		r.mu.Unlock()
-		return copy, nil
+		return cloned, nil
 	}
 	waiter := make(chan map[string]any, 1)
 	r.waiters[symbol] = append(r.waiters[symbol], waiter)
@@ -299,7 +300,7 @@ func (r *Runtime) run() {
 		default:
 		}
 		dialCtx, cancel := context.WithTimeout(r.ctx, openTimeout)
-		conn, _, err := websocket.Dial(dialCtx, r.endpoint, nil)
+		conn, _, err := websocket.Dial(dialCtx, r.endpoint, nil) //nolint:bodyclose // coder/websocket.Dial 明确由库负责关闭握手响应 Body。
 		cancel()
 		if err != nil {
 			slog.Warn("twelvedata ws connect failed", "error", providers.Scrub(err.Error(), []string{r.apiKey}))
@@ -309,12 +310,13 @@ func (r *Runtime) run() {
 			continue
 		}
 		if !r.attach(conn) {
-			conn.Close(websocket.StatusNormalClosure, "")
+			// 连接清理不覆盖当前生命周期结果。
+			_ = conn.Close(websocket.StatusNormalClosure, "")
 			return
 		}
 		// 心跳协程随收包循环退出而终止；写帧经 sendAwait 串行
 		heartbeatDone := make(chan struct{})
-		go r.heartbeat(conn, heartbeatDone)
+		go r.heartbeat(heartbeatDone)
 		err = r.resubscribe()
 		if err == nil {
 			err = r.receive(conn)
@@ -328,7 +330,8 @@ func (r *Runtime) run() {
 		r.pending = map[string]bool{}
 		closed := r.closed
 		r.mu.Unlock()
-		conn.Close(websocket.StatusNormalClosure, "")
+		// 连接清理不覆盖当前生命周期结果。
+		_ = conn.Close(websocket.StatusNormalClosure, "")
 		if closed {
 			return
 		}
@@ -343,7 +346,7 @@ func (r *Runtime) run() {
 }
 
 // heartbeat 在连接存续期间按间隔发送应用层心跳。
-func (r *Runtime) heartbeat(conn *websocket.Conn, done <-chan struct{}) {
+func (r *Runtime) heartbeat(done <-chan struct{}) {
 	ticker := time.NewTicker(r.heartbeatInterval)
 	defer ticker.Stop()
 	for {
@@ -585,7 +588,8 @@ func (r *Runtime) Close() error {
 		r.mu.Unlock()
 		r.cancel()
 		if conn != nil {
-			conn.Close(websocket.StatusNormalClosure, "")
+			// 连接清理不覆盖当前生命周期结果。
+			_ = conn.Close(websocket.StatusNormalClosure, "")
 		}
 		r.notifyAll(domain.StatusStreamClosed, domain.StreamCloseServerShutdown)
 	})
