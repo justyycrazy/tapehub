@@ -68,11 +68,11 @@ func runMain() int {
 
 func runHTTPServer(ctx context.Context, stop context.CancelFunc, server *http.Server, serve func() error, closeStreams func(), shutdownTimeout time.Duration, logger *slog.Logger) error {
 	shutdownDone := make(chan error, 1)
-	go func() { //nolint:gosec // 停机阶段信号上下文已取消，必须使用独立上下文完成优雅停机。
+	go func() {
 		<-ctx.Done()
 		stop()
 		closeStreams()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 		defer cancel()
 		shutdownDone <- server.Shutdown(shutdownCtx)
 	}()
