@@ -69,3 +69,9 @@ func TestCopyFilesRejectsEscapingPath(t *testing.T) {
 		t.Fatal("目录逃逸路径未被拒绝")
 	}
 }
+
+func TestRunCommandRejectsUnsupportedCommand(t *testing.T) {
+	if err := runCommand(t.TempDir(), "echo", "hello"); err == nil {
+		t.Fatal("未登记的测试命令应被拒绝")
+	}
+}

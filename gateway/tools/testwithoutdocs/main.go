@@ -164,7 +164,17 @@ func removeMarkdown(rootPath string) error {
 }
 
 func runCommand(directory, name string, arguments ...string) error {
-	command := exec.Command(name, arguments...) //nolint:gosec // 命令与参数由 verify 固定，不经 shell，工作目录为受控临时副本。
+	var command *exec.Cmd
+	switch name + " " + strings.Join(arguments, " ") {
+	case "uv sync --locked":
+		command = exec.Command("uv", "sync", "--locked")
+	case "go test -count=1 ./...":
+		command = exec.Command("go", "test", "-count=1", "./...")
+	case "uv run --no-sync pytest":
+		command = exec.Command("uv", "run", "--no-sync", "pytest")
+	default:
+		return fmt.Errorf("不支持的测试命令：%s %s", name, strings.Join(arguments, " "))
+	}
 	command.Dir = directory
 	command.Stdin = os.Stdin
 	command.Stdout = os.Stdout

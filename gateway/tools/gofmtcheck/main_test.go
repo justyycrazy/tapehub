@@ -33,3 +33,14 @@ func TestRunRequiresPaths(t *testing.T) {
 		t.Fatalf("缺少路径应返回 2，实际 %d", code)
 	}
 }
+
+func TestRunReportsInvalidGo(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "invalid.go")
+	if err := os.WriteFile(path, []byte("package sample\nfunc"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stderr bytes.Buffer
+	if code := run([]string{path}, &stderr); code != 1 || !strings.Contains(stderr.String(), "gofmt 执行失败") {
+		t.Fatalf("非法 Go 源码未被正确报告：code=%d stderr=%s", code, stderr.String())
+	}
+}
