@@ -46,6 +46,7 @@ from tapehub_probes.report import (
     EVIDENCE_SCHEMA_VERSION,
     ProviderResult,
     RunEvidence,
+    reserve_result_paths,
     totals_of,
     write_results,
 )
@@ -555,6 +556,10 @@ def cmd_run(args: _RunArgs, settings: Settings) -> int:
     if pinned is not None:
         logger.info("--capabilities 仅作比对锚点：目录仍取自在线响应，且必须与快照一致")
 
+    # 运行开始即原子预留唯一输出路径对：同秒并行运行各自保留证据，本运行的
+    # 分段更新与最终落盘复用同一路径（见 docs/probes.md 结果产物）
+    paths = reserve_result_paths(args.results_dir, started)
+
     outcomes: list[_Outcome] = []
     pending: list[ProbeFile] = []
     interrupted = False
@@ -654,7 +659,7 @@ def cmd_run(args: _RunArgs, settings: Settings) -> int:
             outcomes[-1].result.verdict_counts(),
         )
         try:
-            _ = write_results(evidence_snapshot(False), args.results_dir)
+            _ = write_results(evidence_snapshot(False), paths)
         except KeyboardInterrupt:
             interrupted = True
             break
@@ -666,7 +671,7 @@ def cmd_run(args: _RunArgs, settings: Settings) -> int:
     _ = signal.signal(signal.SIGINT, signal.SIG_IGN)
     _ = signal.signal(signal.SIGTERM, signal.SIG_IGN)
     try:
-        json_path, md_path = write_results(evidence, args.results_dir)
+        json_path, md_path = write_results(evidence, paths)
     finally:
         _ = signal.signal(signal.SIGINT, previous_int)
         _ = signal.signal(signal.SIGTERM, previous_term)

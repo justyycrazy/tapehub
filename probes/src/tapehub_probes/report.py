@@ -235,16 +235,52 @@ def beijing_stamp(moment: dt.datetime) -> str:
     return moment.astimezone(BEIJING).strftime("%Y%m%dT%H%M%S+0800")
 
 
-def write_results(evidence: RunEvidence, results_dir: Path) -> tuple[Path, Path]:
-    """写入 JSON 证据与 Markdown 报告，返回 (json_path, md_path)。
+def reserve_result_paths(results_dir: Path, moment: dt.datetime) -> tuple[Path, Path]:
+    """命令运行开始时原子预留本次运行的唯一输出路径对。
+
+    时间戳只有秒级，同秒启动的两个独立运行若都按基础名写盘会相互覆盖证据；
+    因此这里以 ``O_EXCL`` 创建 0 字节占位文件作为文件系统级预留：占位失败说明
+    路径已被占用，追加 ``-<序号>`` 短后缀重探，直到整对路径都预留成功。本运行
+    的分段更新与最终落盘复用返回的同一路径对，写盘时原子覆盖占位。命令在预留
+    之后、首次写盘之前异常退出时，会留下成对的 0 字节占位文件。
+    """
+    results_dir = Path(results_dir)
+    results_dir.mkdir(parents=True, exist_ok=True)
+    stamp = beijing_stamp(moment)
+    sequence = 0
+    while True:
+        suffix = "" if sequence == 0 else f"-{sequence}"
+        json_path = results_dir / evidence_filename(stamp + suffix)
+        md_path = results_dir / report_filename(stamp + suffix)
+        if not _reserve_exclusive(json_path):
+            sequence += 1
+            continue
+        if not _reserve_exclusive(md_path):
+            with contextlib.suppress(OSError):
+                json_path.unlink()
+            sequence += 1
+            continue
+        return json_path, md_path
+
+
+def _reserve_exclusive(path: Path) -> bool:
+    """以 ``O_EXCL`` 创建占位文件；路径已存在时返回 False 而不触碰该文件。"""
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        return False
+    os.close(fd)
+    return True
+
+
+def write_results(evidence: RunEvidence, paths: tuple[Path, Path]) -> tuple[Path, Path]:
+    """写入 JSON 证据与 Markdown 报告到预留路径对，返回 (json_path, md_path)。
 
     先以 python 模式导出再整体 ``json_safe`` 消毒，最后以 ``allow_nan=False`` 序列化：
     观测里混入的 SDK 句柄等不可序列化对象在写盘前降级为类型说明，证据绝不因
     序列化失败而丢失，也绝不产出半份文件或非法 JSON。
     """
-    stamp = beijing_stamp(evidence.started_at)
-    json_path = Path(results_dir) / evidence_filename(stamp)
-    md_path = Path(results_dir) / report_filename(stamp)
+    json_path, md_path = paths
     payload = json.dumps(
         json_safe(evidence.model_dump()),
         ensure_ascii=False,
