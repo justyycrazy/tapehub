@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 # 库惯例：未配置 logging 时不经 lastResort handler 向 stderr 喷日志；
 # 需要日志输出的命令（snapshot / run）由 logging_setup 显式配置

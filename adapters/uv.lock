@@ -2005,7 +2005,7 @@ wheels = [
 
 [[package]]
 name = "tapehub-adapter"
-version = "0.1.0"
+version = "0.1.1"
 source = { virtual = "." }
 dependencies = [
     { name = "tapehub-adapter-common" },
@@ -2044,7 +2044,7 @@ dev = [
 
 [[package]]
 name = "tapehub-adapter-common"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "common" }
 dependencies = [
     { name = "anyio" },
@@ -2065,7 +2065,7 @@ requires-dist = [
 
 [[package]]
 name = "tapehub-akshare-adapter"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "akshare" }
 dependencies = [
     { name = "akshare" },
@@ -2082,7 +2082,7 @@ requires-dist = [
 
 [[package]]
 name = "tapehub-baostock-adapter"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "baostock" }
 dependencies = [
     { name = "baostock" },
@@ -2097,7 +2097,7 @@ requires-dist = [
 
 [[package]]
 name = "tapehub-tqsdk-adapter"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "tqsdk" }
 dependencies = [
     { name = "tapehub-adapter-common" },
