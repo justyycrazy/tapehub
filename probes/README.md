@@ -60,7 +60,7 @@ URL、日志或结果文件中。
 
 ## 产物
 
-`results/` 下每次真实运行生成一对文件（文件名时间戳为北京时间）：机器可读的 `evidence-<时间戳>.json` 与中文人读报告 `report-<时间戳>.md`，字段与样本上限见 [docs/probes.md](docs/probes.md#结果产物)。
+`results/` 下每次真实运行生成一对文件（文件名时间戳为北京时间）：机器可读的 `evidence-<时间戳>.json` 与中文人读报告 `report-<时间戳>.md`，字段与样本上限见 [docs/probes.md](docs/probes.md#结果产物)。同一秒内并行运行时自动追加 `-<序号>` 后缀，各自的证据完整保留。
 
 结果是**时点证据**：记录的是这一次运行时目标部署的实际行为，不代表上游的当前状态，
 也不构成对任何 manifest 的自动修改建议。
@@ -96,7 +96,7 @@ tests/unit, tests/contract 单元测试与契约测试
 
 ## 测试
 
-质量门禁在仓库根目录执行 `just probes-check`（依赖同步、Pyright、ruff、覆盖率测试与文档区块陈旧检查）；覆盖率只用于发现盲区，不设数值门槛。Pyright 使用 `uv run` 提供的项目解释器，不在配置中固定虚拟环境路径。CI 另执行 `just probes-test-min-deps`，以 pyproject 声明的最低 PyYAML 版本重跑测试；该配方会改动本机虚拟环境，下一次依赖同步恢复锁定版本。
+质量门禁在仓库根目录执行 `just probes-check`（依赖同步、Basedpyright、ruff、覆盖率测试与文档区块陈旧检查）；覆盖率只用于发现盲区，不设数值门槛。Basedpyright 使用 `uv run` 提供的项目解释器，不在配置中固定虚拟环境路径。CI 另执行 `just probes-test-min-deps`，以 pyproject 声明的最低 PyYAML 版本重跑测试；该配方会改动本机虚拟环境，下一次依赖同步恢复锁定版本。
 
 全部自动测试零外网、零真实凭据、零 `.env` 依赖；测试分层、零网络守卫与读取 gateway 公共契约制品和标的规则的契约测试见 [docs/probes.md](docs/probes.md#测试)。
 

@@ -3,6 +3,7 @@ package ths
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -108,14 +109,15 @@ func TestFetchBarsAndIntradayQuote(t *testing.T) {
 }
 
 func TestRateLimitedEnvelope(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = writer.Write([]byte(`{"code":4001,"message":"slow down"}`))
 	}))
 	defer server.Close()
 	adapter := NewWithClient(testManifest(t), config.Settings{THSAPIKey: "key"}, server.URL, server.Client())
 	instrument, _ := domain.ParseInstrument("CN-SSE-600000")
 	_, err := adapter.FetchQuote(context.Background(), domain.QuoteQuery{AssetType: domain.MustAssetType("stock"), Instrument: instrument, Variant: "ths"})
-	if domainErr, ok := err.(*domain.Error); !ok || domainErr.Code != domain.CodeUpstreamRateLimited {
+	var domainErr *domain.Error
+	if !errors.As(err, &domainErr) || domainErr.Code != domain.CodeUpstreamRateLimited {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }

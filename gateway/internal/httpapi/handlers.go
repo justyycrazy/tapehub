@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/justyycrazy/tapehub/gateway/internal/application"
@@ -11,7 +12,7 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
-func (s *Server) health(writer http.ResponseWriter, request *http.Request) {
+func (s *Server) health(writer http.ResponseWriter, _ *http.Request) {
 	writeJSON(writer, http.StatusOK, map[string]any{"status": "ok", "service": "tapehub", "version": s.settings.Version, "api_version": s.settings.APIVersion, "timestamp": time.Now().In(domain.Beijing)})
 }
 
@@ -187,20 +188,10 @@ func (s *Server) resolveInstruments(writer http.ResponseWriter, request *http.Re
 }
 
 func stringIn(target string, values []string) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(values, target)
 }
 func assetIn(target domain.AssetType, values []domain.AssetType) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(values, target)
 }
 func intervalIn(target string, values []providers.IntervalEntry) bool {
 	for _, value := range values {

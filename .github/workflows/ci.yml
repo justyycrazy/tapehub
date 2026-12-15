@@ -48,6 +48,12 @@ jobs:
           go-version: 1.27.x
           cache: true
           cache-dependency-path: gateway/go.sum
+      - name: 安装 golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          working-directory: gateway
+          version-file: .golangci-lint-version
+          install-only: true
       - run: just gateway-code-check
       - name: 检查公共响应契约兼容性
         if: github.event_name == 'pull_request'
@@ -68,7 +74,7 @@ jobs:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: 0.11.24
+          version: 0.13.15
           download-from-astral-mirror: false
           enable-cache: true
           cache-dependency-glob: adapters/uv.lock
@@ -88,7 +94,7 @@ jobs:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: 0.11.24
+          version: 0.13.15
           download-from-astral-mirror: false
           enable-cache: true
           cache-dependency-glob: probes/uv.lock
@@ -115,7 +121,7 @@ jobs:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: 0.11.24
+          version: 0.13.15
           download-from-astral-mirror: false
           enable-cache: true
           cache-dependency-glob: |
@@ -166,10 +172,10 @@ jobs:
       TAPEHUB_PORT: 18000
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - run: docker build -f gateway/Dockerfile -t tapehub:dev .
-      - run: docker build -f adapters/akshare/Dockerfile -t tapehub-akshare-adapter:dev .
-      - run: docker build -f adapters/baostock/Dockerfile -t tapehub-baostock-adapter:dev .
-      - run: docker build -f adapters/tqsdk/Dockerfile -t tapehub-tqsdk-adapter:dev .
+      - run: docker buildx build --load -f gateway/Dockerfile -t tapehub:dev .
+      - run: docker buildx build --load -f adapters/akshare/Dockerfile -t tapehub-akshare-adapter:dev .
+      - run: docker buildx build --load -f adapters/baostock/Dockerfile -t tapehub-baostock-adapter:dev .
+      - run: docker buildx build --load -f adapters/tqsdk/Dockerfile -t tapehub-tqsdk-adapter:dev .
       - name: 扫描网关镜像
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

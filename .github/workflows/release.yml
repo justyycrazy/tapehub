@@ -55,12 +55,18 @@ jobs:
           go-version: 1.27.x
           cache: true
           cache-dependency-path: gateway/go.sum
+      - name: 安装 golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          working-directory: gateway
+          version-file: .golangci-lint-version
+          install-only: true
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: 0.11.24
+          version: 0.13.15
           download-from-astral-mirror: false
           enable-cache: true
           cache-dependency-glob: |
@@ -115,7 +121,7 @@ jobs:
           names=(tapehub tapehub-akshare-adapter tapehub-baostock-adapter tapehub-tqsdk-adapter)
           dockerfiles=(gateway/Dockerfile adapters/akshare/Dockerfile adapters/baostock/Dockerfile adapters/tqsdk/Dockerfile)
           for index in "${!names[@]}"; do
-            docker build --platform linux/amd64 \
+            docker buildx build --load --platform linux/amd64 \
               --build-arg "RELEASE_VERSION=${RELEASE_VERSION}" \
               --build-arg "RELEASE_REVISION=${GITHUB_SHA}" \
               --build-arg "RELEASE_SOURCE=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \

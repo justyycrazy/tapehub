@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 func DefaultRoot() string {
@@ -25,7 +27,7 @@ func GenerateAll(root string, check bool) error {
 	if err != nil {
 		return err
 	}
-	operationBlocks, err := operationDocumentBlocks(root)
+	operationBlocks, err := operationDocumentBlocks()
 	if err != nil {
 		return err
 	}
@@ -54,7 +56,7 @@ func GenerateAll(root string, check bool) error {
 	current := map[string]string{}
 	for _, name := range paths {
 		path := filepath.Join(root, filepath.FromSlash(name))
-		content, err := os.ReadFile(path)
+		content, err := fileio.ReadFile(filepath.Dir(path), filepath.Base(path))
 		if err != nil {
 			return err
 		}
@@ -137,15 +139,19 @@ func writeAtomic(path string, content []byte) error {
 		return err
 	}
 	name := temporary.Name()
-	defer os.Remove(name)
+	defer func() {
+		// 临时文件删除失败不覆盖写入或重命名结果。
+		_ = os.Remove(name)
+	}()
 	if _, err := temporary.Write(content); err != nil {
-		temporary.Close()
+		// 保留原始写入错误。
+		_ = temporary.Close()
 		return err
 	}
 	if err := temporary.Close(); err != nil {
 		return err
 	}
-	if err := os.Chmod(name, 0o644); err != nil {
+	if err := os.Chmod(name, 0o644); err != nil { //nolint:gosec // 公开生成文档需要保持仓库可读的 0644 权限。
 		return err
 	}
 	return os.Rename(name, path)
@@ -153,7 +159,7 @@ func writeAtomic(path string, content []byte) error {
 
 func readJSON[T any](path string) (T, error) {
 	var value T
-	content, err := os.ReadFile(path)
+	content, err := fileio.ReadFile(filepath.Dir(path), filepath.Base(path))
 	if err != nil {
 		return value, err
 	}

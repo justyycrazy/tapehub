@@ -11,6 +11,7 @@ import (
 
 	"github.com/justyycrazy/tapehub/gateway/internal/application"
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
+	"github.com/justyycrazy/tapehub/gateway/internal/testfs"
 )
 
 func TestVocabularyIntervalExamplesAreAccepted(t *testing.T) {
@@ -60,18 +61,16 @@ func TestInstrumentNamespaceCarriesResolutionRules(t *testing.T) {
 func generatedFiles(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	files := map[string]string{}
+	root := testfs.Open(t, dir)
 	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
-			return err
-		}
-		content, err := os.ReadFile(path)
-		if err != nil {
 			return err
 		}
 		relative, err := filepath.Rel(dir, path)
 		if err != nil {
 			return err
 		}
+		content := testfs.ReadFile(t, root, relative)
 		files[filepath.ToSlash(relative)] = string(content)
 		return nil
 	})
@@ -100,7 +99,7 @@ func TestGeneratedArtifactsAreDeterministicAndChecked(t *testing.T) {
 	if err := GenerateAll(first, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(first, "schemas", "bars.json"), []byte("stale"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(first, "schemas", "bars.json"), []byte("stale"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	err := GenerateAll(first, true)

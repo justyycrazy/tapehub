@@ -5,6 +5,7 @@ import logging
 from collections import deque
 from collections.abc import AsyncGenerator
 from datetime import datetime
+from typing import final
 
 from tapehub_adapter_common.models import (
     CN_TIMEZONE,
@@ -18,6 +19,7 @@ logger = logging.getLogger("tapehub_adapter.stream")
 BusinessFrame = StatusFrame | QuoteFrame
 
 
+@final
 class StreamBuffer:
     """单事件循环内使用；缓冲语义见 adapters/docs/protocol.md。"""
 
@@ -29,25 +31,38 @@ class StreamBuffer:
         self._signal = asyncio.Event()
         self._closed = False
 
-    def put(self, frame: BusinessFrame) -> None:
+    def put(self, frame: BusinessFrame) -> bool:
+        """追加一帧；返回 False 表示缓冲已终止，生产者应停止追加。"""
         if self._closed:
-            return
+            return False
         if isinstance(frame, QuoteFrame):
+            # quote 有软淘汰保最新，不受 status 积压影响。
             quotes = sum(isinstance(item, QuoteFrame) for item in self._items)
             if quotes >= self._quote_limit:
                 for index, item in enumerate(self._items):
                     if isinstance(item, QuoteFrame):
                         del self._items[index]
                         break
+        elif self._status_count() >= self._quote_limit:
+            # status 挤满上限说明消费者严重滞后：不再接收新帧，注入受控终态并关闭，
+            # status 不被静默丢弃（语义见 adapters/docs/protocol.md 背压一节）。
+            self._closed = True
+            self._items.append(StatusFrame(status=StreamStatus.STREAM_CLOSED))
+            self._signal.set()
+            return False
         self._items.append(frame)
         self._signal.set()
+        return True
+
+    def _status_count(self) -> int:
+        return len(self._items) - sum(isinstance(item, QuoteFrame) for item in self._items)
 
     async def get(self) -> BusinessFrame | None:
         while not self._items:
             if self._closed:
                 return None
             self._signal.clear()
-            await self._signal.wait()
+            _ = await self._signal.wait()
         return self._items.popleft()
 
     def close(self) -> None:
@@ -92,6 +107,6 @@ async def encode_sse(
     finally:
         if pending is not None:
             if not pending.done():
-                pending.cancel()
-            await asyncio.gather(pending, return_exceptions=True)
+                _ = pending.cancel()
+            _ = await asyncio.gather(pending, return_exceptions=True)
         await events.aclose()

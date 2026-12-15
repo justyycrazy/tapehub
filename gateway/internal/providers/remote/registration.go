@@ -184,7 +184,10 @@ func (a *Adapter) validateHealth(ctx context.Context, baseURL string) error {
 	if err != nil {
 		return domain.Upstream(a.provider, "Remote adapter health validation failed.", map[string]any{"reason": "health check failed"})
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖健康检查结果。
+		_ = response.Body.Close()
+	}()
 	content, err := io.ReadAll(io.LimitReader(response.Body, maxHealthResponseBytes+1))
 	if err != nil || len(content) > maxHealthResponseBytes {
 		return domain.Upstream(a.provider, "Remote adapter health validation failed.", map[string]any{"reason": "invalid health response"})

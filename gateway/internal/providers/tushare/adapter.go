@@ -131,7 +131,10 @@ func (a *Adapter) call(ctx context.Context, call Call) (map[string]any, error) {
 	if err != nil {
 		return nil, providers.UpstreamTransportError("tushare", "tushare upstream request failed.", err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖响应读取与解析结果。
+		_ = response.Body.Close()
+	}()
 	content, err := providers.ReadResponseBody("tushare", response.Body, maxResponseBytes)
 	if err != nil {
 		return nil, providers.UpstreamTransportError("tushare", "failed to read tushare response.", err)

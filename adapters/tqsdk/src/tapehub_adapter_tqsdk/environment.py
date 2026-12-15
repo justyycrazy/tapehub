@@ -23,7 +23,9 @@ SUBSCRIPTION_LINGER_SECONDS = FloatSetting(
     "TAPEHUB_TQSDK_SUBSCRIPTION_LINGER_SECONDS", 60.0, "引用归零后转休眠前的保留时间"
 )
 STREAM_QUEUE_SIZE = IntSetting(
-    "TAPEHUB_TQSDK_STREAM_QUEUE_SIZE", 64, "每内部 SSE 客户端 quote 缓冲长度"
+    "TAPEHUB_TQSDK_STREAM_QUEUE_SIZE",
+    64,
+    "每内部 SSE 客户端 quote 与 status 各自的缓冲上限；status 挤满后流受控终止",
 )
 STREAM_HEARTBEAT_SECONDS = FloatSetting(
     "TAPEHUB_TQSDK_STREAM_HEARTBEAT_SECONDS",

@@ -144,7 +144,8 @@ class FakeTqApi:
             self.loop.run_until_complete(asyncio.wait(pending, timeout=0.05))
         else:
             time.sleep(0.005)
-        return True
+        # 与 SDK 契约一致：本拍有数据更新才返回 True，无更新返回 False。
+        return bool(self.changed_ids)
 
     def is_changing(self, value: Any) -> bool:
         return id(value) in self.changed_ids
@@ -158,6 +159,29 @@ class FakeTqApi:
         if self.tasks:
             self.loop.run_until_complete(asyncio.gather(*self.tasks, return_exceptions=True))
         self.loop.close()
+
+
+class SelectiveFakeTqApi(FakeTqApi):
+    """只有 ``changing`` 中的 symbol 被报告为已变更，用以分离各订阅的恢复时刻。
+
+    ``armed`` 为 True 时，下一次 ``wait_update`` 抛出一次可恢复的异常，模拟软断连。
+    """
+
+    armed = False
+    changing: set[str] = set()
+
+    def wait_update(self, deadline: float | None = None) -> bool:
+        if type(self).armed:
+            type(self).armed = False
+            raise RuntimeError("connection broken")
+        _ = super().wait_update(deadline)
+        # 每拍只把选中 symbol 的 quote 保留为已变更。
+        self.changed_ids = {
+            id(quote)
+            for symbol, quote in self.quotes.items()
+            if symbol in type(self).changing and quote.get("datetime")
+        }
+        return bool(self.changed_ids)
 
 
 def install(monkeypatch: Any) -> types.ModuleType:
@@ -176,6 +200,8 @@ def install(monkeypatch: Any) -> types.ModuleType:
     FakeTqApi.quote_first_packet_ticks = 2
     FakeTqApi.quote_update_every_ticks = 0
     FakeTqApi.rows_per_call = 3
+    SelectiveFakeTqApi.armed = False
+    SelectiveFakeTqApi.changing = set()
     global FETCH_DELAY, TICKS_PER_FETCH
     FETCH_DELAY = 0.0
     TICKS_PER_FETCH = 2

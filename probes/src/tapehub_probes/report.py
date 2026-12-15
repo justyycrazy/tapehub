@@ -12,10 +12,10 @@ import json
 import math
 import os
 import tempfile
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from enum import Enum
 from pathlib import Path
-from typing import Any, Literal
+from typing import ClassVar, Literal, SupportsInt, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -41,7 +41,7 @@ VERDICT_ORDER: tuple[str, ...] = (
 )
 
 
-def json_safe(value: Any, *, depth: int = 0) -> Any:
+def json_safe(value: object, *, depth: int = 0) -> object:
     """递归转 JSON 安全结构：时间转 ISO、非有限浮点转 null、未识别对象降级为
     类型说明字符串。证据绝不因观测里混入 SDK 句柄等不可序列化对象而丢失。"""
     if value is None or isinstance(value, (bool, str)):
@@ -55,18 +55,20 @@ def json_safe(value: Any, *, depth: int = 0) -> Any:
     if isinstance(value, dt.date):
         return value.isoformat()
     if isinstance(value, Enum):
-        return json_safe(value.value)
+        return json_safe(cast(object, value.value))
     if isinstance(value, Mapping):
+        mapping = cast(dict[object, object], value)
         if depth > 8:
-            return f"<{type(value).__name__}>"
+            return f"<{type(mapping).__name__}>"
         return {
             str(key)[:128]: json_safe(item, depth=depth + 1)
-            for key, item in list(value.items())[:500]
+            for key, item in list(mapping.items())[:500]
         }
     if isinstance(value, (list, tuple, set, frozenset)):
+        items = cast(Collection[object], value)
         if depth > 8:
-            return f"<{len(value)} items>"
-        return [json_safe(item, depth=depth + 1) for item in list(value)[:500]]
+            return f"<{len(items)} items>"
+        return [json_safe(item, depth=depth + 1) for item in list(items)[:500]]
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return json_safe(dataclasses.asdict(value), depth=depth + 1)
     if isinstance(value, BaseModel):
@@ -74,8 +76,12 @@ def json_safe(value: Any, *, depth: int = 0) -> Any:
     return f"<{type(value).__name__}>"
 
 
+def _safe_mapping(value: Mapping[str, object]) -> dict[str, object]:
+    return cast(dict[str, object], json_safe(dict(value)))
+
+
 class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
 
 class CaseResult(_Strict):
@@ -87,7 +93,7 @@ class CaseResult(_Strict):
     reason: str = ""
     dims: dict[str, str] = Field(default_factory=dict)
     duration_ms: float | None = None
-    observation: dict[str, Any] = Field(default_factory=dict)
+    observation: dict[str, object] = Field(default_factory=dict)
     # 本 case 实际消耗：公共 API 操作数 / 本地 SDK 调用数（不含释放）
     public_api_ops: int = 0
     local_sdk_calls: int = 0
@@ -108,14 +114,14 @@ class ProviderResult(_Strict):
     catalog_enabled: bool | None = None
     catalog_runtime_status: str | None = None
     catalog_contract_status: str | None = None
-    catalog_view: dict[str, Any] | None = None
+    catalog_view: dict[str, object] | None = None
     chain_skip_reason: str | None = None
     aborted: str | None = None
     notes: str = ""
     warnings: list[str] = Field(default_factory=list)
     # 环境前提只记布尔值或 null（dry-run 不探测模块安装情况）
-    local_prerequisites: dict[str, Any] = Field(default_factory=dict)
-    budget: dict[str, Any] = Field(default_factory=dict)
+    local_prerequisites: dict[str, object] = Field(default_factory=dict)
+    budget: dict[str, object] = Field(default_factory=dict)
     cases: list[CaseResult] = Field(default_factory=list)
 
     def verdict_counts(self) -> dict[str, int]:
@@ -138,11 +144,11 @@ class RunEvidence(_Strict):
     started_at: AwareDatetime
     finished_at: AwareDatetime
     # 目标 TapeHub 的安全表示：不含 userinfo、查询串；API Key 只记是否已配置
-    target: dict[str, Any]
-    catalog: dict[str, Any]
+    target: dict[str, object]
+    catalog: dict[str, object]
     interrupted: bool = False
     exit_code: int = 0
-    totals: dict[str, Any] = Field(default_factory=dict)
+    totals: dict[str, object] = Field(default_factory=dict)
     providers: list[ProviderResult] = Field(default_factory=list)
 
     def verdict_counts(self) -> dict[str, int]:
@@ -160,7 +166,7 @@ def make_case(
     reason: str,
     *,
     dims: Mapping[str, str] | None = None,
-    observation: Mapping[str, Any] | None = None,
+    observation: Mapping[str, object] | None = None,
     duration_ms: float | None = None,
     public_api_ops: int = 0,
     local_sdk_calls: int = 0,
@@ -171,16 +177,16 @@ def make_case(
         verdict=verdict.value,
         reason=reason,
         dims=dict(dims or {}),
-        observation=json_safe(dict(observation or {})),
+        observation=_safe_mapping(dict(observation or {})),
         duration_ms=duration_ms,
         public_api_ops=public_api_ops,
         local_sdk_calls=local_sdk_calls,
     )
 
 
-def sample_bars(bars: Sequence[Any], limit: int = SAMPLE_BAR_LIMIT) -> list[dict[str, Any]]:
+def sample_bars(bars: Sequence[object], limit: int = SAMPLE_BAR_LIMIT) -> list[object]:
     """首部最多 ``limit`` 根样本 bar，JSON 安全，供人工核验。"""
-    samples = []
+    samples: list[object] = []
     for bar in list(bars)[:limit]:
         if isinstance(bar, BaseModel):
             samples.append(json_safe(bar.model_dump(mode="json")))
@@ -189,15 +195,15 @@ def sample_bars(bars: Sequence[Any], limit: int = SAMPLE_BAR_LIMIT) -> list[dict
         elif isinstance(bar, type):
             samples.append(json_safe(bar))
         else:
-            samples.append(json_safe(dict(bar)))
+            samples.append(json_safe(dict(cast(Mapping[str, object], bar))))
     return samples
 
 
-def sample_quote(quote: Any) -> dict[str, Any] | None:
+def sample_quote(quote: object) -> dict[str, object] | None:
     """返回写入证据的 quote 样本。"""
     if isinstance(quote, BaseModel):
-        return json_safe(quote.model_dump(mode="json"))
-    return json_safe(dict(quote)) if quote is not None else None
+        return _safe_mapping(quote.model_dump(mode="json"))
+    return _safe_mapping(cast(Mapping[str, object], quote)) if quote is not None else None
 
 
 def atomic_write_text(path: Path, text: str) -> Path:
@@ -207,7 +213,7 @@ def atomic_write_text(path: Path, text: str) -> Path:
     fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(text)
+            _ = handle.write(text)
         os.replace(temp_name, path)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -229,28 +235,68 @@ def beijing_stamp(moment: dt.datetime) -> str:
     return moment.astimezone(BEIJING).strftime("%Y%m%dT%H%M%S+0800")
 
 
-def write_results(evidence: RunEvidence, results_dir: Path) -> tuple[Path, Path]:
-    """写入 JSON 证据与 Markdown 报告，返回 (json_path, md_path)。
+def reserve_result_paths(results_dir: Path, moment: dt.datetime) -> tuple[Path, Path]:
+    """命令运行开始时原子预留本次运行的唯一输出路径对。
+
+    时间戳只有秒级，同秒启动的两个独立运行若都按基础名写盘会相互覆盖证据；
+    因此这里以 ``O_EXCL`` 创建 0 字节占位文件作为文件系统级预留：占位失败说明
+    路径已被占用，追加 ``-<序号>`` 短后缀重探，直到整对路径都预留成功。本运行
+    的分段更新与最终落盘复用返回的同一路径对，写盘时原子覆盖占位。命令在预留
+    之后、首次写盘之前异常退出时，会留下成对的 0 字节占位文件。
+    """
+    results_dir = Path(results_dir)
+    results_dir.mkdir(parents=True, exist_ok=True)
+    stamp = beijing_stamp(moment)
+    sequence = 0
+    while True:
+        suffix = "" if sequence == 0 else f"-{sequence}"
+        json_path = results_dir / evidence_filename(stamp + suffix)
+        md_path = results_dir / report_filename(stamp + suffix)
+        if not _reserve_exclusive(json_path):
+            sequence += 1
+            continue
+        if not _reserve_exclusive(md_path):
+            with contextlib.suppress(OSError):
+                json_path.unlink()
+            sequence += 1
+            continue
+        return json_path, md_path
+
+
+def _reserve_exclusive(path: Path) -> bool:
+    """以 ``O_EXCL`` 创建占位文件；路径已存在时返回 False 而不触碰该文件。"""
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        return False
+    os.close(fd)
+    return True
+
+
+def write_results(evidence: RunEvidence, paths: tuple[Path, Path]) -> tuple[Path, Path]:
+    """写入 JSON 证据与 Markdown 报告到预留路径对，返回 (json_path, md_path)。
 
     先以 python 模式导出再整体 ``json_safe`` 消毒，最后以 ``allow_nan=False`` 序列化：
     观测里混入的 SDK 句柄等不可序列化对象在写盘前降级为类型说明，证据绝不因
     序列化失败而丢失，也绝不产出半份文件或非法 JSON。
     """
-    stamp = beijing_stamp(evidence.started_at)
-    json_path = Path(results_dir) / evidence_filename(stamp)
-    md_path = Path(results_dir) / report_filename(stamp)
+    json_path, md_path = paths
     payload = json.dumps(
         json_safe(evidence.model_dump()),
         ensure_ascii=False,
         indent=2,
         allow_nan=False,
     )
-    atomic_write_text(json_path, payload + "\n")
-    atomic_write_text(md_path, render_markdown(evidence))
+    _ = atomic_write_text(json_path, payload + "\n")
+    _ = atomic_write_text(md_path, render_markdown(evidence))
     return json_path, md_path
 
 
-def totals_of(providers: Iterable[ProviderResult]) -> dict[str, Any]:
+def _as_int(value: object) -> int:
+    return int(cast(str | SupportsInt, value))
+
+
+def totals_of(providers: Iterable[ProviderResult]) -> dict[str, object]:
     """跨 Provider 汇总：判定统计与两类调用数。"""
     verdicts: dict[str, int] = dict.fromkeys(VERDICT_ORDER, 0)
     public = local = release = 0
@@ -259,10 +305,10 @@ def totals_of(providers: Iterable[ProviderResult]) -> dict[str, Any]:
         for verdict, count in provider.verdict_counts().items():
             verdicts[verdict] = verdicts.get(verdict, 0) + count
         budget = provider.budget
-        public += int(budget.get("public_api_ops", 0))
-        local += int(budget.get("local_sdk_calls", 0))
-        release += int(budget.get("release_calls", 0))
-        max_calls += int(budget.get("max_calls", 0))
+        public += _as_int(budget.get("public_api_ops", 0))
+        local += _as_int(budget.get("local_sdk_calls", 0))
+        release += _as_int(budget.get("release_calls", 0))
+        max_calls += _as_int(budget.get("max_calls", 0))
     return {
         "verdicts": verdicts,
         "public_api_ops": public,
@@ -272,7 +318,7 @@ def totals_of(providers: Iterable[ProviderResult]) -> dict[str, Any]:
     }
 
 
-def view_payload(view: ProviderView | None) -> dict[str, Any] | None:
+def view_payload(view: ProviderView | None) -> dict[str, object] | None:
     return view.model_dump(mode="json") if view is not None else None
 
 
@@ -281,7 +327,7 @@ def view_payload(view: ProviderView | None) -> dict[str, Any] | None:
 # ---------------------------------------------------------------------------
 
 
-def depth_backfill_rows(providers: Sequence[ProviderResult]) -> list[dict[str, Any]]:
+def depth_backfill_rows(providers: Sequence[ProviderResult]) -> list[dict[str, object]]:
     """同 (provider, target, interval) 聚合各 variant 的实测首根。
 
     保守边界的取法与不可定案的条件见 docs/probes.md。
@@ -293,7 +339,7 @@ def depth_backfill_rows(providers: Sequence[ProviderResult]) -> list[dict[str, A
                 continue
             key = (provider.provider, case.dims.get("target", ""), case.dims.get("interval", ""))
             groups.setdefault(key, []).append(case)
-    rows: list[dict[str, Any]] = []
+    rows: list[dict[str, object]] = []
     for (provider_name, target, interval), members in groups.items():
         if len(members) < 2:
             continue
@@ -307,7 +353,7 @@ def depth_backfill_rows(providers: Sequence[ProviderResult]) -> list[dict[str, A
         first_bars = {
             case.dims.get("variant", ""): case.observation.get("first_bar") for case in members
         }
-        row: dict[str, Any] = {
+        row: dict[str, object] = {
             "provider": provider_name,
             "target": target,
             "interval": interval,
@@ -329,7 +375,7 @@ def depth_backfill_rows(providers: Sequence[ProviderResult]) -> list[dict[str, A
 # ---------------------------------------------------------------------------
 
 
-def _cell(value: Any) -> str:
+def _cell(value: object) -> str:
     """Markdown 表格单元格：转义竖线，换行（含 CRLF）归一为单个空格。"""
     if value is None:
         return "—"
@@ -337,7 +383,7 @@ def _cell(value: Any) -> str:
     return text.strip() or "—"
 
 
-def _table(header: Sequence[str], rows: Iterable[Sequence[Any]]) -> list[str]:
+def _table(header: Sequence[str], rows: Iterable[Sequence[object]]) -> list[str]:
     lines = ["| " + " | ".join(header) + " |", "| " + " | ".join("---" for _ in header) + " |"]
     lines.extend("| " + " | ".join(_cell(value) for value in row) + " |" for row in rows)
     return lines
@@ -367,12 +413,14 @@ def _summary(case: CaseResult) -> str:
             parts.append("partial=true")
         if obs.get("non_beijing_timestamps"):
             parts.append(f"非+08:00 时间戳 {obs['non_beijing_timestamps']} 根")
-        nulls = {k: v for k, v in (obs.get("null_rates") or {}).items() if v}
+        nulls = {
+            k: v for k, v in cast(Mapping[str, float], obs.get("null_rates") or {}).items() if v
+        }
         if nulls:
             parts.append("null 率 " + ", ".join(f"{k}={v:.0%}" for k, v in nulls.items()))
         return "；".join(parts)
     if kind == CaseKind.QUOTE.value:
-        populated = obs.get("populated_fields") or []
+        populated = cast(list[str], obs.get("populated_fields") or [])
         return (
             f"非空字段 {len(populated)}/{len(QUOTE_FIELDS) - 1}（{', '.join(populated) or '无'}）"
         )
@@ -382,7 +430,7 @@ def _summary(case: CaseResult) -> str:
             f"心跳 {obs.get('heartbeats')} 帧；已释放={obs.get('released')}"
         )
     if kind == CaseKind.ADJUST_DIFF.value:
-        compares = obs.get("compares") or []
+        compares = cast(list[Mapping[str, object]], obs.get("compares") or [])
         detail = ", ".join(
             f"{c.get('field')}: 对齐 {c.get('compared')} 根，max_diff={c.get('max_abs_diff')}"
             for c in compares
@@ -392,7 +440,10 @@ def _summary(case: CaseResult) -> str:
             f"{detail}"
         )
     if kind == CaseKind.VARIANT_CONSISTENCY.value:
-        diffs = [c.get("max_abs_diff") for c in (obs.get("comparisons") or [])]
+        diffs = [
+            cast(float, c.get("max_abs_diff"))
+            for c in cast(list[Mapping[str, object]], obs.get("comparisons") or [])
+        ]
         variants = case.dims.get("variants") or ""
         return f"variants={variants}；最大差异 {max(diffs) if diffs else '—'}"
     if kind == CaseKind.LIMIT_TRUNCATION.value:
@@ -408,7 +459,8 @@ def _summary(case: CaseResult) -> str:
         )
     if kind == CaseKind.RAW.value:
         if obs.get("error"):
-            return f"rows={obs.get('rows')}；异常 {obs['error'].get('type')}"
+            error_type = cast(Mapping[str, object], obs["error"]).get("type")
+            return f"rows={obs.get('rows')}；异常 {error_type}"
         return f"rows={obs.get('rows')}；fields_ok={obs.get('fields_ok')}"
     return _cell(case.reason)
 
@@ -439,34 +491,34 @@ def render_markdown(evidence: RunEvidence) -> str:
         f"- 起止时间（北京时间 +08:00）：{started.isoformat()} → {finished.isoformat()}",
         "- 性质：**时点证据**，不代表上游当前状态。",
         f"- 目标 TapeHub：`{evidence.target.get('base_url')}`"
-        f"（API Key {'已' if evidence.target.get('api_key_configured') else '未'}配置）",
+        + f"（API Key {'已' if evidence.target.get('api_key_configured') else '未'}配置）",
     ]
     if not dry_run:
-        health = catalog.get("health") or {}
+        health = cast(Mapping[str, object], catalog.get("health") or {})
         lines.append(
             f"- 能力目录：来源 {catalog.get('origin')}，采集于 {catalog.get('captured_at')}，"
-            f"catalog_version={catalog.get('catalog_version')}，"
-            f"部署版本 {health.get('version') or '未知'}"
-            f"（{health.get('service') or 'tapehub'} / api {health.get('api_version') or '?'}）"
+            + f"catalog_version={catalog.get('catalog_version')}，"
+            + f"部署版本 {health.get('version') or '未知'}"
+            + f"（{health.get('service') or 'tapehub'} / api {health.get('api_version') or '?'}）"
         )
         lines.append(f"- 目录摘要：`{catalog.get('digest')}`")
     else:
         lines.append(
             f"- 能力目录：离线快照 {catalog.get('snapshot_path') or '（未提供）'}，"
-            f"采集于 {catalog.get('captured_at') or '未知'}，"
-            f"catalog_version={catalog.get('catalog_version')}"
+            + f"采集于 {catalog.get('captured_at') or '未知'}，"
+            + f"catalog_version={catalog.get('catalog_version')}"
         )
     totals = evidence.totals
     lines.append(f"- 判定统计：{totals.get('verdicts') or evidence.verdict_counts()}")
     lines.append(
         f"- 调用统计：公共 API 操作 {totals.get('public_api_ops', 0)} 次，"
-        f"本地 SDK 调用 {totals.get('local_sdk_calls', 0)} 次"
-        f"（另释放 {totals.get('release_calls', 0)} 次），"
-        f"文件预算合计 {totals.get('max_calls', 0)}"
+        + f"本地 SDK 调用 {totals.get('local_sdk_calls', 0)} 次"
+        + f"（另释放 {totals.get('release_calls', 0)} 次），"
+        + f"文件预算合计 {totals.get('max_calls', 0)}"
     )
     lines.append(
         "- 口径说明：探针只统计自己发出的公共 API 操作与本地 SDK 调用，"
-        "**不知道也不声称** TapeHub 内部实际上游请求总数。"
+        + "**不知道也不声称** TapeHub 内部实际上游请求总数。"
     )
     if evidence.interrupted:
         lines.append("- **运行被中断**：未执行的 case 以 skipped 入报告，结果不完整。")
@@ -474,25 +526,26 @@ def render_markdown(evidence: RunEvidence) -> str:
     lines.append("")
 
     for provider in evidence.providers:
-        view = provider.catalog_view or {}
+        view = cast(Mapping[str, object], provider.catalog_view or {})
         lines.append(f"## {provider.provider}")
         lines.append("")
         budget = provider.budget
         lines.append(
             f"- 目录：{'存在' if provider.catalog_present else '不在目标目录中'}，"
-            f"enabled={provider.catalog_enabled}，"
-            f"runtime_status={provider.catalog_runtime_status or '—'}，"
-            f"contract_status={provider.catalog_contract_status or '—'}，"
-            f"声明能力 {len(view.get('capabilities') or [])} 条"
+            + f"enabled={provider.catalog_enabled}，"
+            + f"runtime_status={provider.catalog_runtime_status or '—'}，"
+            + f"contract_status={provider.catalog_contract_status or '—'}，"
+            + f"声明能力 {len(cast(list[object], view.get('capabilities') or []))} 条"
         )
         lines.append(
             f"- 预算：公共 API 操作 {budget.get('public_api_ops', 0)} 次，本地 SDK 调用 "
-            f"{budget.get('local_sdk_calls', 0)} 次（文件预算 max_calls={budget.get('max_calls')}）"
+            + f"{budget.get('local_sdk_calls', 0)} 次"
+            + f"（文件预算 max_calls={budget.get('max_calls')}）"
         )
         if budget.get("connection_max_instances") is not None:
             lines.append(
                 f"- connection 子预算：实例 {budget.get('connection_instances', 0)} / "
-                f"{budget.get('connection_max_instances')}"
+                + f"{budget.get('connection_max_instances')}"
             )
         lines.append(f"- 判定统计：{provider.verdict_counts()}")
         if provider.chain_skip_reason:
@@ -514,17 +567,17 @@ def render_markdown(evidence: RunEvidence) -> str:
     lines.append("")
     for note in (
         "判定枚举：confirmed / failed / suspect / skipped / observe；"
-        "退出码 0 = 运行完成，1 = 存在 failed 或段异常中止，"
-        "2 = 参数、配置、目录或 schema 错误。",
+        + "退出码 0 = 运行完成，1 = 存在 failed 或段异常中止，"
+        + "2 = 参数、配置、目录或 schema 错误。",
         "历史深度只以未截断响应中的实测 first_bar 为据；partial 页不确认真实库底，"
-        "earliest_estimate 不参与判定。"
-        "over-claim 只报告，触底、预算耗尽与未收敛不形成回填建议。",
+        + "earliest_estimate 不参与判定。"
+        + "over-claim 只报告，触底、预算耗尽与未收敛不形成回填建议。",
         "limit_truncation 只描述公共链路的 count、partial 与窗口覆盖，"
-        "不从聚合响应反推上游单次请求上限。",
+        + "不从聚合响应反推上游单次请求上限。",
         "chain 探针是目标 TapeHub 公共交付链路的黑盒验证；"
-        "raw / connection 是探针本机的独立上游实验，不是 adapter 内部 Runtime 测试。",
+        + "raw / connection 是探针本机的独立上游实验，不是 adapter 内部 Runtime 测试。",
         f"凭据值不进入日志与证据；环境前提只记布尔值。bars 样本每 case 最多 {SAMPLE_BAR_LIMIT} 根，"
-        "quote 只保留当前快照对象。",
+        + "quote 只保留当前快照对象。",
         "探针永不自动修改 TapeHub manifest、路由或文档；回填由人工确认后单独提交。",
     ):
         lines.append(f"- {note}")
@@ -570,7 +623,7 @@ def _render_provider_cases(provider: ProviderResult) -> list[str]:
     lines.append("### suspect / observe")
     lines.append("")
     if flagged:
-        rows = []
+        rows: list[tuple[str, str, str]] = []
         for case in flagged:
             extra = ""
             if case.kind == CaseKind.HISTORY_DEPTH.value:
@@ -595,7 +648,7 @@ def _render_provider_cases(provider: ProviderResult) -> list[str]:
                         c.case_id,
                         c.observation.get("first_bar") or "—",
                         f"{c.observation.get('declared_start') or '未声明'}"
-                        f"（{c.observation.get('declared_kind') or '—'}）",
+                        + f"（{c.observation.get('declared_kind') or '—'}）",
                         _COMPAT_LABEL.get(
                             str(c.observation.get("declaration_compat") or ""),
                             "—（未声明或无首根）",
@@ -653,16 +706,17 @@ def _render_provider_cases(provider: ProviderResult) -> list[str]:
     return lines
 
 
-def _timing_text(obs: Mapping[str, Any]) -> str:
-    stats = obs.get("timing_stats") or {}
+def _timing_text(obs: Mapping[str, object]) -> str:
+    stats = cast(Mapping[str, object], obs.get("timing_stats") or {})
     if not stats:
         return "—"
-    return " / ".join(
-        f"{stats.get(stage, {}).get('median', '—')}"
-        if isinstance(stats.get(stage), Mapping)
-        else str(stats.get(stage, "—"))
-        for stage in ("create_ms", "first_call_ms", "close_ms")
-    )
+    parts: list[str] = []
+    for stage in ("create_ms", "first_call_ms", "close_ms"):
+        value = stats.get(stage, "—")
+        if isinstance(value, Mapping):
+            value = cast(Mapping[str, object], value).get("median", "—")
+        parts.append(str(value))
+    return " / ".join(parts)
 
 
 def _render_depth_backfill(providers: Sequence[ProviderResult]) -> list[str]:
@@ -691,7 +745,7 @@ def _render_depth_backfill(providers: Sequence[ProviderResult]) -> list[str]:
                     row["target"],
                     row["interval"],
                     json.dumps(row["first_bar_by_variant"], ensure_ascii=False),
-                    status_label.get(row["status"], row["status"]),
+                    status_label.get(cast(str, row["status"]), row["status"]),
                     row.get("conservative_first_bar") or "—",
                 )
                 for row in rows
@@ -702,7 +756,7 @@ def _render_depth_backfill(providers: Sequence[ProviderResult]) -> list[str]:
         (
             "",
             "仅为人工回填时的保守边界参考：同 interval 各 variant 首根不一致时取最晚首根；"
-            "存在未收敛 variant 的组不给出建议。探针不自动修改任何 manifest。",
+            + "存在未收敛 variant 的组不给出建议。探针不自动修改任何 manifest。",
             "",
         )
     )

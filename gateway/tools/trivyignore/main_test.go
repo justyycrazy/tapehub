@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/testfs"
 )
 
 const validFinding = `  - id: CVE-2026-10001
@@ -17,7 +19,7 @@ const validFinding = `  - id: CVE-2026-10001
 func writeSource(t *testing.T, root, name, content string) {
 	t.Helper()
 	path := filepath.Join(root, filepath.FromSlash(name))
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
@@ -32,10 +34,8 @@ func TestGenerateAndCheck(t *testing.T) {
 	if err := run(root, false); err != nil {
 		t.Fatal(err)
 	}
-	content, err := os.ReadFile(filepath.Join(root, ".trivyignore.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	rootFS := testfs.Open(t, root)
+	content := testfs.ReadFile(t, rootFS, ".trivyignore.yaml")
 	if !strings.Contains(string(content), "CVE-2026-10001") || !strings.Contains(string(content), "CVE-2026-10002") {
 		t.Fatalf("聚合文件缺少独立例外：%s", content)
 	}
@@ -57,10 +57,7 @@ func TestGenerateAndCheck(t *testing.T) {
 	if err := run(root, true); err == nil {
 		t.Fatal("陈旧聚合文件未被拒绝")
 	}
-	content, err = os.ReadFile(filepath.Join(root, ".trivyignore.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	content = testfs.ReadFile(t, rootFS, ".trivyignore.yaml")
 	if string(content) != "stale\n" {
 		t.Fatal("只读校验修改了聚合文件")
 	}

@@ -21,7 +21,7 @@
 | `TAPEHUB_TQSDK_FETCH_TIMEOUT` | `25` | 单次 K 线标的校验与序列初始化总超时 |
 | `TAPEHUB_TQSDK_KLINE_SERIES_LIMIT` | `64` | 常驻 K 线序列组合回收阈值 |
 | `TAPEHUB_TQSDK_SUBSCRIPTION_LINGER_SECONDS` | `60` | 引用归零后转休眠前的保留时间 |
-| `TAPEHUB_TQSDK_STREAM_QUEUE_SIZE` | `64` | 每内部 SSE 客户端 quote 缓冲长度 |
+| `TAPEHUB_TQSDK_STREAM_QUEUE_SIZE` | `64` | 每内部 SSE 客户端 quote 与 status 各自的缓冲上限；status 挤满后流受控终止 |
 | `TAPEHUB_TQSDK_STREAM_HEARTBEAT_SECONDS` | `15` | 内部 SSE 保活间隔，允许 0.1～30 秒；所有浮点配置拒绝 NaN/Inf |
 <!-- END GENERATED: tqsdk-environment -->
 

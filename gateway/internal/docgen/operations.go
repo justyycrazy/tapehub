@@ -9,7 +9,7 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
-func operationDocumentBlocks(root string) (map[string]string, error) {
+func operationDocumentBlocks() (map[string]string, error) {
 	blocks := map[string]string{}
 	credentials := config.CredentialEnvironments()
 	slices.SortFunc(credentials, func(left, right config.ProviderCredentialEnvironment) int {

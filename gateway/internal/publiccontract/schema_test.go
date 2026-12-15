@@ -82,8 +82,8 @@ func TestFieldDescriptionsMatchReflectedTypes(t *testing.T) {
 	known := map[string]bool{}
 	for _, model := range reflectedTypes {
 		model := reflect.TypeOf(model)
-		for index := 0; index < model.NumField(); index++ {
-			name, _, _ := strings.Cut(model.Field(index).Tag.Get("json"), ",")
+		for field := range model.Fields() {
+			name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 			if name != "" && name != "-" {
 				known[model.Name()+"."+name] = true
 			}
@@ -123,7 +123,7 @@ func TestReflectionRules(t *testing.T) {
 		t.Errorf("omitempty 字段可选、其余必填: %v", required)
 	}
 	assetTypes := properties["asset_types"].(map[string]any)["items"].(map[string]any)
-	if !reflect.DeepEqual(assetTypes["enum"], []string(domain.AssetTypes())) {
+	if !reflect.DeepEqual(assetTypes["enum"], domain.AssetTypes()) {
 		t.Errorf("资产类型枚举应取自注册表: %v", assetTypes["enum"])
 	}
 	intervals := properties["intervals"].(map[string]any)

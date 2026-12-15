@@ -5,14 +5,15 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 import logging
+import math
 import queue
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import Any
+from typing import Literal, Protocol, Unpack, cast, final
 
 from tapehub_adapter_common.config import declared_default
 from tapehub_adapter_common.errors import (
@@ -32,6 +33,7 @@ from tapehub_adapter_tqsdk.environment import (
     SUBSCRIPTION_LIMIT,
     SUBSCRIPTION_LINGER_SECONDS,
 )
+from tapehub_adapter_tqsdk.request_mapper import KlineKwargs
 
 _WATCHDOG_STREAK_LIMIT = 3
 _REBUILD_BACKOFF_SECONDS = 2.0
@@ -76,8 +78,12 @@ def _permission_error(symbol: str) -> UpstreamError:
     )
 
 
-def _permission_scope_matches(scope: str, requested: Any) -> bool:
-    symbols = requested if isinstance(requested, list) else [requested]
+is_permission_error = _is_permission_error
+permission_error = _permission_error
+
+
+def _permission_scope_matches(scope: str, requested: object) -> bool:
+    symbols = cast(list[object], requested) if isinstance(requested, list) else [requested]
     for symbol in symbols:
         if not isinstance(symbol, str):
             continue
@@ -86,6 +92,7 @@ def _permission_scope_matches(scope: str, requested: Any) -> bool:
     return False
 
 
+@final
 class _GenerationReset(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -101,18 +108,44 @@ class RuntimeStatus(StrEnum):
     CLOSED = "closed"
 
 
-StreamListener = Callable[[str, str, dict[str, Any] | None], None]
+StreamListener = Callable[[str, str, dict[str, object] | None], None]
+
+
+class _RecordsFrame(Protocol):
+    def to_dict(self, orient: Literal["records"]) -> list[dict[str, object]]: ...
+
+
+class _Auth(Protocol):
+    _has_md_grants: Callable[[str | list[str]], object] | None
+
+
+class _TqSdkApi(Protocol):
+    _pending_peek: bool
+    _requests: object
+    _auth: _Auth | None
+    _ensure_symbol_async: Callable[[str | list[str]], Coroutine[object, object, None]] | None
+
+    def wait_update(self, *, deadline: float) -> bool: ...
+    def create_task(self, coro: Coroutine[object, object, None], /) -> asyncio.Task[None]: ...
+    async def get_quote(self, symbol: str) -> dict[str, object]: ...
+    def is_changing(self, quote: dict[str, object]) -> bool: ...
+    def get_kline_serial(
+        self, **kwargs: Unpack[KlineKwargs]
+    ) -> Coroutine[object, object, _RecordsFrame]: ...
+    def close(self) -> None: ...
 
 
 class _StopSignal:
     pass
 
 
+@final
 class _Subscribe:
     def __init__(self, symbol: str) -> None:
         self.symbol = symbol
 
 
+@final
 class TqSdkRuntime:
     def __init__(
         self,
@@ -141,7 +174,9 @@ class TqSdkRuntime:
             subscription_linger, SUBSCRIPTION_LINGER_SECONDS
         )
         self._jobs: queue.Queue[
-            tuple[dict[str, Any], concurrent.futures.Future] | _StopSignal | _Subscribe
+            tuple[KlineKwargs, concurrent.futures.Future[list[dict[str, object]]]]
+            | _StopSignal
+            | _Subscribe
         ] = queue.Queue()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
@@ -152,27 +187,29 @@ class TqSdkRuntime:
         self._finalized = False
         self._last_error: Exception | None = None
         self._inflight = 0
-        self._pending: set[concurrent.futures.Future] = set()
+        self._pending: set[concurrent.futures.Future[list[dict[str, object]]]] = set()
         self._generation = 0
-        self._attempt = 0
+        self._attempt: int = 0
         self._peek_attr_missing_logged = False
         self._sub_refs: dict[str, int] = {}
-        self._live_quotes: dict[str, Any] = {}
-        self._dormant_quotes: dict[str, Any] = {}
+        self._live_quotes: dict[str, dict[str, object]] = {}
+        self._dormant_quotes: dict[str, dict[str, object]] = {}
         self._pending_quotes: set[str] = set()
         self._started_quotes: set[str] = set()
         self._linger_deadlines: dict[str, float] = {}
-        self._snapshots: dict[str, dict[str, Any]] = {}
+        self._snapshots: dict[str, dict[str, object]] = {}
         self._stream_listeners: dict[str, set[StreamListener]] = {}
-        self._kline_series_keys: set[tuple[Any, ...]] = set()
+        # 软断连后缓存尚未被自身有效快照重新确认的订阅（含休眠），确认前不回放缓存
+        self._recovering_streams: set[str] = set()
+        self._kline_series_keys: set[tuple[object, ...]] = set()
         self._recycle_pending = False
         self._last_recycle_at = time.monotonic()
-        self._fetch_symbols: dict[concurrent.futures.Future, Any] = {}
+        self._fetch_symbols: dict[concurrent.futures.Future[list[dict[str, object]]], object] = {}
         self._nonexistent_symbols: dict[str, float] = {}
         self._permission_errors: dict[str, AdapterError] = {}
         self._permission_log_not_before = 0.0
         self._permission_log_suppressed = 0
-        self._nonexistent_reset_streak = 0
+        self._nonexistent_reset_streak: int = 0
         self._generation_active = False
         self._generation_ready_at: float | None = None
         self._retry_not_before = 0.0
@@ -259,7 +296,7 @@ class TqSdkRuntime:
             },
         )
 
-    def fetch(self, kwargs: dict[str, Any]) -> concurrent.futures.Future[list[dict[str, Any]]]:
+    def fetch(self, kwargs: KlineKwargs) -> concurrent.futures.Future[list[dict[str, object]]]:
         with self._lock:
             thread = self._thread
             if (
@@ -291,7 +328,7 @@ class TqSdkRuntime:
                     details={"provider": "tqsdk", "limit": self._max_inflight},
                 )
             self._inflight += 1
-            cf: concurrent.futures.Future[list[dict[str, Any]]] = concurrent.futures.Future()
+            cf: concurrent.futures.Future[list[dict[str, object]]] = concurrent.futures.Future()
             self._pending.add(cf)
             self._fetch_symbols[cf] = kwargs.get("symbol")
             self._jobs.put((kwargs, cf))
@@ -304,13 +341,13 @@ class TqSdkRuntime:
             if now - timestamp >= _NONEXISTENT_CACHE_TTL_SECONDS
         ]
         for symbol in expired:
-            self._nonexistent_symbols.pop(symbol, None)
+            _ = self._nonexistent_symbols.pop(symbol, None)
 
-    def _nonexistent_error_locked(self, symbol: Any) -> InvalidRequestError | None:
+    def _nonexistent_error_locked(self, symbol: object) -> InvalidRequestError | None:
         self._expire_nonexistent_locked(time.monotonic())
-        candidates = symbol if isinstance(symbol, list) else [symbol]
+        candidates = cast(list[object], symbol) if isinstance(symbol, list) else [symbol]
         for candidate in candidates:
-            if candidate in self._nonexistent_symbols:
+            if isinstance(candidate, str) and candidate in self._nonexistent_symbols:
                 return InvalidRequestError(
                     "tqsdk instrument does not exist.",
                     details={
@@ -332,7 +369,7 @@ class TqSdkRuntime:
             oldest = min(
                 self._nonexistent_symbols, key=lambda item: self._nonexistent_symbols[item]
             )
-            self._nonexistent_symbols.pop(oldest, None)
+            _ = self._nonexistent_symbols.pop(oldest, None)
         self._nonexistent_symbols[symbol] = now
 
     def subscription_error(self, symbol: str) -> AdapterError | None:
@@ -357,7 +394,7 @@ class TqSdkRuntime:
                     if not cf.done():
                         cf.set_exception(error)
 
-    async def fetch_async(self, kwargs: dict[str, Any]) -> list[dict[str, Any]]:
+    async def fetch_async(self, kwargs: KlineKwargs) -> list[dict[str, object]]:
         deadline = time.monotonic() + self._fetch_timeout
         while True:
             try:
@@ -389,11 +426,11 @@ class TqSdkRuntime:
                 raise error
             if not self._generation_active:
                 raise self._recycling_backoff_error_locked()
-            self._permission_errors.pop(symbol, None)
+            _ = self._permission_errors.pop(symbol, None)
             refs = self._sub_refs.get(symbol, 0)
             self._sub_refs[symbol] = refs + 1
             if refs == 0:
-                self._linger_deadlines.pop(symbol, None)
+                _ = self._linger_deadlines.pop(symbol, None)
                 if symbol not in self._live_quotes:
                     self._queue_subscribe_locked(symbol)
 
@@ -409,7 +446,7 @@ class TqSdkRuntime:
             if refs > 1:
                 self._sub_refs[symbol] = refs - 1
                 return
-            self._sub_refs.pop(symbol, None)
+            _ = self._sub_refs.pop(symbol, None)
             if symbol not in self._live_quotes and symbol not in self._pending_quotes:
                 return
             if self._subscription_linger <= 0:
@@ -421,10 +458,11 @@ class TqSdkRuntime:
         refs = self._sub_refs.pop(symbol, 0)
         self._pending_quotes.discard(symbol)
         self._started_quotes.discard(symbol)
-        self._live_quotes.pop(symbol, None)
-        self._dormant_quotes.pop(symbol, None)
-        self._linger_deadlines.pop(symbol, None)
-        self._snapshots.pop(symbol, None)
+        self._recovering_streams.discard(symbol)
+        _ = self._live_quotes.pop(symbol, None)
+        _ = self._dormant_quotes.pop(symbol, None)
+        _ = self._linger_deadlines.pop(symbol, None)
+        _ = self._snapshots.pop(symbol, None)
         return refs
 
     def _reject_subscription(self, symbol: str) -> None:
@@ -473,9 +511,9 @@ class TqSdkRuntime:
                     cf.set_exception(_permission_error(symbol))
 
     def _dormant_subscription_locked(self, symbol: str) -> None:
-        self._linger_deadlines.pop(symbol, None)
+        _ = self._linger_deadlines.pop(symbol, None)
         quote = self._live_quotes.pop(symbol, None)
-        self._snapshots.pop(symbol, None)
+        _ = self._snapshots.pop(symbol, None)
         if quote is not None:
             self._dormant_quotes[symbol] = quote
 
@@ -490,16 +528,19 @@ class TqSdkRuntime:
             for symbol in expired:
                 self._dormant_subscription_locked(symbol)
 
-    def latest(self, symbol: str) -> dict[str, Any] | None:
+    def latest(self, symbol: str) -> dict[str, object] | None:
         with self._lock:
             return self._snapshots.get(symbol)
 
     def add_stream_listener(self, symbol: str, callback: StreamListener) -> Callable[[], None]:
         with self._lock:
             self._stream_listeners.setdefault(symbol, set()).add(callback)
-            snapshot = self._snapshots.get(symbol)
-            if snapshot is not None:
-                snapshot = dict(snapshot)
+            # 恢复登记中的订阅缓存可能陈旧：不回放，等恢复广播的 subscribed。
+            snapshot = (
+                dict(self._snapshots[symbol])
+                if symbol in self._snapshots and symbol not in self._recovering_streams
+                else None
+            )
 
         def remove() -> None:
             with self._lock:
@@ -507,7 +548,7 @@ class TqSdkRuntime:
                 if listeners is not None:
                     listeners.discard(callback)
                     if not listeners:
-                        self._stream_listeners.pop(symbol, None)
+                        _ = self._stream_listeners.pop(symbol, None)
 
         if snapshot is not None:
             self._notify_callback(callback, symbol, "subscribed", snapshot)
@@ -518,14 +559,14 @@ class TqSdkRuntime:
         callback: StreamListener,
         symbol: str,
         kind: str,
-        snapshot: dict[str, Any] | None,
+        snapshot: dict[str, object] | None,
     ) -> None:
         try:
             callback(kind, symbol, snapshot)
         except Exception as exc:
             logger.warning("tqsdk stream listener failed for %s: %r", symbol, exc)
 
-    def _notify_stream(self, symbol: str, kind: str, snapshot: dict[str, Any] | None) -> None:
+    def _notify_stream(self, symbol: str, kind: str, snapshot: dict[str, object] | None) -> None:
         with self._lock:
             callbacks = list(self._stream_listeners.get(symbol, ()))
         for callback in callbacks:
@@ -533,13 +574,25 @@ class TqSdkRuntime:
 
     def _notify_all_streams(self, kind: str) -> None:
         with self._lock:
-            items = [
-                (symbol, callback)
-                for symbol, listeners in self._stream_listeners.items()
-                for callback in listeners
-            ]
+            items = self._stream_listener_items_locked()
         for symbol, callback in items:
             self._notify_callback(callback, symbol, kind, None)
+
+    def _notify_streams_disconnected(self) -> None:
+        """广播软断连并登记恢复屏障：现存缓存须待自身有效快照以 subscribed 恢复。"""
+        with self._lock:
+            items = self._stream_listener_items_locked()
+            self._recovering_streams.update(self._live_quotes)
+            self._recovering_streams.update(self._dormant_quotes)
+        for symbol, callback in items:
+            self._notify_callback(callback, symbol, "upstream_disconnected", None)
+
+    def _stream_listener_items_locked(self) -> list[tuple[str, StreamListener]]:
+        return [
+            (symbol, callback)
+            for symbol, listeners in self._stream_listeners.items()
+            for callback in listeners
+        ]
 
     def shutdown(self, timeout: float = 10.0) -> None:
         with self._lock:
@@ -595,10 +648,16 @@ class TqSdkRuntime:
             gen_loop = asyncio.SelectorEventLoop()
             asyncio.set_event_loop(gen_loop)
             try:
-                api = TqApi(
-                    auth=TqAuth(self._auth_user, self._auth_password),
-                    disable_print=True,
-                    loop=gen_loop,
+                api = cast(
+                    _TqSdkApi,
+                    cast(
+                        object,
+                        TqApi(
+                            auth=TqAuth(self._auth_user, self._auth_password),
+                            disable_print=True,
+                            loop=gen_loop,
+                        ),
+                    ),
                 )
             except Exception as exc:
                 gen_loop.close()
@@ -619,7 +678,7 @@ class TqSdkRuntime:
                     )
                     return
                 backoff = min(
-                    _REBUILD_BACKOFF_SECONDS * (2 ** min(attempt - 1, 5)),
+                    _REBUILD_BACKOFF_SECONDS * math.pow(2, min(attempt - 1, 5)),
                     _CONSTRUCT_BACKOFF_CAP_SECONDS,
                 )
                 self._begin_recycling(backoff)
@@ -664,7 +723,7 @@ class TqSdkRuntime:
                 gen_loop.close()
             asyncio.set_event_loop(None)
 
-    def _tick_loop(self, api: Any, next_recycle: float) -> None:
+    def _tick_loop(self, api: _TqSdkApi, next_recycle: float) -> None:
         wait_exc_streak = 0
         silent_ticks = 0
         disconnected = False
@@ -677,8 +736,9 @@ class TqSdkRuntime:
                 raise _GenerationReset("dormant subscription recycle")
             if self._kline_series_recycle_due(api):
                 raise _GenerationReset("kline series cache recycle")
+            # SDK 的推送节流依赖该内部标志。
             if hasattr(api, "_pending_peek"):
-                api._pending_peek = False
+                api._pending_peek = False  # pyright: ignore[reportPrivateUsage]
             elif not self._peek_attr_missing_logged:
                 self._peek_attr_missing_logged = True
                 logger.error("tqsdk _pending_peek attribute missing; quote pushes may stall")
@@ -710,12 +770,12 @@ class TqSdkRuntime:
                     self._reject_subscription(symbol)
                     raise _GenerationReset(f"non-existent instrument query: {symbol}") from exc
                 if not disconnected:
-                    self._notify_all_streams("upstream_disconnected")
+                    self._notify_streams_disconnected()
                     disconnected = True
                 if wait_exc_streak >= _WATCHDOG_STREAK_LIMIT:
                     raise _GenerationReset("watchdog: consecutive wait_update failures") from exc
 
-    def _drain_jobs(self, api: Any) -> None:
+    def _drain_jobs(self, api: _TqSdkApi) -> None:
         while True:
             try:
                 item = self._jobs.get_nowait()
@@ -728,9 +788,9 @@ class TqSdkRuntime:
                 self._handle_subscribe(api, item.symbol)
                 continue
             kwargs, cf = item
-            api.create_task(self._fetch_coro(api, kwargs, cf))
+            _ = api.create_task(self._fetch_coro(api, kwargs, cf))
 
-    def _handle_subscribe(self, api: Any, symbol: str) -> None:
+    def _handle_subscribe(self, api: _TqSdkApi, symbol: str) -> None:
         wakeup = None
         with self._lock:
             if symbol in self._live_quotes:
@@ -743,7 +803,9 @@ class TqSdkRuntime:
                 if refs > 0:
                     self._live_quotes[symbol] = quote
                     self._snapshots[symbol] = self._stamp_snapshot(quote)
-                    wakeup = dict(self._snapshots[symbol])
+                    # 断连后尚未获自身有效快照确认的缓存不回放，等确认以 subscribed 恢复。
+                    if symbol not in self._recovering_streams:
+                        wakeup = dict(self._snapshots[symbol])
                 else:
                     self._dormant_quotes[symbol] = quote
             elif refs <= 0:
@@ -758,9 +820,9 @@ class TqSdkRuntime:
             if symbol in self._started_quotes:
                 return
             self._started_quotes.add(symbol)
-        api.create_task(self._subscribe_coro(api, symbol))
+        _ = api.create_task(self._subscribe_coro(api, symbol))
 
-    async def _subscribe_coro(self, api: Any, symbol: str) -> None:
+    async def _subscribe_coro(self, api: _TqSdkApi, symbol: str) -> None:
         quote = None
         for attempt in range(1, _SUBSCRIBE_ATTEMPT_LIMIT + 1):
             try:
@@ -806,10 +868,11 @@ class TqSdkRuntime:
         if snapshot is not None:
             self._notify_stream(symbol, "subscribed", snapshot)
 
-    def _publish_changed_snapshots(self, api: Any) -> None:
+    def _publish_changed_snapshots(self, api: _TqSdkApi) -> None:
         with self._lock:
             live = list(self._live_quotes.items())
-        changed: dict[str, dict[str, Any]] = {}
+        changed: dict[str, dict[str, object]] = {}
+        recoveries: list[tuple[str, list[StreamListener], dict[str, object]]] = []
         for symbol, quote in live:
             try:
                 if not api.is_changing(quote):
@@ -825,7 +888,18 @@ class TqSdkRuntime:
             with self._lock:
                 if symbol in self._live_quotes:
                     self._snapshots[symbol] = snapshot
-                    changed[symbol] = snapshot
+                    if symbol in self._recovering_streams:
+                        # 恢复确认只发给此刻已登记的监听；之后登记者自行回放已更新的快照，避免重复。
+                        self._recovering_streams.discard(symbol)
+                        recoveries.append(
+                            (symbol, list(self._stream_listeners.get(symbol, ())), snapshot)
+                        )
+                    else:
+                        changed[symbol] = snapshot
+        for symbol, callbacks, snapshot in recoveries:
+            # 软断连后的首个有效快照以 subscribed 恢复，与代际重订一致。
+            for callback in callbacks:
+                self._notify_callback(callback, symbol, "subscribed", snapshot)
         for symbol, snapshot in changed.items():
             self._notify_stream(symbol, "quote", snapshot)
 
@@ -839,6 +913,7 @@ class TqSdkRuntime:
             self._linger_deadlines.clear()
             self._snapshots.clear()
             self._kline_series_keys.clear()
+            self._recovering_streams.clear()
             self._recycle_pending = False
             self._last_recycle_at = time.monotonic()
             for symbol in active:
@@ -850,13 +925,20 @@ class TqSdkRuntime:
         with self._lock:
             return len(self._dormant_quotes) >= self._subscription_limit
 
-    def _kline_series_recycle_due(self, api: Any) -> bool:
+    def _kline_series_recycle_due(self, api: _TqSdkApi) -> bool:
         if self._kline_series_limit <= 0:
             return False
-        requests = getattr(api, "_requests", None)
-        klines = requests.get("klines") if isinstance(requests, dict) else None
+        requests_value = getattr(api, "_requests", None)
+        requests = (
+            cast(dict[str, object], requests_value) if isinstance(requests_value, dict) else None
+        )
+        klines = requests.get("klines") if requests is not None else None
         with self._lock:
-            count = len(klines) if isinstance(klines, dict) else len(self._kline_series_keys)
+            count = (
+                len(cast(dict[object, object], klines))
+                if isinstance(klines, dict)
+                else len(self._kline_series_keys)
+            )
             if count < self._kline_series_limit:
                 return False
             now = time.monotonic()
@@ -869,28 +951,31 @@ class TqSdkRuntime:
 
     async def _fetch_coro(
         self,
-        api: Any,
-        kwargs: dict[str, Any],
-        cf: concurrent.futures.Future[list[dict[str, Any]]],
+        api: _TqSdkApi,
+        kwargs: KlineKwargs,
+        cf: concurrent.futures.Future[list[dict[str, object]]],
     ) -> None:
         def release() -> None:
             with self._lock:
                 if cf in self._pending:
                     self._inflight = max(0, self._inflight - 1)
                     self._pending.discard(cf)
-                self._fetch_symbols.pop(cf, None)
+                _ = self._fetch_symbols.pop(cf, None)
 
-        async def request_rows() -> list[dict[str, Any]]:
+        async def request_rows() -> list[dict[str, object]]:
             symbol = kwargs.get("symbol")
             ensure_symbol = getattr(api, "_ensure_symbol_async", None)
             if ensure_symbol is not None:
                 await ensure_symbol(symbol)
             auth = getattr(api, "_auth", None)
-            has_grants = getattr(auth, "_has_md_grants", None)
+            has_grants = cast(
+                Callable[[str | list[str]], object] | None,
+                getattr(auth, "_has_md_grants", None),
+            )
             if has_grants is not None:
-                has_grants(symbol)
+                _ = has_grants(symbol)
             frame = await api.get_kline_serial(**kwargs)
-            rows = list(frame.to_dict("records"))
+            rows = frame.to_dict("records")
             series_symbol = tuple(symbol) if isinstance(symbol, list) else symbol
             key = (
                 series_symbol,
@@ -967,7 +1052,7 @@ class TqSdkRuntime:
             if not cf.done():
                 cf.set_exception(failure())
 
-    def _stamp_snapshot(self, raw: dict[str, Any]) -> dict[str, Any]:
+    def _stamp_snapshot(self, raw: dict[str, object]) -> dict[str, object]:
         snapshot = dict(raw)
         snapshot["_arrival"] = time.time()
         return snapshot
@@ -979,7 +1064,7 @@ class TqSdkRuntime:
             time.sleep(chunk)
             remaining -= chunk
 
-    def _close_api(self, api: Any) -> None:
+    def _close_api(self, api: _TqSdkApi) -> None:
         try:
             api.close()
         except Exception as exc:
@@ -1002,7 +1087,8 @@ class TqSdkRuntime:
                 self._nonexistent_reset_streak = 0
             self._nonexistent_reset_streak += 1
             return min(
-                _NONEXISTENT_BACKOFF_INITIAL_SECONDS * (2 ** (self._nonexistent_reset_streak - 1)),
+                _NONEXISTENT_BACKOFF_INITIAL_SECONDS
+                * math.pow(2, self._nonexistent_reset_streak - 1),
                 _NONEXISTENT_BACKOFF_CAP_SECONDS,
             )
 

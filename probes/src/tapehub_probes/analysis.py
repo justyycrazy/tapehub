@@ -11,7 +11,7 @@ import calendar
 import datetime as dt
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal, Protocol
+from typing import Literal, Protocol, TypedDict, cast, final
 
 # 声明值对齐的日历边界粒度 → 网格步长（月数）
 SNAP_STEPS_MONTHS: dict[str, int] = {"month": 1, "quarter": 3, "half_year": 6}
@@ -28,8 +28,16 @@ class PartialWindow(Exception):
     """上游截断使历史起点无法确定。"""
 
 
-class WindowBars(list[Any]):
-    def __init__(self, values: Iterable[Any] = (), *, partial: bool = False) -> None:
+class BarLike(Protocol):
+    @property
+    def timestamp(self) -> dt.datetime: ...
+
+
+@final
+class WindowBars(list[BarLike]):
+    __hash__ = None
+
+    def __init__(self, values: Iterable[BarLike] = (), *, partial: bool = False) -> None:
         super().__init__(values)
         self.partial = partial
 
@@ -37,10 +45,10 @@ class WindowBars(list[Any]):
 class WindowFetch(Protocol):
     """窗口查询闭包：返回窗口内的 bar（duck typing：需有 ``timestamp`` 属性）。"""
 
-    async def __call__(self, start: dt.datetime, end: dt.datetime) -> Sequence[Any]: ...
+    async def __call__(self, start: dt.datetime, end: dt.datetime) -> Sequence[BarLike]: ...
 
 
-def null_rates(bars: Sequence[Any], fields: Sequence[str]) -> dict[str, float]:
+def null_rates(bars: Sequence[BarLike], fields: Sequence[str]) -> dict[str, float]:
     """逐字段统计 null 占比（空列表返回 0.0，避免除零歧义）。"""
     total = len(bars)
     if total == 0:
@@ -65,7 +73,7 @@ class SeriesCompare:
     def overlapped(self) -> bool:
         return self.compared > 0
 
-    def as_dict(self) -> dict[str, Any]:
+    def as_dict(self) -> dict[str, object]:
         return {
             "field": self.field,
             "compared": self.compared,
@@ -79,7 +87,7 @@ class SeriesCompare:
 
 
 def compare_price_series(
-    a: Sequence[Any], b: Sequence[Any], field_name: str, *, tolerance: float = 0.0
+    a: Sequence[BarLike], b: Sequence[BarLike], field_name: str, *, tolerance: float = 0.0
 ) -> SeriesCompare:
     """按 timestamp 交集对比指定字段；双方任一为 null 的 bar 不参与对比。
 
@@ -87,7 +95,7 @@ def compare_price_series(
     保持 True），用于消化跨源小数位精度等表示层差异；``max_abs_diff`` 仍如实
     记录全部差异的最大幅度。
     """
-    left = {bar.timestamp: getattr(bar, field_name, None) for bar in a}
+    left = {bar.timestamp: cast(int | float | None, getattr(bar, field_name, None)) for bar in a}
     compared = 0
     identical = True
     max_diff = 0.0
@@ -96,7 +104,7 @@ def compare_price_series(
         if bar.timestamp not in left:
             continue
         other = left[bar.timestamp]
-        value = getattr(bar, field_name, None)
+        value = cast(int | float | None, getattr(bar, field_name, None))
         if other is None or value is None:
             continue
         compared += 1
@@ -132,7 +140,7 @@ class HistoryDepthResult:
     first_bar: dt.datetime | None
     approx: bool
     snap: str
-    probes: list[dict[str, Any]] = field(default_factory=list)
+    probes: list[dict[str, object]] = field(default_factory=list)
     calls_used: int = 0
     complete: bool = True
 
@@ -192,6 +200,12 @@ def era_windows(
     return eras
 
 
+class _ResultCommon(TypedDict):
+    approx: bool
+    snap: str
+    probes: list[dict[str, object]]
+
+
 def _result(
     outcome: HistoryOutcome,
     estimate: dt.datetime | None,
@@ -199,7 +213,7 @@ def _result(
     *,
     approx: bool,
     snap: str,
-    probes: list[dict[str, Any]],
+    probes: list[dict[str, object]],
     calls: int,
     complete: bool = True,
 ) -> HistoryDepthResult:
@@ -223,7 +237,7 @@ async def run_history_depth(
     era_step_years: int = 5,
     max_calls: int = 24,
     snap: str = DEFAULT_SNAP,
-    on_step: Callable[[dict[str, Any]], None] | None = None,
+    on_step: Callable[[dict[str, object]], None] | None = None,
 ) -> HistoryDepthResult:
     """纪元回溯 + 日历边界网格二分搜索最早可用窗口。
 
@@ -238,7 +252,7 @@ async def run_history_depth(
     全部纪元都有数据即**触底**（``floor_hit``）：搜索空间撞墙而非实测库底。
     ``on_step`` 为可选的逐步回调，每轮探测后收到与 ``probes`` 同一条目的引用。
     """
-    probes: list[dict[str, Any]] = []
+    probes: list[dict[str, object]] = []
     calls = 0
 
     async def probe(
@@ -249,7 +263,7 @@ async def run_history_depth(
             raise BudgetExhausted()
         calls += 1
         bars = await fetch(start, end)
-        entry: dict[str, Any] = {
+        entry: dict[str, object] = {
             "phase": phase,
             "start": start.isoformat(),
             "end": end.isoformat(),
@@ -263,7 +277,7 @@ async def run_history_depth(
             raise PartialWindow()
         return len(bars) > 0, (bars[0].timestamp if len(bars) else None)
 
-    common = {"approx": True, "snap": snap, "probes": probes}
+    common: _ResultCommon = {"approx": True, "snap": snap, "probes": probes}
 
     eras = era_windows(earliest, latest, era_step_years)
     first_empty: dt.datetime | None = None
@@ -348,7 +362,7 @@ async def read_earliest_bar(
     ``not_converged``，不得把截断页首根当成真实库底。
     """
     bars = list(await fetch(earliest, latest))
-    entry: dict[str, Any] = {
+    entry: dict[str, object] = {
         "phase": "spot-check",
         "start": earliest.isoformat(),
         "end": latest.isoformat(),

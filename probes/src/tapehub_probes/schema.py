@@ -20,7 +20,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import (
     AfterValidator,
@@ -28,6 +28,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -328,7 +329,7 @@ def parse_instrument(value: str, asset_type: str | None = None) -> Instrument:
     if instrument.exchange not in MARKET_EXCHANGES.get(instrument.market, frozenset()):
         raise InstrumentError(
             f"invalid instrument {value!r}: exchange {instrument.exchange} is not valid "
-            f"for market {instrument.market}"
+            + f"for market {instrument.market}"
         )
     if asset_type is None:
         return instrument
@@ -337,7 +338,7 @@ def parse_instrument(value: str, asset_type: str | None = None) -> Instrument:
     ):
         raise InstrumentError(
             f"invalid instrument {value!r}: asset type {asset_type} does not apply to "
-            f"{instrument.market}-{instrument.exchange}"
+            + f"{instrument.market}-{instrument.exchange}"
         )
     if asset_type in ("forex", "crypto"):
         _validate_pair(asset_type, value, instrument.symbol)
@@ -369,7 +370,7 @@ def _validate_cn_security(instrument: Instrument, asset_type: str, value: str) -
                 return
             raise InstrumentError(
                 f"invalid instrument {value!r}: symbol does not match "
-                f"{instrument.exchange}/{asset_type}"
+                + f"{instrument.exchange}/{asset_type}"
             )
     raise InstrumentError(f"invalid instrument {value!r}: unknown CN security prefix")
 
@@ -396,14 +397,14 @@ def _validate_cn_option(instrument: Instrument, value: str) -> None:
     if matched is None:
         raise InstrumentError(
             f"invalid instrument {value!r}: option symbol must match "
-            f"{{PRODUCT}}{{YYMM}}{{C|P}}{{STRIKE}}"
+            + "{PRODUCT}{YYMM}{C|P}{STRIKE}"
         )
     product = matched.group("product")
     exchange = _CN_OPTION_PRODUCTS.get(product) or CN_FUTURES_PRODUCTS.get(product)
     if exchange != instrument.exchange:
         raise InstrumentError(
             f"invalid instrument {value!r}: option product {product} does not belong to "
-            f"{instrument.exchange}"
+            + f"{instrument.exchange}"
         )
 
 
@@ -418,13 +419,13 @@ def _validate_pair(asset_type: str, value: str, symbol: str) -> None:
         ):
             raise InstrumentError(
                 f"invalid instrument {value!r}: forex symbol must be two differing "
-                f"three-letter currencies from the whitelist (no '/' allowed)"
+                + "three-letter currencies from the whitelist (no '/' allowed)"
             )
         return
     if len(symbol) <= len("USD") or not _CRYPTO_PAIR_RE.fullmatch(symbol):
         raise InstrumentError(
             f"invalid instrument {value!r}: crypto symbol must be a non-empty alphanumeric "
-            f"base followed by USD"
+            + "base followed by USD"
         )
 
 
@@ -448,7 +449,7 @@ def validate_interval(value: str) -> str:
     if match is None:
         raise ValueError(
             f"interval {value!r} is not a supported single-component ISO 8601 duration "
-            f"(P{{n}}D/P{{n}}W/P{{n}}M/PT{{n}}S/PT{{n}}M/PT{{n}}H)"
+            + "(P{n}D/P{n}W/P{n}M/PT{n}S/PT{n}M/PT{n}H)"
         )
     for index, (unit, limit) in _INTERVAL_LIMITS.items():
         group = match[index]
@@ -476,7 +477,7 @@ def validate_span(value: str) -> str:
 
 def span_back(end: datetime, span: str) -> datetime:
     """从 end 按日历跨度回退窗口起点（年/月按日历回退并 clamp 到月末）。"""
-    validate_span(span)
+    _ = validate_span(span)
     match = _SPAN_RE.fullmatch(span)
     assert match is not None, "span 已通过 validate_span"
     amount, unit = int(match[1]), match[2]
@@ -505,7 +506,7 @@ SpanCode = Annotated[str, AfterValidator(validate_span)]
 _BARE_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def _bare_date(value: Any) -> Any:
+def _bare_date(value: object) -> object:
     """探针文件里的日期只接受裸日期：起止时刻由探针按北京时间解释。
 
     YAML 会把带时刻的值解析成 datetime，pydantic 的 date 又会静默截断——必须在
@@ -524,12 +525,7 @@ BareDate = Annotated[date, BeforeValidator(_bare_date)]
 class _Strict(BaseModel):
     """公共基类：禁止未知字段，默认值同样参与校验。"""
 
-    model_config = ConfigDict(extra="forbid", validate_default=True)
-
-
-def _none_to_list(value: Any) -> Any:
-    """Go 的 nil 切片序列化为 ``null``：目录中的列表字段统一按空列表处理。"""
-    return [] if value is None else value
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", validate_default=True)
 
 
 _TARGET_REF_RE = re.compile(r"^([a-z][a-z0-9-]*)(?:@([A-Z][A-Z0-9]*)(?:-([A-Z][A-Z0-9]*))?)?$")
@@ -547,13 +543,13 @@ class TargetRef(_Strict):
 
     @model_validator(mode="before")
     @classmethod
-    def _parse_ref(cls, value: Any) -> Any:
+    def _parse_ref(cls, value: object) -> object:
         if isinstance(value, str):
             match = _TARGET_REF_RE.fullmatch(value)
             if match is None:
                 raise ValueError(
                     f"invalid target reference {value!r}: expected '<asset_type>', "
-                    f"'<asset_type>@<MARKET>' or '<asset_type>@<MARKET>-<EXCHANGE>'"
+                    + "'<asset_type>@<MARKET>' or '<asset_type>@<MARKET>-<EXCHANGE>'"
                 )
             return {
                 "asset_type": match[1],
@@ -574,7 +570,7 @@ class TargetRef(_Strict):
             if self.exchange not in MARKET_EXCHANGES[self.market]:
                 raise ValueError(
                     f"target reference {self.key!r}: exchange {self.exchange!r} is not valid "
-                    f"for market {self.market}"
+                    + f"for market {self.market}"
                 )
         return self
 
@@ -609,7 +605,7 @@ class LocalRequires(_Strict):
             if not _LOCAL_ENV_RE.fullmatch(name):
                 raise ValueError(
                     f"invalid env reference {name!r}: local probe credentials must use the "
-                    f"{LOCAL_ENV_PREFIX}* namespace"
+                    + f"{LOCAL_ENV_PREFIX}* namespace"
                 )
         return value
 
@@ -721,7 +717,7 @@ class AdjustDiffSpec(_Strict):
 
     @field_validator("fields", "intervals")
     @classmethod
-    def _no_duplicates(cls, value: list[str], info: Any) -> list[str]:
+    def _no_duplicates(cls, value: list[str], info: ValidationInfo) -> list[str]:
         if len(set(value)) != len(value):
             raise ValueError(f"{info.field_name} contains duplicates")
         return value
@@ -785,7 +781,7 @@ class VariantConsistencySpec(_Strict):
 
     @field_validator("fields", "intervals")
     @classmethod
-    def _no_duplicates(cls, value: list[str], info: Any) -> list[str]:
+    def _no_duplicates(cls, value: list[str], info: ValidationInfo) -> list[str]:
         if len(set(value)) != len(value):
             raise ValueError(f"{info.field_name} contains duplicates")
         return value
@@ -903,7 +899,7 @@ class ClientSpec(_Strict):
     """SDK 客户端构造：``<module>.attr(**kwargs)``。"""
 
     attr: str
-    kwargs: dict[str, Any] = Field(default_factory=dict)
+    kwargs: dict[str, object] = Field(default_factory=dict)
 
     @field_validator("attr")
     @classmethod
@@ -916,7 +912,7 @@ class CallSpec(_Strict):
 
     method: str | None = None
     module_func: str | None = None
-    kwargs: dict[str, Any] = Field(default_factory=dict)
+    kwargs: dict[str, object] = Field(default_factory=dict)
     target: Literal["client", "result"] | None = None
 
     @model_validator(mode="after")
@@ -924,9 +920,9 @@ class CallSpec(_Strict):
         if bool(self.method) == bool(self.module_func):
             raise ValueError("call must specify exactly one of method / module_func")
         if self.method is not None:
-            _validate_attr_path(self.method, "call.method")
+            _ = _validate_attr_path(self.method, "call.method")
         if self.module_func is not None:
-            _validate_attr_path(self.module_func, "call.module_func")
+            _ = _validate_attr_path(self.module_func, "call.module_func")
         if self.target == "client" and self.method is None:
             raise ValueError("call.target=client requires method")
         return self
@@ -937,7 +933,7 @@ class CtorSpec(_Strict):
 
     attr: str
     module: str | None = None
-    kwargs: dict[str, Any] = Field(default_factory=dict)
+    kwargs: dict[str, object] = Field(default_factory=dict)
 
     @field_validator("attr")
     @classmethod
@@ -1002,7 +998,7 @@ class RawCaseSpec(_Strict):
         description="`false` 表示只观察（结果恒为 `observe`），不参与判定",
     )
 
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", populate_by_name=True)
 
     @field_validator("module")
     @classmethod
@@ -1050,7 +1046,7 @@ class ConnectionCaseSpec(_Strict):
         default=True, alias="assert", description="`false` 表示只观察，不参与判定"
     )
 
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", populate_by_name=True)
 
     @field_validator("module")
     @classmethod
@@ -1152,12 +1148,12 @@ class ProbeFile(_Strict):
             if ref.market is not None and instrument.market != ref.market:
                 raise ValueError(
                     f"target key {key!r} instrument {spec.instrument!r} does not match "
-                    f"qualifier market={ref.market!r}"
+                    + f"qualifier market={ref.market!r}"
                 )
             if ref.exchange is not None and instrument.exchange != ref.exchange:
                 raise ValueError(
                     f"target key {key!r} instrument {spec.instrument!r} does not match "
-                    f"qualifier market={ref.market!r} exchange={ref.exchange!r}"
+                    + f"qualifier market={ref.market!r} exchange={ref.exchange!r}"
                 )
             if spec.expires is not None and ref.asset_type not in CONTRACT_ASSET_TYPES:
                 raise ValueError(
@@ -1171,7 +1167,7 @@ class ProbeFile(_Strict):
                 if shadow in self.targets:
                     raise ValueError(
                         f"target {key!r} is shadowed by {shadow!r}: keep only one target for "
-                        f"that (asset_type, market)"
+                        + "that (asset_type, market)"
                     )
         self._validate_ids()
         self._validate_analysis_refs()
@@ -1216,7 +1212,7 @@ class ProbeFile(_Strict):
                 if name == "history_depth" and ref.asset_type in CONTRACT_ASSET_TYPES:
                     raise ValueError(
                         f"history_depth target {ref.key!r}: contract/option targets do not carry "
-                        f"asset-class history depth; use a persistent target instead"
+                        + "asset-class history depth; use a persistent target instead"
                     )
         if unresolved:
             raise ValueError(

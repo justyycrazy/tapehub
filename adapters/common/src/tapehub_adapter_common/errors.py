@@ -1,23 +1,21 @@
 """内部协议错误；只向 TapeHub 暴露受控错误码与摘要。"""
 
-from typing import Any
-
 
 class AdapterError(Exception):
-    code = "UPSTREAM_ERROR"
-    status = 502
+    code: str = "UPSTREAM_ERROR"
+    status: int = 502
 
     def __init__(
         self,
         message: str,
         *,
-        details: dict[str, Any] | None = None,
+        details: dict[str, object] | None = None,
         code: str | None = None,
         status: int | None = None,
     ) -> None:
         super().__init__(message)
-        self.message = message
-        self.details = details or {}
+        self.message: str = message
+        self.details: dict[str, object] = details or {}
         if code is not None:
             self.code = code
         if status is not None:
@@ -25,48 +23,48 @@ class AdapterError(Exception):
 
 
 class InvalidRequestError(AdapterError):
-    code = "INVALID_REQUEST"
-    status = 422
+    code: str = "INVALID_REQUEST"
+    status: int = 422
 
 
 class ProviderDisabledError(AdapterError):
-    code = "PROVIDER_DISABLED"
-    status = 409
+    code: str = "PROVIDER_DISABLED"
+    status: int = 409
 
 
 class ProviderNotImplementedError(AdapterError):
-    code = "PROVIDER_NOT_IMPLEMENTED"
-    status = 501
+    code: str = "PROVIDER_NOT_IMPLEMENTED"
+    status: int = 501
 
 
 class UnsupportedCapabilityError(AdapterError):
-    code = "UNSUPPORTED_CAPABILITY"
-    status = 422
+    code: str = "UNSUPPORTED_CAPABILITY"
+    status: int = 422
 
 
 class UpstreamTimeoutError(AdapterError):
-    code = "UPSTREAM_TIMEOUT"
-    status = 504
+    code: str = "UPSTREAM_TIMEOUT"
+    status: int = 504
 
 
 class UpstreamRateLimitedError(AdapterError):
-    code = "UPSTREAM_RATE_LIMITED"
-    status = 429
+    code: str = "UPSTREAM_RATE_LIMITED"
+    status: int = 429
 
 
 class UpstreamError(AdapterError):
-    code = "UPSTREAM_ERROR"
-    status = 502
+    code: str = "UPSTREAM_ERROR"
+    status: int = 502
 
 
 class QuoteNotReadyError(AdapterError):
-    code = "QUOTE_NOT_READY"
-    status = 408
+    code: str = "QUOTE_NOT_READY"
+    status: int = 408
 
 
 class ConcurrencyLimitError(AdapterError):
-    code = "CONCURRENCY_LIMIT"
-    status = 429
+    code: str = "CONCURRENCY_LIMIT"
+    status: int = 429
 
 
 def truncate_message(value: object, limit: int = 200) -> str:

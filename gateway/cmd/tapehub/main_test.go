@@ -72,9 +72,9 @@ func startHTTPTestServer(t *testing.T, handler http.Handler, closeStreams func()
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &http.Server{Handler: handler}
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: time.Second}
 	ctx, cancel := context.WithCancel(context.Background())
-	stop := context.CancelFunc(cancel)
+	stop := cancel
 	if len(stopOverrides) > 0 && stopOverrides[0] != nil {
 		stop = stopOverrides[0]
 	}
@@ -103,13 +103,23 @@ func TestRunHTTPServerWaitsForInflightRequest(t *testing.T) {
 	})
 	cancel, result, baseURL := startHTTPTestServer(t, handler, func() { close(streamsClosed) }, time.Second, func() { close(signalStopped) })
 	type responseResult struct {
-		response *http.Response
-		err      error
+		status  int
+		content string
+		err     error
 	}
 	responseDone := make(chan responseResult, 1)
 	go func() {
 		response, err := (&http.Client{Timeout: 2 * time.Second}).Get(baseURL)
-		responseDone <- responseResult{response: response, err: err}
+		if err != nil {
+			responseDone <- responseResult{err: err}
+			return
+		}
+		content, readErr := io.ReadAll(response.Body)
+		closeErr := response.Body.Close()
+		if readErr == nil {
+			readErr = closeErr
+		}
+		responseDone <- responseResult{status: response.StatusCode, content: string(content), err: readErr}
 	}()
 	<-started
 	cancel()
@@ -133,10 +143,8 @@ func TestRunHTTPServerWaitsForInflightRequest(t *testing.T) {
 	if response.err != nil {
 		t.Fatal(response.err)
 	}
-	defer response.response.Body.Close()
-	content, err := io.ReadAll(response.response.Body)
-	if err != nil || string(content) != "complete" || response.response.StatusCode != http.StatusOK {
-		t.Fatalf("in-flight response = %q, status %d, error %v", content, response.response.StatusCode, err)
+	if response.content != "complete" || response.status != http.StatusOK {
+		t.Fatalf("in-flight response = %q, status %d", response.content, response.status)
 	}
 	if err := <-result; err != nil {
 		t.Fatal(err)
@@ -166,7 +174,10 @@ func TestRunHTTPServerDeliversStreamCloseBeforeReturning(t *testing.T) {
 	}
 	cancel()
 	content, err := io.ReadAll(reader)
-	response.Body.Close()
+	closeErr := response.Body.Close()
+	if err == nil {
+		err = closeErr
+	}
 	if err != nil || !strings.Contains(string(content), "server_shutdown") {
 		t.Fatalf("stream ending = %q, error %v", content, err)
 	}
@@ -186,7 +197,8 @@ func TestRunHTTPServerForcesCloseAfterShutdownTimeout(t *testing.T) {
 	go func() {
 		response, err := (&http.Client{Timeout: time.Second}).Get(baseURL)
 		if response != nil {
-			response.Body.Close()
+			// 请求预期失败，关闭错误不影响强制断连判定。
+			_ = response.Body.Close()
 		}
 		requestDone <- err
 	}()

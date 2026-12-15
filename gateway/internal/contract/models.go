@@ -55,7 +55,7 @@ func quoteFields() []fieldDefinition {
 	return append(fields,
 		field("Volume", "*float64", "volume", "volume", "float | None", "None", numberNullable),
 		field("Amount", "*float64", "amount", "amount", "float | None", "None", numberNullable),
-		field("Extensions", "map[string]any", "extensions", "extensions", "dict[str, Any] | None", "None", objectNullable),
+		field("Extensions", "map[string]any", "extensions", "extensions", "dict[str, object] | None", "None", objectNullable),
 	)
 }
 
@@ -68,7 +68,7 @@ func modelDefinitions() []modelDefinition {
 		field("Close", "*float64", "close", "close", "float | None", "None", numberNullable),
 		field("Volume", "*float64", "volume", "volume", "float | None", "None", numberNullable),
 		field("Amount", "*float64", "amount", "amount", "float | None", "None", numberNullable),
-		field("Extensions", "map[string]any", "extensions", "extensions", "dict[str, Any] | None", "None", objectNullable),
+		field("Extensions", "map[string]any", "extensions", "extensions", "dict[str, object] | None", "None", objectNullable),
 	}
 	return []modelDefinition{
 		{GoName: "barRequest", PythonName: "", Fields: []fieldDefinition{
@@ -112,7 +112,7 @@ func modelDefinitions() []modelDefinition {
 func pythonClass(model modelDefinition) string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "class %s(BaseModel):\n", model.PythonName)
-	out.WriteString("    model_config = ConfigDict(extra=\"forbid\", allow_inf_nan=False)\n\n")
+	out.WriteString("    model_config: ClassVar[ConfigDict] = ConfigDict(extra=\"forbid\", allow_inf_nan=False)\n\n")
 	for _, item := range model.Fields {
 		defaultValue := item.Default
 		if defaultValue != "" {
@@ -127,7 +127,7 @@ func pythonClass(model modelDefinition) string {
 func generatePythonModels() []byte {
 	var out strings.Builder
 	out.WriteString("\"\"\"由 internal/contract 生成，禁止手改。\"\"\"\n\n")
-	out.WriteString("from datetime import datetime\nfrom typing import Any, Literal\n\n")
+	out.WriteString("from datetime import datetime\nfrom typing import ClassVar, Literal\n\n")
 	out.WriteString("from pydantic import BaseModel, ConfigDict, Field\n\n\n")
 	for _, model := range modelDefinitions() {
 		if model.PythonName != "" {
@@ -136,7 +136,7 @@ func generatePythonModels() []byte {
 		}
 	}
 	out.WriteString("class StatusResponse(BaseModel):\n")
-	out.WriteString("    model_config = ConfigDict(extra=\"forbid\")\n\n")
+	out.WriteString("    model_config: ClassVar[ConfigDict] = ConfigDict(extra=\"forbid\")\n\n")
 	out.WriteString("    status: Literal[\"ok\"]\n")
 	return []byte(out.String())
 }

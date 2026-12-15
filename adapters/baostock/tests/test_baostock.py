@@ -215,6 +215,48 @@ def test_account_errors_remain_upstream_errors(
     assert "retry_after" not in caught.value.details
 
 
+SYNTHETIC_ERROR_MESSAGE = "token=synthetic-upstream-secret; host=10.0.0.1"
+
+
+def test_upstream_error_message_is_not_exposed(
+    monkeypatch: pytest.MonkeyPatch, stub: StubBaostock
+) -> None:
+    # SDK 的 error_msg 是上游报文原文：错误详情只保留错误码与受控 reason。
+    install(monkeypatch, stub)
+    stub.pending_errors = [StubResultData(error_code="10004011", error_msg=SYNTHETIC_ERROR_MESSAGE)]
+    with pytest.raises(InvalidRequestError) as caught:
+        asyncio.run(BaostockAdapter().fetch_bars(query()))
+    assert caught.value.details == {
+        "provider": "baostock",
+        "upstream_error_code": "10004011",
+        "reason": "invalid_instrument",
+    }
+
+    # 登录错误需要一次新的登录，换一个 SDK 桩。
+    login_error = StubBaostock()
+    login_error.login_error_code = "10001006"
+    login_error.login_error_msg = SYNTHETIC_ERROR_MESSAGE
+    install(monkeypatch, login_error)
+    with pytest.raises(UpstreamError) as caught:
+        asyncio.run(BaostockAdapter().fetch_bars(query()))
+    assert caught.value.details == {
+        "provider": "baostock",
+        "upstream_error_code": "10001006",
+        "reason": "permission_denied",
+    }
+
+    with TestClient(create_app("tapehub-baostock-adapter", BaostockAdapter())) as client:
+        response = client.post("/internal/v1/bars", json=query().model_dump(mode="json"))
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "UPSTREAM_ERROR"
+    assert response.json()["error"]["details"] == {
+        "provider": "baostock",
+        "upstream_error_code": "10001006",
+        "reason": "permission_denied",
+    }
+    assert SYNTHETIC_ERROR_MESSAGE not in response.text
+
+
 def test_bse_rejected() -> None:
     with pytest.raises(UnsupportedCapabilityError):
         asyncio.run(BaostockAdapter().fetch_bars(query(instrument="CN-BSE-920000")))

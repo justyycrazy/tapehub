@@ -46,7 +46,7 @@ func run(output string) (returnErr error) {
 			return err
 		}
 	}
-	samples, err := publicsample.Collect(server.URL, server.Client(), contract, settings.Version)
+	samples, err := publicsample.Collect(server.URL, server.Client(), contract, settings.Version, settings.APIKeys[0])
 	if err != nil {
 		return err
 	}

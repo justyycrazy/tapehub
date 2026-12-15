@@ -31,9 +31,9 @@ func testManifest(t *testing.T) providers.Manifest {
 	return manifest
 }
 
-func writeEd25519Key(t *testing.T) (string, ed25519.PublicKey) {
+func writeEd25519Key(t *testing.T) string {
 	t.Helper()
-	public, private, err := ed25519.GenerateKey(rand.Reader)
+	_, private, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func writeEd25519Key(t *testing.T) (string, ed25519.PublicKey) {
 	if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return path, public
+	return path
 }
 
 func TestSignatures(t *testing.T) {
@@ -69,7 +69,7 @@ func TestSignatures(t *testing.T) {
 		}
 	})
 	t.Run("rsa", func(t *testing.T) {
-		private, err := rsa.GenerateKey(rand.Reader, 1024)
+		private, err := rsa.GenerateKey(rand.Reader, 2048)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -111,7 +111,7 @@ func TestRequestMapping(t *testing.T) {
 }
 
 func TestFetchBarsAndQuote(t *testing.T) {
-	keyPath, _ := writeEd25519Key(t)
+	keyPath := writeEd25519Key(t)
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Header.Get("X-Api-Key") != "app" || request.Header.Get("Authorization") == "" || request.Header.Get("X-Nonce") == "" {
 			t.Error("missing signed headers")
@@ -208,7 +208,7 @@ func TestRateLimitRetryAfterIsNumericAndValidated(t *testing.T) {
 		{header: "Wed, 21 Oct 2015 07:28:00 GMT"},
 	} {
 		t.Run(test.header, func(t *testing.T) {
-			keyPath, _ := writeEd25519Key(t)
+			keyPath := writeEd25519Key(t)
 			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 				writer.Header().Set("Retry-After", test.header)
 				_ = json.NewEncoder(writer).Encode(map[string]any{"ret_code": -11, "ret_msg": "limited"})

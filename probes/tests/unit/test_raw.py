@@ -98,6 +98,8 @@ class FakeClient:
     entered_gate: threading.Event | None = None
     create_gate: threading.Event | None = None
     create_entered: threading.Event | None = None
+    close_gate: threading.Event | None = None
+    close_entered: threading.Event | None = None
 
     def __init__(self, token: str = "", **_kwargs: Any) -> None:
         if FakeClient.fail_create:
@@ -131,6 +133,9 @@ class FakeClient:
         return FakeFrame()
 
     def _close(self) -> None:
+        if FakeClient.close_gate is not None and FakeClient.close_entered is not None:
+            FakeClient.close_entered.set()
+            FakeClient.close_gate.wait(5)
         self.closed = True
         self.calls.append("close")
         if FakeClient.fail_close:
@@ -141,6 +146,16 @@ class FakeAuth:
     def __init__(self, user: str, password: str) -> None:
         self.user = user
         self.password = password
+
+
+class FailOnceCloseClient(FakeClient):
+    """仅首次 close 失败、再次调用可成功的替身：验证正常路径不重试失败项。"""
+
+    def _close(self) -> None:
+        self.calls.append("close")
+        self.closed = True
+        if self.calls.count("close") == 1:
+            raise OSError("first close failed")
 
 
 @pytest.fixture()
@@ -164,6 +179,8 @@ def fake_sdk(monkeypatch: pytest.MonkeyPatch) -> types.ModuleType:
     FakeClient.entered_gate = None
     FakeClient.create_gate = None
     FakeClient.create_entered = None
+    FakeClient.close_gate = None
+    FakeClient.close_entered = None
     return module
 
 
@@ -363,6 +380,31 @@ def test_error_observation_holds_type_and_masked_text() -> None:
     observation = error_observation(problem, SecretMasker([TOKEN]))
     assert observation["type"] == "RuntimeError" and TOKEN not in observation["text"]
     assert "token=***" in observation["text"]
+
+
+def test_error_observation_masks_python_repr_secrets() -> None:
+    """SDK 异常常以 Python repr 携带未登记的凭据：进入证据前由通用形态遮蔽。"""
+    try:
+        raise RuntimeError(f"login failed: {{'token': '{TOKEN}'}}")
+    except RuntimeError as exc:
+        problem = exc
+    observation = error_observation(problem, SecretMasker())
+    assert observation["type"] == "RuntimeError" and TOKEN not in observation["text"]
+    assert "token=***" in observation["text"]
+
+
+def test_error_observation_masks_escaped_quote_secrets() -> None:
+    """转义引号不提前闭合：证据出口的 repr 秘密整体遮蔽，不留后缀。"""
+    secret = "abcd'ef\"gh"  # 同时含单引号与双引号
+    payload = repr({"token": secret})
+    try:
+        raise RuntimeError(f"login failed: {payload}")
+    except RuntimeError as exc:
+        problem = exc
+    observation = error_observation(problem, SecretMasker())
+    assert observation["type"] == "RuntimeError"
+    # 完整断言脱敏后文本：任何后缀残留（如 ef"gh）都会失败
+    assert observation["text"] == "login failed: {'token=***'}"
 
 
 def test_fields_present() -> None:
@@ -743,6 +785,7 @@ def test_connection_close_failure_and_missing_close_method(fake_sdk: types.Modul
     assert case.verdict == "failed" and "unreleased=1" in case.reason
     assert case.observation["closed"] == 0 and case.observation["unreleased"] == 1
     assert case.observation["errors"][0]["type"] == "CloseError"
+    assert FakeClient.instances[0].calls.count("close") == 1  # 正常路径失败项不重试
 
     FakeClient.fail_close = False
     FakeClient.hide_close = True
@@ -759,6 +802,26 @@ def test_connection_close_failure_and_missing_close_method(fake_sdk: types.Modul
         and case.observation["unreleased"] == 1
     )
     assert any(error["type"] == "AttributeError" for error in case.observation["errors"])
+
+
+def test_connection_close_failure_on_normal_path_keeps_single_attempt(
+    fake_sdk: types.ModuleType,
+) -> None:
+    """正常路径首批 close 失败后不重试：避免额外 SDK 调用与 closed/unreleased 矛盾观测。"""
+    fake_sdk.Client = FailOnceCloseClient
+    case_spec = connection_case(rounds=1, concurrent=1)
+    case = run(
+        run_connection_case(
+            context_for(connection_document(case_spec)),
+            raw_spec_conn(case_spec),
+            remaining_instances=None,
+        )
+    )
+    client = FakeClient.instances[0]
+    assert client.calls.count("close") == 1  # 首批失败即收敛，finally 不重试
+    assert case.verdict == "failed" and "unreleased=1" in case.reason
+    assert case.observation["closed"] == 0 and case.observation["unreleased"] == 1
+    assert case.observation["errors"][0]["type"] == "CloseError"
 
 
 def test_connection_budget_and_sub_budget_stop_before_over_committing(
@@ -820,6 +883,70 @@ def test_connection_cancellation_closes_pending_clients(fake_sdk: types.ModuleTy
     assert all(client.closed for client in FakeClient.instances)
     FakeClient.first_call_gate = None
     FakeClient.entered_gate = None
+
+
+def test_connection_cancellation_during_batch_close_releases_clients(
+    fake_sdk: types.ModuleType,
+) -> None:
+    """取消落在批量关闭窗口时：首批结果被消费后才传播取消，成功关闭的实例恰好 close 一次。"""
+    FakeClient.close_gate = threading.Event()
+    FakeClient.close_entered = threading.Event()
+    case_spec = connection_case(rounds=1, concurrent=1)
+
+    async def scenario() -> None:
+        task = asyncio.create_task(
+            run_connection_case(
+                context_for(connection_document(case_spec)),
+                raw_spec_conn(case_spec),
+                remaining_instances=None,
+            )
+        )
+        assert await asyncio.to_thread(FakeClient.close_entered.wait, 5)
+        loop = asyncio.get_running_loop()
+        loop.call_later(0.05, FakeClient.close_gate.set)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    run(scenario())
+    assert len(FakeClient.instances) == 1
+    client = FakeClient.instances[0]
+    assert client.closed is True
+    assert client.calls.count("close") == 1  # 已成功关闭的实例不被 finally 兜底二次 close
+    FakeClient.close_gate = None
+    FakeClient.close_entered = None
+
+
+def test_connection_cancellation_with_failing_close_retries_once_in_finally(
+    fake_sdk: types.ModuleType,
+) -> None:
+    """首批 close 失败的实例保留在 pending：取消传播后由 finally 兜底恰好重试一次。"""
+    FakeClient.fail_close = True
+    FakeClient.close_gate = threading.Event()
+    FakeClient.close_entered = threading.Event()
+    case_spec = connection_case(rounds=1, concurrent=1)
+
+    async def scenario() -> None:
+        task = asyncio.create_task(
+            run_connection_case(
+                context_for(connection_document(case_spec)),
+                raw_spec_conn(case_spec),
+                remaining_instances=None,
+            )
+        )
+        assert await asyncio.to_thread(FakeClient.close_entered.wait, 5)
+        loop = asyncio.get_running_loop()
+        loop.call_later(0.05, FakeClient.close_gate.set)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    run(scenario())
+    assert len(FakeClient.instances) == 1
+    assert FakeClient.instances[0].calls.count("close") == 2  # 首批失败一次 + finally 重试一次
+    FakeClient.fail_close = False
+    FakeClient.close_gate = None
+    FakeClient.close_entered = None
 
 
 def test_connection_constructor_timeout_closes_late_client(fake_sdk: types.ModuleType) -> None:

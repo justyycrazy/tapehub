@@ -129,7 +129,7 @@ func contractSecurity(resolver *InstrumentResolver) []contractSecurityRule {
 	for _, rule := range resolver.rules.cnSecurity.prefixes {
 		candidates := []contractSecurityCandidate{}
 		for _, candidate := range rule.candidates {
-			candidates = append(candidates, contractSecurityCandidate{Exchange: candidate.Exchange, Asset: string(candidate.AssetType)})
+			candidates = append(candidates, contractSecurityCandidate{Exchange: candidate.Exchange, Asset: candidate.AssetType})
 		}
 		result = append(result, contractSecurityRule{Prefix: rule.prefix, Candidates: candidates})
 	}

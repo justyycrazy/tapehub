@@ -234,7 +234,7 @@ func TestClosedIntervalFilterAndPagination(t *testing.T) {
 func TestPartialWhenUpstreamLimitReached(t *testing.T) {
 	count := UpstreamMaxCount
 	stamps := make([]any, 0, count)
-	for index := 0; index < count; index++ {
+	for index := range count {
 		stamps = append(stamps, beijing("2026-01-01T00:00:00+08:00").UnixMilli()+int64(index)*60000)
 	}
 	columns := map[string]any{"timestamp": stamps, "open": []any{2.0}, "high": []any{2.1}, "low": []any{1.9}, "close": []any{2.0}, "volume": []any{20}, "amount": []any{40.0}}
@@ -296,7 +296,7 @@ func TestRateLimitAndErrorResponses(t *testing.T) {
 		return domainErr
 	}
 	t.Run("429 with retry_after_ms", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 			writer.WriteHeader(http.StatusTooManyRequests)
 			_, _ = writer.Write([]byte(`{"code":429,"message":"rate limited","retry_after_ms":250}`))
 		}))
@@ -308,7 +308,7 @@ func TestRateLimitAndErrorResponses(t *testing.T) {
 		}
 	})
 	t.Run("403 without retry_after", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 			writer.WriteHeader(http.StatusForbidden)
 			_, _ = writer.Write([]byte(`{"code":403,"message":"no permission secret-upstream-key"}`))
 		}))
@@ -322,13 +322,13 @@ func TestRateLimitAndErrorResponses(t *testing.T) {
 		}
 	})
 	t.Run("non-JSON", func(t *testing.T) {
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 			_, _ = writer.Write([]byte("<html>gateway error</html>"))
 		}))
 		defer server.Close()
 		adapter := NewWithClient(testManifest(t), config.Settings{AlphafeedAPIKey: "k"}, server.URL, server.Client())
 		_, err := adapter.FetchBars(context.Background(), query("CN-SSE-600519", "P1D", domain.MustAdjust("none"), beijing("2026-01-01T00:00:00+08:00"), beijing("2026-01-10T00:00:00+08:00"), 0, 500))
-		assertCode(t, err, domain.CodeUpstreamError)
+		_ = assertCode(t, err, domain.CodeUpstreamError)
 	})
 }
 

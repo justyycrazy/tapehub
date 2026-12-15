@@ -245,13 +245,11 @@ func TestContractProtocolResult(t *testing.T) {
 		}
 	}
 	buffer := providers.NewStreamBuffer(8)
-	subscribed := false
+	subscription := streamSubscription{}
 	for _, frame := range result.Frames {
-		next, err := (&Adapter{}).handleStreamFrame(frame.Event, string(frame.Data), subscribed, buffer)
-		if err != nil {
+		if err := (&Adapter{}).handleStreamFrame(frame.Event, string(frame.Data), &subscription, buffer); err != nil {
 			t.Fatalf("%s frame rejected: %v", frame.Event, err)
 		}
-		subscribed = next
 	}
 	for index, want := range []domain.StreamStatus{domain.StatusSubscribed, "quote", domain.StatusRecycling} {
 		event, err := buffer.Get(context.Background())

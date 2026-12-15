@@ -139,7 +139,10 @@ func (a *Adapter) call(ctx context.Context, requestURL string) (any, error) {
 	if err != nil {
 		return nil, providers.UpstreamTransportError("alphafeed", "alphafeed upstream request failed.", err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖响应读取与解析结果。
+		_ = response.Body.Close()
+	}()
 	content, err := providers.ReadResponseBody("alphafeed", response.Body, maxResponseBytes)
 	if err != nil {
 		return nil, providers.UpstreamTransportError("alphafeed", "failed to read alphafeed response.", err)

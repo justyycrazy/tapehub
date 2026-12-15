@@ -2,7 +2,7 @@
 
 import math
 from datetime import datetime
-from typing import Any
+from typing import SupportsFloat, cast
 
 from tapehub_adapter_common.errors import UpstreamError
 from tapehub_adapter_common.models import CN_TIMEZONE, AssetType, Bar
@@ -32,17 +32,17 @@ _INDEX_DAILY_EXTENSIONS = {"preclose": "prev_close", "pctChg": "pct_change"}
 _WEEKLY_MONTHLY_EXTENSIONS = {"turn": "turnover_rate", "pctChg": "pct_change"}
 
 
-def _to_float(value: Any) -> float | None:
+def _to_float(value: object) -> float | None:
     if value is None or value == "":
         return None
     try:
-        result = float(value)
+        result = float(cast(str | SupportsFloat, value))
     except (TypeError, ValueError):
         return None
     return result if math.isfinite(result) else None
 
 
-def _daily_timestamp(row: dict[str, Any]) -> datetime:
+def _daily_timestamp(row: dict[str, object]) -> datetime:
     text = str(row.get("date") or "")
     try:
         return datetime.strptime(text[:10], "%Y-%m-%d").replace(tzinfo=CN_TIMEZONE)
@@ -53,7 +53,7 @@ def _daily_timestamp(row: dict[str, Any]) -> datetime:
         ) from exc
 
 
-def _minute_timestamp(row: dict[str, Any]) -> datetime:
+def _minute_timestamp(row: dict[str, object]) -> datetime:
     text = str(row.get("time") or "")
     if len(text) < 14 or not text[:14].isdigit():
         raise UpstreamError(
@@ -86,7 +86,9 @@ def _extensions_for(asset_type: AssetType, interval: str) -> dict[str, str]:
     return _WEEKLY_MONTHLY_EXTENSIONS
 
 
-def to_standard_bars(asset_type: AssetType, interval: str, rows: list[dict[str, Any]]) -> list[Bar]:
+def to_standard_bars(
+    asset_type: AssetType, interval: str, rows: list[dict[str, object]]
+) -> list[Bar]:
     bars: list[Bar] = []
     whitelist = _extensions_for(asset_type, interval)
     for row in rows:
@@ -94,7 +96,7 @@ def to_standard_bars(asset_type: AssetType, interval: str, rows: list[dict[str, 
             _minute_timestamp(row) if interval in _MINUTE_INTERVALS else _daily_timestamp(row)
         )
         values = {field: _to_float(row.get(source)) for source, field in _COLUMNS.items()}
-        extensions: dict[str, Any] = {}
+        extensions: dict[str, object] = {}
         for source, name in whitelist.items():
             value = _to_float(row.get(source))
             if value is not None:

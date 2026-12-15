@@ -1,8 +1,9 @@
 """AkShare SDK 调用与结果标准化。"""
 
+import threading
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Literal, Protocol, cast, final, override
 
 import requests
 
@@ -27,6 +28,11 @@ from tapehub_adapter_common.errors import (
 from tapehub_adapter_common.models import BarQuery, BarsResult
 
 
+class _RecordsFrame(Protocol):
+    def to_dict(self, orient: Literal["records"]) -> list[dict[str, object]]: ...
+
+
+@final
 class AkshareAdapter(BaseAdapter):
     def __init__(
         self,
@@ -51,7 +57,10 @@ class AkshareAdapter(BaseAdapter):
             clock=clock,
         )
 
-    async def fetch_bars(self, query: BarQuery, cancel_event: Any = None) -> BarsResult:
+    @override
+    async def fetch_bars(
+        self, query: BarQuery, cancel_event: threading.Event | None = None
+    ) -> BarsResult:
         return await self.call_in_thread(self._fetch_sync, query)
 
     def _fetch_sync(self, query: BarQuery) -> BarsResult:
@@ -73,12 +82,12 @@ class AkshareAdapter(BaseAdapter):
         if query.variant == "eastmoney":
             attempt = self._circuit.before_request()
         try:
-            frame = func(**kwargs)
+            frame = cast(Callable[..., _RecordsFrame | None], func)(**kwargs)
         except Exception as exc:
             raise self._upstream_error(query.variant, exc, attempt) from exc
         if query.variant == "eastmoney":
             self._circuit.record_success(attempt)
-        rows = [] if frame is None else list(frame.to_dict("records"))
+        rows = self._to_rows(frame)
         bars = to_standard_bars(query.operation, rows)
         window = [bar for bar in bars if query.contains_bar(bar.timestamp)]
         return BarsResult(bars=window, partial=False)
@@ -99,7 +108,7 @@ class AkshareAdapter(BaseAdapter):
         if variant == "eastmoney":
             if RateLimitError is not None and isinstance(exc, RateLimitError):
                 return self._circuit.record_rate_limited(attempt)
-            response = getattr(exc, "response", None)
+            response = cast(requests.Response | None, getattr(exc, "response", None))
             if (
                 isinstance(exc, requests.exceptions.HTTPError)
                 and response is not None
@@ -121,5 +130,5 @@ class AkshareAdapter(BaseAdapter):
             details={"provider": "akshare", "variant": variant},
         )
 
-    def _to_rows(self, frame: Any) -> list[dict[str, Any]]:
+    def _to_rows(self, frame: _RecordsFrame | None) -> list[dict[str, object]]:
         return [] if frame is None else list(frame.to_dict("records"))

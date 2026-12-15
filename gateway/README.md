@@ -14,7 +14,7 @@ TapeHub 的 Go 网关：对外提供 REST/SSE API，通过适配器接入行情�
 
 ## 本机 Go 开发
 
-要求 Go 1.27 工具链，在本目录执行。程序只读取环境变量，不自动加载 `.env`（配置模板在仓库根目录）；POSIX shell 可这样启动：
+要求 Go 1.27 工具链，在本目录执行。质量检查还需安装 golangci-lint 官方发布二进制，版本以 [`.golangci-lint-version`](.golangci-lint-version) 为准。程序只读取环境变量，不自动加载 `.env`（配置模板在仓库根目录）；POSIX shell 可这样启动：
 
 ```bash
 set -a
@@ -29,11 +29,11 @@ go run ./cmd/tapehub
 go run ./cmd/tapehub
 ```
 
-质量门禁在仓库根目录执行 `just gateway-check`（格式、静态检查、覆盖率测试、构建与生成制品的陈旧检查）；只需代码质量检查时执行 `just gateway-code-check`，竞态检测用 `just gateway-test-race`（需要 CGO 与 C 编译器，CI 在 Ubuntu 执行）。覆盖率只用于发现盲区，不设数值门槛。
+质量门禁在仓库根目录执行 `just gateway-check`（格式、golangci-lint、静态检查、覆盖率测试、构建与生成制品的陈旧检查）；只需代码质量检查时执行 `just gateway-code-check`，独立运行 lint 时执行 `just gateway-lint`，竞态检测用 `just gateway-test-race`（需要 CGO 与 C 编译器，CI 在 Ubuntu 执行）。覆盖率只用于发现盲区，不设数值门槛。
 
 共享 adapter 夹具由 `contracts/adapter_v1/golden/` 保存。普通测试只比较；确认契约变更后用 `just gateway-golden-adapter` 更新 Go 侧，再由 adapter 侧复核同一夹具。更新模式在 CI 环境中直接拒绝，避免比较被意外改成写入。
 
-公共响应示例位于 `contracts/public_v1/examples/`，普通测试只读且不接受 `UPDATE_GOLDEN`；确认契约变更后用 `just gateway-examples-public` 显式再生成，再运行 `just gateway-gen-docs`，独立生成工具在 CI 中拒绝写入。PR 经 `just gateway-public-compat <base-sha>` 检查响应 JSON Schema 的向后兼容性。兼容方向是旧消费者接收新响应：新增可选字段、扩展枚举或允许类型属于兼容；删除字段、新增必填字段、收窄约束或无法证明兼容的变化必须失败。说明文案不参与判定，未知结构按不兼容处理。其他契约文件变化只进入人工审查清单，不能据此认定业务语义正确。
+公共响应示例位于 `contracts/public_v1/examples/`，普通测试只读且不接受 `UPDATE_GOLDEN`；确认契约变更后用 `just gateway-examples-public` 显式再生成，再运行 `just gateway-gen-docs`，独立生成工具在 CI 中拒绝写入。PR 经 `just gateway-public-compat <base-sha>` 检查响应 JSON Schema 的向后兼容性。兼容方向是旧消费者接收新响应：判定规则是当前 schema 可能产生的每个响应都必须仍被旧 schema 接受。因此扩展枚举、新增允许类型、放宽约束、新增 oneOf 分支属于不兼容；可证明的收窄属于兼容；旧 schema 声明 `additionalProperties:false` 时，新增任何可出现字段、删除字段、必填字段变为可选同样不兼容；无法证明兼容时按不兼容处理。说明文案不参与判定，未知结构按不兼容处理。其他契约文件变化只进入人工审查清单，不能据此认定业务语义正确。
 
 测试使用本地模拟 REST/WebSocket 上游，零外网、零真实凭据，不读取 `.env`。
 

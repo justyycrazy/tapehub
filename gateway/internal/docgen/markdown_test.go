@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/testfs"
 )
 
 func TestReplaceBlockIgnoresHeadingsAndProse(t *testing.T) {
@@ -78,7 +80,7 @@ func TestDocumentBlocksUseMachineContracts(t *testing.T) {
 	if !strings.Contains(api["stream-events"], "| event | data | 语义 |\n| --- | --- | --- |") {
 		t.Fatalf("generated table is missing its Markdown separator:\n%s", api["stream-events"])
 	}
-	operations, err := operationDocumentBlocks(DefaultRoot())
+	operations, err := operationDocumentBlocks()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,10 +97,7 @@ func TestWriteAtomic(t *testing.T) {
 	if err := writeAtomic(path, []byte("新内容\n")); err != nil {
 		t.Fatal(err)
 	}
-	content, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	content := testfs.ReadFile(t, testfs.Open(t, filepath.Dir(path)), filepath.Base(path))
 	if string(content) != "新内容\n" {
 		t.Fatalf("content = %q", content)
 	}

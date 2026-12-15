@@ -1,10 +1,18 @@
 """标准标的与查询参数到 TqSdk 原生形式的映射。"""
 
 import re
-from typing import Any
+from typing import TypedDict
 
 from tapehub_adapter_common.errors import UnsupportedCapabilityError
 from tapehub_adapter_common.models import Adjust, AssetType, BarQuery, Instrument, QuoteQuery
+
+
+class KlineKwargs(TypedDict):
+    symbol: str | list[str]
+    duration_seconds: int
+    data_length: int
+    adj_type: str | None
+
 
 UPSTREAM_MAX_BARS = 5000
 _DURATION_SECONDS = {
@@ -107,7 +115,7 @@ def upstream_symbol(query: BarQuery | QuoteQuery) -> str:
     raise _unsupported(query, f"asset type {query.asset_type.value!r} is not supported")
 
 
-def build_request(query: BarQuery) -> dict[str, Any]:
+def build_request(query: BarQuery) -> KlineKwargs:
     if query.operation != "get_kline_serial":
         raise _unsupported(query, f"unknown operation {query.operation!r}")
     duration = _DURATION_SECONDS.get(query.interval)

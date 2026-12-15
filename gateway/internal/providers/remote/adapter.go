@@ -168,7 +168,10 @@ func (a *Adapter) post(ctx context.Context, path string, payload any) ([]byte, e
 	if err != nil {
 		return nil, providers.UpstreamTransportError(a.provider, "Remote adapter request failed.", err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖响应读取与解析结果。
+		_ = response.Body.Close()
+	}()
 	content, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, providers.UpstreamTransportError(a.provider, "Failed to read remote adapter response.", err)
@@ -236,7 +239,8 @@ func remoteErrorMessage(code string) string {
 
 func sanitizeDetails(provider string, input map[string]any) map[string]any {
 	result := map[string]any{"provider": provider}
-	allowed := map[string]bool{"param": true, "reason": true, "field": true, "setting": true, "sdk": true, "symbol": true, "timeout_s": true, "limit": true, "upstream_error_code": true, "upstream_error_msg": true, "status_code": true}
+	// details 会原样进入公共错误响应，只放行受控键；上游原文（如 SDK 错误消息）不得加入。
+	allowed := map[string]bool{"param": true, "reason": true, "field": true, "setting": true, "sdk": true, "symbol": true, "timeout_s": true, "limit": true, "upstream_error_code": true, "status_code": true}
 	for key, value := range input {
 		if !allowed[key] {
 			continue

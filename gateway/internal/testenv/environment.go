@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -82,13 +83,13 @@ func New(options Options) (_ *Environment, returnErr error) {
 		}
 	}()
 
-	thsUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	thsUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(writer).Encode(map[string]any{"code": 0, "data": map[string]any{"item": []any{map[string]any{"date_ms": 1767225600000, "open_price": 10, "high_price": 11, "low_price": 9, "close_price": 10.5, "volume": 100, "turnover": 1050}}}})
 	}))
-	futunnUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	futunnUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(writer).Encode(map[string]any{"ret_code": 0, "data": map[string]any{"quote_list": []any{map[string]any{"code": "US.AAPL", "data_time": 1767225600000, "last_price": 200.5, "volume": 20, "turnover": 4010}}}})
 	}))
-	tiingoUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	tiingoUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = writer.Write([]byte(`[{"date":"2026-01-01T00:00:00Z","open":1.1,"high":1.2,"low":1.0,"close":1.15}]`))
 	}))
 	alphafeedUpstream := e.addUpstream(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -298,10 +299,10 @@ func New(options Options) (_ *Environment, returnErr error) {
 		return nil, err
 	}
 	settings := config.Settings{Version: "test", APIVersion: configs.PublicAPIVersion, CatalogVersion: configs.PublicAPIVersion, DeploymentMode: "single", MaxLimit: 5000,
-		APIKeys: []string{"client-key"}, ProviderEnabledOverrides: options.Overrides, AdapterRegistrationToken: "adapter-test-token",
+		APIKeys: []string{rand.Text()}, ProviderEnabledOverrides: options.Overrides, AdapterRegistrationToken: rand.Text(),
 		AdapterHeartbeatInterval: 50 * time.Millisecond, AdapterLease: time.Hour,
-		THSAPIKey: "ths-key", FutunnAppKey: "futunn-app", FutunnPrivateKeyPath: keyPath, TiingoAPIKey: "tiingo-key",
-		AlphafeedAPIKey: "alphafeed-key", TickflowAPIKey: "tickflow-key", TushareToken: "tushare-token", TwelvedataAPIKey: "twelvedata-key",
+		THSAPIKey: rand.Text(), FutunnAppKey: rand.Text(), FutunnPrivateKeyPath: keyPath, TiingoAPIKey: rand.Text(),
+		AlphafeedAPIKey: rand.Text(), TickflowAPIKey: rand.Text(), TushareToken: rand.Text(), TwelvedataAPIKey: rand.Text(),
 		UpstreamTimeout: 2 * time.Second, TiingoSubscriptionLimit: 8, TiingoFirstSnapshotTimeout: 2 * time.Second, TwelvedataSubscriptionLimit: 8, TwelvedataFirstSnapshotTimeout: 2 * time.Second, StreamMaxClients: 8, StreamQueueSize: 64, StreamHeartbeat: 50 * time.Millisecond, StreamIdleTimeout: 5 * time.Second}
 	for _, name := range options.MissingCredentials {
 		switch name {
@@ -377,8 +378,8 @@ func (e *Environment) Close() error {
 		if e.Registry != nil {
 			e.closeErr = e.Registry.Close()
 		}
-		for index := len(e.cleanups) - 1; index >= 0; index-- {
-			e.cleanups[index]()
+		for _, v := range slices.Backward(e.cleanups) {
+			v()
 		}
 	})
 	return e.closeErr

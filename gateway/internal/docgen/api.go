@@ -3,12 +3,13 @@ package docgen
 import (
 	"encoding/json"
 	"fmt"
-	"os"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 	"github.com/justyycrazy/tapehub/gateway/internal/publiccontract"
 )
 
@@ -39,7 +40,7 @@ type instrumentSecurityRule struct {
 
 func goldenBlock(root, name string) (string, error) {
 	path := filepath.Join(root, "contracts", "public_v1", "examples", name+".json")
-	content, err := os.ReadFile(path)
+	content, err := fileio.ReadFile(filepath.Dir(path), filepath.Base(path))
 	if err != nil {
 		return "", err
 	}
@@ -309,9 +310,7 @@ func apiDocumentBlocks(root string) (map[string]string, error) {
 		rows = append(rows, []string{code, strconv.Itoa(vocabulary.ErrorStatus[code]), errorLabels[code]})
 	}
 	blocks["error-codes"] = table([]string{"错误码", "HTTP", "含义"}, rows)
-	for id, content := range fields {
-		blocks[id] = content
-	}
+	maps.Copy(blocks, fields)
 	variants, err := variantDefaultsTable()
 	if err != nil {
 		return nil, err

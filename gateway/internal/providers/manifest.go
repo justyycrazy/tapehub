@@ -3,6 +3,7 @@ package providers
 import (
 	"fmt"
 	"io/fs"
+	"slices"
 	"time"
 
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
@@ -303,18 +304,8 @@ func (m Manifest) SupportsCombination(dataType domain.DataType, market string, a
 }
 
 func contains(values []string, target string) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(values, target)
 }
 func containsAsset(values []domain.AssetType, target domain.AssetType) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(values, target)
 }
