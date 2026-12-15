@@ -211,7 +211,7 @@
     "service": "tapehub-akshare-adapter",
     "status": "ok",
     "timestamp": "2026-01-01T00:00:00+08:00",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "protocol_version": "adapter_v1",
   "quote": {

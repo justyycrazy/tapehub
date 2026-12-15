@@ -150,7 +150,7 @@ def create_app(
     service: str,
     adapter: BaseAdapter,
     *,
-    version: str = "0.1.0",
+    version: str = "0.1.1",
     quote_stream_heartbeat: float | None = None,
     registration: RegistrationConfig | None = None,
 ) -> FastAPI:

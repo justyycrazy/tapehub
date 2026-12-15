@@ -1,7 +1,7 @@
 # 完整栈的构建、adapter 接入与安全边界见 gateway/docs/operations.md。
 services:
   tapehub:
-    image: "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/tapehub:${TAPEHUB_IMAGE_TAG:-0.1.0}"
+    image: "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/tapehub:${TAPEHUB_IMAGE_TAG:-0.1.1}"
     ports:
       - "${TAPEHUB_BIND_HOST:-127.0.0.1}:${TAPEHUB_PORT:-8000}:8000"
     environment:
@@ -49,7 +49,7 @@ services:
   # 以下三个 adapter 仅支持随栈部署：随 Compose 栈启动并固定接入同栈网关 http://tapehub:8000；
   # 网关地址与各自的上报地址在此写死，不独立运行，也不接入外部 TapeHub。
   tapehub-akshare-adapter:
-    image: "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/tapehub-akshare-adapter:${TAPEHUB_IMAGE_TAG:-0.1.0}"
+    image: "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/tapehub-akshare-adapter:${TAPEHUB_IMAGE_TAG:-0.1.1}"
     profiles: [akshare]
     environment:
       TAPEHUB_GATEWAY_URL: "http://tapehub:8000"
@@ -70,7 +70,7 @@ services:
       start_period: 5s
 
   tapehub-baostock-adapter:
-    image: "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/tapehub-baostock-adapter:${TAPEHUB_IMAGE_TAG:-0.1.0}"
+    image: "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/tapehub-baostock-adapter:${TAPEHUB_IMAGE_TAG:-0.1.1}"
     profiles: [baostock]
     environment:
       TAPEHUB_GATEWAY_URL: "http://tapehub:8000"
@@ -90,7 +90,7 @@ services:
       start_period: 5s
 
   tapehub-tqsdk-adapter:
-    image: "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/tapehub-tqsdk-adapter:${TAPEHUB_IMAGE_TAG:-0.1.0}"
+    image: "${TAPEHUB_IMAGE_REGISTRY:-ghcr.io/justyycrazy}/tapehub-tqsdk-adapter:${TAPEHUB_IMAGE_TAG:-0.1.1}"
     profiles: [tqsdk]
     environment:
       TAPEHUB_GATEWAY_URL: "http://tapehub:8000"
