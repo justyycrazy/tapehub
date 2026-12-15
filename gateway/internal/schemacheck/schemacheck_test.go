@@ -8,7 +8,7 @@ import (
 
 func TestCompileDoesNotDependOnWorkingDirectory(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "含 空格 的目录")
-	if err := os.Mkdir(directory, 0o755); err != nil {
+	if err := os.Mkdir(directory, 0o750); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(directory)

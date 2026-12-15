@@ -1,6 +1,6 @@
 [project]
 name = "tapehub-baostock-adapter"
-version = "0.1.0"
+version = "0.1.1"
 description = "TapeHub Baostock 远程适配器"
 requires-python = ">=3.12"
 dependencies = [

@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 import uuid
 from dataclasses import dataclass, field
-from typing import Any
+from typing import cast, final, override
 from urllib.parse import urlsplit, urlunsplit
 
 import anyio.to_thread
@@ -54,7 +54,7 @@ class RegistrationTransportError(RegistrationError):
 class RegistrationHTTPError(RegistrationError):
     def __init__(self, status: int) -> None:
         super().__init__(f"gateway returned HTTP {status}")
-        self.status = status
+        self.status: int = status
 
 
 class UnknownRegistrationError(RegistrationHTTPError):
@@ -62,7 +62,8 @@ class UnknownRegistrationError(RegistrationHTTPError):
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+    @override
+    def redirect_request(self, *args: object, **kwargs: object) -> None:
         return None
 
 
@@ -108,6 +109,7 @@ def registration_from_env(provider: str) -> RegistrationConfig | None:
     )
 
 
+@final
 class RegistrationSupervisor:
     def __init__(
         self,
@@ -140,7 +142,7 @@ class RegistrationSupervisor:
         if task is None:
             return
         self._task = None
-        task.cancel()
+        _ = task.cancel()
         try:
             await task
         except asyncio.CancelledError:
@@ -150,7 +152,7 @@ class RegistrationSupervisor:
         if registration_id is None:
             return
         try:
-            await self._post(
+            _ = await self._post(
                 "/internal/v1/adapters/unregister",
                 {"provider": self._config.provider, "registration_id": registration_id},
                 StatusResponse,
@@ -233,7 +235,7 @@ class RegistrationSupervisor:
         )
 
     async def _heartbeat(self) -> None:
-        await self._post(
+        _ = await self._post(
             "/internal/v1/adapters/heartbeat",
             {
                 "provider": self._config.provider,
@@ -243,12 +245,12 @@ class RegistrationSupervisor:
         )
 
     async def _post[T: BaseModel](
-        self, path: str, payload: dict[str, Any], response_type: type[T]
+        self, path: str, payload: dict[str, object], response_type: type[T]
     ) -> T:
         return await anyio.to_thread.run_sync(lambda: self._post_sync(path, payload, response_type))
 
     def _post_sync[T: BaseModel](
-        self, path: str, payload: dict[str, Any], response_type: type[T]
+        self, path: str, payload: dict[str, object], response_type: type[T]
     ) -> T:
         request = urllib.request.Request(
             self._config.gateway_url + path,
@@ -261,7 +263,9 @@ class RegistrationSupervisor:
             method="POST",
         )
         try:
-            with self._opener.open(request, timeout=self._request_timeout) as response:
+            with cast(
+                http.client.HTTPResponse, self._opener.open(request, timeout=self._request_timeout)
+            ) as response:
                 if response.status != 200:
                     raise RegistrationHTTPError(response.status)
                 content = response.read(_MAX_RESPONSE_BYTES + 1)
@@ -276,6 +280,7 @@ class RegistrationSupervisor:
         if len(content) > _MAX_RESPONSE_BYTES:
             raise RegistrationError("gateway response exceeded the size limit")
         try:
-            return response_type.model_validate(json.loads(content))
+            document = cast(object, json.loads(content))
+            return response_type.model_validate(document)
         except (ValueError, TypeError) as exc:
             raise RegistrationError("gateway returned an invalid response") from exc

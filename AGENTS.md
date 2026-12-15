@@ -14,6 +14,7 @@
 - 修改探针格式、判定、证据或 CLI 前，阅读 [probes 规范](probes/docs/probes.md)；真实运行纪律另见 [runbook](probes/docs/runbook.md)。
 - 修改公共契约、共享夹具或公开示例前，必须遵循 gateway 与 adapters README 中的更新流程，不得手改夹具去迁就不一致，也不得在 CI 中启用写入模式。
 - 修改配置声明或部署注入前，必须遵循运维文档中的声明表与 Compose 一致性规则，不得另建合法值或默认值清单。
+- 创建分支、提交 PR 或执行合并前，阅读[发布文档的分支与依赖更新](gateway/docs/release.md#分支与依赖更新)：功能分支从 `next` 创建，PR 以 `next` 为目标，`main` 只接收发布 PR；把 `main` 回合 `next` 只能用 merge commit，不得 squash 或 rebase。
 
 ## 质量门禁与再生成
 

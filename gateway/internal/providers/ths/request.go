@@ -69,9 +69,10 @@ func symbol(asset domain.AssetType, instrument domain.Instrument) (string, error
 		if match == nil {
 			return "", domain.Unsupported("ths", "invalid unified option symbol")
 		}
-		if instrument.Exchange == "CZCE" {
+		switch instrument.Exchange {
+		case "CZCE":
 			value = match[1] + match[2][1:] + match[3] + match[4] + match[5]
-		} else if instrument.Exchange == "DCE" || instrument.Exchange == "GFEX" || instrument.Exchange == "CFFEX" {
+		case "DCE", "GFEX", "CFFEX":
 			value = match[1] + match[2] + match[3] + "-" + match[4] + "-" + match[5]
 		}
 	}

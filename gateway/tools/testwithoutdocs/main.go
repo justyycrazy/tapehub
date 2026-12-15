@@ -9,6 +9,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 type fileLister func(string) ([]string, error)
@@ -28,7 +30,7 @@ func main() {
 func repositoryRoot() (string, error) {
 	output, err := exec.Command("git", "rev-parse", "--show-toplevel").CombinedOutput()
 	if err != nil {
-		return "", fmt.Errorf("定位仓库根目录失败：%v：%s", err, strings.TrimSpace(string(output)))
+		return "", fmt.Errorf("定位仓库根目录失败：%w：%s", err, strings.TrimSpace(string(output)))
 	}
 	return strings.TrimSpace(string(output)), nil
 }
@@ -38,7 +40,7 @@ func trackedFiles(root string) ([]string, error) {
 	command.Dir = root
 	output, err := command.CombinedOutput()
 	if err != nil {
-		return nil, fmt.Errorf("列出工作树文件失败：%v：%s", err, strings.TrimSpace(string(output)))
+		return nil, fmt.Errorf("列出工作树文件失败：%w：%s", err, strings.TrimSpace(string(output)))
 	}
 	parts := strings.Split(string(output), "\x00")
 	files := make([]string, 0, len(parts))
@@ -55,7 +57,10 @@ func verify(root string, list fileLister, run commandRunner) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(temporary)
+	defer func() {
+		// 临时目录删除失败不覆盖测试结果。
+		_ = os.RemoveAll(temporary)
+	}()
 	files, err := list(root)
 	if err != nil {
 		return err
@@ -100,35 +105,47 @@ func copyFiles(sourceRoot, destinationRoot string, files []string) error {
 			return fmt.Errorf("只支持复制普通文件：%s", clean)
 		}
 		destination := filepath.Join(destinationRoot, filepath.FromSlash(clean))
-		if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(destination), 0o750); err != nil {
 			return err
 		}
-		if err := copyFile(source, destination, info.Mode().Perm()); err != nil {
+		if err := copyFile(sourceRoot, destinationRoot, filepath.FromSlash(clean), info.Mode().Perm()); err != nil {
 			return fmt.Errorf("复制 %s 失败：%w", clean, err)
 		}
 	}
 	return nil
 }
 
-func copyFile(source, destination string, mode fs.FileMode) error {
-	input, err := os.Open(source)
+func copyFile(sourceRoot, destinationRoot, name string, mode fs.FileMode) error {
+	input, err := fileio.Open(sourceRoot, name)
 	if err != nil {
 		return err
 	}
-	defer input.Close()
-	output, err := os.OpenFile(destination, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
+	defer func() {
+		// 关闭错误不覆盖复制结果。
+		_ = input.Close()
+	}()
+	output, err := fileio.OpenFile(destinationRoot, name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
 	if err != nil {
 		return err
 	}
 	if _, err := io.Copy(output, input); err != nil {
-		output.Close()
+		// 保留原始复制错误。
+		_ = output.Close()
 		return err
 	}
 	return output.Close()
 }
 
-func removeMarkdown(root string) error {
-	return filepath.WalkDir(root, func(name string, entry fs.DirEntry, err error) error {
+func removeMarkdown(rootPath string) error {
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		// 关闭 Root 不覆盖 Markdown 删除结果。
+		_ = root.Close()
+	}()
+	return filepath.WalkDir(rootPath, func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -136,14 +153,28 @@ func removeMarkdown(root string) error {
 			return filepath.SkipDir
 		}
 		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".md") {
-			return os.Remove(name)
+			relative, err := filepath.Rel(rootPath, name)
+			if err != nil {
+				return err
+			}
+			return root.Remove(relative)
 		}
 		return nil
 	})
 }
 
 func runCommand(directory, name string, arguments ...string) error {
-	command := exec.Command(name, arguments...)
+	var command *exec.Cmd
+	switch name + " " + strings.Join(arguments, " ") {
+	case "uv sync --locked":
+		command = exec.Command("uv", "sync", "--locked")
+	case "go test -count=1 ./...":
+		command = exec.Command("go", "test", "-count=1", "./...")
+	case "uv run --no-sync pytest":
+		command = exec.Command("uv", "run", "--no-sync", "pytest")
+	default:
+		return fmt.Errorf("不支持的测试命令：%s %s", name, strings.Join(arguments, " "))
+	}
 	command.Dir = directory
 	command.Stdin = os.Stdin
 	command.Stdout = os.Stdout

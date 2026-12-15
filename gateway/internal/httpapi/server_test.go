@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -80,15 +81,27 @@ func (e *testEnvironment) registerAdapter(t *testing.T, provider, instanceID str
 	return registrationID
 }
 
+func (e *testEnvironment) apiKey() string {
+	return e.fixture.Settings.APIKeys[0]
+}
+
+func (e *testEnvironment) adapterToken() string {
+	return e.fixture.Settings.AdapterRegistrationToken
+}
+
 func (e *testEnvironment) request(t *testing.T, path string, params url.Values) (int, []byte, http.Header) {
 	t.Helper()
 	request, _ := http.NewRequest(http.MethodGet, e.server.URL+path+"?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", e.apiKey())
 	response, err := e.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	content, err := io.ReadAll(response.Body)
 	if err != nil {
 		t.Fatal(err)
@@ -209,7 +222,11 @@ func TestHTTPEndToEnd(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		if response.StatusCode != 200 {
 			t.Fatalf("status %d", response.StatusCode)
 		}
@@ -219,7 +236,11 @@ func TestHTTPEndToEnd(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		if response.StatusCode != 401 {
 			t.Fatalf("status %d", response.StatusCode)
 		}
@@ -497,12 +518,16 @@ func TestSSEEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", environment.apiKey())
 	response, err := environment.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	if response.StatusCode != 200 || response.Header.Get("Content-Type") != "text/event-stream" {
 		t.Fatalf("unexpected response %d %s", response.StatusCode, response.Header.Get("Content-Type"))
 	}
@@ -521,12 +546,16 @@ func TestTwelvedataSSEEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", environment.apiKey())
 	response, err := environment.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	if response.StatusCode != 200 || response.Header.Get("Content-Type") != "text/event-stream" {
 		t.Fatalf("unexpected response %d %s", response.StatusCode, response.Header.Get("Content-Type"))
 	}
@@ -553,12 +582,16 @@ func TestTqsdkSSEEndToEnd(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-			request.Header.Set("X-Api-Key", "client-key")
+			request.Header.Set("X-Api-Key", environment.apiKey())
 			response, err := environment.server.Client().Do(request)
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer response.Body.Close()
+			defer func() {
+				if err := response.Body.Close(); err != nil {
+					t.Errorf("close response body: %v", err)
+				}
+			}()
 			if response.StatusCode != 200 || response.Header.Get("Content-Type") != "text/event-stream" {
 				t.Fatalf("unexpected response %d %s", response.StatusCode, response.Header.Get("Content-Type"))
 			}
@@ -578,12 +611,16 @@ func TestTqsdkSSERecyclingEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", environment.apiKey())
 	response, err := environment.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	reader := bufio.NewReader(response.Body)
 	frames := make([]string, 5)
 	for index := range frames {
@@ -603,12 +640,16 @@ func TestInternalHeartbeatDoesNotDelayPublicIdleUnsubscribe(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", environment.apiKey())
 	response, err := environment.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	reader := bufio.NewReader(response.Body)
 	for {
 		frame := readSSEFrame(t, reader)
@@ -624,12 +665,16 @@ func TestTqsdkSSETerminalEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", environment.apiKey())
 	response, err := environment.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("unexpected response status %d", response.StatusCode)
 	}
@@ -652,12 +697,16 @@ func TestTqsdkSSEFirstStatusTimeoutEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, environment.server.URL+"/v1/market/quotes/stream?"+params.Encode(), nil)
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", environment.apiKey())
 	response, err := environment.server.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("unexpected response status %d", response.StatusCode)
 	}
@@ -750,7 +799,11 @@ func TestRouteErrorsUnified(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		content, err := io.ReadAll(response.Body)
 		if err != nil {
 			t.Fatal(err)
@@ -766,7 +819,11 @@ func TestRouteErrorsUnified(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		content, err := io.ReadAll(response.Body)
 		if err != nil {
 			t.Fatal(err)
@@ -781,12 +838,16 @@ func TestRouteErrorsUnified(t *testing.T) {
 	})
 	t.Run("business endpoint method not allowed", func(t *testing.T) {
 		request, _ := http.NewRequest(http.MethodPost, environment.server.URL+"/v1/capabilities", nil)
-		request.Header.Set("X-Api-Key", "client-key")
+		request.Header.Set("X-Api-Key", environment.apiKey())
 		response, err := environment.server.Client().Do(request)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		content, err := io.ReadAll(response.Body)
 		if err != nil {
 			t.Fatal(err)
@@ -797,12 +858,16 @@ func TestRouteErrorsUnified(t *testing.T) {
 	})
 	t.Run("wildcard provider path method not allowed", func(t *testing.T) {
 		request, _ := http.NewRequest(http.MethodPost, environment.server.URL+"/v1/providers/ths/capabilities", nil)
-		request.Header.Set("X-Api-Key", "client-key")
+		request.Header.Set("X-Api-Key", environment.apiKey())
 		response, err := environment.server.Client().Do(request)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		if response.StatusCode != 405 {
 			t.Fatalf("status %d", response.StatusCode)
 		}
@@ -817,17 +882,57 @@ func TestRouteErrorsUnified(t *testing.T) {
 	t.Run("non-canonical path still redirects", func(t *testing.T) {
 		// 双斜杠等非规范路径由 mux 清洗重定向，发生在树匹配之前，不受兜底 404 影响。
 		request, _ := http.NewRequest(http.MethodGet, environment.server.URL+"/v1//market/bars", nil)
-		request.Header.Set("X-Api-Key", "client-key")
+		request.Header.Set("X-Api-Key", environment.apiKey())
 		noRedirect := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 		response, err := noRedirect.Do(request)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		if response.StatusCode < 300 || response.StatusCode >= 400 {
 			t.Fatalf("expected redirect for non-canonical path, got %d", response.StatusCode)
 		}
 	})
+}
+
+// 远程 adapter 的 details 经白名单进入公共响应：上游原文不透出，受控键与错误包络不变。
+func TestRemoteAdapterErrorDoesNotExposeUpstreamText(t *testing.T) {
+	const upstreamText = "sensitive upstream text"
+	adapterServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/health" {
+			writeJSON(writer, http.StatusOK, map[string]any{"status": "ok", "service": "tapehub-baostock-adapter", "version": "test", "api_version": "adapter_v1", "timestamp": time.Now().In(domain.Beijing)})
+			return
+		}
+		writeJSON(writer, http.StatusUnprocessableEntity, map[string]any{"error": map[string]any{
+			"code": domain.CodeInvalidRequest, "message": "raw adapter text " + upstreamText, "request_id": "req_internal",
+			"details": map[string]any{"provider": "baostock", "reason": "invalid_instrument", "upstream_error_code": "10004011", "upstream_error_msg": upstreamText, "raw": "must not escape"},
+		}})
+	}))
+	defer adapterServer.Close()
+	environment := newTestEnvironment(t)
+	// 同一实例重新注册会更新网关记录的 adapter 地址。
+	environment.fixture.AdapterURLs["baostock"] = adapterServer.URL
+	environment.registerAdapter(t, "baostock", "instance-baostock")
+	params := url.Values{"provider": {"baostock"}, "asset_type": {"stock"}, "instrument": {"CN-SSE-600000"}, "interval": {"PT5M"}, "start": {"2026-01-05T00:00:00+08:00"}, "end": {"2026-01-05T23:59:59+08:00"}}
+	status, content, _ := environment.request(t, "/v1/market/bars", params)
+	var payload routeErrorPayload
+	if err := json.Unmarshal(content, &payload); err != nil {
+		t.Fatalf("invalid error envelope %s", content)
+	}
+	if status != http.StatusUnprocessableEntity || payload.Error.Code != domain.CodeInvalidRequest || payload.Error.Message != "Invalid remote adapter request." {
+		t.Fatalf("unexpected error response %d %s", status, content)
+	}
+	want := map[string]any{"provider": "baostock", "reason": "invalid_instrument", "upstream_error_code": "10004011"}
+	if !reflect.DeepEqual(payload.Error.Details, want) {
+		t.Fatalf("details = %v, want %v", payload.Error.Details, want)
+	}
+	if strings.Contains(string(content), upstreamText) {
+		t.Fatalf("upstream text escaped into the public response %s", content)
+	}
 }
 
 // blockingAdapter 阻塞直到测试放行，用于验证并发闸门。
@@ -868,13 +973,17 @@ func TestUpstreamConcurrencyGate(t *testing.T) {
 	firstDone := make(chan int, 1)
 	go func() {
 		request, _ := http.NewRequest(http.MethodGet, environment.server.URL+"/v1/market/bars?"+barsParams.Encode(), nil)
-		request.Header.Set("X-Api-Key", "client-key")
+		request.Header.Set("X-Api-Key", environment.apiKey())
 		response, err := environment.server.Client().Do(request)
 		if err != nil {
 			firstDone <- -1
 			return
 		}
-		defer response.Body.Close()
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("close response body: %v", err)
+			}
+		}()
 		firstDone <- response.StatusCode
 	}()
 	select {

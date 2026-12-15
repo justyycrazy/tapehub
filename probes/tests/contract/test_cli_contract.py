@@ -11,12 +11,15 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import datetime as dt
 import importlib.machinery
 import json
 import logging
+import os
 import shutil
 import signal
 import socket
+import subprocess
 import sys
 import types
 from collections.abc import Callable, Iterator
@@ -32,6 +35,7 @@ from support import (
     BASE_URL,
     DEMO_VIEW,
     HEALTH,
+    NOW,
     FakeTapeHub,
     at,
     bars,
@@ -57,7 +61,12 @@ from tapehub_probes.catalog import (
 from tapehub_probes.executor import TapeHubClient
 from tapehub_probes.loader import build_plan, load_probe_files
 from tapehub_probes.redact import SecretMasker
-from tapehub_probes.report import EVIDENCE_KIND, EVIDENCE_SCHEMA_VERSION, VERDICT_ORDER
+from tapehub_probes.report import (
+    EVIDENCE_KIND,
+    EVIDENCE_SCHEMA_VERSION,
+    VERDICT_ORDER,
+    beijing_stamp,
+)
 from tapehub_probes.runner import INTERRUPTED_REASON
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -641,6 +650,259 @@ def test_real_run_writes_versioned_evidence_and_report(
     assert paths[:2] == ["/health", "/v1/capabilities"] and "/v1/market/bars" in paths
     # 探针段结束即释放客户端
     assert len(clients) == 1 and clients[0].is_closed
+
+
+# ---------------------------------------------------------------------------
+# 同秒独立运行与并行写盘：证据保全回归
+# ---------------------------------------------------------------------------
+
+
+class _FrozenClock:
+    """cli 运行时钟替身：``dt.datetime.now`` 恒返回 ``support.NOW``。"""
+
+    @staticmethod
+    def now(tz: dt.tzinfo | None = None) -> dt.datetime:
+        return NOW if tz is None else NOW.astimezone(tz)
+
+
+def _freeze_run_clock(monkeypatch: pytest.MonkeyPatch) -> str:
+    """把 cli 的取时冻结为 ``support.NOW``：多次独立运行必然同秒预留输出路径。"""
+    monkeypatch.setattr(cli, "dt", types.SimpleNamespace(datetime=_FrozenClock))
+    return beijing_stamp(NOW)
+
+
+def _logged_result_paths(lines: list[str]) -> tuple[Path, Path]:
+    """从运行日志解析本次运行声明的 ``(json_path, md_path)``。"""
+    json_lines = [line for line in lines if line.startswith("JSON 证据：")]
+    md_lines = [line for line in lines if line.startswith("Markdown 报告：")]
+    assert len(json_lines) == 1 and len(md_lines) == 1, lines
+    return Path(json_lines[0].split("：", 1)[1]), Path(md_lines[0].split("：", 1)[1])
+
+
+def test_same_second_independent_cli_runs_keep_both_evidence_pairs(
+    workspace: Path,
+    install_hub: Callable[..., list[TapeHubClient]],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """同秒两次独立运行各自保留证据对：先运行用基础名，后运行追加 -1，内容互不串扰。"""
+    stamp = _freeze_run_clock(monkeypatch)
+    write_probe(workspace / "cases", probe_document())
+    install_hub(FakeTapeHub())
+
+    assert cli.main(["run", "--yes"]) == cli.EXIT_OK
+    first_json, first_md = _logged_result_paths(capsys.readouterr().out.splitlines())
+    write_probe(workspace / "cases", probe_document(probe="demo2"))
+    install_hub(
+        FakeTapeHub(catalog=catalog_payload(DEMO_VIEW, merge(DEMO_VIEW, {"provider": "demo2"})))
+    )
+    assert cli.main(["run", "--yes"]) == cli.EXIT_OK
+    second_json, second_md = _logged_result_paths(capsys.readouterr().out.splitlines())
+
+    assert (first_json.name, first_md.name) == (f"evidence-{stamp}.json", f"report-{stamp}.md")
+    assert (second_json.name, second_md.name) == (
+        f"evidence-{stamp}-1.json",
+        f"report-{stamp}-1.md",
+    )
+    results = workspace / "results"
+    assert {path.name for path in results.iterdir()} == {
+        f"evidence-{stamp}.json",
+        f"report-{stamp}.md",
+        f"evidence-{stamp}-1.json",
+        f"report-{stamp}-1.md",
+    }
+    # 占位文件全部被最终内容覆盖：没有空文件
+    assert all(path.stat().st_size > 0 for path in results.iterdir())
+
+    # 各自日志声明的路径指向各自的最终内容：先运行只有 demo，后运行是 demo + demo2
+    first = json.loads(first_json.read_text(encoding="utf-8"))
+    second = json.loads(second_json.read_text(encoding="utf-8"))
+    assert {item["provider"] for item in first["providers"]} == {"demo"}
+    assert {item["provider"] for item in second["providers"]} == {"demo", "demo2"}
+    assert "demo2" not in first_md.read_text(encoding="utf-8")
+    assert "demo2" in second_md.read_text(encoding="utf-8")
+
+
+_PARALLEL_CHILD_DRIVER = '''
+"""并行独立进程子驱动：由契约测试写入临时目录并以独立进程运行。
+
+仅经 MockTransport 指向内存版 TapeHub，零真实网络、零真实凭据；cli 的运行时钟
+冻结为 support.NOW，使全部子进程在同秒预留输出路径，复现同秒并行写盘场景。
+"""
+
+import json
+import logging
+import socket
+import sys
+import threading
+from pathlib import Path
+from types import SimpleNamespace
+
+TESTS_DIR = Path(sys.argv[1])
+sys.path.insert(0, str(TESTS_DIR))
+
+_inside_socketpair: set[int] = set()
+_original_pair = socket.socketpair
+_original_connect = socket.socket.connect
+
+
+def _socketpair(*args, **kwargs):
+    ident = threading.get_ident()
+    _inside_socketpair.add(ident)
+    try:
+        return _original_pair(*args, **kwargs)
+    finally:
+        _inside_socketpair.discard(ident)
+
+
+def _connect(self, address, *args, **kwargs):
+    if threading.get_ident() not in _inside_socketpair:
+        raise AssertionError(f"子进程试图建立真实连接：{address!r}")
+    return _original_connect(self, address, *args, **kwargs)
+
+
+def _refuse(*_args, **_kwargs):
+    raise AssertionError("子进程试图进行 DNS 解析或真实连接")
+
+
+socket.socketpair = _socketpair
+socket.socket.connect = _connect
+socket.create_connection = _refuse
+socket.getaddrinfo = _refuse
+
+import yaml
+
+from support import NOW, FakeTapeHub, catalog_payload, probe_document
+from tapehub_probes import cli
+from tapehub_probes.executor import TapeHubClient
+
+
+class _FrozenClock:
+    @staticmethod
+    def now(tz=None):
+        return NOW if tz is None else NOW.astimezone(tz)
+
+
+cli.dt = SimpleNamespace(datetime=_FrozenClock)
+
+spec = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+view = spec["view"]
+provider = view["provider"]
+hub = FakeTapeHub(catalog=catalog_payload(view))
+
+
+def _factory(base_url, **kwargs):
+    return TapeHubClient(
+        base_url,
+        api_key=kwargs.get("api_key"),
+        timeout=kwargs.get("timeout", 30.0),
+        transport=hub.transport(),
+    )
+
+
+cli.TapeHubClient = _factory
+
+cases_dir = Path(spec["cases_dir"])
+cases_dir.mkdir(parents=True, exist_ok=True)
+(cases_dir / f"{provider}.yaml").write_text(
+    yaml.safe_dump(probe_document(probe=provider), allow_unicode=True, sort_keys=False),
+    encoding="utf-8",
+)
+
+messages = []
+
+
+class _Capture(logging.Handler):
+    def emit(self, record):
+        messages.append(record.getMessage())
+
+
+logging.getLogger().addHandler(_Capture())
+exit_code = cli.main(
+    ["run", "--yes", "--cases-dir", str(cases_dir), "--results-dir", spec["results_dir"]]
+)
+print(
+    "PROBE_CHILD_RESULT "
+    + json.dumps(
+        {
+            "exit_code": exit_code,
+            "logged": [
+                message
+                for message in messages
+                if message.startswith(("JSON 证据：", "Markdown 报告："))
+            ],
+        }
+    )
+)
+'''
+
+
+def test_parallel_independent_processes_keep_every_evidence_pair(workspace: Path) -> None:
+    """同秒并行独立进程：日志路径、后缀与最终内容一一对应，先完成的证据不被覆盖。"""
+    stamp = beijing_stamp(NOW)
+    results = workspace / "results"
+    driver = workspace / "parallel_probe_child.py"
+    driver.write_text(_PARALLEL_CHILD_DRIVER, encoding="utf-8")
+    tests_dir = str(Path(__file__).resolve().parents[1])
+    providers = [f"demo{index}" for index in range(4)]
+    env = {key: value for key, value in os.environ.items() if not key.startswith("TAPEHUB_PROBES")}
+    env["PYTHONUTF8"] = "1"
+
+    children: list[subprocess.Popen[str]] = []
+    for provider in providers:
+        spec = workspace / "specs" / f"{provider}.json"
+        spec.parent.mkdir(exist_ok=True)
+        spec.write_text(
+            json.dumps(
+                {
+                    "results_dir": str(results),
+                    "cases_dir": str(workspace / f"cases-{provider}"),
+                    "view": merge(DEMO_VIEW, {"provider": provider}),
+                }
+            ),
+            encoding="utf-8",
+        )
+        children.append(
+            subprocess.Popen(
+                [sys.executable, str(driver), tests_dir, str(spec)],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+            )
+        )
+    outputs = [child.communicate(timeout=180) for child in children]
+
+    json_paths: set[Path] = set()
+    md_paths: set[Path] = set()
+    for provider, child, (out, err) in zip(providers, children, outputs, strict=True):
+        assert child.returncode == 0, (provider, err)
+        result_lines = [line for line in out.splitlines() if line.startswith("PROBE_CHILD_RESULT ")]
+        assert len(result_lines) == 1, (provider, err)
+        payload = json.loads(result_lines[0].split(" ", 1)[1])
+        assert payload["exit_code"] == cli.EXIT_OK, (provider, err)
+        run_json, run_md = _logged_result_paths(payload["logged"])
+        assert run_json.exists() and run_json.stat().st_size > 0
+        assert run_md.exists() and run_md.stat().st_size > 0
+        assert (
+            run_json.name[len("evidence-") : -len(".json")]
+            == run_md.name[len("report-") : -len(".md")]
+        )
+        document = json.loads(run_json.read_text(encoding="utf-8"))
+        assert [item["provider"] for item in document["providers"]] == [provider]
+        json_paths.add(run_json)
+        md_paths.add(run_md)
+
+    # 同秒碰撞真实发生：4 对文件共享秒级时间戳，后缀 0..3 各不相同
+    suffixes = sorted(path.name[len(f"evidence-{stamp}") : -len(".json")] for path in json_paths)
+    assert suffixes == ["", "-1", "-2", "-3"]
+    assert len(json_paths) == len(md_paths) == len(providers)
+    # 目录恰好是 4 对最终文件：无空占位、无额外分段文件、无日志未声明的孤儿
+    assert {path.name for path in results.iterdir()} == (
+        {path.name for path in json_paths} | {path.name for path in md_paths}
+    )
 
 
 def test_failed_cases_exit_1_and_are_listed_in_the_report(

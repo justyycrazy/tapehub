@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/coder/websocket"
+
 	"github.com/justyycrazy/tapehub/gateway/internal/domain"
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
@@ -55,6 +57,10 @@ type Runtime struct {
 	listenerID int
 	linger     map[string]*time.Timer
 	closed     bool
+	// onReplayDone 仅供同包测试注入：注册时状态回放完成、replay 返回前同步调用。
+	// 回放由调用方在收到注销函数后显式触发，故 onReplayDone 必然晚于注销函数交还调用方，
+	// 回归测试借此固定"回放即满、消费者未消费"的溢出交错；生产路径恒为 nil。
+	onReplayDone func()
 }
 
 func NewRuntime(apiKey string, asset domain.AssetType, endpoint string, threshold, limit int) *Runtime {
@@ -196,9 +202,9 @@ func (r *Runtime) WaitSnapshot(ctx context.Context, symbol string, timeout time.
 		return nil, subscriptionFailedError(symbol)
 	}
 	if snapshot := r.snapshots[symbol]; snapshot != nil {
-		copy := clone(snapshot)
+		cloned := clone(snapshot)
 		r.mu.Unlock()
-		return copy, nil
+		return cloned, nil
 	}
 	waiter := make(chan map[string]any, 1)
 	r.waiters[symbol] = append(r.waiters[symbol], waiter)
@@ -234,7 +240,9 @@ func (r *Runtime) WaitSnapshot(ctx context.Context, symbol string, timeout time.
 	}
 }
 
-func (r *Runtime) AddListener(symbol string, listener SnapshotListener) func() {
+// addListener 注册监听并返回注销函数与注册时状态回放；回放由调用方显式触发，
+// 使注销函数先于任何回调可用，回调在终止时不会调用尚未赋值的 remover。
+func (r *Runtime) addListener(symbol string, listener SnapshotListener) (remove func(), replay func()) {
 	r.mu.Lock()
 	r.listenerID++
 	id := r.listenerID
@@ -246,14 +254,7 @@ func (r *Runtime) AddListener(symbol string, listener SnapshotListener) func() {
 	reason, failed := r.failed[symbol]
 	closed := r.closed
 	r.mu.Unlock()
-	if closed {
-		listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseServerShutdown})
-	} else if failed {
-		listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: reason})
-	} else if snapshot != nil {
-		listener(SnapshotEvent{Kind: domain.StatusSubscribed, Snapshot: snapshot})
-	}
-	return func() {
+	remove = func() {
 		r.mu.Lock()
 		delete(r.listeners[symbol], id)
 		if len(r.listeners[symbol]) == 0 {
@@ -261,6 +262,20 @@ func (r *Runtime) AddListener(symbol string, listener SnapshotListener) func() {
 		}
 		r.mu.Unlock()
 	}
+	replay = func() {
+		switch {
+		case closed:
+			listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseServerShutdown})
+		case failed:
+			listener(SnapshotEvent{Kind: domain.StatusStreamClosed, Reason: reason})
+		case snapshot != nil:
+			listener(SnapshotEvent{Kind: domain.StatusSubscribed, Snapshot: snapshot})
+		}
+		if r.onReplayDone != nil {
+			r.onReplayDone()
+		}
+	}
+	return remove, replay
 }
 
 func (r *Runtime) frame(event, symbol string) map[string]any {
@@ -279,7 +294,7 @@ func (r *Runtime) run() {
 		default:
 		}
 		dialCtx, cancel := context.WithTimeout(r.ctx, openTimeout)
-		conn, _, err := websocket.Dial(dialCtx, r.endpoint, nil)
+		conn, _, err := websocket.Dial(dialCtx, r.endpoint, nil) //nolint:bodyclose // coder/websocket.Dial 明确由库负责关闭握手响应 Body。
 		cancel()
 		if err != nil {
 			slog.Warn("tiingo ws connect failed", "asset_type", r.asset, "error", providers.Scrub(err.Error(), []string{r.apiKey}))
@@ -289,7 +304,8 @@ func (r *Runtime) run() {
 			continue
 		}
 		if !r.attach(conn) {
-			conn.Close(websocket.StatusNormalClosure, "")
+			// 连接清理不覆盖当前生命周期结果。
+			_ = conn.Close(websocket.StatusNormalClosure, "")
 			return
 		}
 		err = r.resubscribe()
@@ -304,7 +320,8 @@ func (r *Runtime) run() {
 		r.pending = map[string]bool{}
 		closed := r.closed
 		r.mu.Unlock()
-		conn.Close(websocket.StatusNormalClosure, "")
+		// 连接清理不覆盖当前生命周期结果。
+		_ = conn.Close(websocket.StatusNormalClosure, "")
 		if closed {
 			return
 		}
@@ -563,7 +580,8 @@ func (r *Runtime) Close() error {
 		r.mu.Unlock()
 		r.cancel()
 		if conn != nil {
-			conn.Close(websocket.StatusNormalClosure, "")
+			// 连接清理不覆盖当前生命周期结果。
+			_ = conn.Close(websocket.StatusNormalClosure, "")
 		}
 		r.notifyAll(domain.StatusStreamClosed, domain.StreamCloseServerShutdown)
 	})
@@ -575,8 +593,6 @@ func clone(source map[string]any) map[string]any {
 		return nil
 	}
 	result := make(map[string]any, len(source))
-	for key, value := range source {
-		result[key] = value
-	}
+	maps.Copy(result, source)
 	return result
 }

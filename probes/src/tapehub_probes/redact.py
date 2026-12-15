@@ -14,23 +14,27 @@ import datetime as dt
 import logging
 import re
 from collections.abc import Iterable
+from typing import final, override
 
 from tapehub_probes.schema import BEIJING
 
 _MASK = "***"
 
-# 通用兜底：name["]=[ "]value 形态（URL 查询串、Header、JSON、异常文本）；
-# 允许 ``Authorization: Bearer xxx`` / ``Basic xxx`` 这类带认证方案的写法
+# 通用兜底：name["']=[ ]["']value 形态（URL 查询串、Header、JSON、Python repr 等异常文本），
+# 允许 ``Authorization: Bearer xxx`` / ``Basic xxx`` 这类带认证方案的写法。带引号的值整体
+# 匹配到闭合引号（引号内可含空格），闭合引号不消费；引号内正文按 ``\`` 加被转义字符成对
+# 消费，转义引号不作为闭合引号；没有闭合引号时按裸值匹配到空白为止。
 _NAMED_SECRET_RE = re.compile(
     r"(?i)\b((?:[a-z0-9]+[_-])?(?:token|api[_-]?key|apikey|app[_-]?key|access[_-]?key|password|passwd|"
-    r"secret|signature|sign|authorization|auth))\b\"?\s*[=:]\s*(?:\"|(?:bearer|basic)\s+)?"
-    r"([^\s&,;\"']{4,})"
+    + r"secret|signature|sign|authorization|auth))\b[\"']?\s*[=:]\s*(?:(?:bearer|basic)\s+)?"
+    + r"(?:\"(?:\\[^\r\n]|[^\"\\\r\n]){4,}(?=\")|'(?:\\[^\r\n]|[^'\\\r\n]){4,}(?=')"
+    + r"|[\"']?(?:(?:bearer|basic)\s+)?[^\s&,;\"']{4,})"
 )
 
 # 凭据样的键名（可带前缀，如 refresh_token / X-Api-Key）：其值无论形态一律遮蔽
 _SECRET_NAME_RE = re.compile(
     r"(?i)^(?:[a-z0-9]+[_\-])?(?:token|api[_\-]?key|apikey|app[_\-]?key|access[_\-]?key|"
-    r"password|passwd|secret|signature|sign|authorization|auth)$"
+    + r"password|passwd|secret|signature|sign|authorization|auth)$"
 )
 
 
@@ -76,6 +80,7 @@ def truncate(text: str, limit: int) -> str:
     return text[: limit - 1] + "…"
 
 
+@final
 class MaskingFormatter(logging.Formatter):
     """对整行格式化结果脱敏的 Formatter：消息、参数与异常回溯一并覆盖，
     且不改写异常对象本身。"""
@@ -86,10 +91,12 @@ class MaskingFormatter(logging.Formatter):
         super().__init__(fmt, datefmt)
         self.masker = masker or SecretMasker()
 
+    @override
     def formatTime(self, record: logging.LogRecord, datefmt: str | None = None) -> str:
         """日志时间统一为北京时间，并显式携带 ``+08:00`` 偏移：落盘后自描述、无歧义。"""
         moment = dt.datetime.fromtimestamp(record.created, BEIJING)
         return moment.strftime(datefmt) if datefmt else moment.isoformat(timespec="milliseconds")
 
+    @override
     def format(self, record: logging.LogRecord) -> str:
         return self.masker.mask(super().format(record))

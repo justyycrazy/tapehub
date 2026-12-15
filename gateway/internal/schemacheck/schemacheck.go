@@ -13,6 +13,8 @@ import (
 	"sync"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 // ErrInvalid 表示值不符合已加载的 Schema；Schema 加载和编译错误不属于此类。
@@ -48,14 +50,17 @@ func compile() (map[string]*jsonschema.Schema, error) {
 		if entry.IsDir() || entry.Name()[0] == '.' || filepath.Ext(entry.Name()) != ".json" {
 			continue
 		}
-		handle, err := os.Open(filepath.Join(dir, entry.Name()))
+		handle, err := fileio.Open(dir, entry.Name())
 		if err != nil {
 			return nil, err
 		}
-		document, err := jsonschema.UnmarshalJSON(handle)
-		handle.Close()
-		if err != nil {
-			return nil, fmt.Errorf("decode schema %s: %w", entry.Name(), err)
+		document, decodeErr := jsonschema.UnmarshalJSON(handle)
+		closeErr := handle.Close()
+		if decodeErr != nil {
+			return nil, fmt.Errorf("decode schema %s: %w", entry.Name(), decodeErr)
+		}
+		if closeErr != nil {
+			return nil, fmt.Errorf("close schema %s: %w", entry.Name(), closeErr)
 		}
 		if err := compiler.AddResource(schemaBase+entry.Name(), document); err != nil {
 			return nil, fmt.Errorf("add schema %s: %w", entry.Name(), err)
@@ -94,7 +99,7 @@ func Validate(document string, value any) error {
 	}
 	if err := schema.Validate(value); err != nil {
 		rendered, _ := json.MarshalIndent(value, "", "  ")
-		return fmt.Errorf("%w: 响应不符合 %s: %v\n%s", ErrInvalid, document, err, rendered)
+		return fmt.Errorf("%w: 响应不符合 %s: %w\n%s", ErrInvalid, document, err, rendered)
 	}
 	return nil
 }

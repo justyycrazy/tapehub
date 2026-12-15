@@ -3,6 +3,7 @@
 import re
 from datetime import datetime, timedelta, timezone
 from enum import StrEnum
+from typing import ClassVar, cast
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
@@ -246,7 +247,7 @@ def _validate_symbol(asset_type: AssetType, instrument: "Instrument") -> None:
 
 
 class Instrument(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True, extra="forbid")
 
     market: str
     exchange: str
@@ -266,8 +267,9 @@ class Instrument(BaseModel):
                 )
             }
         if isinstance(value, dict):
+            fields = cast(dict[str, object], value)
             return {
-                key: item.upper() if isinstance(item, str) else item for key, item in value.items()
+                key: item.upper() if isinstance(item, str) else item for key, item in fields.items()
             }
         return value
 
@@ -287,7 +289,7 @@ class Instrument(BaseModel):
 
 
 class BarQuery(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     operation: str
     asset_type: AssetType
@@ -325,7 +327,7 @@ class BarQuery(BaseModel):
 
 
 class QuoteQuery(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     operation: str
     asset_type: AssetType
@@ -348,7 +350,7 @@ class Bar(GeneratedBar):
 
 
 class BarsResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     bars: list[Bar]
     source_time: datetime | None = None
@@ -368,7 +370,7 @@ class Quote(GeneratedQuote):
 
 
 class QuoteResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     quote: Quote
 
@@ -378,16 +380,18 @@ class StreamStatus(StrEnum):
     UPSTREAM_DISCONNECTED = "upstream_disconnected"
     RECYCLING = "recycling"
     SUBSCRIPTION_FAILED = "subscription_failed"
+    # STREAM_CLOSED 只由缓冲溢出受控终止产生，网关映射公共 stream_closed 后不重连。
+    STREAM_CLOSED = "stream_closed"
 
 
 class StatusFrame(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     status: StreamStatus
 
 
 class QuoteFrame(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     quote: Quote
 

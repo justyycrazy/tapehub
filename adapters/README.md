@@ -14,7 +14,7 @@ TapeHub 的 Python SDK 远程适配器。AkShare、Baostock、TqSdk 分别运行
 
 ## 开发与测试
 
-要求 Python 3.12 和 uv。`uv.lock` 以官方 PyPI 为源，默认源在 `pyproject.toml` 固定，不受本机配置影响；uv 的下载地址取自锁文件，网络受限时在仓库根目录执行 `just sync-mirror <镜像地址>`（或本目录的 `just adapters-sync-mirror <镜像地址>`），按锁文件的版本与哈希从镜像填充虚拟环境。质量门禁在仓库根目录执行 `just adapters-check`（依赖同步、Pyright、ruff、覆盖率测试与文档区块陈旧检查）；覆盖率只用于发现盲区，不设数值门槛。Pyright 使用 `uv run` 提供的项目解释器，不在配置中固定虚拟环境路径。
+要求 Python 3.12 和 uv。`uv.lock` 以官方 PyPI 为源，默认源在 `pyproject.toml` 固定，不受本机配置影响；uv 的下载地址取自锁文件，网络受限时在仓库根目录执行 `just sync-mirror <镜像地址>`（或本目录的 `just adapters-sync-mirror <镜像地址>`），按锁文件的版本与哈希从镜像填充虚拟环境。质量门禁在仓库根目录执行 `just adapters-check`（依赖同步、Basedpyright、ruff、覆盖率测试与文档区块陈旧检查）；覆盖率只用于发现盲区，不设数值门槛。Basedpyright 使用 `uv run` 提供的项目解释器，不在配置中固定虚拟环境路径。
 
 测试全部使用 SDK 桩/假 Runtime，零外网、零真实凭据、零 `.env` 依赖。真实行情探针不属于测试门禁。契约测试对照 gateway 的 `contracts/adapter_v1/golden/` 夹具核对词表、标的规则、operation 全组合与 `adapter_v1` 线上编码；受控错误码、流帧与 adapter 一侧实现的协议参数对照 `gateway/contracts/adapter_v1/vocabulary.json` 做双向穷尽比对。两侧测试互不启动对方进程。
 
@@ -47,3 +47,5 @@ TAPEHUB_ADAPTER_REGISTRATION_TOKEN=请替换为随机共享令牌
 注册、续租、重连与单实例约束见 [docs/protocol.md](docs/protocol.md)。
 
 三个容器统一经 `python -m tapehub_adapter_common.server <app>` 启动；该入口配置带时间/级别的日志并过滤常规 `/health` 访问日志，停机顺序见 [docs/protocol.md](docs/protocol.md)。
+
+镜像构建时由 `tools/licensebundle.py` 把已安装依赖的许可证和 notice 收集到 `/licenses/python`，项目许可证放在 `/licenses/tapehub/LICENSE`。缺少许可证元数据或文本的第三方包在发布时由 `tools/licensereview.py` 汇总为待审清单；维护者知情接受的包登记在 `licenses/exceptions.json`，每条限定到具体包版本和可豁免的缺失类型并设置到期日，到期或出现登记范围之外的缺失时自动回到待审。存在待审项时该工具以非零状态结束。审批要求见[发布文档](../gateway/docs/release.md)。

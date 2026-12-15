@@ -9,8 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/justyycrazy/tapehub/gateway/configs"
 	"gopkg.in/yaml.v3"
+
+	"github.com/justyycrazy/tapehub/gateway/configs"
+	"github.com/justyycrazy/tapehub/gateway/internal/testfs"
 )
 
 // repositoryRoot 相对本文件定位：部署文件在仓库根，不能依赖测试的工作目录。
@@ -40,10 +42,7 @@ func composeServices(t *testing.T) map[string]composeService {
 
 func readComposeServices(t *testing.T, name string) map[string]composeService {
 	t.Helper()
-	content, err := os.ReadFile(filepath.Join(repositoryRoot(), name))
-	if err != nil {
-		t.Fatal(err)
-	}
+	content := testfs.ReadFile(t, testfs.Open(t, repositoryRoot()), name)
 	var document struct {
 		Services map[string]composeService `yaml:"services"`
 	}
@@ -65,7 +64,7 @@ func exampleEnvironment(t *testing.T) map[string]string {
 		t.Fatal(err)
 	}
 	values := map[string]string{}
-	for _, line := range strings.Split(string(content), "\n") {
+	for line := range strings.SplitSeq(string(content), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue

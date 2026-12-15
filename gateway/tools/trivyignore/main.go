@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 var sourceFiles = []string{"security/trivy/debian.yaml", "security/trivy/tqsdk-sm.yaml"}
@@ -53,7 +55,7 @@ func run(root string, check bool) error {
 	content = append([]byte("# 由 security/trivy/ 下的独立清单生成，不得手改。\n"), content...)
 	output := filepath.Join(root, ".trivyignore.yaml")
 	if check {
-		current, err := os.ReadFile(output)
+		current, err := fileio.ReadFile(root, ".trivyignore.yaml")
 		if err != nil {
 			return err
 		}
@@ -62,14 +64,14 @@ func run(root string, check bool) error {
 		}
 		return nil
 	}
-	return os.WriteFile(output, content, 0o644)
+	return os.WriteFile(output, content, 0o644) //nolint:gosec // 公开的 Trivy 聚合配置需要保持仓库可读的 0644 权限。
 }
 
 func load(root string) ([]finding, error) {
 	merged := []finding{}
 	seen := map[string]bool{}
 	for _, name := range sourceFiles {
-		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		content, err := fileio.ReadFile(root, name)
 		if err != nil {
 			return nil, err
 		}
@@ -80,7 +82,7 @@ func load(root string) ([]finding, error) {
 		issue := strings.TrimSpace(document.UpstreamIssue)
 		for _, item := range document.Vulnerabilities {
 			if seen[item.ID] {
-				return nil, fmt.Errorf("Trivy 例外 %s 重复声明", item.ID)
+				return nil, fmt.Errorf("trivy 例外 %s 重复声明", item.ID)
 			}
 			if issue != "" {
 				item.Statement = strings.TrimSpace(item.Statement) + " 上游重编译请求：" + issue
@@ -97,7 +99,7 @@ func load(root string) ([]finding, error) {
 
 func validateFinding(item finding) error {
 	if item.ID == "" || strings.TrimSpace(item.Statement) == "" || item.ExpiredAt.IsZero() {
-		return fmt.Errorf("Trivy 例外必须包含 ID、说明和到期日")
+		return fmt.Errorf("trivy 例外必须包含 ID、说明和到期日")
 	}
 	if len(item.PURLs) == 0 {
 		return fmt.Errorf("%s 未使用 purls 限定具体包", item.ID)

@@ -121,7 +121,10 @@ func (a *Adapter) FetchBars(ctx context.Context, query domain.BarQuery) (domain.
 	if err != nil {
 		return domain.BarBatch{}, providers.UpstreamTransportError("tiingo", "Tiingo upstream request failed.", err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖响应读取与解析结果。
+		_ = response.Body.Close()
+	}()
 	content, err := providers.ReadResponseBody("tiingo", response.Body, maxResponseBytes)
 	if err != nil {
 		return domain.BarBatch{}, providers.UpstreamTransportError("tiingo", "failed to read Tiingo response.", err)
@@ -195,8 +198,7 @@ func (a *Adapter) FetchQuote(ctx context.Context, query domain.QuoteQuery) (doma
 		if ctx.Err() != nil {
 			return domain.Quote{}, ctx.Err()
 		}
-		var domainErr *domain.Error
-		if errors.As(err, &domainErr) {
+		if _, ok := errors.AsType[*domain.Error](err); ok {
 			return domain.Quote{}, err
 		}
 		return domain.Quote{}, domain.NewError(domain.CodeQuoteNotReady, "Quote snapshot not ready within the first-packet timeout.", map[string]any{"provider": "tiingo", "symbol": symbol, "timeout_s": a.settings.TiingoFirstSnapshotTimeout.Seconds()})
@@ -231,32 +233,50 @@ func (a *Adapter) StreamQuote(ctx context.Context, query domain.QuoteQuery) (<-c
 	buffer := providers.NewStreamBuffer(a.settings.StreamQueueSize)
 	var stateMu sync.Mutex
 	ready := false
-	remove := runtime.AddListener(symbol, func(event SnapshotEvent) {
+	var remove func()
+	// stateMu 横跨注册与 remove 赋值：注册后到达的分发回调阻塞在 stateMu 上，
+	// 读到的 remover 必已赋值；回放在赋值后显式触发（拆分语义见 addListener）。
+	stateMu.Lock()
+	remove, replay := runtime.addListener(symbol, func(event SnapshotEvent) {
 		stateMu.Lock()
 		defer stateMu.Unlock()
 		if event.Kind == domain.StatusSubscribed {
 			ready = true
 		}
 		if event.Kind == domain.StatusStreamClosed {
-			buffer.Put(domain.StreamEvent{Kind: event.Kind, Reason: event.Reason})
+			if err := buffer.Put(domain.StreamEvent{Kind: event.Kind, Reason: event.Reason}); err != nil {
+				// 缓冲已终止：注销监听停止后续映射与调度，消费者独立排空缓冲。
+				remove()
+				return
+			}
 			buffer.Close()
 			return
 		}
 		if event.Kind != "" {
-			buffer.Put(domain.StreamEvent{Kind: event.Kind, Reason: event.Reason})
+			if err := buffer.Put(domain.StreamEvent{Kind: event.Kind, Reason: event.Reason}); err != nil {
+				// 缓冲受控终止：立即注销监听停止后续映射与调度，消费者独立排空缓冲。
+				remove()
+				return
+			}
 		}
 		if event.Snapshot != nil {
 			quote, err := wsPriceToQuote(event.Snapshot)
 			if err != nil {
-				buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseUpstreamError})
+				// 溢出时终态已由缓冲注入，忽略本次结果。
+				_ = buffer.Put(domain.StreamEvent{Kind: domain.StatusStreamClosed, Reason: domain.StreamCloseUpstreamError})
 				buffer.Close()
 				return
 			}
 			quote.Provider = "tiingo"
 			quote.ReceivedAt = time.Now().In(domain.Beijing)
-			buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &quote})
+			if err := buffer.Put(domain.StreamEvent{Kind: "quote", Quote: &quote}); err != nil {
+				remove()
+				return
+			}
 		}
 	})
+	stateMu.Unlock()
+	replay()
 	output := make(chan domain.StreamEvent)
 	go func() {
 		defer close(output)

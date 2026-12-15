@@ -14,7 +14,7 @@ import statistics
 import time
 from collections.abc import AsyncIterator, Awaitable
 from dataclasses import dataclass
-from typing import Any
+from typing import SupportsInt, cast, final
 
 from tapehub_probes import analysis
 from tapehub_probes.analysis import BudgetExhausted
@@ -22,6 +22,7 @@ from tapehub_probes.catalog import HistoryDecl
 from tapehub_probes.errors import SectionInterrupted
 from tapehub_probes.executor import (
     DEFAULT_PAGE_LIMIT,
+    Bar,
     BarsRequest,
     BarsResponse,
     CallError,
@@ -30,13 +31,14 @@ from tapehub_probes.executor import (
     QuoteFrame,
     QuoteRequest,
     StatusFrame,
+    StreamEvent,
     TapeHubClient,
     TransportFailure,
     count_non_beijing,
     quote_field_report,
     quote_violations,
 )
-from tapehub_probes.loader import BEIJING, ChainCase, ConnectionPlan, ProviderPlan, RawPlan
+from tapehub_probes.loader import ChainCase, ConnectionPlan, ProviderPlan, RawPlan
 from tapehub_probes.raw import (
     BUDGET_EXHAUSTED_REASON,
     EnvLookup,
@@ -57,9 +59,11 @@ from tapehub_probes.report import (
 )
 from tapehub_probes.schema import (
     BAR_FIELDS,
+    BEIJING,
     QUOTE_PRICE_FIELDS,
     CaseKind,
     CaseVerdict,
+    ConnectionCaseSpec,
     ProbeFile,
     StreamSpec,
 )
@@ -84,6 +88,10 @@ def _ms(started: float) -> float:
     return round((time.perf_counter() - started) * 1000, 1)
 
 
+def _observation_int(value: object) -> int:
+    return int(cast(str | SupportsInt, value))
+
+
 def _log_step(kind: str, case_id: str, detail: str, *, level: int = logging.INFO) -> None:
     """case 内子步骤日志行：每次真实调用一行，只含计数 / 耗时 / 异常摘要。"""
     logger.log(level, "  [step     ] %-18s %s %s", kind, case_id, detail)
@@ -96,11 +104,12 @@ def _log_life(
     logger.log(level, "  [%-9s] %-18s %s%s", phase, kind, case_id, suffix)
 
 
-def _error_detail(error: dict[str, Any]) -> str:
+def _error_detail(error: dict[str, object]) -> str:
     text = truncate(str(error.get("message", "")), _STEP_ERROR_TEXT_LIMIT)
     return f"{error.get('error_type')}/{error.get('error_code')}: {text}"
 
 
+@final
 class Budget:
     """Provider 文件级调用预算：公共 API 操作与本地 SDK 调用合计领取。"""
 
@@ -132,7 +141,7 @@ class Budget:
             self.local_sdk_calls += count
         return True
 
-    def snapshot(self) -> dict[str, Any]:
+    def snapshot(self) -> dict[str, object]:
         return {
             "max_calls": self.max_calls,
             "public_api_ops": self.public_api_ops,
@@ -141,6 +150,7 @@ class Budget:
         }
 
 
+@final
 class Pacer:
     """相邻两次预算化调用之间的最小间隔（可取消）。
 
@@ -204,14 +214,14 @@ def local_env_names(probe: ProbeFile) -> list[str]:
         if name not in names:
             names.append(name)
 
-    def collect(value: Any) -> None:
+    def collect(value: object) -> None:
         if (name := env_reference_name(value)) is not None:
             add(name)
         elif isinstance(value, dict):
-            for item in value.values():
+            for item in cast(dict[object, object], value).values():
                 collect(item)
         elif isinstance(value, (list, tuple)):
-            for item in value:
+            for item in cast(list[object] | tuple[object, ...], value):
                 collect(item)
 
     for case in (*probe.raw, *probe.connection):
@@ -221,11 +231,13 @@ def local_env_names(probe: ProbeFile) -> list[str]:
     return names
 
 
-def _merge_prerequisites(target: dict[str, dict[str, bool | None]], status: dict[str, Any]) -> None:
+def _merge_prerequisites(
+    target: dict[str, dict[str, bool | None]], status: dict[str, dict[str, bool | None]]
+) -> None:
     for group in ("extras", "env"):
         bucket = target.setdefault(group, {})
         for name, value in (status.get(group) or {}).items():
-            bucket.setdefault(name, value)
+            _ = bucket.setdefault(name, value)
 
 
 def build_context(
@@ -269,7 +281,7 @@ def _base_result(case: ChainCase, ops: int = 0) -> CaseResult:
     )
 
 
-def _update(case: CaseResult, verdict: CaseVerdict, reason: str, **changes: Any) -> CaseResult:
+def _update(case: CaseResult, verdict: CaseVerdict, reason: str, **changes: object) -> CaseResult:
     return case.model_copy(update={"verdict": verdict.value, "reason": reason, **changes})
 
 
@@ -277,19 +289,24 @@ def _budget(case: CaseResult) -> CaseResult:
     return _update(case, CaseVerdict.SKIPPED, BUDGET_EXHAUSTED_REASON)
 
 
-def _failed(case: CaseResult, reason: str, error: dict[str, Any] | None = None) -> CaseResult:
+def _failed(case: CaseResult, reason: str, error: dict[str, object] | None = None) -> CaseResult:
     return _update(
         case, CaseVerdict.FAILED, reason, observation={**case.observation, "error": error}
     )
 
 
-def _item_identity(group: str, item: Any) -> tuple[str, str, dict[str, str]]:
+def _item_identity(
+    group: str, item: ChainCase | RawPlan | ConnectionPlan
+) -> tuple[str, str, dict[str, str]]:
     """工作项的 (case id, 类型, 维度)，用于未执行与框架异常的结果。"""
     if group == "chain":
+        assert isinstance(item, ChainCase)
         return item.case_id, item.kind.value, item.dims()
+    assert not isinstance(item, ChainCase)
     spec = item.spec
     dims: dict[str, str] = {"module": spec.module, "purpose": spec.purpose}
     if group == "connection":
+        assert isinstance(spec, ConnectionCaseSpec)
         dims["rounds"] = str(spec.rounds)
         dims["concurrent"] = str(spec.concurrent)
     return spec.id, group, dims
@@ -298,11 +315,11 @@ def _item_identity(group: str, item: Any) -> tuple[str, str, dict[str, str]]:
 @dataclass(slots=True)
 class _FetchOutcome:
     response: BarsResponse | None = None
-    error: dict[str, Any] | None = None
+    error: dict[str, object] | None = None
     budget_exhausted: bool = False
 
 
-async def _timed(ctx: RunContext, call: Awaitable[Any]) -> Any:
+async def _timed[T](ctx: RunContext, call: Awaitable[T]) -> T:
     """强制套用探针文件的单次调用超时：不依赖 HTTP 客户端自身的超时配置。"""
     try:
         async with asyncio.timeout(ctx.timeout_s):
@@ -359,7 +376,7 @@ async def fetch_bars(
 def _make_fetch(ctx: RunContext, case: ChainCase, counter: dict[str, int]) -> analysis.WindowFetch:
     """分析探针共用的窗口查询闭包：预算耗尽抛 ``BudgetExhausted``，API 失败抛 ``CallError``。"""
 
-    async def fetch(start: dt.datetime, end: dt.datetime) -> list[Any]:
+    async def fetch(start: dt.datetime, end: dt.datetime) -> analysis.WindowBars:
         if start >= end:
             raise CallError(
                 code="INVALID_WINDOW", message="窗口起点必须早于终点", masker=ctx.masker
@@ -441,7 +458,7 @@ async def _run_availability(ctx: RunContext, case: ChainCase) -> CaseResult:
             base,
             CaseVerdict.SUSPECT,
             f"bars 可用，但 {non_beijing} 根时间戳不是 +08:00 偏移"
-            f"（公共契约要求全市场行情时间为北京时间）",
+            + "（公共契约要求全市场行情时间为北京时间）",
         )
     return _update(base, CaseVerdict.CONFIRMED, "可用性确认")
 
@@ -485,6 +502,7 @@ async def _run_quote(ctx: RunContext, case: ChainCase) -> CaseResult:
     return _update(base, CaseVerdict.CONFIRMED, "快照可用性确认")
 
 
+@final
 class _StreamFailure(Exception):
     """SSE 验证在某个步骤失败：``step`` 标明建连 / 首状态 / 首 quote / 归属 / 帧。"""
 
@@ -508,14 +526,14 @@ async def _run_stream(ctx: RunContext, case: ChainCase) -> CaseResult:
         variant=case.variant,
     )
     stream = ctx.client.quote_stream(request, connect_timeout=ctx.timeout_s)
-    observation: dict[str, Any] = dict(base.observation)
+    observation: dict[str, object] = dict(base.observation)
     failure: _StreamFailure | None = None
-    error: dict[str, Any] | None = None
-    events: AsyncIterator[Any] | None = None
+    error: dict[str, object] | None = None
+    events: AsyncIterator[StreamEvent] | None = None
     heartbeats = 0
     try:
         try:
-            await stream.__aenter__()
+            _ = await stream.__aenter__()
         except CallError as exc:
             error = exc.observation()
             status = f"（HTTP {exc.http_status}）" if exc.http_status is not None else ""
@@ -536,7 +554,7 @@ async def _run_stream(ctx: RunContext, case: ChainCase) -> CaseResult:
                             if event.payload.status == "subscribed":
                                 break
                         status = getattr(event.payload, "status", None)
-                        reason = getattr(event.payload, "reason", None)
+                        reason = cast(str | None, getattr(event.payload, "reason", None))
                         safe_reason = truncate(redact(reason, ctx.masker), 200) if reason else ""
                         suffix = f"，reason={safe_reason}" if safe_reason else ""
                         raise _StreamFailure(
@@ -638,7 +656,7 @@ async def _run_stream(ctx: RunContext, case: ChainCase) -> CaseResult:
 async def _run_adjust_diff(ctx: RunContext, case: ChainCase) -> CaseResult:
     started = time.perf_counter()
     base = _base_result(case)
-    series: dict[str, list[Any]] = {}
+    series: dict[str, list[Bar]] = {}
     ops = 0
     start, end = _case_window(case)
     for label, adjust in (("baseline", case.adjust), ("compared", case.compared_adjust)):
@@ -702,9 +720,9 @@ def _history_observation(
     result: analysis.HistoryDepthResult,
     *,
     path: str,
-    common: dict[str, Any],
+    common: dict[str, object],
     expected: dt.datetime | None,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     return {
         **common,
         "outcome": result.outcome,
@@ -754,7 +772,7 @@ async def _run_history_depth(ctx: RunContext, case: ChainCase) -> CaseResult:
     if declared is not None and declared.end is not None:
         latest = min(latest, declared.end)
     expected, declared_kind = expected_start(declared, today)
-    common: dict[str, Any] = {
+    common: dict[str, object] = {
         "declared_start": expected.isoformat() if expected else None,
         "declared_kind": declared_kind,
         "declared_retention_days": declared.retention_days if declared else None,
@@ -779,18 +797,18 @@ async def _run_history_depth(ctx: RunContext, case: ChainCase) -> CaseResult:
     fetch = _make_fetch(ctx, case, counter)
     step_no = 0
 
-    def on_step(entry: dict[str, Any]) -> None:
+    def on_step(entry: dict[str, object]) -> None:
         nonlocal step_no
         step_no += 1
         _log_step(
             case.kind.value,
             case.case_id,
             f"{entry['phase']}#{step_no} [{entry['start']}, {entry['end']}] "
-            f"count={entry['count']}（预算 {ctx.budget.used}/{ctx.budget.max_calls}）",
+            + f"count={entry['count']}（预算 {ctx.budget.used}/{ctx.budget.max_calls}）",
         )
 
     spot_note: str | None = None
-    spot_probes: list[dict[str, Any]] = []
+    spot_probes: list[dict[str, object]] = []
     try:
         if expected is not None and earliest <= expected:
             spot = await analysis.read_earliest_bar(
@@ -820,8 +838,8 @@ async def _run_history_depth(ctx: RunContext, case: ChainCase) -> CaseResult:
                         ),
                         CaseVerdict.OBSERVE,
                         f"声明抽验通过（{counter['calls']} 次调用）：实测首根 "
-                        f"{spot.first_bar.isoformat()}，与{kind_text}声明 {expected.isoformat()} "
-                        f"对比为 {label}；探针不自动回填",
+                        + f"{spot.first_bar.isoformat()}，与{kind_text}声明 {expected.isoformat()} "
+                        + f"对比为 {label}；探针不自动回填",
                     )
             spot_note = "声明抽验未通过（over-claim 或窗口内无数据），已降级为纪元回溯 + 二分搜索"
         result = await analysis.run_history_depth(
@@ -917,7 +935,7 @@ async def _run_limit_truncation(ctx: RunContext, case: ChainCase) -> CaseResult:
         "ends_before_window_end": last is not None and last < case.window_end,
         "samples": sample_bars(bars),
         "note": "只描述公共链路的 count / partial / 窗口覆盖；count 受公共分页约束，"
-        "不能据此反推上游单次请求上限",
+        + "不能据此反推上游单次请求上限",
     }
     base = base.model_copy(update={"duration_ms": _ms(started), "observation": observation})
     if case.expect_partial is None:
@@ -934,7 +952,7 @@ async def _run_limit_truncation(ctx: RunContext, case: ChainCase) -> CaseResult:
         base,
         CaseVerdict.SUSPECT,
         f"公共链路 partial={response.meta.partial}，"
-        f"与预期 expect_partial={case.expect_partial} 不符",
+        + f"与预期 expect_partial={case.expect_partial} 不符",
     )
 
 
@@ -944,7 +962,7 @@ async def _run_variant_consistency(ctx: RunContext, case: ChainCase) -> CaseResu
     base = _base_result(case)
     assert case.variants, "variant_consistency case 必须携带全部声明 variant"
     fields = case.compare_fields or ("close",)
-    series: dict[str, list[Any]] = {}
+    series: dict[str, list[Bar]] = {}
     ops = 0
     incomplete = False
     start, end = _case_window(case)
@@ -986,7 +1004,7 @@ async def _run_variant_consistency(ctx: RunContext, case: ChainCase) -> CaseResu
             CaseVerdict.SKIPPED,
             "不足两个 variant 返回数据，无从对比",
         )
-    comparisons: list[dict[str, Any]] = []
+    comparisons: list[dict[str, object]] = []
     for left, right in itertools.combinations(series, 2):
         for name in fields:
             item = analysis.compare_price_series(
@@ -1021,21 +1039,26 @@ async def _run_variant_consistency(ctx: RunContext, case: ChainCase) -> CaseResu
         details: list[str] = []
         for item in mismatched:
             details.append(
-                f"{item['a']} vs {item['b']} [{item['field']}] max_diff={item['max_abs_diff']:.4g} "
-                f"first_at={item['first_divergence']}"
+                f"{item['a']} vs {item['b']} [{item['field']}] "
+                + f"max_diff={cast(float, item['max_abs_diff']):.4g} "
+                + f"first_at={item['first_divergence']}"
             )
         if no_overlap:
             details.append("部分 variant 对之间没有重叠的非 null 时间戳")
         if incomplete:
             details.append("预算耗尽导致未取齐全部 variant")
         return _update(base, CaseVerdict.SUSPECT, "跨 variant 不一致：" + "；".join(details))
-    recorded = [item["max_abs_diff"] for item in comparisons if item["max_abs_diff"] > 0]
+    recorded = [
+        cast(float, item["max_abs_diff"])
+        for item in comparisons
+        if cast(float, item["max_abs_diff"]) > 0
+    ]
     if recorded:
         return _update(
             base,
             CaseVerdict.CONFIRMED,
             f"全部声明 variant 在容差 {case.tolerance:g} 内一致"
-            f"（记录到的最大差异 {max(recorded):.4g}）",
+            + f"（记录到的最大差异 {max(recorded):.4g}）",
         )
     return _update(base, CaseVerdict.CONFIRMED, "全部声明 variant 对同一查询返回一致序列")
 
@@ -1047,8 +1070,8 @@ def _latency_observation(
     *,
     attempted: int,
     complete: bool,
-) -> dict[str, Any]:
-    stats: dict[str, Any] = {
+) -> dict[str, object]:
+    stats: dict[str, object] = {
         "mean_ms": None,
         "min_ms": None,
         "median_ms": None,
@@ -1091,12 +1114,12 @@ async def _run_latency(ctx: RunContext, case: ChainCase) -> CaseResult:
         try:
             if case.latency_data_type == "bars":
                 assert case.window_start is not None and case.window_end is not None
-                await _timed(
+                _ = await _timed(
                     ctx,
                     ctx.client.bars(_bars_request(ctx, case, case.window_start, case.window_end)),
                 )
             else:
-                await _timed(
+                _ = await _timed(
                     ctx,
                     ctx.client.quotes(
                         QuoteRequest(
@@ -1125,15 +1148,15 @@ async def _run_latency(ctx: RunContext, case: ChainCase) -> CaseResult:
         _log_step(case.kind.value, case.case_id, f"request#{index + 1} → {elapsed:.1f} ms")
 
     observation = _latency_observation(ctx, case, timings, attempted=case.repeat, complete=True)
-    stats = observation["stats"]
+    stats = cast(dict[str, float], observation["stats"])
     return _update(
         _base_result(case, case.repeat).model_copy(
             update={"duration_ms": _ms(started), "observation": observation}
         ),
         CaseVerdict.OBSERVE,
         f"完成 {case.repeat} 次 {case.latency_data_type} 调用："
-        f"平均 {stats['mean_ms']:.3f} ms，最大 {stats['max_ms']:.1f} ms"
-        f"（限速间隔 {ctx.probe.pacing.call_interval_s:g}s，不含限速等待）",
+        + f"平均 {stats['mean_ms']:.3f} ms，最大 {stats['max_ms']:.1f} ms"
+        + f"（限速间隔 {ctx.probe.pacing.call_interval_s:g}s，不含限速等待）",
     )
 
 
@@ -1143,10 +1166,13 @@ async def _run_latency(ctx: RunContext, case: ChainCase) -> CaseResult:
 
 
 def _local_plan_skipped(
-    group: str, item: RawPlan | ConnectionPlan, reason: str, status: dict[str, Any] | None = None
+    group: str,
+    item: RawPlan | ConnectionPlan,
+    reason: str,
+    status: dict[str, dict[str, bool | None]] | None = None,
 ) -> CaseResult:
     case_id, _kind, dims = _item_identity(group, item)
-    observation: dict[str, Any] = {}
+    observation: dict[str, object] = {}
     if status is not None:
         observation["prerequisites"] = status
     return make_case(
@@ -1176,16 +1202,16 @@ async def _run_local(ctx: RunContext, group: str, item: RawPlan | ConnectionPlan
                 group,
                 item,
                 "connection 子预算耗尽"
-                f"（max_instances={ctx.probe.connection_budget.max_instances}）",
+                + f"（max_instances={ctx.probe.connection_budget.max_instances}）",
                 status,
             )
         result = await run_connection_case(
             ctx, item.spec, remaining_instances=ctx.connection_remaining
         )
-        ctx.connection_remaining -= int(result.observation.get("attempted", 0))
-        ctx.budget.release_calls += int(result.observation.get("closed", 0)) + int(
-            result.observation.get("released_after_failure", 0)
-        )
+        ctx.connection_remaining -= _observation_int(result.observation.get("attempted", 0))
+        ctx.budget.release_calls += _observation_int(
+            result.observation.get("closed", 0)
+        ) + _observation_int(result.observation.get("released_after_failure", 0))
     else:
         assert isinstance(item, RawPlan)
         result = await run_raw_case(ctx, item.spec)
@@ -1201,7 +1227,7 @@ async def _run_local(ctx: RunContext, group: str, item: RawPlan | ConnectionPlan
 # ---------------------------------------------------------------------------
 
 
-WorkItem = tuple[str, Any]
+WorkItem = tuple[str, ChainCase | RawPlan | ConnectionPlan]
 
 
 def _work_items(plan: ProviderPlan) -> list[WorkItem]:
@@ -1231,9 +1257,13 @@ async def _run_chain(ctx: RunContext, case: ChainCase) -> CaseResult:
     return await handler(ctx, case)
 
 
-async def _run_item(ctx: RunContext, group: str, item: Any) -> CaseResult:
+async def _run_item(
+    ctx: RunContext, group: str, item: ChainCase | RawPlan | ConnectionPlan
+) -> CaseResult:
     if group == "chain":
+        assert isinstance(item, ChainCase)
         return await _run_chain(ctx, item)
+    assert not isinstance(item, ChainCase)
     return await _run_local(ctx, group, item)
 
 
@@ -1259,7 +1289,7 @@ def _provider_result(
         aborted=aborted,
         notes=ctx.probe.notes,
         warnings=list(ctx.plan.warnings),
-        local_prerequisites=json_safe(ctx.prerequisites),
+        local_prerequisites=cast(dict[str, object], json_safe(ctx.prerequisites)),
         budget=budget,
         cases=results,
     )
@@ -1316,7 +1346,9 @@ def _progress_detail(result: CaseResult, budget: Budget) -> str:
     )
 
 
-def _framework_error(group: str, item: Any, exc: BaseException, masker: SecretMasker) -> CaseResult:
+def _framework_error(
+    group: str, item: ChainCase | RawPlan | ConnectionPlan, exc: BaseException, masker: SecretMasker
+) -> CaseResult:
     """单个 case 的框架异常：记为 failed（PROBE_ERROR），不拖垮整段。"""
     case_id, kind, dims = _item_identity(group, item)
     detail = truncate(redact(f"{type(exc).__name__}: {exc}", masker), 300)
@@ -1359,7 +1391,11 @@ def dry_run_result(plan: ProviderPlan, *, env_lookup: EnvLookup | None = None) -
             )
         )
     prerequisites: dict[str, dict[str, bool | None]] = {"extras": {}, "env": {}}
-    lookup = env_lookup or (lambda _name: None)
+
+    def _no_env(_name: str) -> None:
+        return None
+
+    lookup = env_lookup or _no_env
     for group, item in (
         *[("raw", entry) for entry in plan.raw_cases],
         *[("connection", entry) for entry in plan.connection_cases],
@@ -1388,7 +1424,7 @@ def dry_run_result(plan: ProviderPlan, *, env_lookup: EnvLookup | None = None) -
                 },
             )
         )
-    budget: dict[str, Any] = {
+    budget: dict[str, object] = {
         "max_calls": probe.pacing.max_calls,
         "public_api_ops": 0,
         "local_sdk_calls": 0,

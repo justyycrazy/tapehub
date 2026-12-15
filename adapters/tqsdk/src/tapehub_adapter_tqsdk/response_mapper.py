@@ -3,7 +3,7 @@
 import math
 import time
 from datetime import datetime
-from typing import Any
+from typing import SupportsFloat, SupportsInt, cast
 
 from tapehub_adapter_common.errors import UpstreamError
 from tapehub_adapter_common.models import CN_TIMEZONE, Bar, Quote
@@ -25,19 +25,19 @@ _QUOTE_EXTENSIONS = (
 _SNAPSHOT_AGE_EXTENSION = "snapshot_age_ms"
 
 
-def _to_float(value: Any) -> float | None:
+def _to_float(value: object) -> float | None:
     if value is None:
         return None
     try:
-        result = float(value)
+        result = float(cast(str | SupportsFloat, value))
     except (TypeError, ValueError):
         return None
     return result if math.isfinite(result) else None
 
 
-def _to_timestamp_ns(value: Any) -> datetime:
+def _to_timestamp_ns(value: object) -> datetime:
     try:
-        seconds = int(value) / 1_000_000_000
+        seconds = int(cast(str | SupportsInt, value)) / 1_000_000_000
         return datetime.fromtimestamp(seconds, CN_TIMEZONE)
     except (TypeError, ValueError, OverflowError, OSError) as exc:
         raise UpstreamError(
@@ -46,7 +46,7 @@ def _to_timestamp_ns(value: Any) -> datetime:
         ) from exc
 
 
-def _to_quote_datetime(value: Any) -> datetime:
+def _to_quote_datetime(value: object) -> datetime:
     text = "" if value is None else str(value).strip()
     if not text or text.lower() == "nan":
         raise UpstreamError(
@@ -65,16 +65,16 @@ def _to_quote_datetime(value: Any) -> datetime:
     return parsed.replace(tzinfo=CN_TIMEZONE)
 
 
-def to_standard_bars(rows: list[dict[str, Any]]) -> list[Bar]:
+def to_standard_bars(rows: list[dict[str, object]]) -> list[Bar]:
     bars: list[Bar] = []
     for row in rows:
         try:
             timestamp = row.get("datetime")
-            if timestamp is not None and int(timestamp) <= 0:
+            if timestamp is not None and int(cast(str | SupportsInt, timestamp)) <= 0:
                 continue
         except (TypeError, ValueError, OverflowError):
             pass
-        extensions: dict[str, Any] = {}
+        extensions: dict[str, object] = {}
         for field in _BAR_EXTENSIONS:
             value = _to_float(row.get(field))
             if value is not None:
@@ -94,14 +94,14 @@ def to_standard_bars(rows: list[dict[str, Any]]) -> list[Bar]:
     return bars
 
 
-def to_standard_quote(snapshot: dict[str, Any]) -> Quote:
+def to_standard_quote(snapshot: dict[str, object]) -> Quote:
     values: dict[str, float | None] = {}
     for level in range(1, 6):
         for side in ("bid", "ask"):
             for field in ("price", "volume"):
                 name = f"{side}_{field}{level}"
                 values[name] = _to_float(snapshot.get(name))
-    extensions: dict[str, Any] = {}
+    extensions: dict[str, object] = {}
     for field in _QUOTE_EXTENSIONS:
         value = _to_float(snapshot.get(field))
         if value is not None:

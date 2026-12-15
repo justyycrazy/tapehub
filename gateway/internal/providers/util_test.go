@@ -34,7 +34,9 @@ func TestHTTPClientWithoutRedirectsDoesNotForwardRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response.Body.Close()
+	if err := response.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if response.StatusCode != http.StatusTemporaryRedirect || redirectedCalls.Load() != 0 {
 		t.Fatalf("status = %d, redirected calls = %d", response.StatusCode, redirectedCalls.Load())
 	}

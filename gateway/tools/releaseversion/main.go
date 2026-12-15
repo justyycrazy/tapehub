@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/justyycrazy/tapehub/gateway/configs"
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 type fileUpdate struct {
@@ -51,14 +52,14 @@ func resolveRelease(version, tag string) (configs.ReleaseInfo, error) {
 	tag = strings.TrimSpace(tag)
 	if tag != "" {
 		if !strings.HasPrefix(tag, "v") {
-			return configs.ReleaseInfo{}, fmt.Errorf("Git 发布标签 %q 必须采用 v<SemVer> 格式", tag)
+			return configs.ReleaseInfo{}, fmt.Errorf("git 发布标签 %q 必须采用 v<SemVer> 格式", tag)
 		}
 		tagVersion := strings.TrimPrefix(tag, "v")
 		if _, err := configs.DescribeRelease(tagVersion); err != nil {
-			return configs.ReleaseInfo{}, fmt.Errorf("Git 发布标签无效: %w", err)
+			return configs.ReleaseInfo{}, fmt.Errorf("git 发布标签无效: %w", err)
 		}
 		if version != "" && version != tagVersion {
-			return configs.ReleaseInfo{}, fmt.Errorf("Git 发布标签 %q 与发布版本 %q 不一致", tag, version)
+			return configs.ReleaseInfo{}, fmt.Errorf("git 发布标签 %q 与发布版本 %q 不一致", tag, version)
 		}
 		version = tagVersion
 	}
@@ -162,8 +163,7 @@ func planUpdates(root, version string) ([]fileUpdate, error) {
 }
 
 func replaceFromFile(root, name, section string, pattern *regexp.Regexp, replacement string) ([]byte, error) {
-	path := filepath.Join(root, filepath.FromSlash(name))
-	content, err := os.ReadFile(path)
+	content, err := fileio.ReadFile(root, name)
 	if err != nil {
 		return nil, err
 	}
@@ -175,8 +175,7 @@ func replaceFromFile(root, name, section string, pattern *regexp.Regexp, replace
 }
 
 func replaceAllFromFile(root, name string, pattern *regexp.Regexp, replacement string, count int) ([]byte, error) {
-	path := filepath.Join(root, filepath.FromSlash(name))
-	content, err := os.ReadFile(path)
+	content, err := fileio.ReadFile(root, name)
 	if err != nil {
 		return nil, err
 	}
@@ -213,12 +212,13 @@ func replaceLine(content, section string, pattern *regexp.Regexp, replacement st
 }
 
 func writeReleaseMetadata(path string, info configs.ReleaseInfo) error {
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	file, err := fileio.OpenFile(filepath.Dir(path), filepath.Base(path), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(file, "version=%s\nimage_tag=%s\nprerelease=%t\n", info.Version, info.ImageTag, info.Prerelease); err != nil {
-		file.Close()
+		// 保留原始写入错误。
+		_ = file.Close()
 		return err
 	}
 	return file.Close()
@@ -234,9 +234,13 @@ func writeAtomic(path string, content []byte) error {
 		return err
 	}
 	name := temporary.Name()
-	defer os.Remove(name)
+	defer func() {
+		// 临时文件删除失败不覆盖写入或重命名结果。
+		_ = os.Remove(name)
+	}()
 	if _, err := temporary.Write(content); err != nil {
-		temporary.Close()
+		// 保留原始写入错误。
+		_ = temporary.Close()
 		return err
 	}
 	if err := temporary.Close(); err != nil {

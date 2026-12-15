@@ -3,7 +3,9 @@
 # 版本库、本机配置与凭据
 .git
 .github
+.kimi-code
 .zcode
+.serena
 .env
 .env.*
 **/.env

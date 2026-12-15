@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from datetime import UTC, datetime
 from typing import Any
+
+import pytest
 
 from tapehub_probes.redact import MaskingFormatter, SecretMasker, redact, truncate
 
 SECRET = "sk-live-0123456789abcdef"
 TOKEN = "probe-token-value-42"
+QUOTED_SECRET = "quoted-secret-1234"
+PASSPHRASE = "correct horse battery"
 
 
 def test_known_secrets_are_masked_everywhere() -> None:
@@ -50,6 +55,63 @@ def test_named_secret_pattern_is_masked_without_known_value() -> None:
     assert "***" in masked
 
 
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        pytest.param(f"token='{QUOTED_SECRET}'", QUOTED_SECRET, id="single-quoted"),
+        pytest.param(f"{{'token': '{QUOTED_SECRET}'}}", QUOTED_SECRET, id="python-dict-repr"),
+        pytest.param(
+            f"<Session(token='{QUOTED_SECRET}', user='probe')>",
+            QUOTED_SECRET,
+            id="python-object-repr",
+        ),
+        pytest.param(
+            f"{{'refresh_token': '{QUOTED_SECRET}', 'user': 'probe'}}",
+            QUOTED_SECRET,
+            id="compound-name",
+        ),
+        pytest.param(f"{{'api_key': \"{QUOTED_SECRET}\"}}", QUOTED_SECRET, id="mixed-quotes"),
+        pytest.param(f'{{"token": "{QUOTED_SECRET}"}}', QUOTED_SECRET, id="json"),
+        pytest.param(f"Authorization: Bearer {QUOTED_SECRET}", QUOTED_SECRET, id="header"),
+        pytest.param(
+            f"Authorization='Bearer {QUOTED_SECRET}'",
+            QUOTED_SECRET,
+            id="single-quoted-authorization",
+        ),
+        pytest.param(
+            f"{{'Authorization': 'Bearer {QUOTED_SECRET}'}}",
+            QUOTED_SECRET,
+            id="authorization-dict-repr",
+        ),
+        pytest.param(
+            f'{{"Authorization": "Bearer {QUOTED_SECRET}"}}',
+            QUOTED_SECRET,
+            id="authorization-json",
+        ),
+        pytest.param(f"password='{QUOTED_SECRET}", QUOTED_SECRET, id="unclosed-quote"),
+        pytest.param(f"{{'password': '{PASSPHRASE}'}}", PASSPHRASE, id="quoted-value-with-spaces"),
+    ],
+)
+def test_named_secret_pattern_masks_quoted_forms(text: str, secret: str) -> None:
+    """单双引号的键值、Python repr 与带认证方案的引号值都由通用形态遮蔽，不依赖已登记的值。"""
+    masked = redact(text)
+    # secret 以空格分词：含空格的口令必须整句消失，而不是只遮住第一个词。
+    for fragment in secret.split():
+        assert fragment not in masked, masked
+    assert "***" in masked
+
+
+def test_escaped_quotes_do_not_close_masked_values() -> None:
+    """repr/JSON 转义值内引号与反斜杠：只有未转义的定界引号闭合，秘密整体遮蔽不留后缀。"""
+    secret = "abcd'ef\"gh"  # 同时含单引号与双引号
+    assert redact(repr({"token": secret})) == "{'token=***'}"
+    assert redact(json.dumps({"token": secret})) == '{"token=***"}'
+    # 连续反斜杠先按转义反斜杠配对，随后的 ``\"`` 才是转义引号
+    assert redact(json.dumps({"password": 'a\\b"c'})) == '{"password=***"}'
+    # 已登记秘密经 repr 渲染后原值不再连续出现，仍须整体遮蔽
+    assert redact(repr({"api_key": secret}), SecretMasker([secret])) == "{'api_key=***'}"
+
+
 def test_benign_text_is_untouched() -> None:
     for text in (
         "Invalid or revoked API key",
@@ -57,6 +119,10 @@ def test_benign_text_is_untouched() -> None:
         "provider=ths variant=ths",
         "count=500 offset=0",
         "user_name=probe",
+        "KeyError: 'token'",
+        "NameError: name 'token' is not defined",
+        "{'auth': 'ok', 'user': 'probe'}",
+        "{'secret_name': 'value', 'auth_mode': 'bearer'}",
     ):
         assert redact(text, SecretMasker([SECRET])) == text
 

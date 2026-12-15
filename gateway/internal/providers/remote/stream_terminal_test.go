@@ -14,7 +14,7 @@ import (
 
 func TestStreamQuoteTerminalSubscriptionFailureDoesNotReconnect(t *testing.T) {
 	var connections atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		connections.Add(1)
 		writer.Header().Set("Content-Type", "text/event-stream")
 		writeRemoteStreamFrame(writer, "status", `{"status":"subscription_failed"}`)
@@ -40,13 +40,13 @@ func TestStreamQuoteTerminalSubscriptionFailureDoesNotReconnect(t *testing.T) {
 	if got := connections.Load(); got != 1 {
 		t.Fatalf("terminal stream reconnected %d times", got)
 	}
-	adapter.Close()
+	closeTestResource(t, adapter)
 	server.Close()
 }
 
 func TestStreamQuoteStopsAfterRepeatedColdEOF(t *testing.T) {
 	var connections atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		connections.Add(1)
 		writer.Header().Set("Content-Type", "text/event-stream")
 		writer.(http.Flusher).Flush()
@@ -91,13 +91,13 @@ closed:
 	if !terminal {
 		t.Fatal("cold EOF stream closed without a terminal status")
 	}
-	adapter.Close()
+	closeTestResource(t, adapter)
 	server.Close()
 }
 
 func TestStreamQuoteReconnectProviderDisabledEmitsTerminalStatus(t *testing.T) {
 	var connections atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		if connections.Add(1) > 1 {
 			writer.WriteHeader(http.StatusConflict)
 			_, _ = writer.Write([]byte(`{"error":{"code":"PROVIDER_DISABLED","message":"disabled","request_id":"req","details":{}}}`))
@@ -128,7 +128,7 @@ func TestStreamQuoteReconnectProviderDisabledEmitsTerminalStatus(t *testing.T) {
 	if got := connections.Load(); got != 2 {
 		t.Fatalf("connections = %d, want 2", got)
 	}
-	adapter.Close()
+	closeTestResource(t, adapter)
 	server.Close()
 }
 
@@ -144,7 +144,7 @@ func TestStreamQuoteReconnectBackoffCapsAndResetsAfterQuote(t *testing.T) {
 	}))
 	defer server.Close()
 	adapter := newBoundAdapter("tqsdk", remoteStreamManifest("rest", "sse"), server.Client(), server.URL)
-	defer adapter.Close()
+	defer closeTestResource(t, adapter)
 	adapter.streamReconnectBackoff = time.Millisecond
 	adapter.streamMaxReconnectBackoff = 3 * time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())

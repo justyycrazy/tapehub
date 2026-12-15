@@ -4,6 +4,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
+from typing import final
 
 from tapehub_adapter_akshare.environment import (
     EASTMONEY_COOLDOWN_SECONDS,
@@ -18,6 +19,7 @@ from tapehub_adapter_common.reasons import Reason
 logger = logging.getLogger("tapehub_adapter_akshare.circuit")
 
 
+@final
 class EastmoneyCircuit:
     def __init__(
         self,

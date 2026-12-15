@@ -48,7 +48,8 @@ func mustLocation(name string) *time.Location {
 
 func Code(asset domain.AssetType, instrument domain.Instrument) (string, error) {
 	prefix := ""
-	if instrument.Market == "CN" {
+	switch instrument.Market {
+	case "CN":
 		byAsset, ok := cnPrefixes[asset]
 		if !ok {
 			return "", domain.Unsupported("futunn", "futunn does not support asset type "+string(asset))
@@ -57,7 +58,7 @@ func Code(asset domain.AssetType, instrument domain.Instrument) (string, error) 
 		if prefix == "" {
 			return "", domain.Unsupported("futunn", "futunn does not support exchange "+instrument.Exchange)
 		}
-	} else if instrument.Market == "HK" || instrument.Market == "US" {
+	case "HK", "US":
 		if asset != domain.MustAssetType("stock") && asset != domain.MustAssetType("etf") {
 			return "", domain.Unsupported("futunn", "futunn only supports stock and etf in HK/US")
 		}
@@ -65,7 +66,7 @@ func Code(asset domain.AssetType, instrument domain.Instrument) (string, error) 
 			return "", domain.Unsupported("futunn", "futunn does not support this US exchange")
 		}
 		prefix = instrument.Market
-	} else {
+	default:
 		return "", domain.Unsupported("futunn", "futunn does not support market "+instrument.Market)
 	}
 	symbol := instrument.Symbol

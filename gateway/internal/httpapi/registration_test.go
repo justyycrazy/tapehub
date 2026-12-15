@@ -30,7 +30,11 @@ func (e *testEnvironment) adapterRequest(t *testing.T, method, path, token strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	content, err := io.ReadAll(response.Body)
 	if err != nil {
 		t.Fatal(err)
@@ -53,17 +57,17 @@ func TestAdapterRegistrationAuthenticationAndContract(t *testing.T) {
 	if status != 401 || !strings.Contains(string(content), domain.CodeUnauthorized) {
 		t.Fatalf("wrong token: status=%d body=%s", status, content)
 	}
-	status, content, headers := environment.adapterRequest(t, http.MethodGet, "/internal/v1/adapters/register", "adapter-test-token", nil)
+	status, content, headers := environment.adapterRequest(t, http.MethodGet, "/internal/v1/adapters/register", environment.adapterToken(), nil)
 	if status != 405 || headers.Get("Allow") != http.MethodPost || !strings.Contains(string(content), domain.CodeMethodNotAllowed) {
 		t.Fatalf("wrong method: status=%d allow=%q body=%s", status, headers.Get("Allow"), content)
 	}
 	payload := environment.registrationPayload(t, "akshare", "other")
 	payload["unknown"] = true
-	status, content, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "adapter-test-token", payload)
+	status, content, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", environment.adapterToken(), payload)
 	if status != 422 || !strings.Contains(string(content), domain.CodeInvalidRequest) {
 		t.Fatalf("unknown field: status=%d body=%s", status, content)
 	}
-	status, content, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/heartbeat", "adapter-test-token", map[string]any{"provider": "akshare", "registration_id": "reg_unknown"})
+	status, content, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/heartbeat", environment.adapterToken(), map[string]any{"provider": "akshare", "registration_id": "reg_unknown"})
 	if status != 404 || !strings.Contains(string(content), domain.CodeAdapterNotRegistered) {
 		t.Fatalf("unknown session: status=%d body=%s", status, content)
 	}
@@ -71,7 +75,7 @@ func TestAdapterRegistrationAuthenticationAndContract(t *testing.T) {
 	disabled := newTestEnvironmentTuned(t, nil, nil, func(settings *config.Settings, _ map[string]providers.Adapter) {
 		settings.AdapterRegistrationToken = ""
 	})
-	status, content, _ = disabled.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "adapter-test-token", disabled.registrationPayload(t, "akshare", "instance-a"))
+	status, content, _ = disabled.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", disabled.adapterToken(), disabled.registrationPayload(t, "akshare", "instance-a"))
 	if status != 503 || !strings.Contains(string(content), domain.CodeAdapterRegistrationDisabled) {
 		t.Fatalf("disabled registration: status=%d body=%s", status, content)
 	}
@@ -80,11 +84,11 @@ func TestAdapterRegistrationAuthenticationAndContract(t *testing.T) {
 func TestAdapterInstanceConflictAndUnregister(t *testing.T) {
 	environment := newTestEnvironment(t)
 	oldSession := environment.adapterSessions["tqsdk"]
-	status, content, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "adapter-test-token", environment.registrationPayload(t, "tqsdk", "instance-new"))
+	status, content, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", environment.adapterToken(), environment.registrationPayload(t, "tqsdk", "instance-new"))
 	if status != 409 || !strings.Contains(string(content), domain.CodeAdapterInstanceConflict) {
 		t.Fatalf("instance conflict: status=%d body=%s", status, content)
 	}
-	status, _, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/unregister", "adapter-test-token", map[string]any{"provider": "tqsdk", "registration_id": oldSession})
+	status, _, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/unregister", environment.adapterToken(), map[string]any{"provider": "tqsdk", "registration_id": oldSession})
 	if status != 200 {
 		t.Fatalf("unregister status=%d", status)
 	}
@@ -93,11 +97,11 @@ func TestAdapterInstanceConflictAndUnregister(t *testing.T) {
 		t.Fatalf("unexpected unregistered catalog %s", content)
 	}
 	newSession := environment.registerAdapter(t, "tqsdk", "instance-new")
-	status, _, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/unregister", "adapter-test-token", map[string]any{"provider": "tqsdk", "registration_id": oldSession})
+	status, _, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/unregister", environment.adapterToken(), map[string]any{"provider": "tqsdk", "registration_id": oldSession})
 	if status != 404 {
 		t.Fatalf("stale unregister status=%d", status)
 	}
-	status, content, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/heartbeat", "adapter-test-token", map[string]any{"provider": "tqsdk", "registration_id": newSession})
+	status, content, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/heartbeat", environment.adapterToken(), map[string]any{"provider": "tqsdk", "registration_id": newSession})
 	if status != 200 {
 		t.Fatalf("current heartbeat status=%d body=%s", status, content)
 	}
@@ -108,7 +112,7 @@ func TestAdapterOfflineRoutingAndRecovery(t *testing.T) {
 		settings.AdapterHeartbeatInterval = 20 * time.Millisecond
 		settings.AdapterLease = 100 * time.Millisecond
 	})
-	status, _, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/unregister", "adapter-test-token", map[string]any{"provider": "baostock", "registration_id": environment.adapterSessions["baostock"]})
+	status, _, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/unregister", environment.adapterToken(), map[string]any{"provider": "baostock", "registration_id": environment.adapterSessions["baostock"]})
 	if status != 200 {
 		t.Fatalf("unregister baostock status=%d", status)
 	}
@@ -155,19 +159,19 @@ func TestAdapterOfflineRoutingAndRecovery(t *testing.T) {
 
 func TestAdapterManifestDigestIsRequired(t *testing.T) {
 	environment := newTestEnvironment(t)
-	status, _, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/unregister", "adapter-test-token", map[string]any{"provider": "akshare", "registration_id": environment.adapterSessions["akshare"]})
+	status, _, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/unregister", environment.adapterToken(), map[string]any{"provider": "akshare", "registration_id": environment.adapterSessions["akshare"]})
 	if status != 200 {
 		t.Fatalf("prepare unregistered adapter: %d", status)
 	}
 	payload := environment.registrationPayload(t, "akshare", "instance-missing")
 	delete(payload, "manifest_digest")
-	status, content, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "adapter-test-token", payload)
+	status, content, _ := environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", environment.adapterToken(), payload)
 	if status != 409 || !strings.Contains(string(content), domain.CodeAdapterManifestRequired) {
 		t.Fatalf("missing digest: status=%d body=%s", status, content)
 	}
 	payload = environment.registrationPayload(t, "akshare", "instance-mismatch")
 	payload["manifest_digest"] = "sha256:" + strings.Repeat("0", 64)
-	status, content, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", "adapter-test-token", payload)
+	status, content, _ = environment.adapterRequest(t, http.MethodPost, "/internal/v1/adapters/register", environment.adapterToken(), payload)
 	if status != 409 || !strings.Contains(string(content), domain.CodeAdapterManifestMismatch) {
 		t.Fatalf("mismatch digest: status=%d body=%s", status, content)
 	}

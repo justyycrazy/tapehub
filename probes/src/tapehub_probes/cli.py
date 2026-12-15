@@ -16,7 +16,8 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from types import FrameType
+from typing import Protocol, cast
 
 from tapehub_probes import __version__
 from tapehub_probes.catalog import (
@@ -45,6 +46,7 @@ from tapehub_probes.report import (
     EVIDENCE_SCHEMA_VERSION,
     ProviderResult,
     RunEvidence,
+    reserve_result_paths,
     totals_of,
     write_results,
 )
@@ -139,29 +141,29 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         prog="tapehub-probes",
         description="TapeHub Provider 数据探针：独立的开发与取证工具，不属于服务运行时",
     )
-    parser.add_argument("--version", action="version", version=f"tapehub-probes {__version__}")
+    _ = parser.add_argument("--version", action="version", version=f"tapehub-probes {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     def common(target: argparse.ArgumentParser, *, filters: bool) -> None:
-        target.add_argument(
+        _ = target.add_argument(
             "--cases-dir", type=Path, default=DEFAULT_CASES_DIR, help="探针文件目录（默认 ./cases）"
         )
         if filters:
-            target.add_argument(
+            _ = target.add_argument(
                 "--provider",
                 action="append",
                 default=[],
                 metavar="NAME",
                 help="只处理指定 Provider（可重复）",
             )
-            target.add_argument(
+            _ = target.add_argument(
                 "--case",
                 action="append",
                 default=[],
                 metavar="ID",
                 help="只处理精确匹配的 case id（可重复）",
             )
-        target.add_argument(
+        _ = target.add_argument(
             "--env-file",
             type=Path,
             default=None,
@@ -170,7 +172,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 
     p_list = sub.add_parser("list", help="展开 case 清单（零网络）")
     common(p_list, filters=True)
-    p_list.add_argument(
+    _ = p_list.add_argument(
         "--capabilities",
         type=Path,
         default=None,
@@ -181,15 +183,17 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         "snapshot", help="抓取目标 TapeHub 的本地能力目录（不访问行情上游）"
     )
     common(p_snapshot, filters=False)
-    p_snapshot.add_argument("--output", type=Path, default=DEFAULT_SNAPSHOT, help="快照输出路径")
+    _ = p_snapshot.add_argument(
+        "--output", type=Path, default=DEFAULT_SNAPSHOT, help="快照输出路径"
+    )
 
     p_run = sub.add_parser("run", help="执行探针（真实运行消耗上游配额，必须 --yes）")
     common(p_run, filters=True)
-    p_run.add_argument(
+    _ = p_run.add_argument(
         "--dry-run", action="store_true", help="零网络预演：只打印计划，不发任何请求"
     )
-    p_run.add_argument("--yes", action="store_true", help="确认发起真实行情 / SDK 调用")
-    p_run.add_argument(
+    _ = p_run.add_argument("--yes", action="store_true", help="确认发起真实行情 / SDK 调用")
+    _ = p_run.add_argument(
         "--capabilities",
         type=Path,
         default=None,
@@ -198,9 +202,11 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
             "真跑：比对锚点，在线目录必须与该快照一致，否则以退出码 2 中止"
         ),
     )
-    p_run.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR, help="结果输出目录")
-    p_run.add_argument("-v", "--verbose", action="store_true", help="控制台输出 DEBUG 级细节")
-    p_run.add_argument(
+    _ = p_run.add_argument(
+        "--results-dir", type=Path, default=DEFAULT_RESULTS_DIR, help="结果输出目录"
+    )
+    _ = p_run.add_argument("-v", "--verbose", action="store_true", help="控制台输出 DEBUG 级细节")
+    _ = p_run.add_argument(
         "--log-file",
         type=Path,
         default=None,
@@ -223,6 +229,31 @@ def _select(probes: dict[str, ProbeFile], names: list[str]) -> list[ProbeFile]:
     return [probes[name] for name in ordered]
 
 
+class _ListArgs(Protocol):
+    provider: list[str]
+    cases_dir: Path
+    capabilities: Path | None
+    case: list[str]
+
+
+class _SnapshotArgs(Protocol):
+    output: Path
+
+
+class _RunArgs(_ListArgs, Protocol):
+    yes: bool
+    dry_run: bool
+    log_file: Path | None
+    verbose: bool
+    results_dir: Path
+
+
+class _MainArgs(_RunArgs, Protocol):
+    command: str
+    env_file: Path | None
+    output: Path
+
+
 def _planned(probe: ProbeFile, catalog: Catalog, case_ids: list[str]) -> ProviderPlan:
     """展开执行计划并应用精确 case 过滤。"""
     plan = build_plan(probe, catalog.get(probe.probe), today=beijing_today())
@@ -237,13 +268,13 @@ def _offline_catalog(path: Path | None) -> Catalog:
     if not resolved.is_file():
         raise ConfigError(
             f"list / dry-run 需要能力目录快照，但 {resolved} 不存在：请先执行 "
-            f"`tapehub-probes snapshot`，或用 --capabilities 指定（dry-run 不访问网络）"
+            + "`tapehub-probes snapshot`，或用 --capabilities 指定（dry-run 不访问网络）"
         )
     catalog = load_snapshot(resolved)
     if path is None:
         print(
             f"目录来源：默认快照 {resolved}（采集于 {catalog.captured_at.isoformat()}，"
-            f"目标 {safe_base_url(catalog.base_url)}；离线，不访问网络）"
+            + f"目标 {safe_base_url(catalog.base_url)}；离线，不访问网络）"
         )
     return catalog
 
@@ -258,7 +289,7 @@ def _print_plan(plan: ProviderPlan) -> None:
     pacing = probe.pacing
     print(
         f"=== {probe.probe}（pacing {pacing.call_interval_s:g}s / 超时 {pacing.timeout_s:g}s "
-        f"/ 文件预算 {pacing.max_calls}）==="
+        + f"/ 文件预算 {pacing.max_calls}）==="
     )
     view = plan.view
     if view is None:
@@ -278,25 +309,25 @@ def _print_plan(plan: ProviderPlan) -> None:
         spec = item.spec
         print(
             f"  [raw]     {spec.id:<50} {'raw':<20} {spec.module:<26} "
-            f"{item.expected_calls} 次本地 SDK 调用"
+            + f"{item.expected_calls} 次本地 SDK 调用"
         )
     for item in plan.connection_cases:
         spec = item.spec
         print(
             f"  [conn]    {spec.id:<50} {'connection':<20} {spec.module:<26} "
-            f"{item.instances} 实例 / {item.expected_calls} 次本地 SDK 调用"
+            + f"{item.instances} 实例 / {item.expected_calls} 次本地 SDK 调用"
         )
     planned_public = plan.planned_public_api_ops()
     planned_local = plan.planned_local_sdk_calls()
     print(
         f"  合计：计划最坏公共 API 操作 {planned_public} 次 + 本地 SDK 调用 {planned_local} 次"
-        f"（文件预算 {pacing.max_calls}）"
+        + f"（文件预算 {pacing.max_calls}）"
     )
     for warning in plan.warnings:
         print(f"  告警：{warning}")
 
 
-def cmd_list(args: argparse.Namespace, settings: Settings) -> int:
+def cmd_list(args: _ListArgs, settings: Settings) -> int:
     available_probes = load_probe_files(args.cases_dir)
     probes = _select(available_probes, args.provider)
     catalog = _offline_catalog(args.capabilities)
@@ -323,7 +354,7 @@ def cmd_list(args: argparse.Namespace, settings: Settings) -> int:
 # ---------------------------------------------------------------------------
 
 
-def _requires_full_case_coverage(args: argparse.Namespace) -> bool:
+def _requires_full_case_coverage(args: _ListArgs) -> bool:
     return not args.provider and args.cases_dir.resolve() == DEFAULT_CASES_DIR.resolve()
 
 
@@ -363,7 +394,8 @@ async def _snapshot(settings: Settings, output: Path) -> Catalog:
         len(catalog.views),
         catalog.digest,
     )
-    for name, summary in catalog.summary()["providers"].items():
+    providers = cast(dict[str, dict[str, object]], catalog.summary()["providers"])
+    for name, summary in providers.items():
         logger.info(
             "  - %-12s enabled=%-5s 能力 %d 条",
             name,
@@ -374,9 +406,9 @@ async def _snapshot(settings: Settings, output: Path) -> Catalog:
     return catalog
 
 
-def cmd_snapshot(args: argparse.Namespace, settings: Settings) -> int:
+def cmd_snapshot(args: _SnapshotArgs, settings: Settings) -> int:
     setup_logging(masker=SecretMasker([settings.api_key or ""]))
-    asyncio.run(_snapshot(settings, args.output))
+    _ = asyncio.run(_snapshot(settings, args.output))
     return EXIT_OK
 
 
@@ -390,7 +422,7 @@ class _Outcome:
     """一个探针段的产物：结果、所依据的目录摘要与执行计划。"""
 
     result: ProviderResult
-    catalog: dict[str, Any] | None
+    catalog: dict[str, object] | None
     plan: ProviderPlan | None
 
 
@@ -410,7 +442,7 @@ async def _close_client(client: TapeHubClient) -> bool:
         task = asyncio.current_task()
         if task is not None and task.cancelling() > 0:
             # 这一次取消已被吸收并转为显式的中断上报，恢复任务的中立状态
-            task.uncancel()
+            _ = task.uncancel()
         return True
     except Exception as exc:  # noqa: BLE001 - 关闭失败不得掩盖原始结果或异常
         logger.warning("  [warn     ] 释放 TapeHub 客户端失败：%s: %s", type(exc).__name__, exc)
@@ -443,7 +475,7 @@ async def _run_section(
         except SectionInterrupted as exc:
             raise SectionInterrupted(exc.result, catalog=catalog.summary(), plan=plan) from None
     except BaseException:
-        await _close_client(client)
+        _ = await _close_client(client)
         raise
     if await _close_client(client):
         # 探针已跑完，但释放连接时收到中断：结果保留并按「已中断」上报，
@@ -463,7 +495,7 @@ def _check_pin(provider: str, online: Catalog, pinned: Catalog) -> None:
     if not same:
         raise ConfigError(
             f"{provider}：在线能力目录与 --capabilities 快照不一致（目标部署可能已变更）。"
-            "真跑不会用旧快照代替在线目录；请重新 snapshot 或去掉 --capabilities"
+            + "真跑不会用旧快照代替在线目录；请重新 snapshot 或去掉 --capabilities"
         )
 
 
@@ -477,7 +509,7 @@ def _not_run(provider: str, moment: dt.datetime, reason: str) -> ProviderResult:
     )
 
 
-def _validate_run_mode(args: argparse.Namespace) -> None:
+def _validate_run_mode(args: _RunArgs) -> None:
     """在读取配置或文件之前确认运行模式与副作用边界。"""
     if args.dry_run and args.yes:
         raise ConfigError("--dry-run 与 --yes 互斥：预演不加 --yes，真跑不加 --dry-run")
@@ -489,7 +521,7 @@ def _validate_run_mode(args: argparse.Namespace) -> None:
         raise ConfigError("--dry-run 不落盘任何文件，不能与 --log-file 同用")
 
 
-def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
+def cmd_run(args: _RunArgs, settings: Settings) -> int:
     available_probes = load_probe_files(args.cases_dir)
     case_providers = frozenset(available_probes) if _requires_full_case_coverage(args) else None
     probes = _select(available_probes, args.provider)
@@ -524,6 +556,10 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
     if pinned is not None:
         logger.info("--capabilities 仅作比对锚点：目录仍取自在线响应，且必须与快照一致")
 
+    # 运行开始即原子预留唯一输出路径对：同秒并行运行各自保留证据，本运行的
+    # 分段更新与最终落盘复用同一路径（见 docs/probes.md 结果产物）
+    paths = reserve_result_paths(args.results_dir, started)
+
     outcomes: list[_Outcome] = []
     pending: list[ProbeFile] = []
     interrupted = False
@@ -549,7 +585,7 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
         first_catalog = next(
             (outcome.catalog for outcome in outcomes if outcome.catalog is not None), None
         )
-        catalog_summary: dict[str, Any] = dict(first_catalog or {})
+        catalog_summary: dict[str, object] = dict(first_catalog or {})
         catalog_summary["base_url"] = safe_base_url(settings.base_url)
         catalog_summary["section_digests"] = section_digests
         if first_catalog is None:
@@ -592,7 +628,7 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
             outcomes.append(
                 _Outcome(
                     cast(ProviderResult, exc.result),
-                    cast("dict[str, Any] | None", exc.catalog),
+                    cast("dict[str, object] | None", exc.catalog),
                     cast("ProviderPlan | None", exc.plan),
                 )
             )
@@ -623,7 +659,7 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
             outcomes[-1].result.verdict_counts(),
         )
         try:
-            write_results(evidence_snapshot(False), args.results_dir)
+            _ = write_results(evidence_snapshot(False), paths)
         except KeyboardInterrupt:
             interrupted = True
             break
@@ -632,13 +668,13 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
     exit_code = evidence.exit_code
     previous_int = signal.getsignal(signal.SIGINT)
     previous_term = signal.getsignal(signal.SIGTERM)
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
-    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    _ = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    _ = signal.signal(signal.SIGTERM, signal.SIG_IGN)
     try:
-        json_path, md_path = write_results(evidence, args.results_dir)
+        json_path, md_path = write_results(evidence, paths)
     finally:
-        signal.signal(signal.SIGINT, previous_int)
-        signal.signal(signal.SIGTERM, previous_term)
+        _ = signal.signal(signal.SIGINT, previous_int)
+        _ = signal.signal(signal.SIGTERM, previous_term)
     logger.info("JSON 证据：%s", json_path)
     logger.info("Markdown 报告：%s", md_path)
     logger.info("判定统计：%s", evidence.totals["verdicts"])
@@ -661,14 +697,14 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
 # ---------------------------------------------------------------------------
 
 
-def _raise_keyboard_interrupt(_signum: int, _frame: Any) -> None:
+def _raise_keyboard_interrupt(_signum: int, _frame: FrameType | None) -> None:
     raise KeyboardInterrupt
 
 
 def main(argv: list[str] | None = None) -> int:
     configure_streams()
     try:
-        args = _parse_args(argv)
+        args = cast(_MainArgs, cast(object, _parse_args(argv)))
     except SystemExit as exc:  # argparse 的用法错误 / --help
         return int(exc.code or 0)
     try:
@@ -683,11 +719,11 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_snapshot(args, settings)
         if not args.dry_run:
             previous_term = signal.getsignal(signal.SIGTERM)
-            signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
+            _ = signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
             try:
                 return cmd_run(args, settings)
             finally:
-                signal.signal(signal.SIGTERM, previous_term)
+                _ = signal.signal(signal.SIGTERM, previous_term)
         return cmd_run(args, settings)
     except ConfigError as exc:
         detail = truncate(redact(str(exc), active_masker()), 300)

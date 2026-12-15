@@ -72,7 +72,8 @@ func assertDeclaredStatusAccepted(t *testing.T, frame contract.ProtocolFrame, st
 	t.Helper()
 	buffer := providers.NewStreamBuffer(1)
 	data := fmt.Sprintf(`{"%s":%q}`, frame.Fields[0], status.Status)
-	_, err := (&Adapter{}).handleStreamFrame(frame.Event, data, true, buffer)
+	subscribed := &streamSubscription{established: true, subscribed: true}
+	err := (&Adapter{}).handleStreamFrame(frame.Event, data, subscribed, buffer)
 	if status.Status == contract.ProtocolStatusSubscriptionFailed {
 		// 终态：结束流，并向公共层发 stream_closed/subscription_failed。
 		if !errors.Is(err, errRemoteStreamTerminated) {
@@ -81,6 +82,17 @@ func assertDeclaredStatusAccepted(t *testing.T, frame contract.ProtocolFrame, st
 		event, err := buffer.Get(context.Background())
 		if err != nil || event.Kind != domain.StatusStreamClosed || event.Reason != domain.StreamCloseSubscriptionFailed {
 			t.Errorf("%s did not emit stream_closed/subscription_failed: %+v, %v", status.Status, event, err)
+		}
+		return
+	}
+	if status.Status == contract.ProtocolStatusStreamClosed {
+		// 终态：结束流且不重连，并向公共层发 stream_closed/upstream_error。
+		if !errors.Is(err, errRemoteStreamClosed) {
+			t.Errorf("%s did not terminate the stream: %v", status.Status, err)
+		}
+		event, err := buffer.Get(context.Background())
+		if err != nil || event.Kind != domain.StatusStreamClosed || event.Reason != domain.StreamCloseUpstreamError {
+			t.Errorf("%s did not emit stream_closed/upstream_error: %+v, %v", status.Status, event, err)
 		}
 		return
 	}
@@ -106,8 +118,8 @@ func TestRemoteAcceptsDeclaredProtocolFrames(t *testing.T) {
 			t.Fatalf("vocabulary event %s has no decoder model", frame.Event)
 		}
 		var fields []string
-		for index := 0; index < typ.NumField(); index++ {
-			fields = append(fields, typ.Field(index).Tag.Get("json"))
+		for field := range typ.Fields() {
+			fields = append(fields, field.Tag.Get("json"))
 		}
 		if !slices.Equal(fields, frame.Fields) {
 			t.Errorf("event %s decodes fields %v, vocabulary declares %v", frame.Event, fields, frame.Fields)
@@ -117,7 +129,8 @@ func TestRemoteAcceptsDeclaredProtocolFrames(t *testing.T) {
 		}
 		if len(frame.Statuses) == 0 {
 			buffer := providers.NewStreamBuffer(1)
-			if _, err := (&Adapter{}).handleStreamFrame(frame.Event, protocolFrameSample(frame.Event), true, buffer); err != nil {
+			subscribed := &streamSubscription{established: true, subscribed: true}
+			if err := (&Adapter{}).handleStreamFrame(frame.Event, protocolFrameSample(frame.Event), subscribed, buffer); err != nil {
 				t.Errorf("declared event %s was rejected: %v", frame.Event, err)
 			}
 		}

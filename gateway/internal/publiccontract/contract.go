@@ -7,10 +7,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 )
 
 // Parameter 是请求示例中的一个查询参数。
@@ -45,7 +46,7 @@ func LoadDefault() (Contract, error) {
 }
 
 func Load(path string) (Contract, error) {
-	content, err := os.ReadFile(path)
+	content, err := fileio.ReadFile(filepath.Dir(path), filepath.Base(path))
 	if err != nil {
 		return Contract{}, err
 	}

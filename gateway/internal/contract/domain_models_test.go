@@ -10,8 +10,8 @@ import (
 
 func jsonFieldNames(model reflect.Type) []string {
 	fields := []string{}
-	for index := 0; index < model.NumField(); index++ {
-		name := model.Field(index).Tag.Get("json")
+	for field := range model.Fields() {
+		name := field.Tag.Get("json")
 		if name == "" || name == "-" {
 			continue
 		}
@@ -32,8 +32,8 @@ func definitionFieldNames(definition modelDefinition) []string {
 
 func TestDomainModelsMatchInternalDTOs(t *testing.T) {
 	models := map[string]reflect.Type{
-		"GeneratedBar":   reflect.TypeOf(domain.Bar{}),
-		"GeneratedQuote": reflect.TypeOf(domain.Quote{}),
+		"GeneratedBar":   reflect.TypeFor[domain.Bar](),
+		"GeneratedQuote": reflect.TypeFor[domain.Quote](),
 	}
 	for _, definition := range modelDefinitions() {
 		model, ok := models[definition.GoName]

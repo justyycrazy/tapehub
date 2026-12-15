@@ -23,7 +23,7 @@ func TestPublicResponseExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	environment := newTestEnvironment(t)
-	samples, err := publicsample.Collect(environment.server.URL, environment.server.Client(), contract, settings.Version)
+	samples, err := publicsample.Collect(environment.server.URL, environment.server.Client(), contract, settings.Version, environment.apiKey())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -301,7 +301,7 @@ func renderScalar(value reflect.Value) string {
 		return "None"
 	}
 	// time.Duration 的底层类型是 int64，要先于数值分支识别。
-	if value.Type() == reflect.TypeOf(time.Duration(0)) {
+	if value.Type() == reflect.TypeFor[time.Duration]() {
 		return durationText(time.Duration(value.Int()))
 	}
 	switch value.Kind() {

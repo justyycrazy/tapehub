@@ -1054,16 +1054,30 @@ def test_cancellation_during_hanging_rest_call_stops_new_calls() -> None:
     assert len(fake.bars_calls()) == 2  # 中断后不再领取新调用
 
 
-def test_stream_allows_recovery_before_first_quote() -> None:
+@pytest.mark.parametrize("transition", ["recycling", "upstream_disconnected"])
+def test_stream_allows_recovery_before_first_quote(transition: str) -> None:
     fake = FakeTapeHub()
     fake.stream_responder = sse(
         sse_frame("status", status_frame_payload(QUOTE_PARAMS)),
-        sse_frame("status", status_frame_payload(QUOTE_PARAMS, "recycling")),
+        sse_frame("status", status_frame_payload(QUOTE_PARAMS, transition)),
         sse_frame("status", status_frame_payload(QUOTE_PARAMS)),
         sse_frame("quote", quote_frame_payload(QUOTE_PARAMS)),
     )
     case = stream_case(fake)
     assert case.verdict == "confirmed", case.reason
+
+
+def test_stream_rejects_quote_without_recovery_subscription() -> None:
+    """过渡态之后未经恢复 subscribed 的 quote 不被接受：与 adapter 的恢复屏障互为对照。"""
+    fake = FakeTapeHub()
+    fake.stream_responder = sse(
+        sse_frame("status", status_frame_payload(QUOTE_PARAMS)),
+        sse_frame("status", status_frame_payload(QUOTE_PARAMS, "upstream_disconnected")),
+        sse_frame("quote", quote_frame_payload(QUOTE_PARAMS)),
+    )
+    case = stream_case(fake)
+    assert case.verdict == "failed" and "（quote）" in case.reason and "未恢复" in case.reason
+    assert case.observation["released"] is True
 
 
 def test_call_error_is_not_reported_as_framework_error(

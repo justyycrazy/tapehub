@@ -6,6 +6,7 @@ import dataclasses
 import datetime as dt
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,7 @@ from tapehub_probes.report import (
     json_safe,
     make_case,
     render_markdown,
+    reserve_result_paths,
     sample_bars,
     sample_quote,
     totals_of,
@@ -238,7 +240,7 @@ def test_beijing_stamp_is_offset_tagged() -> None:
 
 def test_write_results_produces_versioned_json_and_markdown(tmp_path: Path) -> None:
     document = evidence([provider([case("stock-P1D-none-demo")])], exit_code=0)
-    json_path, md_path = write_results(document, tmp_path / "results")
+    json_path, md_path = write_results(document, reserve_result_paths(tmp_path / "results", NOW))
     stamp = beijing_stamp(NOW)
     assert json_path.name == f"evidence-{stamp}.json" and md_path.name == f"report-{stamp}.md"
     assert sorted(item.name for item in (tmp_path / "results").iterdir()) == sorted(
@@ -261,7 +263,9 @@ def test_write_results_never_fails_on_unserializable_observations(tmp_path: Path
         reason="observe",
         observation={"handle": Opaque(), "when": NOW},
     )
-    json_path, _md = write_results(evidence([provider([leaky])]), tmp_path)
+    json_path, _md = write_results(
+        evidence([provider([leaky])]), reserve_result_paths(tmp_path, NOW)
+    )
     payload = json.loads(json_path.read_text(encoding="utf-8"))
     assert payload["providers"][0]["cases"][0]["observation"] == {
         "handle": "<Opaque>",
@@ -269,15 +273,69 @@ def test_write_results_never_fails_on_unserializable_observations(tmp_path: Path
     }
 
 
-def test_rerun_in_the_same_second_overwrites_atomically(tmp_path: Path) -> None:
-    document = evidence([provider([case("a")])])
-    first = write_results(document, tmp_path)
-    second = write_results(evidence([provider([case("b")])]), tmp_path)
-    assert first == second
+def test_reserve_assigns_base_names_for_the_first_run(tmp_path: Path) -> None:
+    stamp = beijing_stamp(NOW)
+    json_path, md_path = reserve_result_paths(tmp_path / "nested", NOW)
+    assert json_path == tmp_path / "nested" / f"evidence-{stamp}.json"
+    assert md_path == tmp_path / "nested" / f"report-{stamp}.md"
+
+
+def test_same_run_segment_updates_reuse_reserved_paths(tmp_path: Path) -> None:
+    """同一运行的分段更新与最终落盘复用预留路径对，最终内容为最后一段。"""
+    paths = reserve_result_paths(tmp_path, NOW)
+    write_results(evidence([provider([case("a")])]), paths)
+    write_results(evidence([provider([case("b")])]), paths)
+    assert sorted(item.name for item in tmp_path.iterdir()) == sorted(
+        [paths[0].name, paths[1].name]
+    )
     assert (
-        json.loads(first[0].read_text(encoding="utf-8"))["providers"][0]["cases"][0]["case_id"]
+        json.loads(paths[0].read_text(encoding="utf-8"))["providers"][0]["cases"][0]["case_id"]
         == "b"
     )
+
+
+def test_independent_runs_in_the_same_second_keep_every_file(tmp_path: Path) -> None:
+    """同秒启动的两个独立运行获得不同路径对，先运行的证据不被后运行覆盖。"""
+    first = reserve_result_paths(tmp_path, NOW)
+    second = reserve_result_paths(tmp_path, NOW)
+    assert len({*first, *second}) == 4
+    assert second[0].name == first[0].name.replace(".json", "-1.json")
+    assert second[1].name == first[1].name.replace(".md", "-1.md")
+    write_results(evidence([provider([case("a")])]), first)
+    write_results(evidence([provider([case("b")])]), second)
+    first_case = json.loads(first[0].read_text(encoding="utf-8"))["providers"][0]["cases"][0][
+        "case_id"
+    ]
+    second_case = json.loads(second[0].read_text(encoding="utf-8"))["providers"][0]["cases"][0][
+        "case_id"
+    ]
+    assert (first_case, second_case) == ("a", "b")
+    assert first[1].read_text(encoding="utf-8") != second[1].read_text(encoding="utf-8")
+    assert sorted(item.name for item in tmp_path.iterdir()) == sorted(
+        path.name for path in (*first, *second)
+    )
+
+
+def test_reserve_skips_a_taken_report_name_without_touching_foreign_files(
+    tmp_path: Path,
+) -> None:
+    stamp = beijing_stamp(NOW)
+    foreign = tmp_path / f"report-{stamp}.md"
+    foreign.write_text("已有内容", encoding="utf-8")
+    json_path, md_path = reserve_result_paths(tmp_path, NOW)
+    assert md_path.name == f"report-{stamp}-1.md"
+    assert json_path.name == f"evidence-{stamp}-1.json"
+    assert foreign.read_text(encoding="utf-8") == "已有内容"
+    assert not (tmp_path / f"evidence-{stamp}.json").exists()
+
+
+def test_parallel_reserves_assign_unique_paths(tmp_path: Path) -> None:
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        reserved = list(pool.map(lambda _: reserve_result_paths(tmp_path, NOW), range(8)))
+    names = [path.name for pair in reserved for path in pair]
+    assert len(names) == len(set(names)) == 16
+    for path in (path for pair in reserved for path in pair):
+        assert path.exists()
 
 
 # ---------------------------------------------------------------------------

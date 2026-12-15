@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import threading
 import time
 from typing import Any
 
@@ -376,6 +377,156 @@ def test_permission_wildcard_only_rejects_matching_subscriptions() -> None:
     assert set(runtime._sub_refs) == {"SHFE.cu2701"}
     assert not runtime._nonexistent_symbols
     runtime.shutdown(timeout=0)
+
+
+def wait_until(predicate: Any, timeout: float = 10.0) -> None:
+    """轮询到条件成立或超时；超时后由调用方的断言报告。"""
+    deadline = time.monotonic() + timeout
+    while not predicate() and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+
+def test_soft_disconnect_barrier_holds_each_symbol_until_its_fresh_snapshot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """恢复屏障按 symbol 保持：先恢复的订阅不得替尚未更新的订阅解除屏障。"""
+    module = fake_rt.install(monkeypatch)
+    module.TqApi = fake_rt.SelectiveFakeTqApi
+    fresh, quiet = "SHFE.au2612", "SHFE.cu2701"
+    received: dict[str, list[str]] = {fresh: [], quiet: []}
+    runtime = TqSdkRuntime(
+        auth_user="u", auth_password="p", construct_timeout=1, subscription_linger=0
+    )
+    runtime.start()
+    try:
+        for symbol in received:
+            runtime.add_stream_listener(
+                symbol,
+                lambda kind, _symbol, _snapshot, target=symbol: received[target].append(kind),
+            )
+            runtime.subscribe(symbol)
+        wait_until(lambda: all(kinds == ["subscribed"] for kinds in received.values()))
+        assert all(kinds == ["subscribed"] for kinds in received.values())
+        fake_rt.SelectiveFakeTqApi.changing = {fresh}
+        wait_until(lambda: received[fresh][-1] == "quote")
+        fake_rt.SelectiveFakeTqApi.armed = True
+        wait_until(lambda: all("upstream_disconnected" in kinds for kinds in received.values()))
+        fresh_index = received[fresh].index("upstream_disconnected")
+        wait_until(lambda: len(received[fresh]) > fresh_index + 1)
+        assert received[fresh][fresh_index : fresh_index + 2] == [
+            "upstream_disconnected",
+            "subscribed",
+        ]
+        # fresh 已持续恢复发 quote；尚未更新的 quiet 保持过渡态，既无 quote 也未被提前确认。
+        time.sleep(0.2)
+        assert received[quiet][-1] == "upstream_disconnected"
+        fake_rt.SelectiveFakeTqApi.changing = {fresh, quiet}
+        wait_until(lambda: received[quiet][-1] == "quote")
+        quiet_index = received[quiet].index("upstream_disconnected")
+        assert received[quiet][quiet_index : quiet_index + 3] == [
+            "upstream_disconnected",
+            "subscribed",
+            "quote",
+        ]
+    finally:
+        runtime.shutdown()
+
+
+@pytest.mark.parametrize("dormant_before_disconnect", [False, True])
+def test_dormant_resubscribe_waits_for_own_snapshot_after_other_symbols_recover(
+    monkeypatch: pytest.MonkeyPatch, dormant_before_disconnect: bool
+) -> None:
+    """休眠重订的恢复屏障按 symbol 保持：其他 symbol 先恢复不得放行断连前缓存。"""
+    module = fake_rt.install(monkeypatch)
+    module.TqApi = fake_rt.SelectiveFakeTqApi
+    quiet, other = "SHFE.au2612", "SHFE.cu2701"
+    probe: list[str] = []
+    resubscribed: list[tuple[str, dict[str, Any] | None]] = []
+    runtime = TqSdkRuntime(
+        auth_user="u", auth_password="p", construct_timeout=1, subscription_linger=0
+    )
+    runtime.start()
+    try:
+        # 另一 symbol 的监听用来观察“先恢复”；被重订的标的自身不带监听。
+        runtime.add_stream_listener(other, lambda kind, _symbol, _snapshot: probe.append(kind))
+        runtime.subscribe(other)
+        runtime.subscribe(quiet)
+        wait_until(lambda: runtime.latest(other) is not None)
+        wait_until(lambda: runtime.latest(quiet) is not None)
+        if dormant_before_disconnect:
+            runtime.unsubscribe(quiet)
+            wait_until(lambda: runtime.latest(quiet) is None)
+        # 价格持续变动；恢复时只切换变更集合这一个开关，避免两次赋值之间被插拍。
+        fake_rt.FakeTqApi.quote_update_every_ticks = 1
+        fake_rt.SelectiveFakeTqApi.changing = {other}
+        fake_rt.SelectiveFakeTqApi.armed = True
+        wait_until(lambda: "upstream_disconnected" in probe)
+        # other 持续更新并已恢复发 quote；quiet 自身尚无断连后的有效快照。
+        wait_until(lambda: probe[-1] == "quote")
+        if not dormant_before_disconnect:
+            runtime.unsubscribe(quiet)
+        wait_until(lambda: runtime.latest(quiet) is None)
+        runtime.add_stream_listener(
+            quiet, lambda kind, _symbol, snapshot: resubscribed.append((kind, snapshot))
+        )
+        runtime.subscribe(quiet)
+        time.sleep(0.2)
+        # other 的更新不构成 quiet 的恢复确认：唤醒后既不回放旧缓存，也不提前确认。
+        assert resubscribed == []
+        fake_rt.SelectiveFakeTqApi.changing = {other, quiet}
+        wait_until(lambda: len(resubscribed) >= 2)
+        assert [kind for kind, _ in resubscribed[:2]] == ["subscribed", "quote"]
+        # 恢复确认携带 quiet 自身断连后的首个有效快照，而不是断连前的缓存。
+        first = resubscribed[0][1]
+        assert first is not None and first["last_price"] > 848.24
+    finally:
+        runtime.shutdown()
+
+
+def test_listener_registering_after_recovery_snapshot_replays_it_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """恢复快照登记之后才加入的监听自行回放该快照，不再重复收到恢复广播。
+
+    用阻塞监听把恢复广播停在“解除登记、取得监听清单”之后，确定性对齐
+    “登记晚于恢复”的交错。
+    """
+    fake_rt.install(monkeypatch)
+    runtime = TqSdkRuntime(
+        auth_user="u", auth_password="p", construct_timeout=1, subscription_linger=0
+    )
+    blocking = threading.Event()
+    entered = threading.Event()
+    release = threading.Event()
+    first: list[str] = []
+    late: list[str] = []
+
+    def blocking_listener(kind: str, _symbol: str, _snapshot: object) -> None:
+        if kind == "subscribed" and blocking.is_set():
+            blocking.clear()
+            entered.set()
+            release.wait(5)
+        first.append(kind)
+
+    runtime.start()
+    try:
+        runtime.add_stream_listener("SHFE.au2612", blocking_listener)
+        runtime.subscribe("SHFE.au2612")
+        wait_until(lambda: "subscribed" in first)
+        fake_rt.FakeTqApi.fail_wait_update_times = 1
+        wait_until(lambda: "upstream_disconnected" in first)
+        blocking.set()
+        fake_rt.FakeTqApi.quote_update_every_ticks = 1
+        assert entered.wait(5)
+        # 恢复快照已登记且监听清单已取得：此时加入的监听自行回放新快照。
+        runtime.add_stream_listener("SHFE.au2612", lambda kind, _s, _snapshot: late.append(kind))
+        assert late == ["subscribed"]
+        release.set()
+        wait_until(lambda: "quote" in late)
+        assert late.count("subscribed") == 1
+    finally:
+        release.set()
+        runtime.shutdown()
 
 
 def test_wait_update_permission_fails_only_exact_subscription(

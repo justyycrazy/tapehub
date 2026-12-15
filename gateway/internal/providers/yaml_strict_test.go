@@ -14,9 +14,9 @@ func TestManifestAndRoutingRejectUnknownYAMLFields(t *testing.T) {
 		t.Fatalf("manifest unknown field must fail, got %v", err)
 	}
 	routingFS := fstest.MapFS{
-		"routing.yaml": {Data: []byte("version: 1\ndefualts: []\n")},
+		"routing.yaml": {Data: []byte("version: 1\nunknown: []\n")},
 	}
-	if _, err := LoadRouting(routingFS, "routing.yaml"); err == nil || !strings.Contains(err.Error(), "defualts") {
+	if _, err := LoadRouting(routingFS, "routing.yaml"); err == nil || !strings.Contains(err.Error(), "unknown") {
 		t.Fatalf("routing unknown field must fail, got %v", err)
 	}
 }

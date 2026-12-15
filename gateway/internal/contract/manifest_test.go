@@ -94,7 +94,7 @@ func TestGeneratedArtifactsAreDeterministicAndChecked(t *testing.T) {
 	if err := GenerateAll(first, goFirst, pythonFirst, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(goFirst, []byte("stale"), 0o644); err != nil {
+	if err := os.WriteFile(goFirst, []byte("stale"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := GenerateAll(first, goFirst, pythonFirst, true); err == nil || !strings.Contains(err.Error(), "stale") {

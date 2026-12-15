@@ -36,13 +36,11 @@ func routerTestManifest(name string, asset domain.AssetType, adjust domain.Adjus
 			Fields: []string{"open", "high", "low", "close"},
 		}},
 		Operations: []providers.Operation{{
-			Match:     providers.OperationMatch{DataType: domain.MustDataType("bars"), Market: "CN", AssetType: asset, Interval: stringPointer("P1D"), Adjust: &adjust, Variant: name},
+			Match:     providers.OperationMatch{DataType: domain.MustDataType("bars"), Market: "CN", AssetType: asset, Interval: new("P1D"), Adjust: &adjust, Variant: name},
 			Operation: "daily",
 		}},
 	}
 }
-
-func stringPointer(value string) *string { return &value }
 
 func routerTestRegistry(t *testing.T, asset domain.AssetType, adjust domain.Adjust, order []string, restricted string) (*providers.Registry, map[string]*routerTestAdapter) {
 	t.Helper()

@@ -2,6 +2,7 @@ package tushare
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"time"
 
@@ -147,9 +148,7 @@ func proBar(rows []map[string]any, factors []map[string]any, query domain.BarQue
 			continue
 		}
 		derived := map[string]any{}
-		for key, value := range entries[index].row {
-			derived[key] = value
-		}
+		maps.Copy(derived, entries[index].row)
 		if index > 0 {
 			previous := providers.Float(entries[index-1].row["close"])
 			current := providers.Float(entries[index].row["close"])

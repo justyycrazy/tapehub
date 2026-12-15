@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import itertools
 import json
 import logging
@@ -15,7 +16,8 @@ import time
 from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Annotated, Any, ClassVar, Literal
+from types import TracebackType
+from typing import Annotated, ClassVar, Literal, Never, cast, final
 
 import httpx
 from pydantic import (
@@ -51,7 +53,7 @@ _ERROR_TEXT_LIMIT = 300
 
 
 class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
 
 def _finite(value: float) -> float:
@@ -73,7 +75,7 @@ class Bar(_Strict):
     close: FiniteFloat | None = None
     volume: FiniteFloat | None = None
     amount: FiniteFloat | None = None
-    extensions: dict[str, Any] | None = None
+    extensions: dict[str, object] | None = None
 
 
 class BarsData(_Strict):
@@ -130,7 +132,7 @@ class Quote(_Strict):
     ask_volume5: FiniteFloat | None = None
     volume: FiniteFloat | None = None
     amount: FiniteFloat | None = None
-    extensions: dict[str, Any] | None = None
+    extensions: dict[str, object] | None = None
 
 
 class QuoteData(_Strict):
@@ -194,7 +196,7 @@ class ErrorBody(_Strict):
     code: str
     message: str
     request_id: str | None = None
-    details: dict[str, Any] | None = None
+    details: dict[str, object] | None = None
 
 
 class ErrorEnvelope(_Strict):
@@ -220,17 +222,17 @@ class CallError(Exception):
         message: str,
         http_status: int | None = None,
         request_id: str | None = None,
-        details: dict[str, Any] | None = None,
+        details: dict[str, object] | None = None,
         masker: SecretMasker | None = None,
     ) -> None:
         super().__init__(f"{code}: {message}")
-        self.code = code
-        self.message = truncate(redact(str(message), masker), _ERROR_TEXT_LIMIT)
-        self.http_status = http_status
-        self.request_id = request_id
-        self.details = _safe_details(details, masker)
+        self.code: str = code
+        self.message: str = truncate(redact(str(message), masker), _ERROR_TEXT_LIMIT)
+        self.http_status: int | None = http_status
+        self.request_id: str | None = request_id
+        self.details: dict[str, object] | None = _safe_details(details, masker)
 
-    def observation(self) -> dict[str, Any]:
+    def observation(self) -> dict[str, object]:
         return {
             "error_type": self.kind,
             "error_code": self.code,
@@ -244,30 +246,30 @@ class CallError(Exception):
 class ApiError(CallError):
     """目标 TapeHub 返回标准错误 envelope。"""
 
-    kind = "api"
+    kind: ClassVar[str] = "api"
 
 
 class ContractViolation(CallError):
     """响应不符合公共契约（结构、归属、无效 JSON 等）。"""
 
-    kind = "contract"
+    kind: ClassVar[str] = "contract"
 
 
 class CallTimeout(CallError):
     """调用超时。"""
 
-    kind = "timeout"
+    kind: ClassVar[str] = "timeout"
 
 
 class TransportFailure(CallError):
     """连接层失败（DNS、拒绝连接、TLS 等）。"""
 
-    kind = "transport"
+    kind: ClassVar[str] = "transport"
 
 
 def _safe_details(
-    details: dict[str, Any] | None, masker: SecretMasker | None
-) -> dict[str, Any] | None:
+    details: dict[str, object] | None, masker: SecretMasker | None
+) -> dict[str, object] | None:
     """错误 details 只保留标量并截断，嵌套结构降级为类型说明。
 
     凭据样键名（token / api_key / password / signature 等）的值无论形态一律遮蔽：
@@ -275,7 +277,7 @@ def _safe_details(
     """
     if not isinstance(details, dict):
         return None
-    safe: dict[str, Any] = {}
+    safe: dict[str, object] = {}
     for key, value in list(details.items())[:20]:
         label = str(key)[:64]
         if value is not None and is_secret_name(label):
@@ -300,7 +302,7 @@ def _summary(exc: ValidationError, limit: int = 5) -> str:
     return "; ".join(parts)
 
 
-def _parse[T: BaseModel](model: type[T], payload: Any, masker: SecretMasker) -> T:
+def _parse[T: BaseModel](model: type[T], payload: object, masker: SecretMasker) -> T:
     try:
         return model.model_validate(payload)
     except ValidationError as exc:
@@ -311,7 +313,7 @@ def _parse[T: BaseModel](model: type[T], payload: Any, masker: SecretMasker) -> 
         ) from exc
 
 
-def _reject_constant(token: str) -> Any:
+def _reject_constant(token: str) -> Never:
     raise ValueError(f"非法 JSON 常量 {token}")
 
 
@@ -454,7 +456,7 @@ def count_non_beijing(timestamps: Sequence[datetime]) -> int:
     return sum(1 for value in timestamps if value.utcoffset() != BEIJING_OFFSET)
 
 
-def quote_field_report(quote: Quote, declared_fields: Sequence[str]) -> dict[str, Any]:
+def quote_field_report(quote: Quote, declared_fields: Sequence[str]) -> dict[str, object]:
     """quote 字段观察：只记字段名，不记值。"""
     populated = [
         name
@@ -478,6 +480,7 @@ def quote_field_report(quote: Quote, declared_fields: Sequence[str]) -> dict[str
 MAX_SSE_FRAME_BYTES = 1 << 20
 
 
+@final
 class SseDecoder:
     """逐行 SSE 解码器：按空行分帧，``feed`` 在帧结束时返回 ``(event, data)``。"""
 
@@ -572,7 +575,7 @@ class StreamEvent:
 def decode_frame(event: str, data: str, masker: SecretMasker) -> StreamEvent:
     """把一帧 SSE 解析为公共契约模型；未知事件、非法 JSON、多余字段都是契约违背。"""
     try:
-        payload = json.loads(data, parse_constant=_reject_constant)
+        payload = cast(object, json.loads(data, parse_constant=_reject_constant))
     except ValueError as exc:
         raise ContractViolation(
             code="CONTRACT_VIOLATION",
@@ -590,6 +593,7 @@ def decode_frame(event: str, data: str, masker: SecretMasker) -> StreamEvent:
     )
 
 
+@final
 class QuoteStream:
     """SSE 快照流的客户端封装：建连校验、逐帧解码、显式释放。
 
@@ -602,7 +606,7 @@ class QuoteStream:
         self._client = client
         self._request = request
         self._connect_timeout = connect_timeout
-        self._context: Any = None
+        self._context: contextlib.AbstractAsyncContextManager[httpx.Response] | None = None
         self._response: httpx.Response | None = None
         self.status: int | None = None
         self.released = False
@@ -641,7 +645,7 @@ class QuoteStream:
         if self.status != 200:
             try:
                 async with asyncio.timeout(self._connect_timeout):
-                    await self._response.aread()
+                    _ = await self._response.aread()
             except (httpx.TimeoutException, TimeoutError) as exc:
                 await self._release()
                 raise CallTimeout(
@@ -650,7 +654,7 @@ class QuoteStream:
             error = self._client.error_from_response(self._response)
             await self._release()
             raise error
-        content_type = self._response.headers.get("content-type", "").lower()
+        content_type = cast(str, self._response.headers.get("content-type", "")).lower()
         if not content_type.startswith("text/event-stream"):
             await self._release()
             raise ContractViolation(
@@ -665,12 +669,17 @@ class QuoteStream:
         context, self._context = self._context, None
         if context is not None:
             try:
-                await context.__aexit__(None, None, None)
+                _ = await context.__aexit__(None, None, None)
             except Exception as exc:  # noqa: BLE001 - 释放失败不得掩盖原始异常
                 self.release_error = f"{type(exc).__name__}: {exc}"[:200]
         self.released = True
 
-    async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         await self._release()
 
     async def events(self) -> AsyncGenerator[StreamEvent, None]:
@@ -700,6 +709,7 @@ class QuoteStream:
 # ---------------------------------------------------------------------------
 
 
+@final
 class TapeHubClient:
     """目标 TapeHub 公共 API 的异步客户端（每个探针段一个实例，随段销毁）。"""
 
@@ -736,14 +746,21 @@ class TapeHubClient:
         """底层连接是否已释放（探针段结束时必须为 True）。"""
         return self._http.is_closed
 
-    def stream(self, method: str, path: str, **kwargs: Any) -> Any:
+    def stream(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, str],
+        headers: dict[str, str],
+    ) -> contextlib.AbstractAsyncContextManager[httpx.Response]:
         """发起流式请求；返回的 httpx 流上下文由 ``QuoteStream`` 管理生命周期。"""
-        return self._http.stream(method, path, **kwargs)
+        return self._http.stream(method, path, params=params, headers=headers)
 
     async def aclose(self) -> None:
         await self._http.aclose()
 
-    async def _request_json(self, path: str, params: dict[str, str]) -> dict[str, Any]:
+    async def _request_json(self, path: str, params: dict[str, str]) -> dict[str, object]:
         """GET 并要求 HTTP 200 + 有效 JSON；其余情形统一转成 ``CallError``。"""
         started = time.perf_counter()
         try:
@@ -773,7 +790,9 @@ class TapeHubClient:
         if response.status_code != 200:
             raise self.error_from_response(response)
         try:
-            return json.loads(response.text, parse_constant=_reject_constant)
+            return cast(
+                dict[str, object], json.loads(response.text, parse_constant=_reject_constant)
+            )
         except ValueError as exc:
             raise ContractViolation(
                 code="CONTRACT_VIOLATION",
@@ -788,7 +807,7 @@ class TapeHubClient:
         """非 200 响应统一解析：必须是标准错误 envelope，否则是契约违背。"""
         try:
             envelope = ErrorEnvelope.model_validate(
-                json.loads(response.text, parse_constant=_reject_constant)
+                cast(object, json.loads(response.text, parse_constant=_reject_constant))
             )
         except ValueError:
             return ContractViolation(

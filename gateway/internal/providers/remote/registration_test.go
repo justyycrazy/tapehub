@@ -17,7 +17,7 @@ import (
 	"github.com/justyycrazy/tapehub/gateway/internal/providers"
 )
 
-func newRegistrationServer(t *testing.T, provider string) (*httptest.Server, *atomic.Bool) {
+func newRegistrationServer(t *testing.T) (*httptest.Server, *atomic.Bool) {
 	t.Helper()
 	healthy := &atomic.Bool{}
 	healthy.Store(true)
@@ -27,7 +27,7 @@ func newRegistrationServer(t *testing.T, provider string) (*httptest.Server, *at
 			return
 		}
 		_ = json.NewEncoder(writer).Encode(map[string]any{
-			"status": "ok", "service": "tapehub-" + provider + "-adapter", "version": "test",
+			"status": "ok", "service": "tapehub-akshare-adapter", "version": "test",
 			"api_version": AdapterProtocolVersion, "timestamp": time.Now(),
 		})
 	}))
@@ -35,9 +35,9 @@ func newRegistrationServer(t *testing.T, provider string) (*httptest.Server, *at
 	return server, healthy
 }
 
-func newRegistrationAdapter(t *testing.T, provider string, client *http.Client) *Adapter {
+func newRegistrationAdapter(t *testing.T, client *http.Client) *Adapter {
 	t.Helper()
-	adapter := NewWithClient(provider, akshareManifest(t), client)
+	adapter := NewWithClient("akshare", akshareManifest(t), client)
 	adapter.registrationValidationTimeout = time.Second
 	t.Cleanup(func() { _ = adapter.Close() })
 	return adapter
@@ -49,8 +49,8 @@ func registrationFor(t *testing.T, server *httptest.Server, instanceID string) p
 }
 
 func TestRegistrationLifecycleAndLeaseRecovery(t *testing.T) {
-	server, healthy := newRegistrationServer(t, "akshare")
-	adapter := newRegistrationAdapter(t, "akshare", server.Client())
+	server, healthy := newRegistrationServer(t)
+	adapter := newRegistrationAdapter(t, server.Client())
 	ctx := context.Background()
 	session, err := adapter.Register(ctx, registrationFor(t, server, "instance-a"), 20*time.Millisecond, time.Hour)
 	if err != nil {
@@ -114,8 +114,8 @@ func TestRegistrationLifecycleAndLeaseRecovery(t *testing.T) {
 }
 
 func TestRegistrationInstanceConflict(t *testing.T) {
-	server, _ := newRegistrationServer(t, "akshare")
-	adapter := newRegistrationAdapter(t, "akshare", server.Client())
+	server, _ := newRegistrationServer(t)
+	adapter := newRegistrationAdapter(t, server.Client())
 	first, err := adapter.Register(context.Background(), registrationFor(t, server, "instance-a"), time.Second, time.Hour)
 	if err != nil {
 		t.Fatal(err)
@@ -141,7 +141,7 @@ func TestRegistrationInstanceConflict(t *testing.T) {
 }
 
 func TestRegistrationRejectsInvalidEndpoints(t *testing.T) {
-	adapter := newRegistrationAdapter(t, "akshare", http.DefaultClient)
+	adapter := newRegistrationAdapter(t, http.DefaultClient)
 	for _, baseURL := range []string{"", "ftp://adapter:8000", "http://adapter:8000/path", "http://user:secret@adapter:8000", "http://adapter:8000?x=1"} {
 		t.Run(baseURL, func(t *testing.T) {
 			_, err := adapter.Register(context.Background(), providers.AdapterRegistration{
@@ -156,22 +156,20 @@ func TestRegistrationRejectsInvalidEndpoints(t *testing.T) {
 }
 
 func TestRegistrationConcurrentReaders(t *testing.T) {
-	server, _ := newRegistrationServer(t, "akshare")
-	adapter := newRegistrationAdapter(t, "akshare", server.Client())
+	server, _ := newRegistrationServer(t)
+	adapter := newRegistrationAdapter(t, server.Client())
 	session, err := adapter.Register(context.Background(), registrationFor(t, server, "instance-a"), time.Second, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var wait sync.WaitGroup
 	for range 8 {
-		wait.Add(1)
-		go func() {
-			defer wait.Done()
+		wait.Go(func() {
 			for range 50 {
 				_ = adapter.Availability()
 				_, _ = adapter.endpoint()
 			}
-		}()
+		})
 	}
 	for range 20 {
 		if err := adapter.Heartbeat(context.Background(), session.RegistrationID, time.Hour); err != nil {
@@ -182,8 +180,8 @@ func TestRegistrationConcurrentReaders(t *testing.T) {
 }
 
 func TestRegistrationManifestDigestRequiredAndVerified(t *testing.T) {
-	server, _ := newRegistrationServer(t, "akshare")
-	adapter := newRegistrationAdapter(t, "akshare", server.Client())
+	server, _ := newRegistrationServer(t)
+	adapter := newRegistrationAdapter(t, server.Client())
 	registration := registrationFor(t, server, "instance-a")
 	registration.ManifestDigest = ""
 	_, err := adapter.Register(context.Background(), registration, time.Second, time.Hour)
@@ -227,7 +225,7 @@ func TestRegistrationManifestDigestRequiredAndVerified(t *testing.T) {
 }
 
 func TestRegistrationRejectsNonPositiveHeartbeatWithCorrectParameter(t *testing.T) {
-	adapter := newRegistrationAdapter(t, "akshare", &http.Client{})
+	adapter := newRegistrationAdapter(t, &http.Client{})
 	_, err := adapter.Register(context.Background(), providers.AdapterRegistration{
 		InstanceID: "instance-a", ProtocolVersion: AdapterProtocolVersion,
 		ManifestDigest: contract.ManifestDigest(akshareManifest(t)),

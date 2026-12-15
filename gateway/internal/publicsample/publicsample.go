@@ -34,6 +34,7 @@ type collector struct {
 	serverURL string
 	client    *http.Client
 	contract  publiccontract.Contract
+	apiKey    string
 	samples   []Sample
 	covered   map[string]bool
 }
@@ -70,7 +71,7 @@ func (c *collector) requestJSON(request publiccontract.Request) (int, any, error
 	if err != nil {
 		return 0, nil, err
 	}
-	httpRequest.Header.Set("X-Api-Key", "client-key")
+	httpRequest.Header.Set("X-Api-Key", c.apiKey)
 	for name, value := range request.Headers {
 		httpRequest.Header.Set(name, value)
 	}
@@ -78,7 +79,10 @@ func (c *collector) requestJSON(request publiccontract.Request) (int, any, error
 	if err != nil {
 		return 0, nil, err
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖样本采集结果。
+		_ = response.Body.Close()
+	}()
 	content, err := io.ReadAll(response.Body)
 	if err != nil {
 		return 0, nil, err
@@ -111,7 +115,7 @@ func readSSEFrame(reader *bufio.Reader) (string, error) {
 func parseSSEFrame(frame string) (map[string]any, error) {
 	var event string
 	var data map[string]any
-	for _, line := range strings.Split(frame, "\n") {
+	for line := range strings.SplitSeq(frame, "\n") {
 		// SSE 规范：字段值前的一个空格不属于值。
 		name, content, _ := strings.Cut(line, ":")
 		content = strings.TrimPrefix(content, " ")
@@ -138,7 +142,7 @@ func (c *collector) streamFrames(contractRequest publiccontract.Request, count i
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("X-Api-Key", "client-key")
+	request.Header.Set("X-Api-Key", c.apiKey)
 	for name, value := range contractRequest.Headers {
 		request.Header.Set(name, value)
 	}
@@ -146,7 +150,10 @@ func (c *collector) streamFrames(contractRequest publiccontract.Request, count i
 	if err != nil {
 		return nil, err
 	}
-	defer response.Body.Close()
+	defer func() {
+		// 关闭错误不覆盖样本采集结果。
+		_ = response.Body.Close()
+	}()
 	if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "text/event-stream" {
 		content, _ := io.ReadAll(response.Body)
 		return nil, fmt.Errorf("unexpected stream response %d %s", response.StatusCode, content)
@@ -203,9 +210,9 @@ func (c *collector) addStream(name string, count int) error {
 	return c.add(request, frames)
 }
 
-// Collect 按公共请求清单采集全部正式样本；version 是健康检查对外发布的版本。
-func Collect(serverURL string, client *http.Client, contract publiccontract.Contract, version string) ([]Sample, error) {
-	c := &collector{serverURL: serverURL, client: client, contract: contract, covered: map[string]bool{}}
+// Collect 按公共请求清单采集全部正式样本；version 是健康检查对外发布的版本，apiKey 用于公共业务端点鉴权。
+func Collect(serverURL string, client *http.Client, contract publiccontract.Contract, version string, apiKey string) ([]Sample, error) {
+	c := &collector{serverURL: serverURL, client: client, contract: contract, apiKey: apiKey, covered: map[string]bool{}}
 	steps := []struct {
 		name     string
 		status   int

@@ -5,16 +5,17 @@ import logging
 import math
 import threading
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Any
+from typing import TypeVar, cast, final
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from tapehub_adapter_common.base import BaseAdapter
 from tapehub_adapter_common.errors import AdapterError, InvalidRequestError
 from tapehub_adapter_common.models import (
     ADAPTER_PROTOCOL_VERSION,
@@ -29,17 +30,18 @@ from tapehub_adapter_common.registration import RegistrationConfig, Registration
 from tapehub_adapter_common.stream import encode_sse
 
 logger = logging.getLogger("tapehub_adapter")
+_ResultT = TypeVar("_ResultT")
 
 _SAFE_LOG_REASONS = LOG_SAFE_REASONS
 _PREPARE_SHUTDOWN_TIMEOUT = 9.0
 _MAX_REQUEST_BODY_BYTES = 64 * 1024
 
 
-def _safe_log_reason(value: Any) -> str:
+def _safe_log_reason(value: object) -> str:
     return value if isinstance(value, str) and value in _SAFE_LOG_REASONS else ""
 
 
-def _safe_retry_after(value: Any) -> str:
+def _safe_retry_after(value: object) -> str:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return ""
     if not math.isfinite(value) or value < 0:
@@ -48,8 +50,8 @@ def _safe_retry_after(value: Any) -> str:
 
 
 def _error_body(
-    request: Request, code: str, message: str, details: dict[str, Any]
-) -> dict[str, Any]:
+    request: Request, code: str, message: str, details: dict[str, object]
+) -> dict[str, object]:
     return {
         "error": {
             "code": code,
@@ -71,7 +73,7 @@ def _adapter_error_response(request: Request, exc: AdapterError) -> JSONResponse
     logger.log(
         level,
         "adapter request failed: request_id=%s operation=%s instrument=%s "
-        "code=%s status=%d provider=%s upstream_code=%s reason=%s retry_after=%s",
+        + "code=%s status=%d provider=%s upstream_code=%s reason=%s retry_after=%s",
         getattr(request.state, "request_id", ""),
         getattr(request.state, "operation", ""),
         getattr(request.state, "instrument", ""),
@@ -88,6 +90,7 @@ def _adapter_error_response(request: Request, exc: AdapterError) -> JSONResponse
     )
 
 
+@final
 class _RequestBodyLimitMiddleware:
     def __init__(self, app: ASGIApp, *, limit: int) -> None:
         self.app = app
@@ -122,7 +125,7 @@ class _RequestBodyLimitMiddleware:
         while True:
             message = await receive()
             if message["type"] == "http.request":
-                received += len(message.get("body", b""))
+                received += len(cast(bytes, message.get("body", b"")))
                 if received > self.limit:
                     response = _adapter_error_response(request, self._error())
                     await response(scope, receive, send)
@@ -145,9 +148,9 @@ class _RequestBodyLimitMiddleware:
 
 def create_app(
     service: str,
-    adapter: Any,
+    adapter: BaseAdapter,
     *,
-    version: str = "0.1.0",
+    version: str = "0.1.1",
     quote_stream_heartbeat: float | None = None,
     registration: RegistrationConfig | None = None,
 ) -> FastAPI:
@@ -176,7 +179,7 @@ def create_app(
             logger.error("adapter prepare shutdown failed: %s", type(exc).__name__)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
         nonlocal supervisor
         supervisor = RegistrationSupervisor(registration) if registration is not None else None
         if supervisor is not None:
@@ -191,7 +194,9 @@ def create_app(
     app.add_middleware(_RequestBodyLimitMiddleware, limit=_MAX_REQUEST_BODY_BYTES)
 
     @app.middleware("http")
-    async def request_context(request: Request, call_next: Any) -> Any:
+    async def request_context(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
         request.state.request_id = "req_" + uuid.uuid4().hex[:24]
         try:
             response = await call_next(request)
@@ -225,7 +230,7 @@ def create_app(
         )
 
     @app.get("/health")
-    async def health() -> dict[str, Any]:
+    async def health() -> dict[str, object]:
         return {
             "status": "ok",
             "service": service,
@@ -234,15 +239,17 @@ def create_app(
             "timestamp": datetime.now(CN_TIMEZONE),
         }
 
-    async def execute_with_disconnect(request: Request, operation: Any) -> Any:
+    async def execute_with_disconnect(
+        request: Request, operation: Callable[[threading.Event], Awaitable[_ResultT]]
+    ) -> _ResultT:
         cancel_event = threading.Event()
-        task = asyncio.create_task(operation(cancel_event))
+        task = asyncio.ensure_future(operation(cancel_event))
 
         async def watch_disconnect() -> None:
             while not task.done():
                 if await request.is_disconnected():
-                    cancel_event.set()
-                    task.cancel()
+                    _ = cancel_event.set()
+                    _ = task.cancel()
                     return
                 await asyncio.sleep(0.05)
 
@@ -250,11 +257,11 @@ def create_app(
         try:
             return await task
         finally:
-            watcher.cancel()
-            await asyncio.gather(watcher, return_exceptions=True)
+            _ = watcher.cancel()
+            _ = await asyncio.gather(watcher, return_exceptions=True)
 
     @app.post("/internal/v1/bars", response_model=BarsResult)
-    async def bars(query: BarQuery, request: Request) -> Any:
+    async def bars(query: BarQuery, request: Request) -> BarsResult:
         request.state.operation = query.operation
         request.state.instrument = query.instrument.code
         return await execute_with_disconnect(
@@ -262,7 +269,7 @@ def create_app(
         )
 
     @app.post("/internal/v1/quotes", response_model=QuoteResult)
-    async def quotes(query: QuoteQuery, request: Request) -> Any:
+    async def quotes(query: QuoteQuery, request: Request) -> QuoteResult:
         request.state.operation = query.operation
         request.state.instrument = query.instrument.code
         return await execute_with_disconnect(
@@ -272,7 +279,7 @@ def create_app(
     if quote_stream_heartbeat is not None:
 
         @app.post("/internal/v1/quotes/stream")
-        async def quotes_stream(query: QuoteQuery, request: Request) -> Any:
+        async def quotes_stream(query: QuoteQuery, request: Request) -> StreamingResponse:
             request.state.operation = query.operation
             request.state.instrument = query.instrument.code
             events = await adapter.open_quote_stream(query)

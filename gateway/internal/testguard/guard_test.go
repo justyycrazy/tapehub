@@ -19,7 +19,11 @@ func TestGuardRejectsExternalRequests(t *testing.T) {
 			t.Fatalf("external request was not rejected: %v", recovered)
 		}
 	}()
-	_, _ = http.DefaultClient.Do(request)
+	response, _ := http.DefaultClient.Do(request)
+	if response != nil {
+		// 外部请求必须被 guard 拦截；此处仅兜底清理意外响应。
+		_ = response.Body.Close()
+	}
 }
 
 func TestGuardAllowsLoopbackRequests(t *testing.T) {
@@ -31,7 +35,11 @@ func TestGuardAllowsLoopbackRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	content, err := io.ReadAll(response.Body)
 	if err != nil {
 		t.Fatal(err)

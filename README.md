@@ -48,7 +48,7 @@ curl http://127.0.0.1:8000/health
 # TAPEHUB_ADAPTER_REGISTRATION_TOKEN=请替换为随机共享令牌
 ```
 
-正式 Compose 从 GHCR 拉取四个同版本的 `linux/amd64` 镜像，不含源码构建配置。`.env` 中的 `TAPEHUB_IMAGE_REGISTRY` 和 `TAPEHUB_IMAGE_TAG` 同时作用于网关与三个 adapter；默认标签由 `version.txt` 派生，升级和回滚必须整套进行。发布流程与发布材料要求见[发布文档](gateway/docs/release.md)。
+正式 Compose 默认从 GHCR 拉取四个同版本的 `linux/amd64` 镜像，不含源码构建配置。将 `.env` 中的 `TAPEHUB_IMAGE_REGISTRY` 设为 `docker.io/justyycrazy` 可改用 Docker Hub；两个仓库的同版本镜像具有相同的 OCI digest 和 image ID。`TAPEHUB_IMAGE_REGISTRY` 和 `TAPEHUB_IMAGE_TAG` 同时作用于网关与三个 adapter；默认标签由 `version.txt` 派生，升级和回滚必须整套进行。发布流程与发布材料要求见[发布文档](gateway/docs/release.md)。
 
 adapter 启动后主动向 TapeHub 注册，可随时独立上下线；TapeHub 会在租约到期后停止选源，并在 adapter 恢复注册后自动启用，无需修改配置或重启。adapter 不发布宿主机端口；TqSdk 账户只注入 `tapehub-tqsdk-adapter`，配置项见 `.env.example`。
 
@@ -67,6 +67,12 @@ docker compose down
 ## 开发与测试
 
 质量门禁与再生成统一经根目录的 `justfile` 执行（需先安装 just）：`just check` 跑三个组件的全部检查，`just gen` 按依赖顺序重新生成全部生成物，`just gen-check` 只校验生成物与文档是否陈旧；各组件也有只用自身工具链的 `gateway-check`、`adapters-check`、`probes-check`。公共响应示例由 `gateway-examples-public` 显式更新，`gateway-public-compat` 负责 PR 的响应 schema 基线兼容性检查，`test-without-docs` 在删除全部 Markdown 的副本上重跑三个组件的测试，证明测试不读取文档。完整配方用 `just --list` 查看；再生成依赖顺序由根 `justfile` 的 `gen` 配方维护。
+
+### Serena 语义分析（可选）
+
+项目通过 `.serena/project.yml` 提供基于 gopls 和 Basedpyright 的只读语义分析，覆盖 gateway、adapters 和 probes。安装 serena-agent 后，在仓库根目录执行 `serena-agent start-mcp-server --project .` 启动服务，或执行 `serena-agent project health-check .` 验证语言服务器与符号查询。配置仅开放查询与读取工具，不执行编辑或 shell 命令；凭据、缓存和日志均保持忽略。
+
+若需使用配置中声明的 Basedpyright 版本，还需将项目根路径加入 Serena 全局 `trusted_project_path_patterns`；未配置信任时，Serena 使用其内置版本。
 
 统一修改发布版本时使用 `just release-version <版本>`，接受 SemVer 正式版、预发布版与构建元数据。该入口统一更新版本文件、Compose 镜像标签、配置模板、Python 包、adapter 默认值和 probes 运行时版本，并刷新派生锁文件、相关夹具、公开示例与文档；完成后仍需运行 `just check`。`just release-check <版本> [Git标签]` 只读校验版本及派生声明；服务 `/health` 版本由构建内容决定，不再接受 `TAPEHUB_VERSION` 环境覆盖。
 

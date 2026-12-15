@@ -161,7 +161,6 @@ func TestCurrencyPairRulesAreConfigurable(t *testing.T) {
 			result := resolver.Resolve(input, "", "")
 			if len(result.Candidates) != 1 {
 				t.Fatalf("%s candidates = %+v", input, result.Candidates)
-				continue
 			}
 			requireAssetCandidate(t, result, "GLOBAL-CRYPTO-BTCUSDT", domain.MustAssetType("crypto"))
 		}
@@ -177,12 +176,12 @@ func TestInstrumentRulesAreSingleSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	load := func(t *testing.T, old, new string) *InstrumentResolver {
+	load := func(t *testing.T, old, replacement string) *InstrumentResolver {
 		t.Helper()
 		if !strings.Contains(string(content), old) {
 			t.Fatalf("test fixture %q not found", old)
 		}
-		mutated := strings.Replace(string(content), old, new, 1)
+		mutated := strings.Replace(string(content), old, replacement, 1)
 		resolver, err := LoadInstrumentResolver(fstest.MapFS{"rules.yaml": {Data: []byte(mutated)}}, "rules.yaml")
 		if err != nil {
 			t.Fatal(err)

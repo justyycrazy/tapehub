@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/justyycrazy/tapehub/gateway/internal/fileio"
 	"github.com/justyycrazy/tapehub/gateway/internal/publiccontract"
 )
 
@@ -22,6 +23,7 @@ func main() {
 }
 
 func run(arguments []string, stdout, stderr io.Writer) int {
+	// 返回码是主要错误通道，诊断输出写入失败时保留原返回码。
 	flags := flag.NewFlagSet("publicdiff", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	base := flags.String("base", "", "基线 public_v1 目录")
@@ -31,25 +33,28 @@ func run(arguments []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if (*base == "") == (*baseRevision == "") {
-		fmt.Fprintln(stderr, "必须且只能指定 -base 或 -base-rev")
+		_, _ = fmt.Fprintln(stderr, "必须且只能指定 -base 或 -base-rev")
 		return 2
 	}
 	if *baseRevision != "" {
 		temporary, err := os.MkdirTemp("", "tapehub-publicdiff-")
 		if err != nil {
-			fmt.Fprintln(stderr, err)
+			_, _ = fmt.Fprintln(stderr, err)
 			return 1
 		}
-		defer os.RemoveAll(temporary)
+		defer func() {
+			// 临时目录删除失败不覆盖比较结果。
+			_ = os.RemoveAll(temporary)
+		}()
 		if err := extractGitBaseline(*baseRevision, temporary); err != nil {
-			fmt.Fprintln(stderr, err)
+			_, _ = fmt.Fprintln(stderr, err)
 			return 1
 		}
 		*base = filepath.Join(temporary, filepath.FromSlash(contractArchivePrefix))
 	}
 	changes, err := publiccontract.ComparePublicContracts(*base, *current)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 		return 1
 	}
 	breaking := 0
@@ -65,14 +70,20 @@ func run(arguments []string, stdout, stderr io.Writer) int {
 		if change.Path != "" {
 			location += " " + change.Path
 		}
-		fmt.Fprintf(stdout, "%s %s: %s\n", level, location, change.Detail)
+		if _, err := fmt.Fprintf(stdout, "%s %s: %s\n", level, location, change.Detail); err != nil {
+			_, _ = fmt.Fprintf(stderr, "写入比较报告失败：%v\n", err)
+			return 1
+		}
 	}
 	if breaking > 0 {
-		fmt.Fprintf(stderr, "公共响应 schema 含 %d 处不兼容变化\n", breaking)
+		_, _ = fmt.Fprintf(stderr, "公共响应 schema 含 %d 处不兼容变化\n", breaking)
 		return 1
 	}
 	if len(changes) == 0 {
-		fmt.Fprintln(stdout, "公共契约无变化")
+		if _, err := fmt.Fprintln(stdout, "公共契约无变化"); err != nil {
+			_, _ = fmt.Fprintf(stderr, "写入比较报告失败：%v\n", err)
+			return 1
+		}
 	}
 	return 0
 }
@@ -83,16 +94,16 @@ func extractGitBaseline(revision, destination string) error {
 	}
 	output, err := exec.Command("git", "rev-parse", "--show-toplevel").CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("定位仓库根目录失败：%v：%s", err, strings.TrimSpace(string(output)))
+		return fmt.Errorf("定位仓库根目录失败：%w：%s", err, strings.TrimSpace(string(output)))
 	}
 	root := strings.TrimSpace(string(output))
-	command := exec.Command("git", "archive", "--format=tar", revision, "--", contractArchivePrefix)
+	command := exec.Command("git", "archive", "--format=tar", revision, "--", contractArchivePrefix) //nolint:gosec // revision 已拒绝选项前缀且不经 shell，归档路径固定。
 	command.Dir = root
 	var errorOutput bytes.Buffer
 	command.Stderr = &errorOutput
 	archive, err := command.Output()
 	if err != nil {
-		return fmt.Errorf("读取 Git 基线失败：%v：%s", err, strings.TrimSpace(errorOutput.String()))
+		return fmt.Errorf("读取 Git 基线失败：%w：%s", err, strings.TrimSpace(errorOutput.String()))
 	}
 	return extractContractArchive(bytes.NewReader(archive), destination)
 }
@@ -116,34 +127,35 @@ func extractContractArchive(input io.Reader, destination string) error {
 			continue
 		}
 		if !strings.HasPrefix(name, contractArchivePrefix) {
-			return fmt.Errorf("Git 基线归档含意外路径 %q", header.Name)
+			return fmt.Errorf("git 基线归档含意外路径 %q", header.Name)
 		}
 		target := filepath.Join(destination, filepath.FromSlash(name))
 		switch header.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(target, 0o755); err != nil {
+			if err := os.MkdirAll(target, 0o750); err != nil {
 				return err
 			}
-		case tar.TypeReg, tar.TypeRegA:
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		case tar.TypeReg:
+			if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 				return err
 			}
-			if err := writeArchiveFile(target, reader); err != nil {
+			if err := writeArchiveFile(destination, filepath.FromSlash(name), reader); err != nil {
 				return err
 			}
 		default:
-			return fmt.Errorf("Git 基线归档含不支持的文件类型 %q", header.Name)
+			return fmt.Errorf("git 基线归档含不支持的文件类型 %q", header.Name)
 		}
 	}
 }
 
-func writeArchiveFile(name string, input io.Reader) error {
-	output, err := os.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+func writeArchiveFile(root, name string, input io.Reader) error {
+	output, err := fileio.OpenFile(root, name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
 	if _, err := io.Copy(output, input); err != nil {
-		output.Close()
+		// 保留原始复制错误。
+		_ = output.Close()
 		return err
 	}
 	return output.Close()
