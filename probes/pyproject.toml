@@ -1,6 +1,6 @@
 [project]
 name = "tapehub-probes"
-version = "0.1.0"
+version = "0.1.1"
 description = "TapeHub Provider 数据探针：独立的开发与取证工具，不属于服务运行时"
 readme = "README.md"
 license = "MIT"

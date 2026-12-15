@@ -1,6 +1,6 @@
 [project]
 name = "tapehub-adapter-common"
-version = "0.1.0"
+version = "0.1.1"
 description = "TapeHub 远程适配器内部协议"
 requires-python = ">=3.12"
 dependencies = [
