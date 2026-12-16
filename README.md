@@ -70,7 +70,7 @@ docker compose down
 
 ### Serena 语义分析（可选）
 
-项目通过 `.serena/project.yml` 提供基于 gopls 和 Basedpyright 的只读语义分析，覆盖 gateway、adapters 和 probes。安装 serena-agent 后，在仓库根目录执行 `serena-agent start-mcp-server --project .` 启动服务，或执行 `serena-agent project health-check .` 验证语言服务器与符号查询。配置仅开放查询与读取工具，不执行编辑或 shell 命令；凭据、缓存和日志均保持忽略。
+项目通过 `.serena/project.yml` 提供基于 gopls 和 Basedpyright 的只读语义分析，覆盖 gateway、adapters 和 probes。安装 serena-agent 后，在仓库根目录执行 `just serena-start` 启动服务，默认监听 `127.0.0.1:19121`，MCP 地址为 `http://127.0.0.1:19121/mcp`。如需修改端口，可通过 `PORT` 配方参数覆盖默认值：`just serena-start <PORT>`，MCP 地址使用对应端口。配方会统一设置 `PYTHONUTF8=1`，启动时不会自动打开 Web Dashboard，无需针对所用 shell 配置环境变量。也可执行 `serena-agent project health-check .` 验证语言服务器与符号查询。配置仅开放查询与读取工具，不执行编辑或 shell 命令；凭据、缓存和日志均保持忽略。
 
 若需使用配置中声明的 Basedpyright 版本，还需将项目根路径加入 Serena 全局 `trusted_project_path_patterns`；未配置信任时，Serena 使用其内置版本。
 
