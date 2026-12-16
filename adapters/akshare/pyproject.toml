@@ -5,7 +5,7 @@ description = "TapeHub AkShare 远程适配器"
 requires-python = ">=3.12"
 dependencies = [
     "tapehub-adapter-common",
-    "akshare==1.20.70",
+    "akshare==1.20.78",
     "requests>=2.31",
 ]
 
