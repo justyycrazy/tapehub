@@ -14,7 +14,7 @@ from tapehub_adapter_common.errors import (
 )
 from tapehub_adapter_common.models import BarQuery, QuoteQuery
 from tapehub_adapter_common.reasons import Reason
-from tapehub_adapter_tqsdk.adapter import TqsdkAdapter
+from tapehub_adapter_tqsdk.adapter import TqSdkAdapter
 from tapehub_adapter_tqsdk.response_mapper import to_standard_bars
 from tapehub_adapter_tqsdk.runtime import SUBSCRIPTION_FAILED, RuntimeStatus, TqSdkRuntime
 
@@ -298,7 +298,7 @@ def test_fatal_runtime_has_adapter_level_cooldown(
     module.TqApi = AlwaysFailTqApi
     monkeypatch.setattr("tapehub_adapter_tqsdk.runtime._REBUILD_BACKOFF_SECONDS", 0.01)
     monkeypatch.setattr("tapehub_adapter_tqsdk.runtime._CONSTRUCT_BACKOFF_CAP_SECONDS", 0.02)
-    service = TqsdkAdapter(auth_user="u", auth_password="bad", construct_timeout=1)
+    service = TqSdkAdapter(auth_user="u", auth_password="bad", construct_timeout=1)
 
     async def scenario() -> None:
         runtime = await service._ensure_runtime(("u", "bad"))
@@ -336,7 +336,7 @@ def test_cold_stream_closes_after_subscription_retries(
             raise RuntimeError("unknown symbol")
 
     module.TqApi = FailingQuoteTqApi
-    service = TqsdkAdapter(auth_user="u", auth_password="p", construct_timeout=1)
+    service = TqSdkAdapter(auth_user="u", auth_password="p", construct_timeout=1)
 
     async def scenario() -> None:
         await service._ensure_runtime(("u", "p"))
@@ -580,7 +580,7 @@ def test_wait_update_permission_fails_only_exact_subscription(
 
 def test_permission_error_wakes_pending_snapshot_and_allows_retry() -> None:
     runtime = TqSdkRuntime(auth_user="u", auth_password="p")
-    service = TqsdkAdapter(auth_user="u", auth_password="p", first_snapshot_timeout=5)
+    service = TqSdkAdapter(auth_user="u", auth_password="p", first_snapshot_timeout=5)
 
     async def scenario() -> None:
         pending = asyncio.create_task(service._await_snapshot(runtime, "SSE.600000"))
@@ -628,7 +628,7 @@ def test_permission_error_fails_matching_inflight_klines_without_cache() -> None
     ],
 )
 def test_adapter_maps_direct_permission_error_to_controlled_502(error: Exception) -> None:
-    service = TqsdkAdapter(auth_user="u", auth_password="p", conn_mode="per_request")
+    service = TqSdkAdapter(auth_user="u", auth_password="p", conn_mode="per_request")
 
     async def deny(*_args: Any, **_kwargs: Any) -> Any:
         raise error
@@ -663,7 +663,7 @@ def test_get_quote_permission_error_fails_snapshot_immediately(
             raise RuntimeError("您的账户不支持查看 SSE.600000 的行情数据")
 
     module.TqApi = PermissionQuoteTqApi
-    service = TqsdkAdapter(auth_user="u", auth_password="p", construct_timeout=1)
+    service = TqSdkAdapter(auth_user="u", auth_password="p", construct_timeout=1)
     query = QuoteQuery(
         operation="get_quote",
         asset_type="stock",
