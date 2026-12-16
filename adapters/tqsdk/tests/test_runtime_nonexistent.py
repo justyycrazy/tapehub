@@ -11,7 +11,7 @@ from tapehub_adapter_common.errors import (
     UpstreamTimeoutError,
 )
 from tapehub_adapter_common.models import QuoteQuery
-from tapehub_adapter_tqsdk.adapter import TqsdkAdapter
+from tapehub_adapter_tqsdk.adapter import TqSdkAdapter
 from tapehub_adapter_tqsdk.runtime import (
     _REBUILD_BACKOFF_SECONDS,
     SUBSCRIPTION_FAILED,
@@ -137,7 +137,7 @@ def test_cached_nonexistent_stream_precedes_backoff_rejection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake_rt.install(monkeypatch)
-    service = TqsdkAdapter(auth_user="u", auth_password="p", construct_timeout=1)
+    service = TqSdkAdapter(auth_user="u", auth_password="p", construct_timeout=1)
 
     async def scenario() -> None:
         runtime = await service._ensure_runtime(("u", "p"))
@@ -240,7 +240,7 @@ def test_nonexistent_snapshot_fails_fast_and_uses_cache(
 ) -> None:
     module = fake_rt.install(monkeypatch)
     module.TqApi = NonexistentInstrumentTqApi
-    service = TqsdkAdapter(
+    service = TqSdkAdapter(
         auth_user="u", auth_password="p", construct_timeout=1, first_snapshot_timeout=5
     )
 

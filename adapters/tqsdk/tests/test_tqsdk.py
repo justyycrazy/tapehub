@@ -22,7 +22,7 @@ from tapehub_adapter_common.app import create_app
 from tapehub_adapter_common.errors import QuoteNotReadyError, UpstreamError
 from tapehub_adapter_common.models import BarQuery, QuoteQuery
 from tapehub_adapter_tqsdk import environment
-from tapehub_adapter_tqsdk.adapter import TqsdkAdapter
+from tapehub_adapter_tqsdk.adapter import TqSdkAdapter
 from tapehub_adapter_tqsdk.request_mapper import build_request, quote_symbol
 from tapehub_adapter_tqsdk.runtime import RuntimeStatus, TqSdkRuntime
 
@@ -68,7 +68,7 @@ def quote_query(**overrides: Any) -> QuoteQuery:
     return QuoteQuery(**values)
 
 
-def adapter(**overrides: Any) -> TqsdkAdapter:
+def adapter(**overrides: Any) -> TqSdkAdapter:
     values: dict[str, Any] = {
         "auth_user": "user@example.com",
         "auth_password": "secret",
@@ -76,12 +76,12 @@ def adapter(**overrides: Any) -> TqsdkAdapter:
         "construct_timeout": 2.0,
     }
     values.update(overrides)
-    return TqsdkAdapter(**values)
+    return TqSdkAdapter(**values)
 
 
 def test_unspecified_options_fall_back_to_declared_defaults() -> None:
     """构造函数不另存默认值：未显式给出的参数一律取 environment.py 的声明。"""
-    service = TqsdkAdapter()
+    service = TqSdkAdapter()
     runtime = TqSdkRuntime(auth_user="u", auth_password="p")
 
     assert service._conn_mode == environment.CONN_MODE.default

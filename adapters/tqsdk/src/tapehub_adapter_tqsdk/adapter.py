@@ -68,7 +68,7 @@ class _RecordsFrame(Protocol):
 
 
 @final
-class TqsdkAdapter(BaseAdapter):
+class TqSdkAdapter(BaseAdapter):
     def __init__(
         self,
         *,

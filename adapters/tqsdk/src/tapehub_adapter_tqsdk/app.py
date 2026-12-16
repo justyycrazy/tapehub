@@ -2,7 +2,7 @@
 
 from tapehub_adapter_common.app import create_app as create_adapter_app
 from tapehub_adapter_common.registration import registration_from_env
-from tapehub_adapter_tqsdk.adapter import TqsdkAdapter
+from tapehub_adapter_tqsdk.adapter import TqSdkAdapter
 from tapehub_adapter_tqsdk.environment import (
     AUTH_PASSWORD,
     AUTH_USER,
@@ -20,7 +20,7 @@ from tapehub_adapter_tqsdk.environment import (
 
 
 def create_app() -> object:
-    adapter = TqsdkAdapter(
+    adapter = TqSdkAdapter(
         auth_user=AUTH_USER.read(),
         auth_password=AUTH_PASSWORD.read(),
         conn_mode=CONN_MODE.read(),
