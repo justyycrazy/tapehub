@@ -213,6 +213,7 @@ probes-gen:
     uv run python tools/docgen.py
 
 # 启动 Serena 只读语义分析服务；默认监听回环地址的 19121 端口，可传入其他端口
+[env("PYTHONUTF8", "1")]
 [group('开发')]
 serena-start PORT="19121":
-    serena start-mcp-server --transport streamable-http --host 127.0.0.1 --port "{{ PORT }}" --context ide --project .
+    serena start-mcp-server --transport streamable-http --host 127.0.0.1 --port "{{ PORT }}" --context ide --project . --open-web-dashboard false
