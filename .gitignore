@@ -6,24 +6,22 @@
 !/secrets/.gitkeep
 *.pem
 
-# gateway：Go 构建与测试产物
+# Go 构建与测试产物
 /gateway/bin/
 /gateway/tapehub
 /gateway/tapehub.exe
-coverage.out
 *.test
 
-# adapters、probes：Python 环境、缓存与打包产物
+# Python 虚拟环境与缓存
 .venv/
 __pycache__/
 *.py[cod]
-*.egg-info/
-/build/
-/dist/
 .pytest_cache/
 .ruff_cache/
+
+# 打包与覆盖率产物
+/dist/
 .coverage
-htmlcov/
 
 # probes：运行产出与时点证据
 /probes/results/
@@ -32,10 +30,10 @@ htmlcov/
 # 本地工具缓存与中断残留
 /.kimi-code/
 /.zcode/
-/start-serena.cmd
 .docgen-*
+.release-version-*
 
-# 编辑器与操作系统
+# 编辑器、操作系统与日志
 .DS_Store
 Thumbs.db
 *.log
