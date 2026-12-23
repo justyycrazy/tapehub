@@ -1,6 +1,6 @@
 # 构建上下文为仓库根目录。只复制编译所需的 Go 源码、配置与依赖清单，
 # adapters/、probes/ 与文档不进入网关镜像，它们的变更也不影响构建缓存。
-FROM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c6528ed5ca016d2b82daa1104c8004d9679589c7ed4d AS build
+FROM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 
 WORKDIR /src
 ARG GOPROXY=https://proxy.golang.org,direct
@@ -16,7 +16,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/tapehub
     && /go/bin/go-licenses save --ignore github.com/justyycrazy/tapehub/gateway ./cmd/tapehub --save_path /licenses/go
 
 # 运行阶段只保留静态二进制、CA 证书与时区数据，以非 root 用户运行。
-FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 ARG RELEASE_VERSION=dev
 ARG RELEASE_REVISION=unknown
